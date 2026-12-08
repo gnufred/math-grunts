@@ -1,0 +1,58 @@
+# Working on MATH GRUNTS
+
+## What we are building
+
+MATH GRUNTS is a browser speedrun roguelike for one to four salvage pilots. Correct math answers fire weapons under live enemy fire and restore shield based on the time left. The crew flies original low-poly ships through an industrial wreck, with absurd adult workplace comedy delivered through cockpit portraits.
+
+These are the current gameplay rules to preserve as the game evolves.
+
+- The squad shares forward progress. Each human pilot steers independently on two axes, including while typing an answer. Vesper picks the physical route for the whole squad, independent of who hosts.
+- Render co-op ships on the shared rail at their steering coordinates. The local ship is opaque, and the other crew ships blend at 50% per hull.
+- Math runs during combat. Story dialogue holds the track, enemies, attacks, and race clock. Pilots can steer within the held tunnel section, and the whole room gets the same dialogue.
+- Human collision damage follows the visible tunnel walls and authored debris. The opening is clear, and a continuous wall scrape charges once per contact. Solo wingmates dodge and shoot as cosmetic parts of the formation.
+- The race starts fresh after a wipe. Best times are stored locally by crew size, and the five-minute cutoff counts active play.
+
+## Where changes belong
+
+- Keep gameplay rules in `src/game/` so solo and co-op use the same simulation. In multiplayer, `server/rooms.ts` runs the authoritative session and passes snapshots through `src/shared/protocol.ts`.
+- Use `src/shared/track-layout.ts` for the geometry that both rendering and collision depend on. Put changes to encounters, pickups, and debris in `src/game/course.ts` when they belong to the authored level.
+- Keep keyboard input, focus, HUD, WebGL, audio, and cosmetic motion in `src/client/`. The asset and gameplay source map is in [README.md](README.md).
+
+## Keyboard controls
+
+- Use [KEYBOARD.md](KEYBOARD.md) as the current control map. Update it and the cockpit key labels together when changing a binding.
+- Space is the default Continue key in crew dialogue. Keep both steering axes available in live flight and comms, including when a math field owns focus.
+
+## Writing the crew
+
+- Read [CREW.md](CREW.md) before adding dialogue. It records each pilot's backstory, voice, and relationships, plus what each comms beat can know.
+- Keep story text in `src/game/story/`. Draw complete exchanges on the shared session's story stream so every human in the room hears the same lines.
+- Keep route selection in live flight. Use the HUD guide for directions, difficulty, and time to choose.
+
+## How we iterate
+
+- Use Node.js 22.18 or newer. Run `npm ci` to install dependencies and `npm run dev` to play locally. Run `npm test` for the shared rules and `npm run build` for the type check and production bundle.
+- Verify the changed behavior in the browser when the cockpit or controls change. Check solo and a WebSocket room when a change touches shared gameplay or networking. Record whether multiplayer testing used one machine or separate networks.
+- Write comments that explain the reason for a meaningful choice near the code. Use [EXPERIMENTS.md](EXPERIMENTS.md) to record what was tried, what failed, what changed, and how it was verified.
+- Keep the code under GPL-3.0-only. Check asset terms separately when adding art or audio. [LICENSE](LICENSE)
+
+## Versions and commits
+
+- Agents manage package versions and local Git commits. Follow the user's versioning or commit instructions when given. Otherwise decide when to release, which version to use, and how to group commits based on the scope of the work.
+- Use Semantic Versioning as a guide. Choose a major bump for a compatibility break or a release milestone, a minor bump for compatible features, and a patch bump for compatible fixes. Documentation and internal maintenance can stay on the current version when they do not warrant a release.
+- For a release, update `package.json` and `package-lock.json` together and record the release and its player-facing changes in [CHANGELOG.md](CHANGELOG.md). Advance the wire revision in `src/shared/version.ts` when browser and server need to upgrade together.
+- Commit verified work with a descriptive message. Keep each commit focused and preserve unrelated edits and staging.
+
+## Portrait assets
+
+- Keep generated master images outside `public/` and use those masters for each conversion. Ship one 512-pixel-wide WebP per pilot in `public/portraits/<pilot-id>.webp`. The cockpit and crew bay share the same file.
+- Install `cwebp` from the libwebp tools. Add a portrait with `npm run art:convert -- /path/to/master.png <pilot-id>`. To regenerate an existing portrait, use `npm run art:convert -- --replace /path/to/master.png <pilot-id>`.
+- Review the resulting WebP at cockpit and crew-bay sizes. Include the WebP in Git when the game references it. The converter comes from DH Rebirth and carries its [MIT notice](scripts/convert-art.LICENSE).
+
+## Ship design reviews
+
+- Model crew ships in `src/client/ships/models.ts` and keep their names and palette references in `src/client/ships/designs.ts`. Flight and the [Shipyard](README.md#shipyard) consume the same hulls.
+- Use `/shipyard/?pilot=<pilot-id>&view=quarter` to capture a consistent review angle. Use other views when they reveal a silhouette or detail the comparison misses. Preview edits to paint and proportions stay in the draft link. Apply accepted designs in the model source.
+- Send the screenshot or a labeled comparison for review and record the feedback in the experiment log when it changes the design.
+
+Update this guide when a lasting gameplay decision, code boundary, or team practice changes. Keep player instructions in the README and test history in the experiment log.
