@@ -1,0 +1,79 @@
+import { isPilot } from './model.ts';
+import type { PilotId, Snapshot, Steering } from './model.ts';
+
+export type GameInput =
+  | { type: 'pilot'; pilot: PilotId }
+  | { type: 'ready' }
+  | { type: 'start' }
+  | ({ type: 'drive' } & Steering)
+  | { type: 'advance'; dialogue: number }
+  | { type: 'answer'; question: number; values: string[] }
+  | { type: 'arm' }
+  | { type: 'lobby' };
+
+export type RoomRequest =
+  | { type: 'create' }
+  | { type: 'join'; code: string }
+  | { type: 'resume'; code: string; token: string };
+
+export type ClientMessage = GameInput | (RoomRequest & { protocol: number });
+
+export type ServerMessage =
+  | { type: 'joined'; code: string; token: string; playerId: string; protocol: number }
+  | { type: 'state'; state: Snapshot }
+  | { type: 'error'; message: string };
+
+export const CODE_PATTERN = /^[A-Z0-9]{6}$/;
+
+function axis(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 1;
+}
+
+// Keep transport validation at the boundary. The session can then reject stale or
+// out-of-phase commands without handling arbitrary JSON or trusting browser timers.
+export function parseClientMessage(json: string): ClientMessage | null {
+  let value: unknown;
+  try { value = JSON.parse(json); } catch { return null; }
+  if (typeof value !== 'object' || value === null || !('type' in value)) return null;
+  const message = value as Record<string, unknown>;
+  const protocol = typeof message.protocol === 'number' ? message.protocol : 0;
+  switch (message.type) {
+    case 'create':
+      return { type: 'create', protocol };
+    case 'ready':
+    case 'start':
+    case 'arm':
+    case 'lobby':
+      return { type: message.type };
+    case 'join':
+      if (typeof message.code === 'string' && CODE_PATTERN.test(message.code)) {
+        return { type: 'join', code: message.code, protocol };
+      }
+      break;
+    case 'resume':
+      if (typeof message.code === 'string' && CODE_PATTERN.test(message.code) &&
+          typeof message.token === 'string' && /^[a-f0-9]{48}$/.test(message.token)) {
+        return { type: 'resume', code: message.code, token: message.token, protocol };
+      }
+      break;
+    case 'pilot':
+      if (isPilot(message.pilot)) return { type: 'pilot', pilot: message.pilot };
+      break;
+    case 'drive':
+      if (axis(message.x) && axis(message.y)) return { type: 'drive', x: message.x, y: message.y };
+      break;
+    case 'advance':
+      if (typeof message.dialogue === 'number' && Number.isSafeInteger(message.dialogue)) {
+        return { type: 'advance', dialogue: message.dialogue };
+      }
+      break;
+    case 'answer':
+      if (typeof message.question === 'number' && Number.isSafeInteger(message.question) &&
+          Array.isArray(message.values) && message.values.length >= 1 && message.values.length <= 3 &&
+          message.values.every(value => typeof value === 'string' && value.length <= 16)) {
+        return { type: 'answer', question: message.question, values: message.values };
+      }
+      break;
+  }
+  return null;
+}

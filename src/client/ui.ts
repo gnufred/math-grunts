@@ -1,0 +1,696 @@
+import { BOMB, WEAPONS } from '../game/math.ts';
+import { ENEMIES } from '../game/encounter.ts';
+import { clamp, PILOTS, RUN_LIMIT } from '../shared/model.ts';
+import type { GameEvent, PickupResult, PilotId, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
+import { APP_VERSION } from '../shared/version.ts';
+import { crewSlots } from './crew-roster.ts';
+import type { CrewSlot } from './crew-roster.ts';
+import { MATH_FAILURE_LABELS, PICKUP_CUE_MAX_AGE, weaponFailureFor } from './weapon-feedback.ts';
+import { weaponIconMarkup } from './weapon-icons.ts';
+
+export interface UiActions {
+  action: (name: string, value?: string) => void;
+  answer: (question: number, values: string[]) => void;
+  lane: (index: number) => void;
+}
+
+const modes = ['solo', 'create', 'join'] as const;
+const routeNames = { bypass: 'Flood Bypass', pressure: 'Pressure Line' } as const;
+
+function esc(value: string): string {
+  return value.replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[character] ?? character);
+}
+
+export function timecode(seconds: number, hundredths = true): string {
+  const centiseconds = Math.max(0, Math.floor(seconds * 100 + 1e-6));
+  const minutes = Math.floor(centiseconds / 6000);
+  const remaining = Math.floor(centiseconds / 100) % 60;
+  const base = `${String(minutes).padStart(2, '0')}:${String(remaining).padStart(2, '0')}`;
+  return hundredths ? `${base}.${String(centiseconds % 100).padStart(2, '0')}` : base;
+}
+
+function previousBest(size: number): number | null {
+  try {
+    const stored = localStorage.getItem(`math-grunts:best:${size}`);
+    const value = stored === null ? 0 : Number(stored);
+    return Number.isFinite(value) && value > 0 ? value : null;
+  } catch { return null; }
+}
+
+function saveBest(size: number, time: number): void {
+  try { localStorage.setItem(`math-grunts:best:${size}`, String(time)); } catch { /* Private sessions can still race. */ }
+}
+
+function portrait(pilot: PilotId): string {
+  return `/portraits/${pilot}.webp`;
+}
+
+function uiTemplate(): string {
+  return `
+    <canvas id="world" aria-label="3D salvage tunnel"></canvas>
+    <div class="screen-tone" aria-hidden="true"></div>
+    <header class="masthead">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">M<span>G</span></span><span>MATH GRUNTS</span></div>
+      <div class="masthead-tools">
+        <span id="channel" class="channel"><i></i><span>LAUNCH BAY</span></span>
+        <a class="icon-button shipyard-link" href="/shipyard/">Shipyard</a>
+        <button data-action="sound" id="sound" class="icon-button" aria-pressed="false" aria-label="Mute audio">Sound <b>on</b></button>
+      </div>
+    </header>
+
+    <section id="bay" class="bay" aria-label="Launch bay">
+      <div class="bay-title">
+        <p class="eyebrow"><span class="short-rule"></span> SEWAGE INTAKE / SALVAGE CONTRACT</p>
+        <h1>MATH<br><em>GRUNTS</em></h1>
+        <p class="tagline">Do the math. Get out alive.</p>
+      </div>
+      <div class="bay-controls">
+        <div class="mode-deck">
+          <button type="button" class="mode-card" data-action="solo" data-mode="0">
+            <span class="mode-icon" aria-hidden="true">◈</span><strong>Solo run</strong><small>Fly on your own</small>
+          </button>
+          <button type="button" class="mode-card" data-action="create" data-mode="1">
+            <span class="mode-icon" aria-hidden="true">▦</span><strong>Create crew</strong><small>Host up to four pilots</small>
+          </button>
+          <button type="button" class="mode-card" data-action="join" data-mode="2">
+            <span class="mode-icon" aria-hidden="true">⌁</span><strong>Join crew</strong><small>Enter a room code</small>
+          </button>
+        </div>
+        <div class="dock-footer">
+          <div class="keys"><kbd>←</kbd><kbd>→</kbd> Select <kbd>Enter</kbd> Confirm</div>
+          <div class="dock-best">SOLO BEST <strong id="bay-best">—</strong><span class="game-version">v${APP_VERSION}</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="join-box" class="join-dimmer" role="dialog" aria-modal="true" aria-labelledby="join-heading" hidden>
+      <form class="join-box heavy-panel" id="join-form">
+        <div class="panel-top"><span>PRIVATE CREW</span><button type="button" class="text-button" data-action="cancel-join">Back <kbd>Esc</kbd></button></div>
+        <h2 id="join-heading">Join crew</h2>
+        <label for="crew-code" class="eyebrow">Room code</label>
+        <input id="crew-code" name="crew-code" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" required placeholder="6 characters">
+        <button class="primary" type="submit">Join crew <kbd>Enter</kbd></button>
+      </form>
+    </section>
+
+    <section id="lobby" class="lobby" aria-labelledby="lobby-heading" hidden>
+      <div class="lobby-heading">
+        <div><p class="eyebrow"><span class="short-rule"></span> SEWAGE INTAKE / PRIVATE ROOM</p><h2 id="lobby-heading">Crew bay</h2></div>
+        <div class="room-identity heavy-panel"><div><span class="eyebrow">ROOM CODE</span><strong id="room-code"></strong></div>
+          <button type="button" data-action="copy" class="text-button">Copy invite</button>
+        </div>
+      </div>
+      <div id="pilot-list" class="pilot-list" aria-label="Pick your pilot"></div>
+      <div class="lobby-footer">
+        <button type="button" class="text-button" data-action="leave">Leave crew</button>
+        <p id="lobby-status"></p>
+        <button type="button" class="primary" id="lobby-action" data-action="start">Launch crew</button>
+      </div>
+    </section>
+
+    <div id="flight" class="flight" hidden>
+      <div class="race-panel heavy-panel">
+        <p id="stage-label" class="eyebrow">Sewage Intake</p>
+        <strong id="race-time" class="race-time">00:00.00</strong>
+        <span id="race-route" class="race-route">5:00 cutoff</span>
+      </div>
+
+      <aside class="left-stack">
+        <section class="crew-panel heavy-panel" aria-label="Crew shields">
+          <div class="crew-heading"><span>CREW</span><span>SHIELD</span></div>
+          <div id="crew-shields" class="crew-shields"></div>
+        </section>
+        <div id="loadout" class="loadout heavy-panel" aria-label="Your weapon">
+          <div id="weapon-label" class="weapon-label"></div>
+          <p id="pickup-feedback" class="pickup-feedback" role="status"></p>
+          <button id="bomb-control" class="bomb-control" type="button" data-action="arm" aria-describedby="bomb-risk" hidden>Arm Math Bomb <kbd>B</kbd></button>
+          <p id="bomb-risk" class="bomb-risk" hidden>Wrong or late · Up to ${BOMB.backblast} shield lost per active pilot</p>
+        </div>
+        <p id="flight-feedback" class="flight-feedback" aria-live="polite"></p>
+      </aside>
+
+      <aside id="target-card" class="target-card heavy-panel" hidden>
+        <span id="target-label" class="eyebrow">AUTO TARGET</span>
+        <strong id="target-name"></strong>
+        <div class="target-track"><span id="target-fill"></span></div>
+        <span id="target-status"></span>
+      </aside>
+      <div id="incoming" class="incoming" role="status" hidden>Incoming fire</div>
+      <div id="stage-guide" class="stage-guide" hidden></div>
+      <div class="flight-keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> Steer<span id="fire-keys"> &nbsp;<kbd>Enter</kbd> Fire</span></div>
+      <div class="touch-control" aria-label="Steering">
+        <button type="button" data-steer-x="-1" aria-label="Steer left">◀</button>
+        <button type="button" data-steer-y="-1" aria-label="Steer down">▼</button>
+        <button type="button" data-steer-y="1" aria-label="Steer up">▲</button>
+        <button type="button" data-steer-x="1" aria-label="Steer right">▶</button>
+      </div>
+    </div>
+
+    <section id="math" class="math heavy-panel" aria-label="Weapon console" hidden>
+      <div id="math-prompt">
+        <div class="math-header"><span id="math-weapon"></span><strong id="math-time" class="math-time"></strong></div>
+        <div class="math-timer-track"><div id="math-fill" class="math-timer"></div></div>
+        <form id="math-form" autocomplete="off">
+          <div id="equations" class="equations"></div>
+          <div class="math-footer"><p id="hint"></p><button id="math-submit" class="primary" type="submit">Fire <kbd>Enter</kbd></button></div>
+        </form>
+      </div>
+      <div id="weapon-failure" class="weapon-failure" hidden>
+        <span class="failure-mark" aria-hidden="true">×</span>
+        <div class="failure-copy"><strong id="failure-title"></strong><p id="failure-detail"></p></div>
+        <div id="failure-damage" class="failure-damage" hidden><strong id="failure-amount"></strong><small>YOUR SHIELD</small></div>
+      </div>
+    </section>
+    <p id="weapon-announcement" class="visually-hidden" role="status"></p>
+
+    <section id="dialogue" class="dialogue heavy-panel" aria-label="Crew dialogue" hidden>
+      <img id="talk-portrait" alt="">
+      <div class="talk-content">
+        <div class="talk-header"><strong id="talk-speaker"></strong><span>CREW COMMS</span></div>
+        <p id="talk-line" aria-live="polite"></p>
+        <button id="talk-advance" data-action="advance" class="text-button" type="button" aria-keyshortcuts="Space Enter">Continue <kbd>Space</kbd></button>
+      </div>
+    </section>
+
+    <section id="result" class="result heavy-panel" aria-live="polite" hidden>
+      <p id="result-kicker" class="eyebrow"></p>
+      <h2 id="result-heading"></h2>
+      <p id="result-cause" class="result-cause" hidden></p>
+      <strong id="result-time" class="result-time"></strong>
+      <div id="result-stats" class="result-stats"></div>
+      <div class="result-actions">
+        <button type="button" data-action="leave" class="text-button" id="result-leave">Exit to launch bay</button>
+        <button type="button" id="result-action" data-action="repeat" class="primary">Run again <kbd>Enter</kbd></button>
+      </div>
+    </section>
+
+    <div id="notice" class="notice" role="status" hidden></div>`;
+}
+
+export class CockpitUI {
+  private readonly root: HTMLElement;
+  private readonly actions: UiActions;
+  private readonly elements = new Map<string, HTMLElement>();
+  private state: Snapshot | null = null;
+  private updatedAt = 0;
+  private selected = 0;
+  private questionId: number | null = null;
+  private lastAnswer: HTMLInputElement | null = null;
+  private dialogueId: number | null = null;
+  private lobbyKey = '';
+  private stageKey = '';
+  private resultId: string | null = null;
+  private previousRun: string | null = null;
+  private lastEvent = 0;
+  private feedbackUntil = 0;
+  private pickupUntil = 0;
+  private weaponAlert: { kind: 'miss' | 'backblast'; until: number } | null = null;
+  private noticeTimer = 0;
+
+  constructor(root: HTMLElement, actions: UiActions) {
+    this.root = root;
+    this.actions = actions;
+    root.className = 'cockpit';
+    root.innerHTML = uiTemplate();
+    root.querySelectorAll<HTMLElement>('[id]').forEach(element => this.elements.set(element.id, element));
+    root.addEventListener('pointerdown', event => {
+      if (this.questionId !== null && event.target instanceof Element && !event.target.closest('input, button, label')) {
+        event.preventDefault();
+      }
+    });
+    root.addEventListener('click', event => {
+      const target = (event.target as Element).closest<HTMLElement>('[data-action]');
+      if (target?.dataset.action) this.actions.action(target.dataset.action, target.dataset.value);
+      this.keepAnswerFocus();
+    });
+    root.querySelectorAll<HTMLElement>('[data-mode]').forEach(element => {
+      element.addEventListener('pointerenter', () => this.setLane(Number(element.dataset.mode)));
+    });
+    const code = this.get<HTMLInputElement>('crew-code');
+    code.addEventListener('input', () => { code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+    this.get<HTMLFormElement>('join-form').addEventListener('submit', event => {
+      event.preventDefault();
+      this.actions.action('submit-join', code.value);
+    });
+    this.get<HTMLFormElement>('math-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const values = [...this.get('equations').querySelectorAll('input')].map(input => input.value);
+      if (this.questionId !== null) {
+        this.get<HTMLButtonElement>('math-submit').disabled = true;
+        this.actions.answer(this.questionId, values);
+      }
+    });
+    this.get('equations').addEventListener('focusin', event => {
+      if (event.target instanceof HTMLInputElement) this.lastAnswer = event.target;
+    });
+    root.addEventListener('keydown', event => {
+      if (event.key !== 'Tab' || this.questionId === null) return;
+      const inputs = [...this.get('equations').querySelectorAll('input')];
+      if (!inputs.length) return;
+      event.preventDefault();
+      const index = inputs.indexOf(this.lastAnswer ?? inputs[0]);
+      inputs[(index + (event.shiftKey ? -1 : 1) + inputs.length) % inputs.length].focus({ preventScroll: true });
+    });
+    // Clicks on the scene can blur an input without focusing another element.
+    // Restore after the click, and recover focus from other controls or a tab
+    // switch. Bomb fields keep their selection until the player tabs or clicks one.
+    document.addEventListener('focusin', () => queueMicrotask(() => this.keepAnswerFocus()));
+    window.addEventListener('focus', () => this.keepAnswerFocus());
+    this.setLane(0);
+    this.render(null);
+  }
+
+  get<T extends HTMLElement = HTMLElement>(id: string): T {
+    const element = this.elements.get(id);
+    if (!element) throw new Error(`Missing cockpit element ${id}`);
+    return element as T;
+  }
+
+  get bayVisible(): boolean { return !this.get('bay').hidden && this.get('join-box').hidden; }
+  get joinVisible(): boolean { return !this.get('join-box').hidden; }
+
+  setLane(index: number): void {
+    this.selected = clamp(index, 0, modes.length - 1);
+    for (const element of this.root.querySelectorAll<HTMLElement>('[data-mode]')) {
+      element.dataset.selected = String(Number(element.dataset.mode) === this.selected);
+    }
+    this.actions.lane(this.selected);
+  }
+
+  shiftLane(direction: number): void { this.setLane(this.selected + direction); }
+  chooseLane(): void { this.actions.action(modes[this.selected]); }
+
+  showJoin(code = ''): void {
+    this.get('join-box').hidden = false;
+    this.get('bay').inert = true;
+    if (code) this.get<HTMLInputElement>('crew-code').value = code;
+    this.get('crew-code').focus();
+  }
+
+  hideJoin(): void {
+    this.get('join-box').hidden = true;
+    this.get('bay').inert = false;
+    this.root.querySelector<HTMLElement>('[data-mode="2"]')?.focus({ preventScroll: true });
+  }
+
+  status(message: string, error = false): void {
+    const notice = this.get('notice');
+    window.clearTimeout(this.noticeTimer);
+    notice.hidden = !message;
+    notice.textContent = message;
+    notice.dataset.error = String(error);
+    if (error) this.noticeTimer = window.setTimeout(() => { notice.hidden = true; }, 5000);
+  }
+
+  setMuted(muted: boolean): void {
+    const button = this.get('sound');
+    button.setAttribute('aria-pressed', String(muted));
+    button.setAttribute('aria-label', muted ? 'Unmute audio' : 'Mute audio');
+    button.innerHTML = muted ? 'Sound <b>off</b>' : 'Sound <b>on</b>';
+  }
+
+  render(state: Snapshot | null): void {
+    this.state = state;
+    this.updatedAt = performance.now();
+    const phase = state?.phase ?? 'bay';
+    let view = phase === 'lobby' && state?.online ? 'lobby' : 'bay';
+    if (phase === 'flying' || phase === 'dialogue') view = 'flight';
+    if (phase === 'won' || phase === 'lost') view = 'result';
+    this.root.dataset.view = view;
+    this.root.dataset.phase = phase;
+    this.root.dataset.stage = state?.stage?.id ?? '';
+    this.root.dataset.run = state?.runId ?? '';
+    this.root.dataset.time = String(state?.time ?? 0);
+    this.get('bay').hidden = view !== 'bay';
+    this.get('lobby').hidden = view !== 'lobby';
+    this.get('flight').hidden = view !== 'flight';
+    this.get('result').hidden = view !== 'result';
+    if (view !== 'bay') {
+      this.get('join-box').hidden = true;
+      this.get('bay').inert = false;
+    }
+    const channel = this.get('channel').lastElementChild;
+    if (channel) channel.textContent = state?.online ? `CREW ${state.code}` : (view === 'flight' ? 'SOLO RUN' : 'LAUNCH BAY');
+
+    if (view === 'bay') {
+      const best = previousBest(1);
+      this.get('bay-best').textContent = best === null ? '—' : timecode(best);
+    }
+    if (state && view === 'lobby') this.renderLobby(state);
+    if (state && view === 'flight') this.renderFlight(state);
+    this.renderEvents(state);
+    this.renderMath(phase === 'flying' ? state?.question ?? null : null, phase === 'flying');
+    this.renderDialogue(view === 'flight' ? state : null);
+    if (state && view === 'result') this.renderResult(state);
+  }
+
+  frame(now: number): void {
+    const state = this.state;
+    if (!state || state.phase === 'lobby') return;
+    const time = state.time + (state.phase === 'flying' ? Math.min((now - this.updatedAt) / 1000, 0.1) : 0);
+    if (!this.get('flight').hidden) this.get('race-time').textContent = timecode(Math.min(time, RUN_LIMIT));
+    const question = state.question;
+    if (question && !this.get('math').hidden) {
+      const left = Math.max(0, question.deadline - time);
+      this.get('math-fill').style.setProperty('--time-left', String(clamp(left / (question.deadline - question.openedAt), 0, 1)));
+      this.get('math-time').textContent = `${left.toFixed(1)}s`;
+      this.get('math').dataset.urgent = String(left < 2);
+    }
+    if (this.feedbackUntil && now > this.feedbackUntil) {
+      this.get('flight-feedback').textContent = '';
+      this.feedbackUntil = 0;
+    }
+    if (this.pickupUntil && now >= this.pickupUntil) this.clearPickup();
+    if (this.weaponAlert && now >= this.weaponAlert.until) this.clearWeaponAlert();
+  }
+
+  private renderLobby(state: Snapshot): void {
+    const key = JSON.stringify([state.selfId, state.hostId, state.players.map(player => [player.pilot, player.id, player.connected, player.ready])]);
+    this.get('room-code').textContent = state.code;
+    if (this.lobbyKey === key) return;
+    this.lobbyKey = key;
+    const self = state.players.find(player => player.id === state.selfId);
+    const host = state.hostId === state.selfId;
+    this.get('pilot-list').innerHTML = (Object.keys(PILOTS) as PilotId[]).map(id => {
+      const pilot = PILOTS[id];
+      const player = state.players.find(member => member.pilot === id);
+      const yours = player?.id === self?.id;
+      const status = yours ? 'YOUR PILOT' : player ? (player.connected ? 'CREWED' : 'RECONNECTING') : 'AVAILABLE';
+      return `<button class="pilot-card" style="--pilot:${pilot.color}" type="button" data-action="pilot" data-value="${id}" data-selected="${yours}" ${player && !yours ? 'disabled' : ''}>
+        <img src="${portrait(id)}" alt="">
+        <div class="pilot-info"><span class="pilot-state">${status}</span><strong>${pilot.name}</strong>
+          <span>${pilot.role} / ${id === 'vesper' ? 'Route lead' : pilot.species}</span><p>${esc(pilot.description)}</p></div>
+      </button>`;
+    }).join('');
+    const waiting = state.players.some(player => player.connected && player.id !== state.hostId && !player.ready);
+    const active = state.players.filter(player => player.connected);
+    const needsLeader = active.length > 1 && !active.some(player => player.pilot === 'vesper');
+    const button = this.get<HTMLButtonElement>('lobby-action');
+    button.dataset.action = host ? 'start' : 'ready';
+    button.textContent = host ? 'Launch crew' : self?.ready ? 'Ready ✓' : 'Ready up';
+    button.disabled = host && (waiting || needsLeader);
+    this.get('lobby-status').textContent = needsLeader ? 'Choose Vesper to lead the route.' :
+      waiting ? 'Waiting for pilots to ready up.' : `${active.length}/4 pilots connected`;
+  }
+
+  private renderFlight(state: Snapshot): void {
+    const self = state.players.find(player => player.id === state.selfId);
+    if (!self) return;
+    this.get('fire-keys').hidden = state.phase !== 'flying';
+    this.get('stage-label').textContent = state.stage?.label ?? 'Sewage Intake';
+    this.get('race-route').textContent = state.route ? `${routeNames[state.route]} · 5:00 cutoff` : '5:00 cutoff';
+    this.root.dataset.shield = String(self.shield);
+    const weapon = WEAPONS[self.weapon];
+    const weaponLabel = this.get('weapon-label');
+    const weaponText = `LV ${self.weapon} · ${weapon.name}`;
+    if (weaponLabel.textContent !== weaponText) {
+      weaponLabel.innerHTML = `${weaponIconMarkup(self.weapon)}<span>${weaponText}</span>`;
+      weaponLabel.style.setProperty('--rank', weapon.color);
+    }
+    const bomb = this.get<HTMLButtonElement>('bomb-control');
+    bomb.hidden = !self.bomb;
+    bomb.disabled = self.shield <= 0 || state.phase !== 'flying';
+    this.get('bomb-risk').hidden = !self.bomb;
+    const bombText = self.armed ? 'Math Bomb armed' : 'Arm Math Bomb';
+    if (bomb.dataset.label !== bombText) {
+      bomb.dataset.label = bombText;
+      bomb.innerHTML = `${weaponIconMarkup('bomb')}<span>${bombText}</span><kbd>B</kbd>`;
+    }
+    const crew = this.get('crew-shields');
+    const slots = crewSlots(state);
+    const crewKey = JSON.stringify(slots);
+    if (crew.dataset.key !== crewKey) {
+      crew.dataset.key = crewKey;
+      crew.innerHTML = slots.map(slot => this.crewShield(slot)).join('');
+    }
+    this.renderTarget(state, self);
+    this.renderGuide(state, self);
+  }
+
+  private crewShield(slot: CrewSlot): string {
+    const profile = PILOTS[slot.pilot];
+    const status = { active: '', down: 'Down', offline: 'Offline', wingmate: 'NPC', empty: 'Empty' }[slot.status];
+    const role = slot.own ? (slot.lead ? 'You · Lead' : 'You') : slot.lead ? 'Route lead' : '';
+    const value = slot.status === 'active' ? slot.shield : status;
+    const meter = slot.shield === null ? 'aria-hidden="true"' :
+      `role="meter" aria-label="${profile.name} shield" aria-valuenow="${slot.shield}" aria-valuemin="0" aria-valuemax="100"`;
+    return `<div class="crew-shield" data-pilot="${slot.pilot}" data-status="${slot.status}" data-self="${slot.own}"
+        style="--pilot:${profile.color};--shield:${(slot.shield ?? 0) / 100}">
+      <img src="${portrait(slot.pilot)}" alt="">
+      <div class="crew-name"><strong>${profile.name}</strong>${role ? `<small>${role}</small>` : ''}</div>
+      <b class="crew-value"${slot.own ? ' id="self-shield"' : ''}>${value}</b>
+      <div class="crew-track" ${meter}><i></i></div>
+    </div>`;
+  }
+
+  private renderTarget(state: Snapshot, self: PlayerView): void {
+    const enemy = state.enemies.find(target => target.id === state.question?.targetId) ??
+      state.enemies.find(target => target.targetIds.includes(self.id)) ?? state.enemies[0];
+    const root = this.get('target-card');
+    root.hidden = !enemy || state.phase !== 'flying';
+    if (enemy) {
+      this.get('target-label').textContent = enemy.kind === 'moon' ? 'SECTOR BOSS' : 'AUTO TARGET';
+      this.get('target-name').textContent = ENEMIES[enemy.kind].name;
+      this.get('target-fill').style.setProperty('--shield', String(enemy.shield / enemy.maxShield));
+      this.get('target-status').textContent = enemy.phase === 2 ? 'Linked shields' : `${enemy.shield} / ${enemy.maxShield} shield · ${state.enemies.length} contacts`;
+    }
+    const warning = state.enemies.some(target => target.targetIds.includes(self.id) && target.attackingIn <= 1.4);
+    const debris = state.debris.some(object => object.at - state.time <= 1.7 && object.at >= state.time &&
+      Math.abs(object.x - self.x) <= object.radius + 1.36 && Math.abs(object.y - self.y) <= object.radius + 0.43);
+    const incoming = this.get('incoming');
+    incoming.hidden = state.phase !== 'flying' || (!warning && !debris);
+    incoming.textContent = warning ? 'Incoming fire' : 'Debris ahead';
+  }
+
+  private renderGuide(state: Snapshot, self: PlayerView): void {
+    const box = this.get('stage-guide');
+    const stage = state.stage;
+    const pickups = stage?.pickups.filter(pickup => pickup.at > stage.age && pickup.at - stage.age <= 7) ?? [];
+    box.hidden = state.phase !== 'flying' || (self.shield > 0 && stage?.kind !== 'fork' && !pickups.length);
+    if (box.hidden) {
+      this.stageKey = '';
+      return;
+    }
+    if (self.shield <= 0) {
+      if (this.stageKey !== 'down') box.innerHTML = '<strong>Ship down</strong><span>Spectating your crew</span>';
+      this.stageKey = 'down';
+    } else if (stage?.kind === 'fork') {
+      const leader = state.players.find(player => player.id === state.leaderId) ?? self;
+      const selected = leader.x > 0.5 ? 'pressure' : 'bypass';
+      const key = `fork:${leader.id}:${selected}`;
+      if (this.stageKey !== key) {
+        box.innerHTML = `<div class="route-guide-heading">
+            <span class="guide-caption">${leader.id === self.id ? 'Steer left or right' : `${PILOTS[leader.pilot].name} chooses the route`}</span>
+            <span class="route-deadline" role="timer">Locks in <strong data-route-time></strong></span>
+          </div>
+          <div class="guide-grid">
+            <div class="guide-item" data-selected="${selected === 'bypass'}" aria-current="${selected === 'bypass'}"><i>LEFT</i><b>Flood Bypass</b><span>Safer · Longer</span></div>
+            <div class="guide-item" data-selected="${selected === 'pressure'}" aria-current="${selected === 'pressure'}"><i>RIGHT</i><b>Pressure Line</b><span>Harder · Shortcut</span></div>
+          </div>`;
+        this.stageKey = key;
+      }
+      const countdown = box.querySelector('[data-route-time]');
+      const remaining = `${Math.max(0, stage.duration - stage.age).toFixed(1)}s`;
+      if (countdown && countdown.textContent !== remaining) countdown.textContent = remaining;
+    } else {
+      const key = JSON.stringify([self.weapon, self.bomb, pickups]);
+      if (this.stageKey !== key) {
+        box.innerHTML = `<span class="guide-caption">Line up with a gate</span><div class="guide-grid">${pickups.map(pickup => {
+          const item = pickup.item === 'bomb' ? BOMB : WEAPONS[pickup.item];
+          const lane = pickup.x < -1 ? 'LEFT' : pickup.x > 1 ? 'RIGHT' : 'CENTER';
+          const detail = pickup.item === 'bomb' ? (self.bomb ? 'Already carried' : '3 problems · Crew risk') :
+            pickup.item === self.weapon ? 'Already equipped' : WEAPONS[pickup.item].skill;
+          return `<div class="guide-item" style="--rank:${item.color}"><i>${lane}${pickup.item === 'bomb' ? '' : ` · LV ${pickup.item}`}</i><b>${weaponIconMarkup(pickup.item)}<span>${item.name}</span></b><span>${detail}</span></div>`;
+        }).join('')}</div>`;
+        this.stageKey = key;
+      }
+    }
+  }
+
+  private renderMath(question: QuestionView | null, flying: boolean): void {
+    const box = this.get('math');
+    box.hidden = !flying || (!question && !this.weaponAlert);
+    box.dataset.reportOnly = String(!question);
+    this.get('math-prompt').hidden = !question;
+    if (!question) {
+      this.questionId = null;
+      this.lastAnswer = null;
+      return;
+    }
+    // The room sends many snapshots per second. Rebuilding the form with every
+    // packet would erase answers mid-keystroke, so refresh it only on a new shot.
+    if (this.questionId === question.id) return;
+    this.questionId = question.id;
+    const isBomb = question.weapon === 'bomb';
+    const weapon = question.weapon === 'bomb' ? BOMB : WEAPONS[question.weapon];
+    box.style.setProperty('--rank', weapon.color);
+    box.dataset.bomb = String(isBomb);
+    const title = isBomb ? 'Math Bomb · armed' : `LV ${question.weapon} · ${weapon.name}`;
+    this.get('math-weapon').innerHTML = `${weaponIconMarkup(question.weapon)}<span>${title}</span>`;
+    this.get('hint').textContent = question.hint;
+    const submit = this.get<HTMLButtonElement>('math-submit');
+    submit.innerHTML = `${isBomb ? 'Detonate' : 'Fire'} <kbd>Enter</kbd>`;
+    submit.disabled = false;
+    this.get('equations').innerHTML = question.expressions.map((expression, index) => {
+      const label = isBomb ? `Answer ${index + 1}` : 'Answer';
+      return `<label class="equation"><span class="expression">${esc(expression)}</span><input aria-label="${label}" type="text" inputmode="numeric" maxlength="10" autocomplete="off" spellcheck="false" required placeholder="?"></label>`;
+    }).join('');
+    this.lastAnswer = this.get('equations').querySelector('input');
+    this.keepAnswerFocus();
+  }
+
+  private keepAnswerFocus(): void {
+    if (this.questionId !== null && this.lastAnswer?.isConnected && document.activeElement !== this.lastAnswer) {
+      this.lastAnswer.focus({ preventScroll: true });
+    }
+  }
+
+  private renderDialogue(state: Snapshot | null): void {
+    const dialogue = state?.dialogue;
+    const box = this.get('dialogue');
+    box.hidden = !dialogue;
+    if (!dialogue) {
+      this.dialogueId = null;
+      return;
+    }
+    if (this.dialogueId !== dialogue.id) {
+      this.dialogueId = dialogue.id;
+      const pilot = PILOTS[dialogue.speaker];
+      box.style.setProperty('--speaker', pilot.color);
+      this.get<HTMLImageElement>('talk-portrait').src = portrait(dialogue.speaker);
+      this.get('talk-speaker').textContent = pilot.name;
+      this.get('talk-line').textContent = dialogue.text;
+    }
+    const button = this.get<HTMLButtonElement>('talk-advance');
+    const alive = state?.players.some(player => player.id === state.selfId && player.shield > 0);
+    button.disabled = dialogue.advanced || !alive;
+    const text = dialogue.advanced || !alive ? `Ready ${dialogue.ready}/${dialogue.total}` : 'Continue <kbd>Space</kbd>';
+    if (button.innerHTML !== text) button.innerHTML = text;
+  }
+
+  private renderResult(state: Snapshot): void {
+    const result = state.result;
+    if (!result) return;
+    const won = result.reason === 'complete';
+    if (state.runId !== this.resultId) {
+      this.resultId = state.runId;
+      const previous = previousBest(result.crewSize);
+      const record = won && (previous === null || previous > result.time);
+      if (record) saveBest(result.crewSize, result.time);
+      const best = record ? result.time : previous;
+      this.get('result-kicker').textContent = record ? 'PERSONAL BEST' : won ? 'SALVAGE SECURED' : 'SALVAGE CONTRACT FAILED';
+      this.get('result-heading').textContent = won ? 'Job cleared' : result.reason === 'limit' ? 'Cutoff reached' : 'Crew wiped';
+      const cause = this.get('result-cause');
+      cause.hidden = !result.bombFailure;
+      cause.textContent = result.bombFailure ? `Math Bomb backblast · ${MATH_FAILURE_LABELS[result.bombFailure]}` : '';
+      this.get('result-time').textContent = timecode(result.time);
+      this.get('result-stats').innerHTML = `<span>Contract <b>${esc(result.job)}</b></span>
+        <span>Route <b>${result.route ? routeNames[result.route] : 'Intake'}</b></span>
+        <span>Local best · ${result.crewSize} pilot${result.crewSize === 1 ? '' : 's'} <b>${best === null ? '—' : timecode(best)}</b></span>
+        <span>Correct shots <b>${result.correct} / ${result.attempted}</b></span><span>Contacts cleared <b>${result.kills}</b></span>`;
+    }
+    const primary = this.get<HTMLButtonElement>('result-action');
+    primary.disabled = state.online && state.hostId !== state.selfId;
+    const text = primary.disabled ? 'Waiting for the host' : state.online ? 'Return crew to bay <kbd>Enter</kbd>' : 'Run again <kbd>Enter</kbd>';
+    if (primary.innerHTML !== text) primary.innerHTML = text;
+  }
+
+  private renderEvents(state: Snapshot | null): void {
+    if (this.previousRun !== (state?.runId ?? null)) {
+      this.previousRun = state?.runId ?? null;
+      this.lastEvent = 0;
+      this.get('flight-feedback').textContent = '';
+      this.feedbackUntil = 0;
+      this.clearPickup();
+      this.clearWeaponAlert();
+    }
+    if (this.weaponAlert && (state?.phase !== 'flying' || this.updatedAt >= this.weaponAlert.until)) this.clearWeaponAlert();
+    if (!state) return;
+    for (const [index, event] of state.events.entries()) {
+      if (event.id > this.lastEvent) {
+        this.lastEvent = event.id;
+        if (state.phase === 'flying') {
+          this.renderWeaponEvent(state, index);
+          if (event.actorId === state.selfId && event.pickup && state.time - event.pickup.at <= PICKUP_CUE_MAX_AGE) {
+            this.renderPickup(event.pickup);
+          }
+        }
+        this.feedback(event, state.selfId);
+      }
+    }
+  }
+
+  private renderPickup(pickup: PickupResult): void {
+    const { item } = pickup.gate;
+    const gear = item === 'bomb' ? BOMB : WEAPONS[item];
+    const panel = this.get('loadout');
+    panel.dataset.pickup = pickup.equipped ? 'equipped' : 'unchanged';
+    panel.style.setProperty('--pickup-color', gear.color);
+    // Keep this receipt with the loadout. An impact in the same snapshot
+    // still gets its own warning below the shield gauges.
+    this.get('pickup-feedback').innerHTML = item === 'bomb' ?
+      (pickup.equipped ? 'Math Bomb stowed' : 'Math Bomb already carried') :
+      `<span class="visually-hidden">${gear.name} </span>${pickup.equipped ? 'Equipped' : 'Already equipped'}`;
+    this.pickupUntil = this.updatedAt + 2200;
+  }
+
+  private clearPickup(): void {
+    this.pickupUntil = 0;
+    delete this.get('loadout').dataset.pickup;
+    this.get('pickup-feedback').textContent = '';
+  }
+
+  private renderWeaponEvent(state: Snapshot, index: number): void {
+    const event = state.events[index];
+    const fired = event.type === 'shot' || (event.type === 'bomb' && event.recovered !== undefined);
+    if (fired && event.actorId === state.selfId && this.weaponAlert?.kind === 'miss') this.clearWeaponAlert();
+
+    const report = weaponFailureFor(state, index);
+    if (!report) return;
+    const lifetime = report.kind === 'backblast' ? 3.6 : 2.4;
+    // A reconnect can replay the room's event history. Only surface fresh failures.
+    const remaining = lifetime - (state.time - (event.failure?.at ?? state.time));
+    if (remaining <= 0) return;
+    this.weaponAlert = { kind: report.kind, until: this.updatedAt + remaining * 1000 };
+    const panel = this.get('weapon-failure');
+    panel.dataset.kind = report.kind;
+    this.get('failure-title').textContent = report.title;
+    this.get('failure-detail').textContent = report.detail;
+    this.get('failure-amount').textContent = report.shieldLoss === null ? '' : `−${report.shieldLoss}`;
+    this.get('failure-damage').hidden = report.shieldLoss === null;
+    panel.hidden = false;
+    this.get('weapon-announcement').textContent = `${report.title}. ${report.detail}${report.shieldLoss === null ? '' : ` You lost ${report.shieldLoss} shield.`}`;
+  }
+
+  private clearWeaponAlert(): void {
+    if (!this.weaponAlert) return;
+    this.weaponAlert = null;
+    this.get('weapon-failure').hidden = true;
+    this.get('weapon-announcement').textContent = '';
+    if (this.questionId === null) this.get('math').hidden = true;
+  }
+
+  private feedback(event: GameEvent, self: string): void {
+    let text = '';
+    let bad = false;
+    if (event.type === 'shot' && event.actorId === self) {
+      text = `HIT ${event.amount}${event.recovered ? ` · +${event.recovered} shield` : ''}`;
+    } else if (event.type === 'impact' && event.targetId === self) {
+      const cause = event.source === 'wall' ? 'Wall scrape · ' : event.source === 'debris' ? 'Debris impact · ' :
+        event.source === 'bomb' ? 'Bomb backblast · ' : 'Enemy hit · ';
+      text = `${cause}−${event.amount} shield`;
+      bad = true;
+    } else if ((event.type === 'bomb' && event.recovered !== undefined) || event.type === 'down' || event.type === 'route' ||
+               (event.type === 'pickup' && event.actorId === self && !event.pickup)) {
+      text = event.text ?? '';
+      bad = event.type === 'down';
+    }
+    if (!text) return;
+    const feedback = this.get('flight-feedback');
+    feedback.dataset.bad = String(bad);
+    feedback.textContent = text;
+    this.feedbackUntil = performance.now() + 2100;
+  }
+}

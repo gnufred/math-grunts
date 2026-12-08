@@ -1,0 +1,46 @@
+# Changelog
+
+The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
+
+## Unreleased
+
+- Expanded cockpit comms from 30 to 120 conversation batches and from six to 18 salvage contracts. Each job keeps its own reveal and closing line.
+- Documented the four pilots' backstories, speech, and relationships in [CREW.md](CREW.md).
+- Fixed floating ship trim, armor clipping through Patchwork's exhaust, and the Shipyard grid intersecting hulls.
+- The weapon console explains wrong answers and expired shots, and reports Math Bomb backblast with each pilot's actual shield loss. Bomb controls show the risk before arming, and the results screen identifies a backblast that wipes the crew.
+- Space now continues crew dialogue. Pilots can steer during comms while the course and stopwatch hold. [Keyboard controls](KEYBOARD.md)
+- Co-op pilots appear at their steering positions at a shared depth. The local ship is opaque and other crew hulls are 50% opaque.
+- Overflow Junction flows straight out of combat. The route cards show a lock countdown and the crew reaches the split in 4.5 seconds.
+- Weapon gates burst on contact and new gear locks into the collecting ship. The loadout confirms new gear and gear you already have. Lane eligibility is checked at the gate crossing.
+
+## 0.4.0 · 8 December 2026
+
+- Added the WebGL Shipyard with orbit controls, camera presets, paint and proportion previews, shareable draft links, and PNG export.
+- Replaced the shared skiff silhouette with four original crew hulls and distinct palettes.
+- The cockpit always shows the four pilot slots. NPC, empty, offline, and downed seats use grey shield tracks.
+
+## 0.3.1 · 8 December 2026
+
+- Re-encoded all four crew portraits from their master images with the imported DH Rebirth converter. The 512 × 512 WebPs are 25% smaller in total.
+
+## 0.3.0 · 8 December 2026
+
+- The launch bay, intake, and first encounter are clear. Authored debris appears farther down both routes and around the salvage yard.
+- Human pilots lose shield on wall and debris contact. A sustained scrape charges once until the pilot pulls away.
+- Solo wingmates climb over debris in their lane and return to formation.
+- The Staple Gun, Overdraft Cannon, Compound Interest, and Math Bomb each have a distinct icon on the cockpit and in WebGL pickup gates.
+- Multiplayer protocol revision 3 synchronizes debris and reports the cause of shield impacts.
+
+## 0.2.0 · 8 December 2026
+
+- The Overflow Junction physically splits into two flyable tunnels and rejoins before Impound Patrol.
+- Arrow keys steer horizontally and vertically during live math. The active answer keeps focus after a click elsewhere.
+- The race, enemies, and attacks hold during dialogue while ships, dust, and cockpit effects keep moving.
+- World cells keep their scenery through scrolling. Enemies fly in when they spawn, and hits, ship destruction, and bombs have stronger effects.
+- Solo runs show all four crew ships, with three cosmetic wingmates in formation.
+- The launch bay and server show the package version. Multiplayer protocol revision 2 adds two-axis controls and shared channel landmarks.
+
+## 0.1.0 · 8 December 2026
+
+- First playable Sewage Intake contract and Divorced Moon boss.
+- Solo and private WebSocket rooms for up to four pilots, with live math combat, weapon tiers, Math Bombs, and randomized crew dialogue.

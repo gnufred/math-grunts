@@ -1,0 +1,145 @@
+import {
+  BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DodecahedronGeometry,
+  DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, OctahedronGeometry, SphereGeometry, Sprite,
+  SpriteMaterial, TorusGeometry,
+} from 'three';
+import type { DebrisView, EnemyKind } from '../shared/model.ts';
+import { BOMB, WEAPONS } from '../game/math.ts';
+import type { PickupView } from '../shared/model.ts';
+import { weaponIconTexture } from './weapon-icons.ts';
+
+const box = new BoxGeometry(1, 1, 1);
+const sphere = new SphereGeometry(1, 8, 5);
+const cone = new ConeGeometry(1, 1, 5);
+const pipe = new CylinderGeometry(1, 1, 1, 8);
+const ring = new TorusGeometry(1, 0.12, 4, 18);
+const jewel = new OctahedronGeometry(1);
+const stone = new DodecahedronGeometry(1, 0);
+
+function matte(color: string | Color): MeshStandardMaterial {
+  return new MeshStandardMaterial({ color, roughness: 0.95, flatShading: true });
+}
+
+function glow(color: string): MeshBasicMaterial {
+  return new MeshBasicMaterial({ color });
+}
+
+function part(geometry: BufferGeometry, material: MeshStandardMaterial | MeshBasicMaterial,
+  x: number, y: number, z: number, width: number, height: number, depth: number): Mesh {
+  const mesh = new Mesh(geometry, material);
+  mesh.position.set(x, y, z);
+  mesh.scale.set(width, height, depth);
+  return mesh;
+}
+
+export function enemyMesh(kind: EnemyKind): Group {
+  const model = new Group();
+  const dark = matte('#36313d');
+  const hot = glow('#ff9f75');
+  const ceramic = matte('#b9c9b0');
+  if (kind === 'auditor') {
+    model.add(part(box, ceramic, 0, -0.25, 0.35, 1.1, 0.62, 1.36));
+    model.add(part(box, ceramic, 0, 0.48, -0.32, 1.24, 0.8, 0.68));
+    const seat = part(ring, ceramic, 0, 0.13, 0.6, 0.47, 0.54, 0.4);
+    seat.rotation.x = Math.PI / 2;
+    model.add(seat, part(box, dark, 0, 0.99, -0.34, 1.34, 0.21, 0.76));
+    model.add(part(box, hot, 0, 0.65, 0.071, 0.4, 0.12, 0.03));
+    for (const sign of [-1, 1]) {
+      const outrigger = part(box, dark, sign * 0.93, -0.31, 0, 0.75, 0.16, 1.05);
+      outrigger.rotation.z = sign * 0.19;
+      model.add(outrigger, part(box, hot, sign * 0.95, -0.3, 0.55, 0.35, 0.08, 0.1));
+    }
+    return model;
+  }
+  if (kind === 'printer' || kind === 'cutlet') {
+    const pink = matte(kind === 'printer' ? '#b67581' : '#d78f9a');
+    if (kind === 'cutlet') {
+      model.add(part(stone, pink, 0, 0, 0, 0.58, 0.46, 0.87));
+      model.add(part(cone, ceramic, 0, 0.58, 0, 0.34, 0.46, 0.34));
+      model.add(part(box, hot, 0, -0.06, 0.66, 0.55, 0.16, 0.09));
+      return model;
+    }
+    model.add(part(box, pink, 0, 0.1, 0, 2.62, 1.42, 1.9));
+    model.add(part(box, dark, 0, -0.34, 0.98, 1.97, 0.49, 0.21));
+    model.add(part(box, dark, 0, -0.55, 0.98, 1.82, 0.12, 1.4));
+    model.add(part(box, hot, -0.79, 0.49, 0.963, 0.48, 0.22, 0.04));
+    for (let i = 0; i < 5; i++) model.add(part(box, ceramic, i * 0.31 - 0.42, 0.7, 0.99, 0.17, 0.07, 0.05));
+    return model;
+  }
+  if (kind === 'goose') {
+    const feather = matte('#d7d3bd');
+    const beak = matte('#d98252');
+    model.add(part(stone, feather, 0, 0, 0, 0.89, 0.45, 1.07));
+    model.add(part(pipe, feather, 0, 0.68, 0.54, 0.24, 0.96, 0.23));
+    model.add(part(stone, feather, 0, 1.22, 0.66, 0.37, 0.23, 0.42));
+    const bill = part(cone, beak, 0, 1.15, 1.15, 0.24, 0.58, 0.15);
+    bill.rotation.x = Math.PI / 2;
+    model.add(bill);
+    for (const sign of [-1, 1]) {
+      const wing = part(stone, feather, sign * 1.08, -0.02, -0.2, 1.13, 0.19, 0.6);
+      wing.rotation.z = sign * 0.28;
+      model.add(wing, part(box, dark, sign * 0.63, -0.15, -0.1, 0.31, 0.29, 0.83));
+    }
+    return model;
+  }
+
+  const purple = matte('#867289');
+  const red = matte('#a37577');
+  purple.side = DoubleSide;
+  red.side = DoubleSide;
+  const half = new SphereGeometry(1, 12, 7, Math.PI * 0.5, Math.PI);
+  half.userData.ownedByModel = true;
+  const left = part(half, purple, -0.52, 0.5, 0, 3.6, 3.6, 3.6);
+  const right = part(half, red, 0.52, 0.5, 0, 3.6, 3.6, 3.6);
+  left.rotation.y = Math.PI;
+  model.add(left, right);
+  const openLeft = part(pipe, dark, -0.54, 0.5, 0, 3.45, 0.12, 3.45);
+  const openRight = part(pipe, dark, 0.54, 0.5, 0, 3.45, 0.12, 3.45);
+  openLeft.rotation.z = openRight.rotation.z = Math.PI / 2;
+  model.add(openLeft, openRight);
+  model.add(part(jewel, glow('#ffc587'), 0, 0.6, 0.55, 0.38, 2.9, 1.51));
+  for (const sign of [-1, 1]) {
+    model.add(part(box, dark, sign * 2.02, -0.54, 2.83, 1.23, 0.47, 1.58));
+    model.add(part(box, hot, sign * 2.02, -0.55, 3.64, 0.68, 0.16, 0.14));
+  }
+  return model;
+}
+
+export function pickupMesh(item: PickupView['item']): Group {
+  const wire = glow(item === 'bomb' ? BOMB.color : WEAPONS[item].color);
+  const frame = new Group();
+  const outline = part(PICKUP_RINGS[item], wire, 0, 0, 0, 1.43, 1.47, 0.31);
+  if (item === 1) outline.rotation.z = Math.PI / 4;
+  const icon = new Sprite(new SpriteMaterial({
+    map: weaponIconTexture(item), transparent: true, depthWrite: false, toneMapped: false,
+  }));
+  icon.scale.set(2.18, 2.18, 1);
+  frame.add(outline, icon);
+  return frame;
+}
+
+const PICKUP_RINGS = {
+  1: new TorusGeometry(1.1, 0.03, 4, 4),
+  2: new TorusGeometry(1, 0.035, 4, 6),
+  3: new TorusGeometry(1, 0.035, 4, 3),
+  bomb: new TorusGeometry(1, 0.037, 4, 14),
+};
+
+export function debrisMesh(obstacle: DebrisView): Group {
+  const root = new Group();
+  const warning = matte('#eab453');
+  if (obstacle.kind === 'canister') {
+    root.add(part(pipe, matte('#7e696b'), 0, 0, 0, 0.61, 1.55, 0.61));
+    for (const y of [-0.54, 0.54]) {
+      root.add(part(pipe, warning, 0, y, 0, 0.627, 0.17, 0.627));
+    }
+    root.add(part(box, matte('#382c35'), 0, 0.11, 0.61, 0.51, 0.4, 0.052));
+  } else {
+    root.add(part(stone, matte('#986450'), 0, 0, 0, 0.96, 0.72, 0.82));
+    const sheet = part(box, warning, 0.01, 0.18, 0.55, 1.1, 0.19, 0.3);
+    sheet.rotation.z = 0.36;
+    root.add(sheet);
+  }
+  root.scale.setScalar(obstacle.radius);
+  return root;
+}

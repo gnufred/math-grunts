@@ -1,0 +1,154 @@
+# MATH GRUNTS experiment log
+
+## 9 December 2026 · Weapon gate feedback
+
+The opening left lane offered the Staple Gun, which the pilot already carried. That gate produced no feedback. A new weapon only changed the small loadout label and briefly shared the line used for damage warnings. I also reproduced a timing error near the lane edge. In a 50 ms tick a ship could enter or leave a lane after crossing the gate and still be judged by its final position. The session now samples the pilot at the gate plane and reports the gate location, gear, and result. The lane still works at any flyable altitude.
+
+A color-matched burst marks the crossing. In the first browser capture, a rear wingmate overlapped the weapon icon as it rose from the gate. A higher arc and a short trail made the icon easier to follow. It tracks the collecting hull for about half a second and finishes with a tightening ring. The loadout keeps its own confirmation, including when a pilot already has the gear. One gate can still serve several members of the crew during the same pass.
+
+The production build and all 31 tests passed. Chromium confirmed the Overdraft Cannon upgrade, the Math Bomb stow message, and a clean pass between gates with the starter weapon still equipped. Two WebSocket pilots on one machine received the same gate events while their own loadout panels reported different outcomes. The lane-edge regression checks both directions of steering across the threshold during the crossing tick.
+
+## 8 December 2026 · Route selection in live flight
+
+The fork used to pause for a route briefing, then gave the pilot seven seconds to choose and took another 1.65 seconds to reach the mouth. The route cards already had the names and difficulty. I removed the paused beat and gave those cards the lock countdown. The retired junction exchanges are no longer part of the live story draw.
+
+The choice takes 3.25 seconds, with a 1.25-second approach after locking. The stage publishes the split landmark on entry, so the route guide and the geometry use the same timeline. The crew reaches the physical mouth in 4.5 seconds from the start of the fork.
+
+The production build and all 29 tests passed. In Chromium, the solo run moved directly from Entry Inspection through the route cards and into Flood Bypass with the clock running. In a local two-player room, Vesper steered right while a different pilot hosted and steered left. Both screens showed the live countdown and entered the same Pressure Line mouth.
+
+## 8 December 2026 · Shared co-op depth and translucent crew
+
+The cockpit previously spaced co-op hulls along Z to avoid solid overlap. That also drew teammates ahead of the track position used for steering and collisions. All human pilots now use their room coordinates in the same tunnel cross-section. The solo escorts keep their cosmetic formation and use the same fade as remote pilots.
+
+Painting each component at half opacity would stack transparent layers across one ship. The renderer resolves one visible surface per wingmate, then blends that hull at 50%. Its saved depth lets the local ship and tunnel geometry occlude it where they are closer. The target is reused for each wingmate.
+
+The production build and all 29 tests passed. A Chromium pixel check measured a single half-opacity blend across overlapping parts of one hull, two distinct hulls blending in order, and foreground occlusion. In a local four-player room, the rendered horizontal and vertical positions matched the room snapshots after steering, with every pilot at the same depth in comms and live flight. Each screen kept its own ship opaque. Closing one guest removed that hull, and solo escorts rendered through the translucent pass.
+
+## 8 December 2026 · Space and steering through comms
+
+The client used to release steering on every dialogue transition, and the simulation also tied steering to race time. Moving the same cross-section controls with elapsed time during comms lets each pilot steer without moving the rail or advancing hazards. Wall bounds still apply. The normal damage checks resume along with the course.
+
+Space is the primary Continue key. Its key-down handler takes over on the dialogue button so a held key or its release cannot ready the next portrait a second time. The key map now lives in [KEYBOARD.md](KEYBOARD.md) with the focus rules for math and menus.
+
+The production build and all 29 tests passed. A solo Chromium run verified visible right and up steering at time zero, one portrait advance with Space held and released, and Enter firing from a focused answer field. Two WebSocket clients on one machine saw each other steer while the same portrait stayed open. The first Space press readied one pilot, and the second pilot advanced the card. The wall test checked that movement stayed inside the tunnel during comms and that scrapes cost shield again when travel resumed.
+
+## 8 December 2026 · Failed shot feedback
+
+The cockpit put wrong answers, timeouts, and incoming damage into one line under the math panel. The panel could cover the line, and a later event in the same room snapshot could overwrite it. A missed regular shot spends the chance to deal damage and recharge shield. Enemies stay live, so a separate hit can still take shield during the gap. A wrong or expired Math Bomb spends the pickup and hits each active pilot for up to 25 shield.
+
+A failure now appears in the weapon console. It stays beneath the next equation long enough to read while the fresh input takes focus. Impact messages sit with the crew gauges and name the cause. The room reports whether the bomb was wrong or late, displays the actual local shield loss, and records the reason when a backblast wipes the crew. The available bomb and the armed problem both show the risk before submitting.
+
+The first 390-pixel browser pass showed the enemy-hit notice partly covered by the next equation. On narrow screens the notice now sits directly below the crew rows, and the duplicate weapon label is hidden while its equation is open.
+
+The production build and all 28 tests passed. In solo Chromium, a wrong answer and a timeout left the target intact. Enemy fire was labeled separately, and the next input took focus and could fire and recharge shield. In a local two-player room, the keyboard and button both armed a bomb. The first wrong bomb showed both pilots their 25-shield loss while the guest kept their own input. The second bomb timed out and wiped the crew. Both results screens reported the backblast and its expired timer.
+
+## 8 December 2026 · Ship model fit and flight overlap
+
+The quarter-angle screenshots hid some of the gaps. Viewed from the side, the ivory and cream markings on Fine Print and Exit Fee hovered over the tapered fuselages. The new paint meshes follow every roof bend with a depth bias in the renderer. The original fuselage triangles faced inward and relied on two-sided materials, so I corrected their winding and checked the roof, belly, and end caps. I also fitted the small trim pieces and bedded Hard Reset's fin roots and outriggers into the hull.
+
+Patchwork's rear view showed a turquoise slit across each engine. A ray through the slit hit the aft pod bevel at about 1.850 units on Z before it could hit the light at 1.841. I moved the engines aft enough to clear the bevel and added a check across the rear faces of all the engines.
+
+Orbiting under the ships left the two-sided grid in front of their undersides. The stand now hides from below and adjusts its height to clear taller drafts. The 130% Hard Reset draft was the one that extended into the original floor. In co-op, two ships with the same steering position overlapped at launch because their model depth was larger than the display offset. Remote models now use staggered positions along the same rail in the renderer.
+
+The production build and all 24 tests passed. The new tests check exterior faces, paint placement at the hull bends, and occlusion across each exhaust. In Chromium I inspected all four hulls in the five presets plus an underside orbit, checked the 130% Hard Reset draft, and captured solo and two- and four-player rooms on one machine. The four-player room showed distinct hulls at the starting position and while steering. Presets and PNG export also passed.
+
+## 8 December 2026 · More cockpit comms
+
+Six exchanges per beat made the repeated lines easy to recognize. Some exit scenes also skipped the contract's punch line. I wrote [CREW.md](CREW.md) first to give each pilot a clear voice and a different reason to stay on the job. The dialogue pass adds 90 exchanges and 12 contracts across the existing five pauses. New route reactions at salvage and exit acknowledge which branch the squad flew.
+
+An exchange stays together when the session draws it. The launch names the object, the salvage beat always discloses the same fraud, and the exit gives the job-specific response to the pilot who would say it. The writing lives in separate files by beat so more drafts can go in without expanding the session code or lengthening the route.
+
+The production build and all 21 tests passed. The new story test checks all 3,456 applicable combinations of batch, contract, and route. In Chromium, the solo run brought the spare moon through the Flood Bypass in **51.77 seconds**. The four-player room took the grief chair through the Pressure Line in **49.17 seconds**. Both runs matched the cargo and evidence to the exit payoff. All four WebSocket clients saw the same 15 cards, and a reconnect during the briefing restored the current card. The browser runs used one machine.
+
+## 8 December 2026 · Shipyard and crew silhouettes (0.4.0)
+
+The original ships shared a hull shape with color and scale tweaks. This pass gives each pilot a distinct silhouette. Vesper gets an armored cutter with an ivory skunk stripe. Tali gets a vermilion racer with a single big drive. Molt gets a turquoise recovery tug with a grabber. The General gets a violet split-prow corvette with high sensor fins.
+
+The preview loads the same geometry as flight. That keeps review screenshots representative of the game while allowing temporary paint and proportion changes in the sandbox. Named camera presets make comparisons repeatable, and PNG export keeps the exact current orbit angle.
+
+The old HUD built its peer list from connected crew, which hid the other three seats in solo. The roster now starts with the four known pilots and overlays room state. Missing and cosmetic pilots have no shield number. A disconnected pilot keeps a slot with an offline label and a grey track.
+
+All 20 automated tests passed. The local Chromium check rendered and captured all four hulls in WebGL, reopened a paint and proportions draft by URL, reset it, and downloaded a PNG. A narrow solo viewport kept all four crew rows visible. A two-player WebSocket room showed two live shields and two empty seats, then greyed the disconnected pilot's shield. These were local browser sessions.
+
+## 8 December 2026 · Portrait WebP optimization (0.3.1)
+
+The shipped portraits were already WebP. I used the original generated PNGs to avoid a second lossy encode and adapted the DH Rebirth converter to produce one 512-pixel-wide portrait for the HUD and crew bay. Quality 82 with cwebp's slower picture encoding retained the same 512 × 512 dimensions and reduced the four portraits from 187,946 to 140,946 bytes. The old and new contact sheets looked comparable at crew-bay size.
+
+The converter refuses to overwrite by default. Explicit replacement encodes to a temporary file before publishing, so a failed encode leaves the current portrait in place.
+
+## 8 December 2026 · Collisions and weapon silhouettes (0.3.0)
+
+The old flight limits were an invisible rectangle inside the rendered tube. Using them for damage would punish pilots before reaching a visible wall. The hull now clips against the same inset octagonal profile that WebGL draws, including the bevels and split. There is one 8-shield charge per scrape until the pilot creates space again. A debris impact costs 14 shield once per obstacle per pilot.
+
+The old tunnel tiles also generated decorative scrap at random positions. That would make it hard to tell which shapes were dangerous. The course now places the physical objects, leaves the whole opening clear, and sends the same obstacle list to every pilot. A swept contact check catches an object crossed between updates. The wingmates use that list for a simple look-ahead climb in the renderer.
+
+In the previous build every gate had the same diamond and center marker. The four new silhouettes are drawn once and reused in the gates, the pickup guide, the shield HUD, and the math header. The first type check caught a test that still referenced the old invisible altitude limit. The replacement tests verify contact at the visible bevel or ceiling, one charge per scrape, swept debris, separate shield loss for each pilot, and a clear overflight.
+
+All 16 game-rule tests passed. The full Chromium runs cleared the Flood Bypass solo in **51.58 seconds** and the Pressure Line with four clients in **50.48 seconds**. The solo browser saw no opening debris, held the wall for a single 8-shield hit, saw a wingmate dodge, recorded the 14-shield debris hit, and found four distinct icon images. In co-op one human pilot hit a pressure-line obstacle and a second human pilot flew over the same object. The room still passed rejoin and bomb backblast checks. These runs used one machine. The build remains about 170 kB compressed and prints Vite's bundle-size advisory.
+
+## 8 December 2026 · Flyable channels and cockpit motion (0.2.0)
+
+| What we were changing | What changed and why |
+|---|---|
+| The junction looked like route doors in one straight corridor. | The room now publishes the fork and merge landmarks. The renderer builds a flared common tube, two open channels with different shapes and colors, then the common tube again. The selected rail bends into the chosen mouth after Vesper commits to it. |
+| Tunnel scenery popped when a tile or prop wrapped. | Each tile and prop now has a fixed course coordinate. New cells load beyond the fog, old cells retire behind the camera, and the rendered clock eases across snapshot timing jitter. |
+| Changing focus to solve math meant the arrow keys fell back to cursor movement. | Both axes are gameplay input even while an answer field is active. The cockpit restores the same field on outside click, and Tab stays among the three Math Bomb fields. |
+| Dialogue made everything look frozen. | The world and race clocks still hold, which keeps the shared run fair. Ship drift, glints, and resolved blast effects use a presentation clock so the cockpit stays visibly alive. |
+| Solo felt like the rest of the crew disappeared. | The three missing pilots fly in formation and fire cosmetic tracers. They live in the scene layer and leave shields, targets, pickups, and scoring to the human pilot. |
+| Impacts and kills were easy to miss. | Hits now throw sparks and expanding rings. The boss breaks into a sequence of bursts. Bombs show effects at the source and on the affected ships or targets. |
+| An old client would send only one axis. | The release version is read from the package, and the room handshake checks a separate wire revision before seating a pilot. |
+
+The first type check caught the original test helper still sending the single-axis input. Updating the helper to send both coordinates let the suite check vertical bounds during a live problem. The restricted environment also refused the native esbuild check during an offline reinstall, so the first verification used the already installed, unchanged dependencies.
+
+The staging build passed **11 game-rule and route tests**. Chromium runs cleared the Flood Bypass solo in **53.57 seconds** and the Pressure Line with four clients in **47.74 seconds**. The browser check showed four ships with visible motion during a conversation at race time zero. It also checked that clicking the cockpit kept the answer field active, that up and left reached the room together while the same question was open, and that replay, room refresh, and bomb backblast still worked. I inspected both the split and branch interior and captured the boss blast. The multiplayer test used four browser contexts on one machine.
+
+The installed repository build passed the same 11 tests and repeated the browser checks. The final automated runs took **53.36 seconds solo** and **47.78 seconds in co-op**. The room rejected an old, unversioned handshake, restored the same seat after refresh, and returned all four clients to the bay after the boss. The production build still prints Vite's bundle-size advisory. The client script is about 166 kB compressed in this version.
+
+## 8 December 2026 · First playable contract
+
+### Combat has to stay live
+
+The original pause-for-math concept removed the immediate reason to solve. The prototype keeps the world clock, enemy windups, damage, and weapon deadlines running under the math overlay. Story conversations happen between fights and freeze the world clock. In co-op the server advances a single shared exchange, so people can actually react to the same joke. Freezing the stopwatch during those scenes also keeps reading speed out of the race.
+
+With one forward speed and a fixed distance, weapon skill would barely affect a run's time. Combat stretches now continue scrolling until their enemy pack is cleared. Travel between those stretches still takes a predictable amount of time. The Pressure Line saves five seconds of travel but adds an enemy group and offers an earlier level-three weapon.
+
+### Scaling the squad
+
+An enemy wave spawns one copy of each authored enemy per active pilot at entry. The copies start with different assignments and slightly staggered windups. The boss stays one shared target with more shield and can shoot at every living ship. That keeps individual hits in the same range as solo while the room handles more attacks and more targets. The Meat Printer adds another contact if it survives damage, which makes the type of weapon matter beyond its damage number.
+
+The first answer format used generated integers because the tester can check the same UI prompts that players see. Higher weapon levels combine arithmetic families but retain a single numeric answer. Math Bomb uses three fields and a single submission, so partial progress has clear consequences. Wrong answers and deadlines consume the bomb once. An answer ID prevents a retried packet from applying its damage again.
+
+### Story that survives a replay
+
+Each run picks one of six salvage contracts and one of six exchanges for each of five beats. A contract sets up an object at launch, reveals the fraud in the middle, and brings it back for the boss and finish. The lines include a few route-specific responses. The story and math use independent random streams. Extra attempts at a problem can't change which comms scene the crew receives.
+
+The pacing reference was the alternation of intensity and relief described in Valve's *Left 4 Dead* talk. Here those beats are authored gaps between short engagements. The writing structure also takes the general idea of reacting to known game events from Valve's dialogue talk. [Pacing talk](https://cdn.cloudflare.steamstatic.com/apps/valve/2009/ai_systems_of_l4d_mike_booth.pdf) · [Dialogue talk](https://www.gdcvault.com/play/1015528/Do-Say-The-Right-Thing)
+
+### First browser pass
+
+| What we tried | What happened | What changed |
+|---|---|---|
+| Install from the existing npm cache in offline mode | Some dependency metadata was missing even though package archives were present. | Installed from the public registry into the prototype with a lockfile. |
+| Bind the development server from the default execution sandbox | It rejected the localhost listener. | Ran the local-only browser checks with loopback access. |
+| Keep the equation card in the center of the cockpit | A WebGL screenshot showed it covering the Piss Auditor at the vanishing point. | Moved the card below the enemy sightline. The weapon form stays in the same place across prompts. |
+| Let the outer pickups use the center pickup's narrow radius | The track edge was outside the outer radius. A pilot holding one steering key could miss a clearly selected lane. | Widened the outer gates and kept the center Math Bomb distinct. Added matching colored gates at the physical fork. |
+| Share the simulation and render it through Vite | The first type check caught an unexported story data type. The live browser then loaded, entered solo, opened the portrait overlay, and reached the first live equation. | Exported the story type and kept the renderer, shared rules, transport, and story data in separate modules. |
+
+### What the full browser runs established
+
+- The first automated solo browser run took a hit while its math panel was open, solved a Math Bomb, took the Pressure Line, and beat the Divorced Moon in **47.50 seconds of active time**. The first restart reset the clock and dealt the stage again.
+- Four independent Chromium browser contexts joined the production build over real WebSockets. The run used both the invite link and room codes. One pilot refreshed and kept their seat. Vesper chose the Pressure Line while the host steered the other way. Everyone saw the same story, took exactly one 25-shield hit from a failed bomb, and finished against the same boss clock in **46.05 seconds**.
+- The final build in the game repository type-checked and passed **eight game-rule tests**. Those include both routes, upgrading and downgrading, flight under fire, shared dialogue, boss scaling, and the five-minute cutoff. Repeating the browser runs from that build cleared solo in **47.79 seconds** and co-op in **45.64 seconds**, with seat recovery in the lobby and during active play. A separate keyboard check steered across the launch options, advanced the portrait dialogue, typed an answer, and fired with Enter. The 390-pixel launch view also passed a horizontal overflow check.
+- These are scripted input runs on one machine. They cover actual rendering, controls, and network messages. Human timing and readability under home-internet latency still need a separate playtest.
+- The production build reported a size warning for the bundled Three.js client. The first working build was about 154 kB compressed. I kept one small rendering setup so iteration stays simple while we measure the prototype.
+
+### Portrait asset prompts
+
+The four original portraits were generated with the built-in image tool and exported as 512 × 512 WebP. The shared direction was a centered head-and-shoulders cockpit transmission, hand-painted retro sci-fi editorial comic rendering, matte planar shading, expressive ink, broadcast grain, and a simple dark background. Each subject was framed to read at HUD size. The prompts excluded text, marks, frames, other characters, and existing franchise assets.
+
+| File in `public/portraits/` | Subject direction |
+|---|---|
+| `vesper.webp` | Adult skunk woman captain, strong white forelock, sharp cool eyes, navy work jacket with muted amber collar, wry sideways smirk, teal cockpit and orange practical light. |
+| `tali.webp` | Adult spotted hyena woman and former racer, ochre spotted fur, rounded ears and orange mane, old racing jacket with abstract sponsor shapes, amused grin, violet cockpit with coral light. |
+| `molt.webp` | Adult hawk moth mechanic, wide dark compound eyes, feathered rust antennae, ash-brown throat fur, folded wings, worn green coveralls and headset, exhausted wry expression in a moss and brass cockpit. |
+| `general.webp` | Middle-aged Black human woman fused with a logistics AI, close-cropped hair, battered charcoal jacket, one synthetic violet eye, understated temple and jaw plates, grave expression in cold violet-gray light. |

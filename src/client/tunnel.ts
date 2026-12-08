@@ -1,0 +1,210 @@
+import {
+  BoxGeometry, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, Shape, ShapeGeometry, Vector3,
+} from 'three';
+import { seededRandom } from '../game/random.ts';
+import {
+  CELL_LENGTH, cellSpans, channelProfile, MERGE_TURN_DISTANCE, MOUTH_OFFSET, SPLIT_FLARE_DISTANCE, trackLandmarks,
+  TUNNEL_POINTS,
+} from '../shared/track-layout.ts';
+import type { Channel, ChannelSpan, Landmarks } from '../shared/track-layout.ts';
+import type { TrackView } from '../shared/model.ts';
+
+const AHEAD = 148;
+const BEHIND = 27;
+const COLORS: Record<Channel, string[]> = {
+  trunk: ['#504550', '#5b3b3e', '#3d333c', '#503844', '#392d3b', '#4b3442', '#41343e', '#56383c'],
+  bypass: ['#314a50', '#43575d', '#2c3f4a', '#41515b', '#2e3b46', '#394b54', '#304652', '#40565d'],
+  pressure: ['#62464a', '#754f42', '#512f38', '#694141', '#462e3e', '#5d3742', '#523542', '#786054'],
+};
+const TRIM: Record<Channel, string> = { trunk: '#93665c', bypass: '#599594', pressure: '#b17455' };
+const RAIL: Record<Channel, string> = { trunk: '#c28a69', bypass: '#88b4a1', pressure: '#e9a064' };
+const bodyMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.94, side: DoubleSide });
+const drainMaterial = new MeshStandardMaterial({ color: '#655961', roughness: 0.9, side: DoubleSide });
+const trimBox = new BoxGeometry(1, 1, 1);
+const tinyLamp = new MeshBasicMaterial({ color: '#f5bc8d' });
+const gateColors = { bypass: new MeshBasicMaterial({ color: '#bdd776' }), pressure: new MeshBasicMaterial({ color: '#f4a078' }) };
+
+type Frame = [number, number, number];
+
+interface Cell {
+  group: Group;
+  station: number;
+}
+
+interface Portal {
+  group: Group;
+  station: number;
+}
+
+function quad(positions: number[], colors: number[], tint: Color, a: Frame, b: Frame, c: Frame, d: Frame): void {
+  for (const point of [a, b, c, a, c, d]) {
+    positions.push(...point);
+    colors.push(tint.r, tint.g, tint.b);
+  }
+}
+
+function framePoint(facet: number, fitted: { x: number; width: number }, z: number, inset: number): Frame {
+  const [x, y] = TUNNEL_POINTS[facet];
+  return [fitted.x + x * fitted.width * inset, y * inset, z];
+}
+
+function skin(span: ChannelSpan, origin: number, marks: Landmarks): Mesh {
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const tones = COLORS[span.channel].map(value => new Color(value));
+  const trim = new Color(TRIM[span.channel]);
+  const rail = new Color(RAIL[span.channel]);
+  function sweep(start: number, end: number, inset: number, trimPass: boolean): void {
+    const front = channelProfile(span.channel, start, marks);
+    const back = channelProfile(span.channel, end, marks);
+    const za = origin - start;
+    const zb = origin - end;
+    for (let side = 0; side < TUNNEL_POINTS.length; side++) {
+      const next = (side + 1) % TUNNEL_POINTS.length;
+      quad(positions, colors, trimPass ? trim : tones[side],
+        framePoint(side, front, za, inset), framePoint(next, front, za, inset),
+        framePoint(next, back, zb, inset), framePoint(side, back, zb, inset));
+    }
+    if (trimPass) return;
+    for (const side of [-1, 1]) {
+      const ax = front.x + side * 5.85 * front.width;
+      const bx = back.x + side * 5.85 * back.width;
+      quad(positions, colors, rail, [ax - 0.026, -2.927, za], [ax + 0.026, -2.927, za],
+        [bx + 0.026, -2.927, zb], [bx - 0.026, -2.927, zb]);
+    }
+  }
+  for (let station = span.start; station < span.end; station += 4) sweep(station, Math.min(station + 4, span.end), 1, false);
+  for (const offset of span.channel === 'pressure' ? [0.1, 6.4, 12.6] : [0.18, 8.15]) {
+    const start = Math.max(span.start, origin + offset);
+    const end = Math.min(span.end, origin + offset + (offset < 1 ? 1.15 : 0.31));
+    if (end > start) sweep(start, end, offset < 1 ? 0.969 : 0.99, true);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  return new Mesh(geometry, bodyMaterial);
+}
+
+function createCell(index: number, marks: Landmarks): Cell {
+  const station = index * CELL_LENGTH;
+  const group = new Group();
+  const spans = cellSpans(index, marks);
+  for (const span of spans) {
+    group.add(skin(span, station, marks));
+    const channelId = span.channel === 'trunk' ? 71 : span.channel === 'bypass' ? 31 : 87;
+    const random = seededRandom(Math.imul(index, 4567) + channelId);
+    const at = station + 2.2 + random() * 11;
+    if (at >= span.start && at < span.end) {
+      const profile = channelProfile(span.channel, at, marks);
+      for (const sign of [-1, 1]) {
+        const lamp = new Mesh(trimBox, tinyLamp);
+        lamp.scale.set(0.56, 0.07, 1.28);
+        lamp.position.set(profile.x + sign * 6.57 * profile.width, 5.85, station - at);
+        group.add(lamp);
+      }
+    }
+  }
+  return { group, station };
+}
+
+function makePortal(station: number): Portal {
+  const outline = new Shape();
+  outline.moveTo(-25, -3.2);
+  outline.lineTo(25, -3.2);
+  outline.lineTo(25, 6.4);
+  outline.lineTo(-25, 6.4);
+  outline.closePath();
+  const group = new Group();
+  for (const [channel, side] of [['bypass', -1], ['pressure', 1]] as const) {
+    const center = side * MOUTH_OFFSET;
+    const hole = new Path();
+    for (const [index, [dx, y]] of [...TUNNEL_POINTS].reverse().entries()) {
+      if (index === 0) hole.moveTo(center + dx, y);
+      else hole.lineTo(center + dx, y);
+    }
+    hole.closePath();
+    outline.holes.push(hole);
+
+    // Both openings are actual holes in the bulkhead, and each joins its own
+    // tube. The thin colored strips are navigation cues rather than route doors.
+    for (const [index, [x, y]] of TUNNEL_POINTS.entries()) {
+      const [nextX, nextY] = TUNNEL_POINTS[(index + 1) % TUNNEL_POINTS.length];
+      const start = new Vector3(center + x, y, 0);
+      const end = new Vector3(center + nextX, nextY, 0);
+      const strip = new Mesh(trimBox, gateColors[channel]);
+      strip.position.copy(start.clone().lerp(end, 0.5));
+      strip.scale.set(start.distanceTo(end), 0.085, 0.10);
+      strip.rotation.z = Math.atan2(nextY - y, nextX - x);
+      group.add(strip);
+    }
+  }
+  group.add(new Mesh(new ShapeGeometry(outline), drainMaterial));
+  return { group, station };
+}
+
+function freeCell(cell: Cell): void {
+  for (const mesh of cell.group.children) {
+    if (mesh instanceof Mesh && mesh.geometry !== trimBox) mesh.geometry.dispose();
+  }
+  cell.group.removeFromParent();
+}
+
+export class TunnelTrack {
+  readonly group = new Group();
+  private readonly cells = new Map<number, Cell>();
+  private portals: Portal[] = [];
+  private marks: Landmarks = { split: null, merge: null };
+
+  setTrack(track?: TrackView): void {
+    const next = trackLandmarks(track);
+    const splitChanged = this.marks.split !== next.split;
+    const mergeChanged = this.marks.merge !== next.merge;
+    if (!splitChanged && !mergeChanged) return;
+
+    const split = splitChanged
+      ? Math.min(this.marks.split ?? Infinity, next.split ?? Infinity) - SPLIT_FLARE_DISTANCE : Infinity;
+    const merge = mergeChanged
+      ? Math.min(this.marks.merge ?? Infinity, next.merge ?? Infinity) - MERGE_TURN_DISTANCE : Infinity;
+    for (const [index, cell] of this.cells) {
+      if (cell.station + CELL_LENGTH > Math.min(split, merge)) {
+        freeCell(cell);
+        this.cells.delete(index);
+      }
+    }
+    this.marks = next;
+    for (const portal of this.portals) {
+      portal.group.traverse(object => { if (object instanceof Mesh && object.geometry !== trimBox) object.geometry.dispose(); });
+      portal.group.removeFromParent();
+    }
+    this.portals = [next.split, next.merge].filter((value): value is number => value !== null).map(makePortal);
+    for (const portal of this.portals) this.group.add(portal.group);
+  }
+
+  draw(distance: number): void {
+    const first = Math.floor((distance - BEHIND) / CELL_LENGTH);
+    const last = Math.floor((distance + AHEAD) / CELL_LENGTH);
+    // Keep scenery anchored per cell. Collidable debris comes from the
+    // course snapshot, so this decorative layer never spawns loose objects.
+    for (const [index, cell] of this.cells) {
+      if (index < first || index > last) {
+        freeCell(cell);
+        this.cells.delete(index);
+      }
+    }
+    for (let index = first; index <= last; index++) {
+      if (!this.cells.has(index)) {
+        const cell = createCell(index, this.marks);
+        this.cells.set(index, cell);
+        this.group.add(cell.group);
+      }
+      const cell = this.cells.get(index)!;
+      cell.group.position.z = distance - cell.station;
+    }
+    for (const portal of this.portals) {
+      portal.group.position.z = distance - portal.station;
+      portal.group.visible = portal.group.position.z > -AHEAD && portal.group.position.z < BEHIND;
+    }
+  }
+}

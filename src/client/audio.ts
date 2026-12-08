@@ -1,0 +1,39 @@
+import type { GameEvent } from '../shared/model.ts';
+
+export class CueAudio {
+  private context: AudioContext | null = null;
+  muted = false;
+
+  unlock(): void {
+    if (this.muted || !window.AudioContext) return;
+    this.context ??= new AudioContext();
+    if (this.context.state === 'suspended') void this.context.resume().catch(() => undefined);
+  }
+
+  cue(event: GameEvent, self: string): void {
+    if (event.type === 'shot' && event.actorId === self) this.tone(470, 160, 0.13, 'triangle', 0.13);
+    if (event.type === 'impact' && event.targetId === self) this.tone(118, 49, 0.22, 'triangle', 0.18);
+    if (event.type === 'pickup' && event.actorId === self && event.pickup?.equipped !== false) this.tone(300, 640, 0.28, 'sine', 0.14);
+    if (event.type === 'bomb') this.tone(event.recovered === undefined ? 108 : 195, 40, 0.42, 'sawtooth', 0.1);
+    if (event.type === 'misfire' && event.actorId === self) this.tone(170, 95, 0.14, 'square', 0.065);
+    if (event.type === 'timeout' && event.actorId === self) this.tone(245, 100, 0.22, 'triangle', 0.11);
+  }
+
+  private tone(from: number, to: number, length: number, type: OscillatorType, amount: number): void {
+    const context = this.context;
+    if (this.muted || !context || context.state !== 'running') return;
+    const now = context.currentTime;
+    const oscillator = context.createOscillator();
+    const volume = context.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(from, now);
+    oscillator.frequency.exponentialRampToValueAtTime(to, now + length);
+    volume.gain.setValueAtTime(0.001, now);
+    volume.gain.linearRampToValueAtTime(amount, now + 0.016);
+    volume.gain.exponentialRampToValueAtTime(0.001, now + length);
+    oscillator.connect(volume);
+    volume.connect(context.destination);
+    oscillator.start(now);
+    oscillator.stop(now + length + 0.02);
+  }
+}

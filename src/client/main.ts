@@ -1,0 +1,300 @@
+import './styles.css';
+import { CODE_PATTERN } from '../shared/protocol.ts';
+import type { GameInput, RoomRequest } from '../shared/protocol.ts';
+import { clamp, isPilot } from '../shared/model.ts';
+import type { Snapshot, Steering } from '../shared/model.ts';
+import { CueAudio } from './audio.ts';
+import { TunnelScene } from './scene.ts';
+import { onlineConnection, readSeat, soloConnection } from './transport.ts';
+import type { GameConnection } from './transport.ts';
+import { CockpitUI } from './ui.ts';
+import { PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
+
+const root = document.querySelector<HTMLElement>('#game');
+if (!root) throw new Error('Missing game screen.');
+
+let connection: GameConnection | null = null;
+let state: Snapshot | null = null;
+let scene: TunnelScene | null = null;
+let previousRun: string | null = null;
+let lastAudioEvent = 0;
+const audio = new CueAudio();
+const held = new Set<string>();
+const touches = new Map<number, Steering>();
+const still: Steering = { x: 0, y: 0 };
+let gamepadDirection = still;
+let direction = still;
+let lastTransmission = 0;
+let buttonHeld = false;
+let armHeld = false;
+let controllersAvailable = Boolean(navigator.getGamepads);
+
+const ui = new CockpitUI(root, {
+  action,
+  answer: (question, values) => send({ type: 'answer', question, values }),
+  lane: index => scene?.setLane(index),
+});
+
+try {
+  scene = new TunnelScene(ui.get<HTMLCanvasElement>('world'));
+} catch (error) {
+  console.warn('WebGL 2 could not start', error);
+  root.dataset.renderer = 'unavailable';
+  ui.status('WebGL 2 is unavailable. The cockpit controls still work.', true);
+}
+
+function update(snapshot: Snapshot): void {
+  if (state?.phase !== snapshot.phase && snapshot.phase === 'flying') lastTransmission = 0;
+  state = snapshot;
+  ui.render(snapshot);
+  scene?.update(snapshot);
+  if (snapshot.runId !== previousRun) {
+    previousRun = snapshot.runId;
+    lastAudioEvent = 0;
+  }
+  for (const event of snapshot.events) {
+    if (event.id > lastAudioEvent) {
+      lastAudioEvent = event.id;
+      if (event.pickup && (snapshot.phase !== 'flying' || snapshot.time - event.pickup.at > PICKUP_CUE_MAX_AGE)) continue;
+      audio.cue(event, snapshot.selfId);
+    }
+  }
+}
+
+const callbacks = {
+  state: update,
+  status: (text: string) => ui.status(text),
+  error: (text: string) => ui.status(text, true),
+};
+
+function send(input: GameInput): void {
+  connection?.command(input);
+}
+
+function openOnline(request: RoomRequest): void {
+  connection?.close();
+  connection = onlineConnection(request, callbacks);
+}
+
+function leave(): void {
+  connection?.close();
+  connection = null;
+  state = null;
+  if (location.search) history.replaceState(null, '', location.pathname);
+  ui.status('');
+  ui.render(null);
+  scene?.update(null);
+}
+
+function action(name: string, value?: string): void {
+  audio.unlock();
+  switch (name) {
+    case 'solo':
+      leave();
+      connection = soloConnection(callbacks);
+      break;
+    case 'create':
+      openOnline({ type: 'create' });
+      break;
+    case 'join':
+      ui.showJoin();
+      break;
+    case 'cancel-join':
+      ui.hideJoin();
+      break;
+    case 'submit-join':
+      if (value && CODE_PATTERN.test(value)) openOnline({ type: 'join', code: value });
+      else ui.status('Enter the six-character room code.', true);
+      break;
+    case 'copy':
+      if (state?.code) {
+        const invite = new URL(location.pathname, location.href);
+        invite.searchParams.set('crew', state.code);
+        if (navigator.clipboard) {
+          void navigator.clipboard.writeText(invite.href).then(() => ui.status('Invite link copied.'))
+            .catch(() => ui.status(`Share room code ${state?.code}.`));
+        } else {
+          ui.status(`Share room code ${state.code}.`);
+        }
+      }
+      break;
+    case 'pilot':
+      if (isPilot(value)) send({ type: 'pilot', pilot: value });
+      break;
+    case 'ready':
+      send({ type: 'ready' });
+      break;
+    case 'start':
+      send({ type: 'start' });
+      break;
+    case 'leave':
+      leave();
+      break;
+    case 'advance':
+      if (state?.dialogue) send({ type: 'advance', dialogue: state.dialogue.id });
+      break;
+    case 'arm':
+      send({ type: 'arm' });
+      break;
+    case 'repeat':
+      if (state?.hostId !== state?.selfId) return;
+      send({ type: 'lobby' });
+      if (!state?.online) send({ type: 'start' });
+      break;
+    case 'sound':
+      audio.muted = !audio.muted;
+      ui.setMuted(audio.muted);
+      audio.unlock();
+      break;
+  }
+}
+
+function controlDirection(): Steering {
+  if (held.size) {
+    return {
+      x: Number(held.has('ArrowRight')) - Number(held.has('ArrowLeft')),
+      y: Number(held.has('ArrowUp')) - Number(held.has('ArrowDown')),
+    };
+  }
+  if (touches.size) {
+    const total = [...touches.values()].reduce((sum, item) => ({ x: sum.x + item.x, y: sum.y + item.y }), still);
+    return { x: clamp(total.x, -1, 1), y: clamp(total.y, -1, 1) };
+  }
+  return gamepadDirection;
+}
+
+function steeringActive(): boolean {
+  return state?.phase === 'flying' || state?.phase === 'dialogue';
+}
+
+function updateDirection(now = performance.now()): void {
+  const desired = steeringActive() ? controlDirection() : still;
+  // Repeat only a held input. This also repairs a lost first steering message
+  // after a tab reconnects, while key release is sent immediately.
+  if (desired.x !== direction.x || desired.y !== direction.y ||
+      ((desired.x !== 0 || desired.y !== 0) && now - lastTransmission > 350)) {
+    direction = desired;
+    lastTransmission = now;
+    send({ type: 'drive', ...direction });
+  }
+}
+
+function confirm(): void {
+  if (ui.bayVisible) ui.chooseLane();
+  else if (state?.phase === 'dialogue') action('advance');
+  else if (state?.phase === 'won' || state?.phase === 'lost') action('repeat');
+  else if (state?.question) ui.get<HTMLFormElement>('math-form').requestSubmit();
+}
+
+const steeringKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+window.addEventListener('keydown', event => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  audio.unlock();
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  const editing = event.target instanceof HTMLInputElement;
+  const button = event.target instanceof HTMLButtonElement && event.target.offsetParent ? event.target : null;
+  if (ui.bayVisible && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+    event.preventDefault();
+    if (!event.repeat) ui.shiftLane(key === 'ArrowLeft' ? -1 : 1);
+    return;
+  }
+  // Steering belongs to the active ship, including when a portrait or answer
+  // field has focus. Consume the keys here to keep them from moving the caret.
+  if (steeringActive() && steeringKeys.includes(key)) {
+    held.add(key);
+    event.preventDefault();
+    updateDirection();
+    return;
+  }
+  if (key === 'b' && state?.phase === 'flying' && !event.repeat) {
+    event.preventDefault();
+    action('arm');
+    return;
+  }
+  if (key === 'Escape' && ui.joinVisible) {
+    ui.hideJoin();
+    return;
+  }
+  if (key === ' ' && state?.phase === 'dialogue' && !editing && (!button || button.dataset.action === 'advance')) {
+    // Handle Space once here, including on Continue itself. Prevent the native
+    // key-up click from also readying the next portrait after the card changes.
+    event.preventDefault();
+    if (!event.repeat) confirm();
+    return;
+  }
+  if (key === 'Enter' && !editing && !button && !event.repeat) {
+    event.preventDefault();
+    confirm();
+  }
+});
+window.addEventListener('keyup', event => {
+  held.delete(event.key);
+  updateDirection();
+});
+window.addEventListener('blur', () => {
+  held.clear();
+  touches.clear();
+  updateDirection();
+});
+window.addEventListener('pointerdown', () => audio.unlock());
+
+for (const button of root.querySelectorAll<HTMLButtonElement>('[data-steer-x], [data-steer-y]')) {
+  button.addEventListener('pointerdown', event => {
+    event.preventDefault();
+    touches.set(event.pointerId, { x: Number(button.dataset.steerX ?? 0), y: Number(button.dataset.steerY ?? 0) });
+    button.setPointerCapture(event.pointerId);
+    updateDirection();
+  });
+  const release = (event: PointerEvent) => { touches.delete(event.pointerId); updateDirection(); };
+  button.addEventListener('pointerup', release);
+  button.addEventListener('pointercancel', release);
+  button.addEventListener('lostpointercapture', release);
+}
+
+function sampleController(): void {
+  if (!controllersAvailable) return;
+  let pad: Gamepad | null | undefined;
+  try {
+    pad = navigator.getGamepads().find(candidate => candidate !== null);
+  } catch {
+    // An embedded preview can deny Gamepad access. That optional input should
+    // never stop the keyboard controls or the render loop.
+    controllersAvailable = false;
+    gamepadDirection = still;
+    return;
+  }
+  if (!pad) {
+    gamepadDirection = still;
+    buttonHeld = false;
+    armHeld = false;
+    return;
+  }
+  const x = pad.axes[0] ?? 0;
+  const y = pad.axes[1] ?? 0;
+  const next = {
+    x: pad.buttons[14]?.pressed || x < -0.33 ? -1 : pad.buttons[15]?.pressed || x > 0.33 ? 1 : 0,
+    y: pad.buttons[13]?.pressed || y > 0.33 ? -1 : pad.buttons[12]?.pressed || y < -0.33 ? 1 : 0,
+  };
+  if (ui.bayVisible && next.x && next.x !== gamepadDirection.x) ui.shiftLane(next.x);
+  gamepadDirection = next;
+  const pressed = Boolean(pad.buttons[0]?.pressed);
+  const armed = Boolean(pad.buttons[2]?.pressed);
+  if (pressed && !buttonHeld) confirm();
+  if (armed && !armHeld) action('arm');
+  buttonHeld = pressed;
+  armHeld = armed;
+}
+
+const invitation = new URLSearchParams(location.search).get('crew')?.toUpperCase();
+const seat = readSeat();
+if (seat && (!invitation || invitation === seat.code)) openOnline({ type: 'resume', code: seat.code, token: seat.token });
+else if (invitation && CODE_PATTERN.test(invitation)) ui.showJoin(invitation);
+
+function draw(now: number): void {
+  sampleController();
+  updateDirection(now);
+  ui.frame(now);
+  scene?.draw(now);
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);

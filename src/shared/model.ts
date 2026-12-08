@@ -1,0 +1,173 @@
+export const MAX_PILOTS = 4;
+export const MAX_SHIELD = 100;
+export const RUN_LIMIT = 300;
+
+export const PILOTS = {
+  vesper: { name: 'Vesper', role: 'Captain', species: 'Skunk', color: '#c7ed51', description: 'Reads every clause. Breaks the expensive ones.' },
+  tali: { name: 'Tali', role: 'Navigator', species: 'Hyena', color: '#ff7950', description: 'Former celebrity. Current unsecured debt.' },
+  molt: { name: 'Molt', role: 'Mechanic', species: 'Moth', color: '#45d9ca', description: 'Keeps the ship together on instinct and spite.' },
+  general: { name: 'General', role: 'Tactician', species: 'Human / AI', color: '#b48fff', description: 'Two minds. One expired clearance badge.' },
+} as const;
+
+export type PilotId = keyof typeof PILOTS;
+export type WeaponRank = 1 | 2 | 3;
+export type Route = 'bypass' | 'pressure';
+export type EnemyKind = 'auditor' | 'printer' | 'goose' | 'cutlet' | 'moon';
+export type Phase = 'lobby' | 'flying' | 'dialogue' | 'won' | 'lost';
+
+export interface PlayerView {
+  id: string;
+  pilot: PilotId;
+  x: number;
+  y: number;
+  shield: number;
+  weapon: WeaponRank;
+  bomb: boolean;
+  armed: boolean;
+  connected: boolean;
+  ready: boolean;
+}
+
+export interface Steering {
+  x: number;
+  y: number;
+}
+
+export interface TrackView {
+  /** Active race time at the two branch mouths, after the route decision. */
+  splitAt: number | null;
+  /** Active race time at the point where both channels open to the same tunnel. */
+  mergeAt: number | null;
+}
+
+export interface EnemyView {
+  id: number;
+  kind: EnemyKind;
+  x: number;
+  depth: number;
+  shield: number;
+  maxShield: number;
+  attackingIn: number;
+  targetIds: string[];
+  phase: 1 | 2;
+}
+
+export interface QuestionView {
+  id: number;
+  expressions: string[];
+  hint: string;
+  weapon: WeaponRank | 'bomb';
+  targetId: number;
+  openedAt: number;
+  deadline: number;
+}
+
+export interface StoryLine {
+  speaker: PilotId;
+  text: string;
+}
+
+export interface DialogueView extends StoryLine {
+  id: number;
+  index: number;
+  length: number;
+  ready: number;
+  total: number;
+  advanced: boolean;
+}
+
+export interface PickupView {
+  x: number;
+  /** Seconds into the course step. */
+  at: number;
+  item: WeaponRank | 'bomb';
+}
+
+export interface PickupResult {
+  stageId: string;
+  gate: PickupView;
+  /** Absolute race time at the gate plane. */
+  at: number;
+  equipped: boolean;
+}
+
+export interface DebrisPlacement {
+  /** Seconds into the course step, or absolute race seconds in a snapshot. */
+  at: number;
+  x: number;
+  y: number;
+  radius: number;
+  kind: 'scrap' | 'canister';
+}
+
+export interface DebrisView extends DebrisPlacement {
+  id: number;
+}
+
+export type ImpactSource = 'enemy' | 'bomb' | 'wall' | 'debris';
+export type MathFailureReason = 'wrong-answer' | 'timeout';
+
+export interface StageView {
+  id: string;
+  label: string;
+  kind: 'travel' | 'fork' | 'combat';
+  age: number;
+  duration: number;
+  pickups: PickupView[];
+}
+
+export interface GameEvent {
+  id: number;
+  type: 'shot' | 'impact' | 'destroy' | 'bomb' | 'misfire' | 'pickup' | 'route' | 'timeout' | 'down';
+  actorId?: string;
+  targetId?: string;
+  enemyId?: number;
+  amount?: number;
+  source?: ImpactSource;
+  recovered?: number;
+  failure?: { reason: MathFailureReason; at: number };
+  pickup?: PickupResult;
+  text?: string;
+}
+
+export interface RunResult {
+  reason: 'complete' | 'wipe' | 'limit';
+  bombFailure?: MathFailureReason;
+  time: number;
+  crewSize: number;
+  route: Route | null;
+  kills: number;
+  correct: number;
+  attempted: number;
+  job: string;
+}
+
+export interface Snapshot {
+  revision: number;
+  runId: string | null;
+  phase: Phase;
+  online: boolean;
+  code: string | null;
+  selfId: string;
+  hostId: string;
+  leaderId: string;
+  players: PlayerView[];
+  time: number;
+  route: Route | null;
+  stage: StageView | null;
+  track: TrackView;
+  debris: DebrisView[];
+  enemies: EnemyView[];
+  question: QuestionView | null;
+  dialogue: DialogueView | null;
+  result: RunResult | null;
+  events: GameEvent[];
+}
+
+export function isPilot(value: unknown): value is PilotId {
+  return typeof value === 'string' && Object.hasOwn(PILOTS, value);
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}

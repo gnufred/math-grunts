@@ -1,0 +1,414 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { GameSession } from '../src/game/session.ts';
+import { BOMB, correctAnswer, makeQuestion, publicQuestion, shieldReward } from '../src/game/math.ts';
+import { seededRandom } from '../src/game/random.ts';
+import type { Snapshot } from '../src/shared/model.ts';
+import { DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
+import { weaponFailureFor } from '../src/client/weapon-feedback.ts';
+import { solve } from './solve.ts';
+
+const crew = ['one', 'two', 'three', 'four'];
+
+function start(size: number, seed = 517): GameSession {
+  const game = new GameSession({ code: size > 1 ? 'ABC234' : undefined, seed: () => seed });
+  for (const id of crew.slice(0, size)) {
+    assert.ok(game.addPlayer(id));
+    if (id !== crew[0]) game.command(id, { type: 'ready' });
+  }
+  assert.equal(game.command(crew[0], { type: 'start' }), undefined);
+  return game;
+}
+
+function clearDialogue(game: GameSession, size: number): void {
+  for (let round = 0; round < 8; round++) {
+    const dialogue = game.snapshot(crew[0]).dialogue;
+    if (!dialogue) return;
+    for (const id of crew.slice(0, size)) game.command(id, { type: 'advance', dialogue: dialogue.id });
+  }
+  assert.fail('Shared conversation did not finish.');
+}
+
+function steer(game: GameSession, id: string, x: number): void {
+  const player = game.snapshot(id).players.find(candidate => candidate.id === id);
+  assert.ok(player);
+  game.command(id, { type: 'drive', x: Math.abs(x - player.x) < 0.45 ? 0 : Math.sign(x - player.x), y: 0 });
+}
+
+function until(game: GameSession, predicate: (snap: Snapshot) => boolean, options: { size?: number; x?: number; answer?: boolean } = {}): Snapshot {
+  const size = options.size ?? 1;
+  for (let step = 0; step < 3250; step++) {
+    const snapshot = game.snapshot(crew[0]);
+    if (predicate(snapshot)) return snapshot;
+    if (snapshot.dialogue) clearDialogue(game, size);
+    if (options.answer !== false) {
+      for (const id of crew.slice(0, size)) {
+        const question = game.snapshot(id).question;
+        if (question) game.command(id, { type: 'answer', question: question.id, values: question.expressions.map(solve) });
+      }
+    }
+    if (options.x !== undefined) for (const id of crew.slice(0, size)) steer(game, id, options.x);
+    game.tick(0.1);
+  }
+  assert.fail('Expected point was not reached during the simulated run.');
+}
+
+test('generated prompts have integer answers, redact keys, and reward time left', () => {
+  const random = seededRandom(726);
+  for (let i = 0; i < 100; i++) {
+    for (const rank of [1, 2, 3, 'bomb'] as const) {
+      const current = makeQuestion(i, 3, rank, 20, random, true);
+      assert.ok(correctAnswer(current, current.expressions.map(solve)));
+      assert.equal(correctAnswer(current, current.expressions.map(() => '')), false);
+      assert.ok(!Object.hasOwn(publicQuestion(current)!, 'answers'));
+    }
+  }
+  const base = makeQuestion(9, 3, 1, 0, random);
+  assert.equal(shieldReward(base, 2), 18);
+  assert.equal(shieldReward(base, 6), 6);
+});
+
+test('one synced conversation holds course time while the crew steers on both axes', () => {
+  const game = start(4);
+  const before = game.snapshot(crew[0]);
+  const first = before.dialogue;
+  assert.ok(first);
+  for (const id of crew) assert.equal(game.snapshot(id).dialogue?.text, first.text);
+  game.command(crew[0], { type: 'advance', dialogue: first.id });
+  game.command(crew[0], { type: 'drive', x: 1, y: 1 });
+  game.command(crew[1], { type: 'drive', x: -1, y: -1 });
+  game.tick(0.5);
+  const talking = game.snapshot(crew[1]);
+  assert.equal(talking.time, 0);
+  assert.deepEqual(talking.track, before.track);
+  assert.deepEqual(talking.events, before.events);
+  assert.ok(talking.players[0].x > before.players[0].x && talking.players[0].y > before.players[0].y);
+  assert.ok(talking.players[1].x < before.players[1].x && talking.players[1].y < before.players[1].y);
+  assert.deepEqual(talking.players, game.snapshot(crew[0]).players);
+  assert.equal(talking.dialogue?.id, first.id);
+  for (const id of crew.slice(1)) game.command(id, { type: 'advance', dialogue: first.id });
+  assert.notEqual(game.snapshot(crew[0]).dialogue?.id, first.id);
+  clearDialogue(game, 4);
+  game.tick(0.5);
+  const flying = game.snapshot(crew[0]);
+  assert.equal(flying.time, 0.5);
+  assert.ok(flying.players[0].x > talking.players[0].x);
+  const different = new Set([11, 42, 289, 561, 5509].map(seed => start(1, seed).snapshot(crew[0]).dialogue?.text));
+  assert.ok(different.size >= 3);
+});
+
+test('dialogue steering respects the walls and wall damage resumes with the race', () => {
+  const game = start(1);
+  game.command(crew[0], { type: 'drive', x: 1, y: 0 });
+  game.tick(2);
+  const talking = game.snapshot(crew[0]);
+  assert.equal(talking.phase, 'dialogue');
+  assert.equal(talking.time, 0);
+  assert.ok(talking.players[0].x > 4 && talking.players[0].x < 9.6);
+  assert.equal(talking.players[0].shield, 100);
+  assert.equal(talking.events.some(event => event.type === 'impact'), false);
+
+  clearDialogue(game, 1);
+  game.tick(0.15);
+  const resumed = game.snapshot(crew[0]);
+  assert.equal(resumed.players[0].x, talking.players[0].x);
+  assert.equal(resumed.players[0].shield, 100 - WALL_DAMAGE);
+  assert.ok(resumed.events.some(event => event.source === 'wall'));
+});
+
+test('both steering axes move during the same live prompt and altitude stays bounded', () => {
+  const game = start(1);
+  const before = until(game, snap => snap.question !== null, { answer: false });
+  game.command(crew[0], { type: 'drive', x: 1, y: 1 });
+  game.tick(1.7);
+  const up = game.snapshot(crew[0]);
+  assert.ok(up.players[0].x > before.players[0].x);
+  assert.ok(up.players[0].y > 2);
+  assert.ok(up.players[0].y < 6.1);
+  assert.ok(up.events.some(event => event.source === 'wall'));
+  assert.equal(up.question?.id, before.question?.id);
+  game.command(crew[0], { type: 'drive', x: -1, y: -1 });
+  game.tick(2.2);
+  const down = game.snapshot(crew[0]);
+  assert.ok(down.players[0].x < up.players[0].x);
+  assert.ok(down.players[0].y < 0);
+  assert.ok(down.players[0].y > -2.95);
+  assert.equal(down.question?.id, before.question?.id);
+  assert.ok(down.time > before.time);
+});
+
+test('a wrong shot skips damage and recharge, then opens a fresh problem after rearming', () => {
+  const game = start(1);
+  const damaged = until(game, snap => snap.question !== null && snap.players[0].shield < 100, { answer: false });
+  const questionId = damaged.question!.id;
+  game.command(crew[0], { type: 'answer', question: questionId, values: ['-999'] });
+  const missed = game.snapshot(crew[0]);
+  assert.equal(missed.question, null);
+  assert.equal(missed.players[0].shield, damaged.players[0].shield);
+  assert.deepEqual(missed.enemies, damaged.enemies);
+  const last = missed.events.length - 1;
+  assert.equal(missed.events[last].type, 'misfire');
+  assert.deepEqual(missed.events[last].failure, { reason: 'wrong-answer', at: damaged.time });
+  assert.deepEqual(weaponFailureFor(missed, last), {
+    kind: 'miss', title: 'Wrong answer', detail: 'No shot fired. No shield recharge.', shieldLoss: null,
+  });
+  assert.equal(weaponFailureFor({ ...missed, selfId: crew[1] }, last), null);
+
+  game.tick(0.9);
+  assert.equal(game.snapshot(crew[0]).question, null);
+  game.tick(0.2);
+  const next = game.snapshot(crew[0]).question;
+  assert.ok(next && next.id !== questionId);
+  game.command(crew[0], { type: 'answer', question: next.id, values: next.expressions.map(solve) });
+  const recharged = game.snapshot(crew[0]);
+  assert.equal(recharged.players[0].shield, 100);
+  assert.ok(recharged.enemies[0].shield < missed.enemies[0].shield);
+});
+
+test('an expired shot reports its own outcome while enemies keep damaging shields', () => {
+  const game = start(1);
+  const first = until(game, snap => snap.question !== null, { answer: false });
+  const expired = until(game, snap => snap.events.at(-1)?.type === 'timeout', { answer: false });
+  assert.ok(expired.time >= first.question!.deadline);
+  assert.equal(expired.question, null);
+  assert.equal(expired.enemies[0].shield, first.enemies[0].shield);
+  const impacts = expired.events.filter(event => event.type === 'impact' && event.targetId === crew[0]);
+  assert.ok(impacts.length > 0);
+  assert.ok(impacts.every(event => event.source === 'enemy'));
+  assert.equal(expired.players[0].shield, first.players[0].shield - impacts.reduce((total, event) => total + event.amount!, 0));
+  assert.equal(weaponFailureFor(expired, expired.events.length - 1)?.title, 'Time expired');
+});
+
+test('a human wall scrape is charged once until the pilot separates, and the opening has no debris', () => {
+  const game = start(2);
+  clearDialogue(game, 2);
+  game.command(crew[0], { type: 'drive', x: -1, y: 0 });
+  for (let i = 0; i < 21; i++) game.tick(0.1);
+  const first = game.snapshot(crew[0]);
+  assert.deepEqual(first.debris, []);
+  assert.equal(first.players[0].shield, 100 - WALL_DAMAGE);
+  assert.equal(first.players[1].shield, 100);
+  assert.equal(first.events.filter(event => event.source === 'wall').length, 1);
+  game.command(crew[0], { type: 'drive', x: 1, y: 0 });
+  game.tick(0.22);
+  game.command(crew[0], { type: 'drive', x: -1, y: 0 });
+  game.tick(0.8);
+  assert.equal(game.snapshot(crew[0]).players[0].shield, 100 - WALL_DAMAGE * 2);
+});
+
+test('the first bypass object charges each human on contact and a pilot can fly over it', () => {
+  const game = start(4);
+  const approach = until(game, snap => snap.stage?.id === 'bypass', { size: 4, x: -3.45 });
+  const [obstacle] = approach.debris;
+  assert.ok(obstacle);
+  for (const id of crew) steer(game, id, obstacle.x);
+  game.command(crew[2], { type: 'drive', x: 0, y: 1 });
+  game.tick(0.58);
+  game.command(crew[2], { type: 'drive', x: 0, y: 0 });
+  for (let i = 0; i < 44; i++) {
+    for (const id of crew) steer(game, id, obstacle.x);
+    game.tick(0.1);
+  }
+  const passed = game.snapshot(crew[0]);
+  const hits = passed.events.filter(event => event.source === 'debris');
+  assert.deepEqual(hits.map(event => event.targetId), [crew[0], crew[1], crew[3]]);
+  const charges = passed.players.map((player, index) => approach.players[index].shield - player.shield);
+  assert.deepEqual(charges, [DEBRIS_DAMAGE, DEBRIS_DAMAGE, 0, DEBRIS_DAMAGE]);
+});
+
+test('the first pack scales to four targets and enemies fire while math is open', () => {
+  const game = start(4);
+  const active = until(game, snap => snap.question !== null, { size: 4, answer: false });
+  assert.equal(active.enemies.length, 4);
+  assert.equal(new Set(active.enemies.flatMap(enemy => enemy.targetIds)).size, 4);
+  assert.ok(!Object.hasOwn(active.question!, 'answers'));
+  const underFire = until(game, snap => snap.players.every(player => player.shield < 100), { size: 4, answer: false });
+  assert.ok(underFire.time > active.time);
+  assert.equal(underFire.question?.id, active.question?.id);
+  assert.ok(underFire.players.every(player => player.shield === 88));
+});
+
+test('the live fork passes from combat to Vesper’s shared route without a dialogue pause', () => {
+  const game = new GameSession({ code: 'ABC234', seed: () => 517 });
+  game.addPlayer(crew[0]);
+  game.command(crew[0], { type: 'pilot', pilot: 'molt' });
+  game.addPlayer(crew[1]);
+  game.command(crew[1], { type: 'ready' });
+  game.command(crew[0], { type: 'start' });
+  until(game, snap => snap.stage?.id === 'inspection', { size: 2 });
+  const fork = until(game, snap => snap.stage?.kind === 'fork' || snap.phase === 'dialogue', { size: 2 });
+  assert.equal(fork.phase, 'flying');
+  assert.equal(fork.dialogue, null);
+  assert.equal(fork.leaderId, crew[1]);
+  assert.ok(fork.stage?.kind === 'fork');
+  assert.equal(fork.stage.duration, 3.25);
+  const forkStarted = fork.time - fork.stage.age;
+  assert.ok(Math.abs(fork.track.splitAt! - forkStarted - 4.5) < 1e-8);
+
+  game.command(crew[0], { type: 'drive', x: -1, y: 0 });
+  game.command(crew[1], { type: 'drive', x: 1, y: 0 });
+  game.tick(0.5);
+  game.command(crew[0], { type: 'drive', x: 0, y: 0 });
+  game.command(crew[1], { type: 'drive', x: 0, y: 0 });
+  const steering = game.snapshot(crew[0]);
+  assert.ok(steering.players[0].x < 0 && steering.players[1].x > 0);
+  assert.equal(steering.route, null);
+
+  const locked = until(game, snap => snap.route !== null, { size: 2 });
+  assert.equal(locked.route, 'pressure');
+  assert.equal(game.snapshot(crew[1]).route, 'pressure');
+  assert.deepEqual(locked.track, game.snapshot(crew[1]).track);
+  assert.ok(locked.time >= forkStarted + fork.stage.duration);
+  assert.ok(locked.time < fork.track.splitAt!);
+  const passed = until(game, snap => snap.time > fork.track.splitAt!, { size: 2 });
+  assert.equal(passed.stage?.id, 'pressure');
+  assert.equal(passed.dialogue, null);
+  assert.equal(passed.events.filter(event => event.type === 'route').length, 1);
+});
+
+test('a gate confirms gear already equipped and ignores ships outside its lane', () => {
+  const game = start(3);
+  clearDialogue(game, 3);
+  game.command(crew[0], { type: 'drive', x: -1, y: 1 });
+  game.command(crew[2], { type: 'drive', x: 1, y: 0 });
+  game.tick(0.45);
+  for (const id of crew.slice(0, 3)) game.command(id, { type: 'drive', x: 0, y: 0 });
+
+  const after = until(game, snap => snap.time > 5.5, { size: 3 });
+  const pickups = after.events.filter(event => event.type === 'pickup');
+  assert.deepEqual(after.players.map(player => player.weapon), [1, 1, 2]);
+  assert.equal(pickups.length, 2);
+  assert.equal(pickups[0].actorId, crew[0]);
+  assert.deepEqual(pickups[0].pickup, {
+    stageId: 'intake', at: 5.5, gate: { x: -3.8, at: 5.5, item: 1 }, equipped: false,
+  });
+  assert.equal(pickups[1].actorId, crew[2]);
+  assert.equal(pickups[1].pickup?.equipped, true);
+  game.tick(0.2);
+  assert.deepEqual(game.snapshot(crew[0]).events.filter(event => event.type === 'pickup'), pickups);
+});
+
+test('gate eligibility uses the lane at crossing rather than the end of the tick', () => {
+  const game = start(2);
+  clearDialogue(game, 2);
+  // Both positions swap sides of the right gate's threshold during the last
+  // 50 ms tick. Only the first pilot is actually in the lane at 5.5 seconds.
+  const [first, second] = game.snapshot(crew[0]).players;
+  game.command(crew[0], { type: 'drive', x: 1, y: 0 });
+  game.tick((2.43 - first.x) / 8.5);
+  game.command(crew[0], { type: 'drive', x: 0, y: 0 });
+  game.command(crew[1], { type: 'drive', x: 1, y: 0 });
+  game.tick((1.9 - second.x) / 8.5);
+  game.command(crew[1], { type: 'drive', x: 0, y: 0 });
+  game.tick(5.475 - game.snapshot(crew[0]).time);
+  game.command(crew[0], { type: 'drive', x: -1, y: 0 });
+  game.command(crew[1], { type: 'drive', x: 1, y: 0 });
+  game.tick(0.05);
+
+  const after = game.snapshot(crew[0]);
+  assert.ok(after.players[0].x < 2.15 && after.players[1].x > 2.15);
+  assert.deepEqual(after.players.map(player => player.weapon), [2, 1]);
+  assert.deepEqual(after.events.filter(event => event.type === 'pickup').map(event => event.actorId), [crew[0]]);
+});
+
+test('weapon gates equip by lane, and a failed bomb deals one shared backblast', () => {
+  const game = start(4);
+  const upgraded = until(game, snap => snap.players.every(player => player.weapon === 2), { size: 4, x: 3.8 });
+  assert.equal(upgraded.stage?.id, 'intake');
+  const upgrades = upgraded.events.filter(event => event.pickup?.gate.item === 2);
+  assert.deepEqual(upgrades.map(event => event.actorId), crew);
+  assert.ok(upgrades.every(event => event.pickup?.equipped && event.pickup.at === upgrades[0].pickup?.at));
+  const bomb = until(game, snap => snap.players.every(player => player.bomb), { size: 4, x: 0 });
+  assert.equal(bomb.stage?.id, 'salvage');
+  const stocked = bomb.events.filter(event => event.pickup?.gate.item === 'bomb');
+  assert.deepEqual(stocked.map(event => event.actorId), crew);
+  assert.ok(stocked.every(event => event.pickup?.equipped));
+  game.command(crew[0], { type: 'arm' });
+  const armed = until(game, snap => snap.question?.weapon === 'bomb', { size: 4, answer: false });
+  assert.equal(armed.question?.expressions.length, 3);
+  const id = armed.question!.id;
+  game.command(crew[0], { type: 'answer', question: id, values: ['-999', '-999', '-999'] });
+  // A retried network packet cannot resolve the same bomb a second time.
+  game.command(crew[0], { type: 'answer', question: id, values: ['-999', '-999', '-999'] });
+  const after = game.snapshot(crew[2]);
+  const blasts = after.events.filter(event => event.type === 'bomb');
+  assert.equal(blasts.length, 1);
+  assert.equal(blasts[0].failure?.reason, 'wrong-answer');
+  for (const [index, player] of after.players.entries()) assert.equal(player.shield, armed.players[index].shield - BOMB.backblast);
+  assert.deepEqual(weaponFailureFor(after, after.events.indexOf(blasts[0])), {
+    kind: 'backblast', title: 'Math Bomb backblast', detail: 'Vesper’s bomb · Wrong answer. Bomb spent. Crew shields hit.',
+    shieldLoss: BOMB.backblast,
+  });
+});
+
+test('an expired bomb still spends the pickup and records the reason for the backblast', () => {
+  const game = start(1);
+  until(game, snap => snap.players[0].bomb, { x: 0 });
+  game.command(crew[0], { type: 'arm' });
+  const armed = until(game, snap => snap.question?.weapon === 'bomb', { answer: false });
+  const expired = until(game, snap => snap.events.some(event => event.type === 'bomb'), { answer: false });
+  const index = expired.events.findIndex(event => event.type === 'bomb');
+  assert.equal(expired.players[0].bomb, false);
+  assert.equal(expired.question, null);
+  assert.ok(expired.events[index].failure!.at >= armed.question!.deadline);
+  assert.deepEqual(weaponFailureFor(expired, index), {
+    kind: 'backblast', title: 'Math Bomb backblast', detail: 'Your bomb · Time expired. Bomb spent. Crew shields hit.',
+    shieldLoss: BOMB.backblast,
+  });
+});
+
+test('a fatal backblast reports the actual shield loss and keeps the cause on the results screen', () => {
+  const game = start(1);
+  until(game, snap => snap.players[0].bomb, { x: 0 });
+  const low = until(game, snap => snap.stage?.kind === 'combat' && snap.players[0].shield <= BOMB.backblast, { answer: false });
+  assert.ok(low.players[0].shield > 0 && low.players[0].shield < BOMB.backblast);
+  game.command(crew[0], { type: 'arm' });
+  const armed = game.snapshot(crew[0]).question;
+  assert.equal(armed?.weapon, 'bomb');
+  game.command(crew[0], { type: 'answer', question: armed!.id, values: ['-999', '-999', '-999'] });
+  const lost = game.snapshot(crew[0]);
+  assert.equal(lost.phase, 'lost');
+  assert.equal(lost.result?.reason, 'wipe');
+  assert.equal(lost.result?.bombFailure, 'wrong-answer');
+  const index = lost.events.findIndex(event => event.type === 'bomb');
+  assert.equal(weaponFailureFor(lost, index)?.shieldLoss, low.players[0].shield);
+});
+
+test('a solo and four-pilot crew can finish a full course and reset run gear', () => {
+  for (const size of [1, 4]) {
+    const game = start(size);
+    const boss = until(game, snap => snap.stage?.id === 'joint-property' && snap.enemies.length > 0, { size, x: 3.8 });
+    assert.equal(boss.enemies.length, 1);
+    assert.equal(boss.enemies[0].maxShield, 145 * size);
+    const done = until(game, snap => snap.phase === 'won', { size, x: 3.8 });
+    assert.equal(done.result?.crewSize, size);
+    assert.equal(done.result?.route, 'pressure');
+    assert.ok(done.result.time > 35 && done.result.time < 125);
+    assert.ok(done.result.kills >= 5 * size + 1);
+    game.command(crew[0], { type: 'lobby' });
+    const reset = game.snapshot(crew[0]);
+    assert.equal(reset.phase, 'lobby');
+    assert.equal(reset.time, 0);
+    assert.ok(reset.players.every(player => player.weapon === 1 && !player.bomb));
+  }
+});
+
+test('a pilot can downgrade through the outside gate and finish the safer route', () => {
+  const game = start(1);
+  until(game, snap => snap.players[0].weapon === 2, { x: 5.3 });
+  const downgraded = until(game, snap => snap.stage?.id === 'bypass' && snap.players[0].weapon === 1, { x: -5.3 });
+  assert.equal(downgraded.route, 'bypass');
+  const done = until(game, snap => snap.phase === 'won', { x: -5.3 });
+  assert.equal(done.result?.route, 'bypass');
+});
+
+test('shield loss can wipe the crew, and the five-minute active clock is a hard cutoff', () => {
+  const lost = until(start(1), snap => snap.phase === 'lost', { answer: false });
+  assert.equal(lost.result?.reason, 'wipe');
+  assert.equal(lost.players[0].shield, 0);
+  const game = start(1);
+  clearDialogue(game, 1);
+  game.tick(300);
+  assert.equal(game.snapshot(crew[0]).result?.reason, 'limit');
+  assert.equal(game.snapshot(crew[0]).time, 300);
+});

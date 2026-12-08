@@ -1,0 +1,68 @@
+# MATH GRUNTS
+
+A browser speedrun roguelike for one to four salvage pilots. Work out the arithmetic while a sentient toilet shoots citations at you, steal the valuable bits, and settle a moon's divorce by destroying both sides of the marital property.
+
+## Run it
+
+Use Node.js 22.18 or newer.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [the launch bay](http://127.0.0.1:5173). Solo runs in the browser. **Create Crew** opens a private room. Friends open the same game and enter the six-character code or use **Copy invite**. Each connected guest readies up before the host launches. The player flying Vesper picks the route, even when someone else hosts.
+
+For the production build, run `npm run build` and `npm start`. The built client and WebSocket endpoint share one origin. Set `MG_PORT` to change the port and `MG_HOST` to choose a bind address. Friends on another device need a server address they can reach. Use HTTPS with WebSocket upgrades enabled and preserve the original `Host` header if using a reverse proxy.
+
+## Fly the contract
+
+| Input | Action |
+|---|---|
+| Arrow keys | Steer left, right, up, and down, including during crew dialogue and while typing an answer. Left and right also select an option in the launch bay. |
+| Space | Continue crew dialogue. In a room each pilot readies the current line. |
+| Number keys / Enter | Enter an answer and fire. Tab and Shift+Tab move between Math Bomb fields. |
+| B | Arm the Math Bomb. A wrong answer or timeout costs each active pilot up to 25 shield. |
+| Gamepad stick or D-pad / south button | Steer and confirm in a hybrid keyboard setup. Use the keyboard to enter answers. The west button arms a bomb. |
+
+The [keyboard guide](KEYBOARD.md) lists the controls for every screen.
+
+Everyone flies at the same forward speed. At Overflow Junction, the live HUD shows the safer Flood Bypass on the left and the harder Pressure Line on the right. Vesper has 3.25 seconds to steer toward a route before the choice locks and the squad flies through the selected mouth. Line up laterally with a weapon gate to equip its level. New gear bursts out of the gate and snaps into your ship. The loadout confirms the change or tells you that the gear is already equipped. The opening is clear of debris. Farther into the course, wall scrapes cost 8 shield and debris hits cost 14. Pull away from the wall before another scrape can register. Solo wingmates steer over obstacles in their formation lane and fire cosmetic shots.
+
+In co-op, all pilots appear at their steering positions on the same depth plane. Your ship is fully opaque. Other players and solo wingmates appear at 50% opacity.
+
+Enemies keep attacking while the equation is open and the active answer stays focused even after clicking the cockpit. Correct answers fire at an automatically assigned target and convert remaining answer time to shield. Higher weapon levels deal more damage and use harder math. Gates also let you go back to an easier level.
+
+A wrong answer or timeout on a regular weapon spends the shot. You deal zero damage and regain zero shield, then get another problem after the weapon rearms. The console reports the outcome at the equation, and enemy hits appear by the crew shield bars. The Math Bomb is spent when its three-answer prompt opens. Get all three answers right before the timer expires or the backblast hits the crew and costs each active pilot up to 25 shield.
+
+The active stopwatch counts up to a five-minute cutoff. Crew dialogue holds forward travel, enemies, damage, and the stopwatch while pilots can still steer within the current tunnel section. In a room, each living pilot can ready the next line, with automatic advance after 18 seconds. Finish with one pilot alive to set a local best for that crew size. A wipe starts a fresh run with fresh math and a new draw from the story exchanges.
+
+## Shipyard
+
+Open [Shipyard](http://127.0.0.1:5173/shipyard/) from the launch bay to inspect the four playable hulls. Drag to orbit, scroll to zoom, or use the named camera views. The draft panel adjusts paint and proportions in the preview. Use **Download PNG** to capture your current view or **Copy preset link** to reproduce a draft with its named camera angle.
+
+Agents can open a reproducible view directly, such as `/shipyard/?pilot=molt&view=quarter`. Change the original hulls in `src/client/ships/models.ts` so reviews and gameplay use the same geometry. For a design review, capture the same camera preset across all relevant ships and send the resulting images together.
+
+## Change it
+
+| Area | Source |
+|---|---|
+| Room entry, reconnects, and authoritative snapshots | `server/rooms.ts`, `src/shared/protocol.ts` |
+| Shared flight, combat, and run clock | `src/game/session.ts` |
+| Tunnel sequence, both routes, debris, and weapon gates | `src/game/course.ts` |
+| Physical track profile and collision rules | `src/shared/track-layout.ts`, `src/game/collision.ts` |
+| Weapon levels, arithmetic, and shield recovery | `src/game/math.ts` |
+| Enemy strength, firing patterns, and co-op scaling | `src/game/encounter.ts` |
+| Story selection and room-shared exchanges | `src/game/story.ts`, `src/game/story/` |
+| WebGL scene, geometry, and effects | `src/client/scene.ts`, `src/client/tunnel.ts`, `src/client/effects.ts`, `src/client/meshes.ts` |
+| Cosmetic wingmate avoidance and shared weapon icons | `src/client/escort.ts`, `src/client/weapon-icons.ts` |
+| Playable hulls and standalone design preview | `src/client/ships/`, `src/shipyard/` |
+| Cockpit UI, crew shields, controls, and local bests | `src/client/ui.ts`, `src/client/crew-roster.ts`, `src/client/main.ts`, `src/client/styles.css` |
+
+Run `npm test` to exercise the shared game rules and `npm run check` to type-check source and tests. The [experiment log](EXPERIMENTS.md) records the reasons for the changes, what broke, and how the prototype was checked.
+
+The [crew bible](CREW.md) covers pilot backstories, relationships, and how to write each voice.
+
+For a release, update the version with `npm version patch --no-git-tag-version` or the appropriate `minor` or `major` command, then record it in the [changelog](CHANGELOG.md). The launch bay and server read the package version. Advance the protocol revision in `src/shared/version.ts` when a change requires both sides of a room connection to update.
+
+The project code uses GPL-3.0-only. See [LICENSE](LICENSE). The browser build emits `third-party-licenses.txt` for its bundled dependencies. The four AI-generated WebP portraits are in `public/portraits/`. Use the [portrait conversion workflow](AGENTS.md#portrait-assets) to add or regenerate them. Their asset rights are a separate project decision.

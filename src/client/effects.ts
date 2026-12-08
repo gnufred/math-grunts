@@ -1,0 +1,221 @@
+import {
+  AdditiveBlending, BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, Group,
+  Line, LineBasicMaterial, Mesh, MeshBasicMaterial, OctahedronGeometry, Points, PointsMaterial,
+  Sprite, SpriteMaterial, TorusGeometry, Vector3,
+} from 'three';
+import type { Texture } from 'three';
+import { seededRandom } from '../game/random.ts';
+
+type BurstColor = 'fire' | 'backblast' | 'math' | 'shield';
+
+const PALETTE: Record<BurstColor, string[]> = {
+  fire: ['#fff8d8', '#ffca76', '#f68442', '#dd5440'],
+  backblast: ['#fff3d4', '#ffb08e', '#f7676b', '#a53850'],
+  math: ['#fff0ff', '#edccff', '#bd8dff', '#734ac4'],
+  shield: ['#e9fff0', '#b6eeab', '#7ce4bc', '#597ac4'],
+};
+const MAX_SPARKS = 700;
+const RING = new TorusGeometry(1, 0.042, 4, 18);
+const FLARE = new OctahedronGeometry(1);
+const PICKUP_TRAVEL = 0.48;
+const PICKUP_MOUNT = new Vector3(0, 0.44, 1.02);
+
+interface Spark {
+  origin: Vector3;
+  velocity: Vector3;
+  color: Color;
+  at: number;
+  life: number;
+}
+
+interface Pulse {
+  mesh: Mesh | Line;
+  material: MeshBasicMaterial | LineBasicMaterial;
+  at: number;
+  life: number;
+  size: number;
+  intensity: number;
+  mount?: Vector3;
+}
+
+interface GearTransfer {
+  icon: Sprite;
+  trail: Line<BufferGeometry, LineBasicMaterial>;
+  origin: Vector3;
+  ship: Vector3;
+  color: string;
+  at: number;
+}
+
+export class FlightEffects {
+  readonly group = new Group();
+  private readonly sparks: Spark[] = [];
+  private readonly pulses: Pulse[] = [];
+  private readonly transfers: GearTransfer[] = [];
+  private readonly positions = new Float32BufferAttribute(new Float32Array(MAX_SPARKS * 3), 3).setUsage(DynamicDrawUsage);
+  private readonly colors = new Float32BufferAttribute(new Float32Array(MAX_SPARKS * 3), 3).setUsage(DynamicDrawUsage);
+  private readonly points = new BufferGeometry();
+  private readonly sparkField: Points;
+
+  constructor() {
+    this.points.setAttribute('position', this.positions);
+    this.points.setAttribute('color', this.colors);
+    this.points.setDrawRange(0, 0);
+    this.sparkField = new Points(this.points, new PointsMaterial({
+      size: 0.22, vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false,
+    }));
+    this.sparkField.frustumCulled = false;
+    this.group.add(this.sparkField);
+  }
+
+  beam(from: Vector3, to: Vector3, color: string, time: number, faint = false): void {
+    const material = new LineBasicMaterial({ color, transparent: true, depthWrite: false, opacity: faint ? 0.4 : 0.9 });
+    const line = new Line(new BufferGeometry().setFromPoints([from.clone(), to.clone()]), material);
+    this.group.add(line);
+    this.pulses.push({ mesh: line, material, at: time, life: faint ? 0.17 : 0.24, size: 0, intensity: faint ? 0.44 : 0.95 });
+  }
+
+  burst(position: Vector3, size: number, color: BurstColor | readonly string[], time: number, seed: number): void {
+    const palette = typeof color === 'string' ? PALETTE[color] : color;
+    const random = seededRandom(seed);
+    const count = Math.min(93, Math.round(14 + size * 9));
+    for (let i = 0; i < count; i++) {
+      const direction = new Vector3(random() * 2 - 1, random() * 2 - 0.72, random() * 2 - 1).normalize();
+      this.sparks.push({
+        origin: position.clone(), velocity: direction.multiplyScalar((2.1 + random() * 7.8) * (0.62 + size * 0.18)),
+        color: new Color(palette[Math.floor(random() * palette.length)]), at: time + random() * 0.07,
+        life: 0.33 + random() * 0.66 + size * 0.025,
+      });
+    }
+    if (this.sparks.length > MAX_SPARKS) this.sparks.splice(0, this.sparks.length - MAX_SPARKS);
+    this.pulse(position, size, palette[1], time, 0.53, 0.77, false);
+    this.pulse(position, size * 0.66, palette[0], time, 0.28, 0.76, true);
+  }
+
+  pickupBurst(position: Vector3, color: string, time: number, seed: number): void {
+    this.burst(position, 2.10, ['#fff6dc', color, color, '#a79183'], time, seed);
+  }
+
+  transferPickup(origin: Vector3, ship: Vector3, texture: Texture, color: string, time: number): void {
+    const icon = new Sprite(new SpriteMaterial({
+      map: texture, transparent: true, depthWrite: false, toneMapped: false,
+    }));
+    const trail = new Line(new BufferGeometry(), new LineBasicMaterial({
+      color, transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0.83,
+    }));
+    const points = new Float32BufferAttribute(new Float32Array(6 * 3), 3).setUsage(DynamicDrawUsage);
+    trail.geometry.setAttribute('position', points);
+    trail.frustumCulled = false;
+    icon.position.copy(origin);
+    this.group.add(icon, trail);
+    this.transfers.push({ icon, trail, origin, ship, color, at: time });
+  }
+
+  draw(time: number): void {
+    this.drawTransfers(time);
+    let active = 0;
+    let retained = 0;
+    for (const spark of this.sparks) {
+      const elapsed = time - spark.at;
+      if (elapsed >= spark.life) continue;
+      this.sparks[retained++] = spark;
+      if (elapsed < 0) continue;
+      const a = 1 - elapsed / spark.life;
+      this.positions.setXYZ(active,
+        spark.origin.x + spark.velocity.x * elapsed,
+        spark.origin.y + spark.velocity.y * elapsed - 1.8 * elapsed * elapsed,
+        spark.origin.z + spark.velocity.z * elapsed);
+      this.colors.setXYZ(active, spark.color.r * a, spark.color.g * a, spark.color.b * a);
+      active++;
+    }
+    this.sparks.length = retained;
+    this.positions.needsUpdate = this.colors.needsUpdate = true;
+    this.points.setDrawRange(0, active);
+    for (let index = this.pulses.length - 1; index >= 0; index--) {
+      const pulse = this.pulses[index];
+      const elapsed = (time - pulse.at) / pulse.life;
+      if (elapsed >= 1) {
+        this.disposePulse(pulse);
+        this.pulses.splice(index, 1);
+        continue;
+      }
+      pulse.mesh.visible = elapsed >= 0;
+      if (elapsed < 0) continue;
+      pulse.material.opacity = (1 - elapsed) ** 1.35 * pulse.intensity;
+      if (pulse.mount) {
+        pulse.mesh.position.copy(pulse.mount).add(PICKUP_MOUNT);
+        pulse.mesh.scale.setScalar(pulse.size * (1.25 - elapsed * 0.88));
+      } else if (pulse.size) {
+        pulse.mesh.scale.setScalar(pulse.size * (0.28 + elapsed * 0.92));
+      }
+    }
+  }
+
+  clear(): void {
+    this.sparks.length = 0;
+    this.points.setDrawRange(0, 0);
+    this.pulses.forEach(pulse => this.disposePulse(pulse));
+    this.pulses.length = 0;
+    this.transfers.forEach(transfer => this.disposeTransfer(transfer));
+    this.transfers.length = 0;
+  }
+
+  private drawTransfers(time: number): void {
+    for (let index = this.transfers.length - 1; index >= 0; index--) {
+      const transfer = this.transfers[index];
+      const { icon, trail, ship, color, at } = transfer;
+      const progress = Math.max(0, (time - at) / PICKUP_TRAVEL);
+      if (progress >= 1) {
+        this.disposeTransfer(transfer);
+        this.transfers.splice(index, 1);
+        this.pulse(ship, 1.40, color, time, 0.38, 0.98, false, ship);
+        this.pulse(ship, 0.48, '#fff6dc', time, 0.20, 0.88, true, ship);
+        continue;
+      }
+      const points = trail.geometry.getAttribute('position');
+      for (let point = 0; point < points.count; point++) {
+        const sample = Math.max(0, progress - (points.count - 1 - point) * 0.052);
+        // The last sample also positions the icon at the head of the trail.
+        this.pickupPath(transfer, sample, icon.position);
+        points.setXYZ(point, icon.position.x, icon.position.y, icon.position.z);
+      }
+      points.needsUpdate = true;
+      const size = 2.25 - 1.68 * progress * progress;
+      icon.scale.set(size, size, 1);
+    }
+  }
+
+  private pickupPath({ origin, ship }: GearTransfer, progress: number, point: Vector3): void {
+    // Lift into the sightline so the icon visibly travels on a dead-center hit.
+    // The path still ends at the hull as the pilot steers away from the gate.
+    const pull = progress * progress * (3 - 2 * progress);
+    point.copy(origin).lerp(ship, pull).addScaledVector(PICKUP_MOUNT, pull);
+    const lift = Math.sin(Math.PI * progress);
+    point.y += lift * 2.0;
+    point.z += lift * 1.2;
+  }
+
+  private disposeTransfer({ icon, trail }: GearTransfer): void {
+    icon.removeFromParent();
+    icon.material.dispose(); // The weapon icon texture is shared with the gates and HUD.
+    trail.removeFromParent();
+    trail.geometry.dispose();
+    trail.material.dispose();
+  }
+
+  private pulse(position: Vector3, size: number, color: string, time: number, life: number, intensity: number, solid: boolean, mount?: Vector3): void {
+    const material = new MeshBasicMaterial({ color, transparent: true, blending: AdditiveBlending, depthWrite: false });
+    const mesh = new Mesh(solid ? FLARE : RING, material);
+    mesh.position.copy(position);
+    mesh.visible = false;
+    mesh.rotation.z = 0.3;
+    this.group.add(mesh);
+    this.pulses.push({ mesh, material, at: time, life, size, intensity, mount });
+  }
+
+  private disposePulse(pulse: Pulse): void {
+    pulse.mesh.removeFromParent();
+    if (pulse.mesh instanceof Line) pulse.mesh.geometry.dispose();
+    pulse.material.dispose();
+  }
+}

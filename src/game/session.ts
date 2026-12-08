@@ -1,0 +1,591 @@
+import { clamp, MAX_PILOTS, MAX_SHIELD, PILOTS, RUN_LIMIT } from '../shared/model.ts';
+import type {
+  DebrisView, DialogueView, GameEvent, ImpactSource, MathFailureReason, Phase, PickupView, PilotId, PlayerView, Route, RunResult,
+  Snapshot, Steering, StoryLine, TrackView,
+} from '../shared/model.ts';
+import type { GameInput } from '../shared/protocol.ts';
+import { FORWARD_SPEED, PORTAL_AFTER_DECISION, trackLandmarks } from '../shared/track-layout.ts';
+import { BRANCHES, EXIT, INTRO, MERGE_APPROACH_SECONDS } from './course.ts';
+import type { CourseStep } from './course.ts';
+import {
+  constrainToTunnel, crossesDebris, DEBRIS_DAMAGE, flightPoint, WALL_DAMAGE, WALL_REARM_DISTANCE, WALL_REARM_SECONDS,
+} from './collision.ts';
+import { ENEMIES, enemyPhase, hitEnemy, makeWave, tickEnemies, viewEnemy } from './encounter.ts';
+import type { Enemy } from './encounter.ts';
+import { BOMB, correctAnswer, makeQuestion, publicQuestion, shieldReward, WEAPONS } from './math.ts';
+import type { Question } from './math.ts';
+import { pick, seededRandom } from './random.ts';
+import type { Random } from './random.ts';
+import { getExchange, JOBS } from './story.ts';
+import type { Job, StoryBeat } from './story.ts';
+
+const LATERAL_SPEED = 8.5;
+const VERTICAL_SPEED = 6.3;
+const PICKUP_RADIUS = 1.28;
+const SIDE_PICKUP_RADIUS = 1.65;
+const DIALOGUE_AUTO_ADVANCE = 18;
+const MAX_EVENTS = 32;
+const NEUTRAL: Steering = { x: 0, y: 0 };
+
+interface Player extends PlayerView {
+  steering: Steering;
+  nextQuestion: number;
+  question: Question | null;
+  touchingWall: boolean;
+  wallReadyAt: number;
+  debrisHits: Set<number>;
+}
+
+type ActiveStage = Exclude<CourseStep, { kind: 'dialogue' | 'branch' | 'finish' }>;
+
+interface Dialogue {
+  id: number;
+  lines: StoryLine[];
+  index: number;
+  waited: number;
+  ready: Set<string>;
+}
+
+interface SessionOptions {
+  code?: string;
+  seed?: () => number;
+}
+
+// The same rules run in the browser for solo and on the server for co-op. The
+// client only renders the public snapshot and sends intent, never damage or time.
+export class GameSession {
+  readonly code: string | null;
+  private readonly players = new Map<string, Player>();
+  phase: Phase = 'lobby';
+  private readonly newSeed: () => number;
+  private mathRandom: Random = seededRandom(0);
+  private storyRandom: Random = seededRandom(0);
+  private job: Job = JOBS[0];
+  private runId: string | null = null;
+  private revision = 0;
+  private serial = 0;
+  private time = 0;
+  private stageStarted = 0;
+  private stage: ActiveStage | null = null;
+  private remaining: CourseStep[] = [];
+  private dialogue: Dialogue | null = null;
+  private enemies: Enemy[] = [];
+  private route: Route | null = null;
+  private track: TrackView = { splitAt: null, mergeAt: null };
+  private debris: DebrisView[] = [];
+  private result: RunResult | null = null;
+  private crewSize = 1;
+  private counters = { kills: 0, correct: 0, attempted: 0 };
+  private events: GameEvent[] = [];
+
+  constructor(options: SessionOptions = {}) {
+    this.code = options.code ?? null;
+    this.newSeed = options.seed ?? (() => crypto.getRandomValues(new Uint32Array(1))[0]);
+  }
+
+  addPlayer(id: string): boolean {
+    if (this.phase !== 'lobby' || this.players.size >= MAX_PILOTS || this.players.has(id)) return false;
+    const used = new Set([...this.players.values()].map(player => player.pilot));
+    const pilot = (Object.keys(PILOTS) as PilotId[]).find(candidate => !used.has(candidate));
+    if (!pilot) return false;
+    this.players.set(id, {
+      id, pilot, x: 0, y: 0, shield: MAX_SHIELD, weapon: 1, bomb: false, armed: false,
+      connected: true, ready: this.players.size === 0, steering: NEUTRAL, nextQuestion: 0, question: null,
+      touchingWall: false, wallReadyAt: 0, debrisHits: new Set(),
+    });
+    this.revision++;
+    return true;
+  }
+
+  setConnected(id: string, connected: boolean): boolean {
+    const player = this.players.get(id);
+    if (!player) return false;
+    player.connected = connected;
+    player.steering = NEUTRAL;
+    if (!connected) {
+      player.ready = false;
+      this.dialogue?.ready.delete(id);
+    }
+    this.revision++;
+    return true;
+  }
+
+  pruneLobbyPlayer(id: string): boolean {
+    if (this.phase !== 'lobby' || this.players.get(id)?.connected) return false;
+    const removed = this.players.delete(id);
+    if (removed) this.revision++;
+    return removed;
+  }
+
+  get hostId(): string {
+    return this.connectedPlayers()[0]?.id ?? '';
+  }
+
+  private get leaderId(): string {
+    const candidates = this.phase === 'lobby' ? this.connectedPlayers() : this.livingPlayers();
+    return candidates.find(player => player.pilot === 'vesper')?.id ?? candidates[0]?.id ?? this.hostId;
+  }
+
+  command(id: string, input: GameInput): string | undefined {
+    const player = this.players.get(id);
+    if (!player?.connected) return 'That pilot is disconnected.';
+    this.revision++;
+    switch (input.type) {
+      case 'drive': {
+        const x = clamp(input.x, -1, 1);
+        const y = clamp(input.y, -1, 1);
+        const length = Math.max(1, Math.hypot(x, y));
+        player.steering = { x: x / length, y: y / length };
+        break;
+      }
+      case 'pilot':
+        if (this.phase !== 'lobby') break;
+        if ([...this.players.values()].some(other => other !== player && other.pilot === input.pilot)) return 'That pilot is already in the crew.';
+        player.pilot = input.pilot;
+        if (player.id !== this.hostId) player.ready = false;
+        break;
+      case 'ready':
+        if (this.phase === 'lobby') player.ready = !player.ready;
+        break;
+      case 'start':
+        return this.start(player);
+      case 'lobby':
+        if ((this.phase === 'lost' || this.phase === 'won') && id === this.hostId) this.returnToBay();
+        break;
+      case 'advance':
+        if (this.dialogue?.id === input.dialogue && player.shield > 0) {
+          this.dialogue.ready.add(id);
+          if (this.dialogueReady()) this.advanceDialogue();
+        }
+        break;
+      case 'answer':
+        this.answer(player, input.question, input.values);
+        break;
+      case 'arm':
+        this.armBomb(player);
+        break;
+    }
+  }
+
+  tick(delta: number): void {
+    if (!Number.isFinite(delta) || delta <= 0) return;
+    this.revision++;
+    if (this.phase === 'dialogue' && this.dialogue) {
+      // Move pilots across the current section using real elapsed time. The
+      // race clock is held, so steering here advances neither hazards nor guns.
+      this.movePilots(delta);
+      this.dialogue.waited += delta;
+      if (this.dialogueReady() || (this.code && this.dialogue.waited >= DIALOGUE_AUTO_ADVANCE)) this.advanceDialogue();
+      return;
+    }
+    if (this.phase !== 'flying' || !this.stage) return;
+
+    const previousTime = this.time;
+    const before = previousTime - this.stageStarted;
+    this.time = Math.min(this.time + delta, RUN_LIMIT);
+    if (this.time >= RUN_LIMIT) {
+      this.finish('limit');
+      return;
+    }
+
+    const age = this.time - this.stageStarted;
+    const crossedGates = this.stage.kind === 'combat' ? [] :
+      this.stage.pickups.filter(pickup => before < pickup.at && age >= pickup.at);
+    const previousX = crossedGates.length ? new Map(this.livingPlayers().map(player => [player.id, player.x])) : null;
+    this.movePilots(this.time - previousTime, previousTime);
+    if (this.finishIfWiped()) return;
+
+    if (this.stage.kind === 'combat') {
+      this.combatTick();
+    } else {
+      if (previousX) {
+        for (const pickup of crossedGates) {
+          this.collectAtGate(this.stage.id, pickup, previousX, (pickup.at - before) / (age - before));
+        }
+      }
+      if (age >= this.stage.seconds) {
+        if (this.stage.kind === 'fork') this.commitRoute();
+        this.nextStep();
+      }
+    }
+  }
+
+  snapshot(id: string): Snapshot {
+    const player = this.players.get(id);
+    const living = this.livingPlayers().map(member => member.id);
+    const players = [...this.players.values()].map(member => {
+      const {
+        steering: _steering, question: _question, nextQuestion: _next, touchingWall: _touchingWall,
+        wallReadyAt: _wallReadyAt, debrisHits: _debrisHits, ...view
+      } = member;
+      return view;
+    });
+    const stage = this.stage && {
+      id: this.stage.id, label: this.stage.label, kind: this.stage.kind,
+      age: this.time - this.stageStarted,
+      duration: this.stage.kind === 'combat' ? 0 : this.stage.seconds,
+      pickups: this.stage.kind === 'combat' ? [] : this.stage.pickups,
+    };
+    return {
+      revision: this.revision, runId: this.runId, phase: this.phase, code: this.code,
+      online: Boolean(this.code), selfId: id, hostId: this.hostId, leaderId: this.leaderId,
+      players, time: this.time, route: this.route, stage, track: { ...this.track }, debris: this.debris.slice(),
+      enemies: this.enemies.filter(enemy => enemy.shield > 0).map(enemy => viewEnemy(enemy, living, this.time)),
+      question: publicQuestion(player?.question ?? null), dialogue: this.dialogueFor(id),
+      result: this.result, events: this.events.slice(),
+    };
+  }
+
+  private connectedPlayers(): Player[] {
+    return [...this.players.values()].filter(player => player.connected);
+  }
+
+  private livingPlayers(): Player[] {
+    return this.connectedPlayers().filter(player => player.shield > 0);
+  }
+
+  private start(player: Player): string | undefined {
+    if (this.phase !== 'lobby' || player.id !== this.hostId) return 'Only the room host can launch.';
+    const crew = this.connectedPlayers();
+    if (crew.some(member => member !== player && !member.ready)) return 'The crew is still getting ready.';
+    if (crew.length > 1 && !crew.some(member => member.pilot === 'vesper')) return 'Choose Vesper to lead the squad.';
+
+    const seed = this.newSeed();
+    this.mathRandom = seededRandom(seed);
+    // Keep dialogue on its own stream so another math attempt can't change
+    // the story we already committed to for this run.
+    this.storyRandom = seededRandom(seed ^ 0x85ebca6b);
+    this.job = pick(this.storyRandom, JOBS);
+    this.runId = crypto.randomUUID();
+    this.time = 0;
+    this.stage = null;
+    this.stageStarted = 0;
+    this.result = null;
+    this.route = null;
+    this.track = { splitAt: null, mergeAt: null };
+    this.debris = [];
+    this.enemies = [];
+    this.remaining = INTRO.slice();
+    this.events = [];
+    this.counters = { kills: 0, correct: 0, attempted: 0 };
+    this.crewSize = crew.length;
+    for (const [index, member] of [...this.players.values()].entries()) {
+      Object.assign(member, {
+        x: [0, -0.75, 0.75, 1.5][index], y: 0, shield: member.connected ? MAX_SHIELD : 0,
+        weapon: 1, bomb: false, armed: false, question: null, nextQuestion: 0, steering: NEUTRAL,
+        touchingWall: false, wallReadyAt: 0, debrisHits: new Set(),
+      });
+    }
+    this.nextStep();
+  }
+
+  private returnToBay(): void {
+    this.phase = 'lobby';
+    this.runId = null;
+    this.result = null;
+    this.stage = null;
+    this.time = 0;
+    this.enemies = [];
+    this.events = [];
+    this.route = null;
+    this.track = { splitAt: null, mergeAt: null };
+    this.debris = [];
+    for (const player of this.players.values()) {
+      Object.assign(player, {
+        ready: player.id === this.hostId, steering: NEUTRAL, shield: MAX_SHIELD, weapon: 1,
+        bomb: false, armed: false, question: null,
+      });
+    }
+  }
+
+  private nextStep(): void {
+    const next = this.remaining.shift();
+    if (!next || next.kind === 'finish') {
+      this.finish('complete');
+      return;
+    }
+    if (next.kind === 'branch') {
+      this.remaining = [...BRANCHES[this.route ?? 'bypass'], ...EXIT, ...this.remaining];
+      this.nextStep();
+      return;
+    }
+    if (next.kind === 'dialogue') {
+      this.beginDialogue(next.beat);
+      return;
+    }
+    this.stage = next;
+    this.stageStarted = this.time;
+    this.phase = 'flying';
+    if (next.kind === 'fork') {
+      // The stage deadline locks the route. Publish the mouth as soon as the
+      // choice opens so the HUD and physical fork use the same timeline.
+      this.track.splitAt = this.stageStarted + next.seconds + PORTAL_AFTER_DECISION;
+    }
+    if (next.kind === 'combat') {
+      this.enemies = makeWave(next.enemies, this.livingPlayers().map(player => player.id), this.time, () => ++this.serial);
+      for (const player of this.livingPlayers()) player.nextQuestion = this.time + 0.45;
+    } else {
+      for (const obstacle of next.debris ?? []) {
+        this.debris.push({ ...obstacle, id: ++this.serial, at: this.time + obstacle.at });
+      }
+    }
+  }
+
+  private movePilots(delta: number, previousTime = this.time): void {
+    const advancing = this.time > previousTime;
+    const before = previousTime * FORWARD_SPEED;
+    const after = this.time * FORWARD_SPEED;
+    const marks = trackLandmarks(this.track);
+    if (advancing) this.debris = this.debris.filter(obstacle => obstacle.at >= previousTime - 2);
+
+    // Only human-controlled, living craft exist in the authoritative player
+    // list. Keep a contact latched while the pilot holds an arrow into a wall.
+    for (const player of this.livingPlayers()) {
+      const from = flightPoint(player, before, this.route, marks);
+      const move = {
+        x: player.x + player.steering.x * delta * LATERAL_SPEED,
+        y: player.y + player.steering.y * delta * VERTICAL_SPEED,
+      };
+      const contact = constrainToTunnel(move, this.route, after, marks);
+      player.x = contact.position.x;
+      player.y = contact.position.y;
+      if (contact.clearance >= WALL_REARM_DISTANCE) player.touchingWall = false;
+      // Comms keeps the same wall limits. Damage contacts resume with the rail.
+      if (!advancing) continue;
+      if (contact.hit) {
+        if (!player.touchingWall && this.time >= player.wallReadyAt) {
+          this.damagePilot(player, WALL_DAMAGE, 'wall');
+          player.wallReadyAt = this.time + WALL_REARM_SECONDS;
+        }
+        player.touchingWall = true;
+      }
+
+      const to = flightPoint(player, after, this.route, marks);
+      for (const obstacle of this.debris) {
+        if (player.shield <= 0) break;
+        if (!player.debrisHits.has(obstacle.id) && crossesDebris(from, to, obstacle, this.route, marks)) {
+          player.debrisHits.add(obstacle.id);
+          this.damagePilot(player, DEBRIS_DAMAGE, 'debris');
+        }
+      }
+    }
+  }
+
+  private beginDialogue(beat: StoryBeat): void {
+    // Let clients build the merge geometry downrange before the crew leaves salvage comms.
+    if (beat === 'salvage') this.track.mergeAt = this.time + MERGE_APPROACH_SECONDS;
+    this.phase = 'dialogue';
+    this.clearQuestions();
+    this.dialogue = {
+      id: ++this.serial, lines: getExchange(beat, this.job, this.route, this.storyRandom),
+      index: 0, waited: 0, ready: new Set(),
+    };
+  }
+
+  private dialogueReady(): boolean {
+    const living = this.livingPlayers();
+    return living.length > 0 && living.every(player => this.dialogue?.ready.has(player.id));
+  }
+
+  private advanceDialogue(): void {
+    if (!this.dialogue) return;
+    this.dialogue.index++;
+    if (this.dialogue.index >= this.dialogue.lines.length) {
+      this.dialogue = null;
+      this.nextStep();
+    } else {
+      this.dialogue.id = ++this.serial;
+      this.dialogue.waited = 0;
+      this.dialogue.ready.clear();
+    }
+  }
+
+  private dialogueFor(id: string): DialogueView | null {
+    if (!this.dialogue) return null;
+    const { lines, index, ready } = this.dialogue;
+    const living = this.livingPlayers();
+    return {
+      ...lines[index], id: this.dialogue.id, index, length: lines.length,
+      ready: living.filter(player => ready.has(player.id)).length, total: living.length, advanced: ready.has(id),
+    };
+  }
+
+  private commitRoute(): void {
+    // Resolve at the junction plane once. Lateral movement is personal on
+    // either side of it, but the rail and route belong to the whole crew.
+    const leader = this.players.get(this.leaderId);
+    this.route = leader && leader.x > 0.5 ? 'pressure' : 'bypass';
+    this.emit({ type: 'route', text: this.route === 'pressure' ? 'Pressure Line locked' : 'Flood Bypass locked' });
+  }
+
+  private collectAtGate(stageId: string, pickup: PickupView, previousX: ReadonlyMap<string, number>, progress: number): void {
+    // Sample the lateral lane when the gate crosses the ship. A tick can
+    // carry a pilot past the edge of a lane before or after that instant.
+    const radius = pickup.x === 0 ? PICKUP_RADIUS : SIDE_PICKUP_RADIUS;
+    for (const player of this.livingPlayers()) {
+      const startX = previousX.get(player.id) ?? player.x;
+      const crossingX = startX + (player.x - startX) * progress;
+      if (Math.abs(crossingX - pickup.x) > radius) continue;
+      const bomb = pickup.item === 'bomb';
+      const equipped = bomb ? !player.bomb : player.weapon !== pickup.item;
+      if (pickup.item === 'bomb') player.bomb = true;
+      else player.weapon = pickup.item;
+      // An unchanged loadout still acknowledges that the pilot hit the gate.
+      const label = pickup.item === 'bomb' ? BOMB.name : `LV ${pickup.item} · ${WEAPONS[pickup.item].name}`;
+      const text = equipped ? (bomb ? `${label} picked up` : label) :
+        `${label} · ${bomb ? 'Already carried' : 'Already equipped'}`;
+      this.emit({
+        type: 'pickup', actorId: player.id,
+        pickup: { stageId, gate: pickup, at: this.stageStarted + pickup.at, equipped },
+        text,
+      });
+    }
+  }
+
+  private combatTick(): void {
+    const living = this.livingPlayers();
+    if (!living.length) {
+      this.finishIfWiped();
+      return;
+    }
+    const attacks = tickEnemies(this.enemies, living.map(player => player.id), this.time, () => ++this.serial);
+    for (const attack of attacks) {
+      for (const id of attack.targets) {
+        const player = this.players.get(id);
+        if (!player) continue;
+        this.damagePilot(player, attack.damage, 'enemy', attack.source.id);
+      }
+    }
+    if (this.finishIfWiped()) return;
+
+    for (const player of this.livingPlayers()) {
+      if (player.question && this.time >= player.question.deadline) {
+        this.resolveAnswer(player, false, true);
+        if (this.phase !== 'flying' || this.stage?.kind !== 'combat') return;
+      }
+      if (!player.question && this.time >= player.nextQuestion) this.issueQuestion(player);
+    }
+  }
+
+  private targetFor(player: Player): Enemy | undefined {
+    const active = this.enemies.filter(enemy => enemy.shield > 0);
+    return active.find(enemy => enemy.assignee === player.id) ?? active[0];
+  }
+
+  private issueQuestion(player: Player): void {
+    const target = this.targetFor(player);
+    if (!target) return;
+    const useBomb = player.bomb && player.armed;
+    player.question = makeQuestion(++this.serial, target.id, useBomb ? 'bomb' : player.weapon, this.time, this.mathRandom, enemyPhase(target) === 2);
+    if (useBomb) {
+      player.bomb = false;
+      player.armed = false;
+    }
+  }
+
+  private armBomb(player: Player): void {
+    if (this.phase !== 'flying' || !player.bomb || player.shield <= 0) return;
+    player.armed = !player.armed;
+    // Choosing B in combat replaces the current shot once. Consuming the item
+    // when the bomb prompt opens prevents using the action to reroll bad math.
+    if (player.armed && this.stage?.kind === 'combat') this.issueQuestion(player);
+  }
+
+  private answer(player: Player, questionId: number, values: string[]): void {
+    const question = player.question;
+    if (this.phase !== 'flying' || player.shield <= 0 || !question || question.id !== questionId) return;
+    if (this.time >= question.deadline) {
+      this.resolveAnswer(player, false, true);
+      return;
+    }
+    this.resolveAnswer(player, correctAnswer(question, values), false);
+  }
+
+  private resolveAnswer(player: Player, correct: boolean, timeout: boolean): void {
+    const question = player.question;
+    if (!question) return;
+    player.question = null;
+    player.nextQuestion = this.time + (correct ? 0.85 : 1.05);
+    this.counters.attempted++;
+    if (correct) {
+      this.counters.correct++;
+      const recovered = Math.min(MAX_SHIELD - player.shield, shieldReward(question, this.time));
+      player.shield += recovered;
+      if (question.weapon === 'bomb') {
+        this.emit({ type: 'bomb', actorId: player.id, recovered, text: 'Math Bomb detonated' });
+        for (const enemy of this.enemies) this.damageEnemy(enemy, BOMB.damage, player.id);
+      } else {
+        // A teammate can finish the original target while this answer is being
+        // typed. Transfer the shot to a living enemy and keep the earned reward.
+        const target = this.enemies.find(enemy => enemy.id === question.targetId && enemy.shield > 0) ?? this.targetFor(player);
+        if (target) {
+          this.emit({ type: 'shot', actorId: player.id, enemyId: target.id, amount: Math.min(target.shield, WEAPONS[question.weapon].damage), recovered });
+          this.damageEnemy(target, WEAPONS[question.weapon].damage, player.id);
+        }
+      }
+      if (this.enemies.every(enemy => enemy.shield <= 0)) {
+        this.enemies = [];
+        this.clearQuestions();
+        this.nextStep();
+      }
+    } else {
+      const reason: MathFailureReason = timeout ? 'timeout' : 'wrong-answer';
+      const failure = { reason, at: this.time };
+      if (question.weapon === 'bomb') {
+        // Keep the failed bomb and its shield impacts together in the event stream.
+        this.emit({ type: 'bomb', actorId: player.id, failure, text: 'Bomb backblast · crew hit' });
+        for (const member of this.livingPlayers()) this.damagePilot(member, BOMB.backblast, 'bomb');
+        this.finishIfWiped(reason);
+      } else {
+        this.emit({
+          type: timeout ? 'timeout' : 'misfire', actorId: player.id, failure,
+          text: timeout ? 'Shot timed out' : 'Wrong answer · shot spent',
+        });
+      }
+    }
+  }
+
+  private damagePilot(player: Player, damage: number, source: ImpactSource, enemyId?: number): void {
+    if (player.shield <= 0) return;
+    const actual = Math.min(player.shield, damage);
+    player.shield -= actual;
+    this.emit({ type: 'impact', targetId: player.id, source, enemyId, amount: actual });
+    if (player.shield === 0) {
+      player.question = null;
+      player.steering = NEUTRAL;
+      this.emit({ type: 'down', targetId: player.id, text: `${PILOTS[player.pilot].name} went down` });
+    }
+  }
+
+  private damageEnemy(enemy: Enemy, amount: number, actorId: string): void {
+    if (hitEnemy(enemy, amount) && enemy.shield === 0) {
+      this.counters.kills++;
+      this.emit({ type: 'destroy', actorId, enemyId: enemy.id, text: `${ENEMIES[enemy.kind].name} cleared` });
+    }
+  }
+
+  private finishIfWiped(bombFailure?: MathFailureReason): boolean {
+    // An empty connection list is preserved for a refresh. Once spectators
+    // are the only connected pilots left, a disconnected seat can't hold the run open.
+    if (!this.connectedPlayers().length || this.livingPlayers().length) return false;
+    this.finish('wipe', bombFailure);
+    return true;
+  }
+
+  private finish(reason: RunResult['reason'], bombFailure?: MathFailureReason): void {
+    this.phase = reason === 'complete' ? 'won' : 'lost';
+    this.dialogue = null;
+    this.clearQuestions();
+    this.result = { reason, time: this.time, route: this.route, crewSize: this.crewSize, job: this.job.label, ...this.counters };
+    if (bombFailure) this.result.bombFailure = bombFailure;
+  }
+
+  private clearQuestions(): void {
+    for (const player of this.players.values()) player.question = null;
+  }
+
+  private emit(event: Omit<GameEvent, 'id'>): void {
+    this.events.push({ id: ++this.serial, ...event });
+    if (this.events.length > MAX_EVENTS) this.events.shift();
+  }
+}

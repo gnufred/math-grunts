@@ -1,0 +1,499 @@
+import {
+  AdditiveBlending, AmbientLight, BufferGeometry, Color, DirectionalLight, DynamicDrawUsage,
+  Float32BufferAttribute, Fog, Group, HemisphereLight, LineBasicMaterial, LineSegments,
+  PerspectiveCamera, Scene, Vector3, WebGLRenderer,
+} from 'three';
+import { clamp, PILOTS } from '../shared/model.ts';
+import type { EnemyKind, GameEvent, PickupResult, PickupView, PilotId, Snapshot } from '../shared/model.ts';
+import { BOMB, WEAPONS } from '../game/math.ts';
+import { FlightEffects } from './effects.ts';
+import { debrisMesh, enemyMesh, pickupMesh } from './meshes.ts';
+import { releaseModel } from './release-model.ts';
+import { shipMesh } from './ships/models.ts';
+import { escortDodge } from './escort.ts';
+import { FLIGHT_CENTER_Y, FORWARD_SPEED, railX, trackLandmarks } from '../shared/track-layout.ts';
+import { TunnelTrack } from './tunnel.ts';
+import { WingmateLayer } from './wingmate-layer.ts';
+import { PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
+import { weaponIconTexture } from './weapon-icons.ts';
+
+const PREVIEW_X = 3.8;
+const DUST_COUNT = 34;
+const FEED_DELAY = 0.055;
+const PICKUP_HEIGHT = FLIGHT_CENTER_Y + 0.22;
+const FORMATION = [
+  { x: -3.55, y: -0.48, z: -4.4 },
+  { x: 3.8, y: 0.19, z: -6.3 },
+  { x: -0.95, y: 1.49, z: -9.5 },
+];
+
+interface Ship {
+  group: Group;
+  pilot: PilotId;
+  heading: number;
+  escortSlot?: number;
+  lastShot?: number;
+}
+
+interface Hostile {
+  group: Group;
+  kind: EnemyKind;
+  arrived: number;
+}
+
+interface Pickup {
+  group: Group;
+  at: number;
+  x: number;
+  spottedAt: number;
+}
+
+function pickupKey(stageId: string, { x, at }: PickupView): string {
+  return `${stageId}:${x}:${at}`;
+}
+
+export class TunnelScene {
+  private readonly renderer: WebGLRenderer;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly scene = new Scene();
+  private readonly camera = new PerspectiveCamera(65, 1, 0.12, 170);
+  private readonly track = new TunnelTrack();
+  private readonly ships = new Map<string, Ship>();
+  private readonly enemies = new Map<number, Hostile>();
+  private readonly pickups = new Map<string, Pickup>();
+  private readonly obstacles = new Map<number, Group>();
+  private readonly effects = new FlightEffects();
+  private readonly wingmates: WingmateLayer;
+  private readonly hangar = new Group();
+  private readonly fogColor = new Color('#392930');
+  private readonly desiredFog = new Color('#392930');
+  private readonly gaze = new Vector3(0, 0.7, -24);
+  private readonly streaks = new Float32BufferAttribute(new Float32Array(DUST_COUNT * 6), 3).setUsage(DynamicDrawUsage);
+  private readonly dustMaterial = new LineBasicMaterial({
+    color: '#b8aeb7', vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false,
+  });
+  private state: Snapshot | null = null;
+  private receivedAt = 0;
+  private lastFrame = 0;
+  private renderedTime = 0;
+  private lastEvent = 0;
+  private lastRun: string | null = null;
+  private selection = 0;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    canvas.dataset.renderer = 'webgl2';
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.scene.background = this.fogColor;
+    this.scene.fog = new Fog(this.fogColor, 14, 128);
+    this.camera.position.set(0, 3.7, 11.6);
+    this.camera.lookAt(this.gaze);
+    const light = new DirectionalLight('#f1b689', 2.25);
+    light.position.set(5, 6, 5);
+    const lights = [new HemisphereLight('#c3a9d8', '#372a3e', 1.5), new AmbientLight('#d9a593', 0.45), light];
+    this.scene.add(...lights);
+    this.wingmates = new WingmateLayer(this.scene.fog, lights);
+    this.hangar.add(shipMesh('vesper'));
+    this.scene.add(this.hangar, this.track.group, this.effects.group);
+    this.makeDust();
+    this.resize(canvas);
+    new ResizeObserver(() => this.resize(canvas)).observe(canvas);
+  }
+
+  setLane(index: number): void {
+    this.selection = index;
+  }
+
+  update(state: Snapshot | null): void {
+    const now = performance.now() / 1000;
+    const run = state?.runId ?? null;
+    if (run !== this.lastRun) {
+      this.lastRun = run;
+      this.lastEvent = 0;
+      this.renderedTime = state?.time ?? 0;
+      this.effects.clear();
+      this.clearPickups();
+    }
+    if (this.state?.time !== state?.time || this.state?.phase !== state?.phase) this.receivedAt = now;
+    this.state = state;
+    this.track.setTrack(state?.track);
+    this.syncEnemies(state);
+    // Keep the previous model positions until this packet's bursts have an
+    // origin, even when the last enemy also advanced the stage.
+    for (const event of state?.events ?? []) {
+      if (event.id > this.lastEvent) {
+        this.effect(event, now);
+        this.lastEvent = event.id;
+      }
+    }
+    for (const [id, model] of this.enemies) {
+      if (!state?.enemies.some(enemy => enemy.id === id)) {
+        releaseModel(model.group);
+        this.enemies.delete(id);
+      }
+    }
+    this.syncShips(state);
+    this.syncPickups(state, now);
+    this.syncDebris(state);
+  }
+
+  draw(milliseconds: number): void {
+    const now = milliseconds / 1000;
+    const dt = this.lastFrame ? clamp(now - this.lastFrame, 0, 0.075) : 1 / 60;
+    this.lastFrame = now;
+    const state = this.state;
+    const atBay = !state || state.phase === 'lobby';
+    const comms = state?.phase === 'dialogue';
+    const flightTime = this.flightTime(now, dt);
+    const distance = atBay ? 2.2 : flightTime * FORWARD_SPEED;
+    const marks = trackLandmarks(state?.track);
+    const center = railX(state?.route ?? null, distance, marks);
+
+    this.aimCamera(atBay, comms, now, dt, center, railX(state?.route ?? null, distance + 16, marks));
+    this.setFog(distance, state, dt);
+    this.track.draw(distance);
+    this.drawDust(center, now, atBay ? 0.035 : comms ? 0.38 : 0.32);
+    this.hangar.visible = atBay;
+    if (atBay) this.drawHangar(now, dt);
+    else if (state) {
+      this.drawShips(state, distance, center, now, dt);
+      this.drawEnemies(state, distance, flightTime);
+      this.drawPickups(state, distance, now);
+      this.drawDebris(state, distance, flightTime);
+      this.escortFire(state, flightTime, now);
+    }
+    this.effects.draw(now);
+    this.renderer.render(this.scene, this.camera);
+    if (!atBay) this.wingmates.draw(this.renderer, this.camera);
+  }
+
+  private flightTime(now: number, dt: number): number {
+    if (!this.state) return 0;
+    if (this.state.phase !== 'flying') {
+      this.renderedTime = this.state.time;
+      return this.renderedTime;
+    }
+    // A held arrow, answer, and room ticks can all send snapshots. Sampling
+    // slightly behind the race clock lets the scene advance through their
+    // timing jitter without moving the tunnel backward on packet arrival.
+    const estimate = this.state.time + clamp(now - this.receivedAt, 0, 0.085) - FEED_DELAY;
+    const gap = Math.max(0, estimate - this.renderedTime);
+    this.renderedTime += Math.min(gap, dt * clamp(1 + (gap - dt) * 8, 0.65, 2.2));
+    return this.renderedTime;
+  }
+
+  private aimCamera(atBay: boolean, comms: boolean, now: number, dt: number, center: number, ahead: number): void {
+    const y = 3.52 + Math.sin(now * 1.45) * (comms ? 0.085 : 0.032);
+    this.camera.position.set(center, y, 11.6);
+    this.gaze.lerp(new Vector3(atBay ? 0 : center + (ahead - center) * 0.69, 0.68, -24), 1 - Math.exp(-7 * dt));
+    this.camera.lookAt(this.gaze);
+  }
+
+  private setFog(distance: number, state: Snapshot | null, dt: number): void {
+    const { split, merge } = trackLandmarks(state?.track);
+    const inBranch = split !== null && distance > split && (merge === null || distance < merge);
+    let accent = '#392930';
+    if (inBranch && state?.route === 'bypass') accent = '#293c43';
+    if (inBranch && state?.route === 'pressure') accent = '#4c302c';
+    if (state?.stage?.id === 'joint-property') accent = '#3b2b4a';
+    this.fogColor.lerp(this.desiredFog.set(accent), 1 - Math.exp(-2.2 * dt));
+    this.scene.fog?.color.copy(this.fogColor);
+  }
+
+  private drawHangar(now: number, dt: number): void {
+    const position = this.camera.aspect < 0.9 ? 1.35 : PREVIEW_X;
+    this.hangar.position.x += (position + (this.selection - 1) * 1.1 - this.hangar.position.x) * (1 - Math.exp(-5.4 * dt));
+    this.hangar.position.y = 1.24 + Math.sin(now * 1.08) * 0.15;
+    this.hangar.position.z = 0.91;
+    this.hangar.rotation.set(-0.08, -0.59 + Math.sin(now * 0.54) * 0.11, Math.sin(now * 0.95) * 0.074);
+    this.hangar.scale.setScalar(this.camera.aspect < 0.9 ? 0.85 : 1.33);
+  }
+
+  private resize(canvas: HTMLCanvasElement): void {
+    const width = Math.max(1, canvas.clientWidth);
+    const height = Math.max(1, canvas.clientHeight);
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.fov = this.camera.aspect < 0.9 ? 76 : 65;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private syncShips(state: Snapshot | null): void {
+    const active = state?.runId ? state.players.filter(player => player.shield > 0 && player.connected) : [];
+    const ids = new Set(active.map(player => player.id));
+    const distance = (state?.time ?? 0) * FORWARD_SPEED;
+    const center = railX(state?.route ?? null, distance, trackLandmarks(state?.track));
+    for (const player of active) {
+      const parent = player.id === state?.selfId ? this.scene : this.wingmates.ships;
+      this.addShip(player.id, player.pilot, center + player.x, FLIGHT_CENTER_Y + player.y, parent);
+    }
+    if (state?.runId && !state.online && active.length) {
+      // Solo wingmates belong to the view, not to the session. They occupy no
+      // network slots and cannot target enemies, collect gear, or take damage.
+      const crew = (Object.keys(PILOTS) as PilotId[]).filter(pilot => pilot !== active[0].pilot);
+      for (const [index, pilot] of crew.entries()) {
+        const id = `escort-${pilot}`;
+        this.addShip(id, pilot, center + FORMATION[index].x, FORMATION[index].y, this.wingmates.ships, index);
+        ids.add(id);
+      }
+    }
+    for (const [id, model] of this.ships) {
+      if (!ids.has(id)) {
+        releaseModel(model.group);
+        this.ships.delete(id);
+      }
+    }
+    this.canvas.dataset.ships = String(this.ships.size);
+  }
+
+  private addShip(id: string, pilot: PilotId, x: number, y: number, parent: Group | Scene, escortSlot?: number): void {
+    const current = this.ships.get(id);
+    if (current?.pilot === pilot && current.group.parent === parent) return;
+    if (current) releaseModel(current.group);
+    const group = shipMesh(pilot);
+    group.position.set(x, y, escortSlot === undefined ? 0 : FORMATION[escortSlot].z);
+    this.ships.set(id, { group, pilot, heading: x, escortSlot });
+    parent.add(group);
+  }
+
+  private drawShips(state: Snapshot, distance: number, center: number, now: number, dt: number): void {
+    const ease = 1 - Math.exp(-13 * dt);
+    const marks = trackLandmarks(state.track);
+    const soloDrift = state.phase === 'dialogue' ? 0.21 : 0.078;
+    const drift = state.online ? 0 : soloDrift;
+    for (const [index, player] of state.players.entries()) {
+      const ship = this.ships.get(player.id);
+      if (!ship) continue;
+      // Human pilots share the rail cross-section used by the simulation.
+      const x = center + player.x + Math.sin(now * 2.65 + index) * drift;
+      const y = FLIGHT_CENTER_Y + player.y + Math.cos(now * 2.9 + index) * drift;
+      this.positionShip(ship, x, y, 0, dt, ease);
+    }
+    let dodging = 0;
+    for (const ship of this.ships.values()) {
+      if (ship.escortSlot === undefined) continue;
+      const index = ship.escortSlot;
+      const slot = FORMATION[index];
+      const z = slot.z + Math.sin(now * 1.7 + index * 3.5) * 0.6;
+      const base = {
+        x: slot.x + Math.sin(now * 1.13 + index * 2.3) * 0.72,
+        y: slot.y + Math.cos(now * 1.65 + index * 2.1) * 0.49 - FLIGHT_CENTER_Y,
+      };
+      const y = escortDodge(base, (distance - z) / FORWARD_SPEED, state.debris);
+      if (Math.abs(y - base.y) > 0.1) dodging++;
+      const x = railX(state.route, distance - z, marks) + base.x;
+      this.positionShip(ship, x, y + FLIGHT_CENTER_Y, z, dt, ease);
+    }
+    this.canvas.dataset.escortsDodging = String(dodging);
+  }
+
+  private positionShip(ship: Ship, x: number, y: number, z: number, dt: number, ease: number): void {
+    const model = ship.group;
+    model.position.x += (x - model.position.x) * ease;
+    model.position.y += (y - model.position.y) * ease;
+    model.position.z = z;
+    const turn = clamp((model.position.x - ship.heading) * -0.045 / Math.max(dt, 0.01), -0.53, 0.53);
+    model.rotation.z += (turn - model.rotation.z) * ease;
+    model.rotation.x += (clamp((model.position.y - y) * 0.36, -0.18, 0.18) - model.rotation.x) * ease;
+    ship.heading = model.position.x;
+  }
+
+  private syncEnemies(state: Snapshot | null): void {
+    for (const enemy of state?.enemies ?? []) {
+      if (this.enemies.has(enemy.id)) continue;
+      const group = enemyMesh(enemy.kind);
+      const time = state?.time ?? 0;
+      const center = railX(state?.route ?? null, time * FORWARD_SPEED + enemy.depth, trackLandmarks(state?.track));
+      group.position.set(center + enemy.x, 0.45, -enemy.depth - 10);
+      group.scale.setScalar(0.35);
+      this.enemies.set(enemy.id, { group, kind: enemy.kind, arrived: time });
+      this.scene.add(group);
+    }
+  }
+
+  private drawEnemies(state: Snapshot, distance: number, time: number): void {
+    const marks = trackLandmarks(state.track);
+    for (const enemy of state.enemies) {
+      const model = this.enemies.get(enemy.id);
+      if (!model) continue;
+      const { group } = model;
+      const boss = enemy.kind === 'moon';
+      const arrival = clamp((time - model.arrived) / 0.82, 0, 1);
+      const depth = enemy.depth + (1 - arrival) ** 2 * 11;
+      group.position.z = -depth;
+      group.position.x = railX(state.route, distance + depth, marks) + enemy.x + Math.sin(time * (boss ? 0.83 : 1.75) + enemy.id) * (boss ? 0.23 : 0.62);
+      group.position.y = (boss ? 0.86 : 0.62) + Math.cos(time * 1.61 + enemy.id) * 0.39;
+      group.rotation.z = Math.sin(time * 2.1 + enemy.id) * (boss ? 0.035 : 0.16);
+      group.rotation.y = Math.sin(time * 1.2 + enemy.id) * 0.18;
+      const warn = enemy.attackingIn <= 1.25;
+      const scale = (boss ? 1.42 : 1.24) * (0.36 + 0.64 * Math.sqrt(arrival));
+      group.scale.setScalar(scale * (warn ? 1 + Math.sin(time * 25) * 0.04 : 1));
+    }
+  }
+
+  private syncPickups(state: Snapshot | null, now: number): void {
+    const stage = state?.stage;
+    if (!state?.runId || !stage) return;
+    for (const pickup of stage.pickups) {
+      const gate = pickupKey(stage.id, pickup);
+      if (this.pickups.has(gate) || pickup.at <= stage.age) continue;
+      const group = pickupMesh(pickup.item);
+      this.pickups.set(gate, { group, x: pickup.x, at: state.time - stage.age + pickup.at, spottedAt: now });
+      this.scene.add(group);
+    }
+  }
+
+  private drawPickups(state: Snapshot, distance: number, now: number): void {
+    const marks = trackLandmarks(state.track);
+    for (const [key, pickup] of this.pickups) {
+      const station = pickup.at * FORWARD_SPEED;
+      const offset = distance - station;
+      if (offset > 4) {
+        releaseModel(pickup.group);
+        this.pickups.delete(key);
+        continue;
+      }
+      pickup.group.position.set(pickup.x + railX(state.route, station, marks), PICKUP_HEIGHT, offset);
+      const arrival = 0.43 + clamp((now - pickup.spottedAt) * 1.8, 0, 0.57);
+      const passing = 1 - clamp((offset - 1) / 3, 0, 1);
+      pickup.group.scale.setScalar(arrival * passing);
+    }
+  }
+
+  private clearPickups(): void {
+    for (const { group } of this.pickups.values()) releaseModel(group);
+    this.pickups.clear();
+  }
+
+  private syncDebris(state: Snapshot | null): void {
+    const active = state?.debris ?? [];
+    for (const obstacle of active) {
+      if (this.obstacles.has(obstacle.id)) continue;
+      const group = debrisMesh(obstacle);
+      this.obstacles.set(obstacle.id, group);
+      this.scene.add(group);
+    }
+    for (const [id, group] of this.obstacles) {
+      if (!active.some(obstacle => obstacle.id === id)) {
+        releaseModel(group);
+        this.obstacles.delete(id);
+      }
+    }
+    this.canvas.dataset.debris = String(this.obstacles.size);
+  }
+
+  private drawDebris(state: Snapshot, distance: number, time: number): void {
+    const marks = trackLandmarks(state.track);
+    for (const obstacle of state.debris) {
+      const group = this.obstacles.get(obstacle.id);
+      if (!group) continue;
+      const station = obstacle.at * FORWARD_SPEED;
+      group.position.set(obstacle.x + railX(state.route, station, marks), FLIGHT_CENTER_Y + obstacle.y, distance - station);
+      group.rotation.set(obstacle.id + time * 0.26, obstacle.id * 0.7 + time * 0.29, obstacle.id * 0.5);
+    }
+  }
+
+  private escortFire(state: Snapshot, time: number, now: number): void {
+    if (state.phase !== 'flying' || !this.enemies.size) return;
+    const targets = [...this.enemies.values()];
+    for (const ship of this.ships.values()) {
+      if (ship.escortSlot === undefined) continue;
+      const cycle = Math.floor((time + ship.escortSlot * 0.53) / 1.55);
+      if (ship.lastShot === cycle) continue;
+      ship.lastShot = cycle;
+      const target = targets[ship.escortSlot % targets.length].group.position.clone();
+      target.x += ship.escortSlot % 2 ? 0.72 : -0.72;
+      this.effects.beam(ship.group.position, target, PILOTS[ship.pilot].color, now, true);
+    }
+  }
+
+  private makeDust(): void {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', this.streaks);
+    const colors = new Float32Array(DUST_COUNT * 6);
+    for (let index = 0; index < DUST_COUNT; index++) {
+      colors.set([0, 0, 0, 0.42, 0.39, 0.43], index * 6);
+    }
+    geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+    const dust = new LineSegments(geometry, this.dustMaterial);
+    dust.frustumCulled = false;
+    this.scene.add(dust);
+  }
+
+  private drawDust(center: number, now: number, opacity: number): void {
+    // The cockpit idles and glints keep flowing under dialogue. Course
+    // geometry, hazards, and enemy animation still use the frozen race clock.
+    this.dustMaterial.opacity = opacity;
+    for (let index = 0; index < DUST_COUNT; index++) {
+      const x = center + Math.sin(index * 17.73) * 8.3;
+      const y = Math.cos(index * 8.24) * 2.95 + 0.62;
+      const depth = ((index * 7.61 + now * (10 + index % 4)) % 92) - 78;
+      const length = Math.min(1, (depth + 78) * 0.11, (14 - depth) * 0.18);
+      this.streaks.setXYZ(index * 2, x, y, depth - length * 1.26);
+      this.streaks.setXYZ(index * 2 + 1, x, y, depth);
+    }
+    this.streaks.needsUpdate = true;
+  }
+
+  private effect(event: GameEvent, time: number): void {
+    const hostile = event.enemyId === undefined ? undefined : this.enemies.get(event.enemyId);
+    const enemy = hostile?.group.position;
+    const ship = event.actorId ? this.ships.get(event.actorId)?.group.position : undefined;
+    const target = event.targetId ? this.ships.get(event.targetId)?.group.position : undefined;
+    if (event.pickup) this.playPickup(event.pickup, ship, time, event.id);
+    if (event.type === 'shot' && ship && enemy) {
+      this.effects.beam(ship, enemy, '#dbf38f', time);
+      this.effects.burst(enemy, 0.64, 'fire', time, event.id);
+      if (event.recovered) this.effects.burst(ship, 0.61, 'shield', time, event.id + 19);
+    }
+    if (event.type === 'impact' && target) {
+      if (enemy) this.effects.beam(enemy, target, '#f18882', time);
+      const strength = event.source === 'wall' ? 0.85 : event.source === 'debris' ? 1.6 : enemy ? 1.25 : 2.65;
+      this.effects.burst(target, strength, event.source === 'bomb' ? 'backblast' : 'fire', time, event.id);
+    }
+    if (event.type === 'destroy' && enemy) {
+      if (hostile.kind === 'moon') {
+        this.effects.burst(enemy, 6.5, 'fire', time, event.id);
+        this.effects.burst(enemy.clone().add(new Vector3(-2.7, 1.3, 0.8)), 4.65, 'fire', time + 0.12, event.id + 7);
+        this.effects.burst(enemy.clone().add(new Vector3(2.4, -0.3, 0.3)), 4.3, 'math', time + 0.29, event.id + 13);
+        this.effects.burst(enemy.clone().add(new Vector3(0, 0.58, 1.4)), 7.1, 'fire', time + 0.47, event.id + 23);
+      } else {
+        this.effects.burst(enemy, 2.2, 'fire', time, event.id);
+        this.effects.burst(enemy.clone().add(new Vector3(0.36, 0.34, 0.9)), 1.3, 'fire', time + 0.16, event.id + 1);
+      }
+    }
+    if (event.type === 'bomb' && ship) {
+      const success = event.recovered !== undefined;
+      this.effects.burst(ship, success ? 2.7 : 3.65, success ? 'math' : 'backblast', time, event.id);
+      if (success) {
+        let index = 0;
+        for (const { group } of this.enemies.values()) {
+          this.effects.burst(group.position, 2.4, 'math', time + 0.11 + index * 0.045, event.id + ++index);
+        }
+      }
+    }
+  }
+
+  private playPickup(pickup: PickupResult, ship: Vector3 | undefined, time: number, seed: number): void {
+    const state = this.state;
+    if (state?.phase !== 'flying' || state.time - pickup.at > PICKUP_CUE_MAX_AGE) return;
+    const { item, x } = pickup.gate;
+    const color = (item === 'bomb' ? BOMB : WEAPONS[item]).color;
+    const station = pickup.at * FORWARD_SPEED;
+    const origin = new Vector3(
+      x + railX(state.route, station, trackLandmarks(state.track)), PICKUP_HEIGHT, this.renderedTime * FORWARD_SPEED - station,
+    );
+    const key = pickupKey(pickup.stageId, pickup.gate);
+    const model = this.pickups.get(key);
+    if (model) {
+      // One shared gate pops once. Each pilot who changes gear gets their own transfer.
+      releaseModel(model.group);
+      this.pickups.delete(key);
+      this.effects.pickupBurst(origin, color, time, seed);
+    }
+    if (ship && pickup.equipped) {
+      this.effects.transferPickup(origin, ship, weaponIconTexture(item), color, time);
+    }
+  }
+}
