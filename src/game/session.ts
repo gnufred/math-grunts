@@ -11,10 +11,11 @@ import type { CourseStep } from './course.ts';
 import {
   constrainToTunnel, crossesDebris, DEBRIS_DAMAGE, flightPoint, WALL_DAMAGE, WALL_REARM_DISTANCE, WALL_REARM_SECONDS,
 } from './collision.ts';
-import { ENEMIES, enemyPhase, hitEnemy, makeWave, tickEnemies, viewEnemy } from './encounter.ts';
+import { ENEMIES, hitEnemy, makeWave, tickEnemies, viewEnemy } from './encounter.ts';
 import type { Enemy } from './encounter.ts';
 import { BOMB, correctAnswer, makeQuestion, publicQuestion, shieldReward, WEAPONS } from './math.ts';
 import type { Question } from './math.ts';
+import type { MathPractice } from './math-curriculum.ts';
 import { pick, seededRandom } from './random.ts';
 import type { Random } from './random.ts';
 import { getExchange, JOBS } from './story.ts';
@@ -33,6 +34,7 @@ interface Player extends PlayerView {
   steering: Steering;
   nextQuestion: number;
   question: Question | null;
+  practice: MathPractice;
   touchingWall: boolean;
   wallReadyAt: number;
   debrisHits: Set<number>;
@@ -93,7 +95,7 @@ export class GameSession {
     this.players.set(id, {
       id, pilot, x: 0, y: 0, shield: MAX_SHIELD, weapon: 1, bomb: false, armed: false,
       connected: true, ready: this.players.size === 0, steering: NEUTRAL, nextQuestion: 0, question: null,
-      touchingWall: false, wallReadyAt: 0, debrisHits: new Set(),
+      practice: {}, touchingWall: false, wallReadyAt: 0, debrisHits: new Set(),
     });
     this.revision++;
     return true;
@@ -229,7 +231,7 @@ export class GameSession {
     const living = this.livingPlayers().map(member => member.id);
     const players = [...this.players.values()].map(member => {
       const {
-        steering: _steering, question: _question, nextQuestion: _next, touchingWall: _touchingWall,
+        steering: _steering, question: _question, nextQuestion: _next, touchingWall: _touchingWall, practice: _practice,
         wallReadyAt: _wallReadyAt, debrisHits: _debrisHits, ...view
       } = member;
       return view;
@@ -240,13 +242,18 @@ export class GameSession {
       duration: this.stage.kind === 'combat' ? 0 : this.stage.seconds,
       pickups: this.stage.kind === 'combat' ? [] : this.stage.pickups,
     };
+    const events = this.events.map(event => {
+      if (!event.failure?.correction || event.actorId === id) return event;
+      const { correction: _correction, ...failure } = event.failure;
+      return { ...event, failure };
+    });
     return {
       revision: this.revision, runId: this.runId, phase: this.phase, code: this.code,
       online: Boolean(this.code), selfId: id, hostId: this.hostId, leaderId: this.leaderId,
       players, time: this.time, route: this.route, stage, track: { ...this.track }, debris: this.debris.slice(),
       enemies: this.enemies.filter(enemy => enemy.shield > 0).map(enemy => viewEnemy(enemy, living, this.time)),
       question: publicQuestion(player?.question ?? null), dialogue: this.dialogueFor(id),
-      result: this.result, events: this.events.slice(),
+      result: this.result, events,
     };
   }
 
@@ -287,7 +294,7 @@ export class GameSession {
       Object.assign(member, {
         x: [0, -0.75, 0.75, 1.5][index], y: 0, shield: member.connected ? MAX_SHIELD : 0,
         weapon: 1, bomb: false, armed: false, question: null, nextQuestion: 0, steering: NEUTRAL,
-        touchingWall: false, wallReadyAt: 0, debrisHits: new Set(),
+        practice: {}, touchingWall: false, wallReadyAt: 0, debrisHits: new Set(),
       });
     }
     this.nextStep();
@@ -307,7 +314,7 @@ export class GameSession {
     for (const player of this.players.values()) {
       Object.assign(player, {
         ready: player.id === this.hostId, steering: NEUTRAL, shield: MAX_SHIELD, weapon: 1,
-        bomb: false, armed: false, question: null,
+        bomb: false, armed: false, question: null, practice: {},
       });
     }
   }
@@ -499,7 +506,7 @@ export class GameSession {
     const target = this.targetFor(player);
     if (!target) return;
     const useBomb = player.bomb && player.armed;
-    player.question = makeQuestion(++this.serial, target.id, useBomb ? 'bomb' : player.weapon, this.time, this.mathRandom, enemyPhase(target) === 2);
+    player.question = makeQuestion(++this.serial, target.id, player.weapon, this.time, this.mathRandom, player.practice, useBomb);
     if (useBomb) {
       player.bomb = false;
       player.armed = false;
@@ -538,6 +545,12 @@ export class GameSession {
         this.emit({ type: 'bomb', actorId: player.id, recovered, text: 'Math Bomb detonated' });
         for (const enemy of this.enemies) this.damageEnemy(enemy, BOMB.damage, player.id);
       } else {
+        // Progress belongs to the pilot and carries across gates. Ignoring
+        // misses and bomb reviews keeps the next regular lesson predictable.
+        if (question.lesson) {
+          const skill = question.lesson.skill;
+          player.practice[skill] = (player.practice[skill] ?? 0) + 1;
+        }
         // A teammate can finish the original target while this answer is being
         // typed. Transfer the shot to a living enemy and keep the earned reward.
         const target = this.enemies.find(enemy => enemy.id === question.targetId && enemy.shield > 0) ?? this.targetFor(player);
@@ -561,7 +574,7 @@ export class GameSession {
         this.finishIfWiped(reason);
       } else {
         this.emit({
-          type: timeout ? 'timeout' : 'misfire', actorId: player.id, failure,
+          type: timeout ? 'timeout' : 'misfire', actorId: player.id, failure: { ...failure, correction: question.correction },
           text: timeout ? 'Shot timed out' : 'Wrong answer · shot spent',
         });
       }

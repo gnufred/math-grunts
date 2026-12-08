@@ -1,7 +1,7 @@
 import { BOMB, WEAPONS } from '../game/math.ts';
 import { ENEMIES } from '../game/encounter.ts';
 import { clamp, PILOTS, RUN_LIMIT } from '../shared/model.ts';
-import type { GameEvent, PickupResult, PilotId, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
+import type { GameEvent, MathCorrection, PickupResult, PilotId, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
 import { APP_VERSION } from '../shared/version.ts';
 import { crewSlots } from './crew-roster.ts';
 import type { CrewSlot } from './crew-roster.ts';
@@ -124,9 +124,10 @@ function uiTemplate(): string {
         </section>
         <div id="loadout" class="loadout heavy-panel" aria-label="Your weapon">
           <div id="weapon-label" class="weapon-label"></div>
+          <p id="weapon-stats" class="weapon-stats"></p>
           <p id="pickup-feedback" class="pickup-feedback" role="status"></p>
           <button id="bomb-control" class="bomb-control" type="button" data-action="arm" aria-describedby="bomb-risk" hidden>Arm Math Bomb <kbd>B</kbd></button>
-          <p id="bomb-risk" class="bomb-risk" hidden>Wrong or late · Up to ${BOMB.backblast} shield lost per active pilot</p>
+          <p id="bomb-risk" class="bomb-risk" hidden>${BOMB.damage} damage to every enemy. A miss can cost each pilot ${BOMB.backblast} shield.</p>
         </div>
         <p id="flight-feedback" class="flight-feedback" aria-live="polite"></p>
       </aside>
@@ -152,14 +153,21 @@ function uiTemplate(): string {
       <div id="math-prompt">
         <div class="math-header"><span id="math-weapon"></span><strong id="math-time" class="math-time"></strong></div>
         <div class="math-timer-track"><div id="math-fill" class="math-timer"></div></div>
+        <div class="math-shot"><strong id="math-skill"></strong><span id="math-damage"></span></div>
+        <div id="math-example" class="math-example" hidden><span>Example</span><strong id="example-expression"></strong></div>
         <form id="math-form" autocomplete="off">
           <div id="equations" class="equations"></div>
-          <div class="math-footer"><p id="hint"></p><button id="math-submit" class="primary" type="submit">Fire <kbd>Enter</kbd></button></div>
+          <div class="math-footer">
+            <div class="math-guidance"><p id="hint"></p><p id="math-next" hidden></p></div>
+            <button id="math-submit" class="primary" type="submit">Fire <kbd>Enter</kbd></button>
+          </div>
         </form>
       </div>
       <div id="weapon-failure" class="weapon-failure" hidden>
         <span class="failure-mark" aria-hidden="true">×</span>
-        <div class="failure-copy"><strong id="failure-title"></strong><p id="failure-detail"></p></div>
+        <div class="failure-copy">
+          <strong id="failure-title"></strong><p id="failure-detail"></p><p id="failure-solution" hidden></p>
+        </div>
         <div id="failure-damage" class="failure-damage" hidden><strong id="failure-amount"></strong><small>YOUR SHIELD</small></div>
       </div>
     </section>
@@ -206,7 +214,7 @@ export class CockpitUI {
   private lastEvent = 0;
   private feedbackUntil = 0;
   private pickupUntil = 0;
-  private weaponAlert: { kind: 'miss' | 'backblast'; until: number } | null = null;
+  private weaponAlert: { kind: 'miss' | 'backblast'; until: number; correction?: MathCorrection } | null = null;
   private noticeTimer = 0;
 
   constructor(root: HTMLElement, actions: UiActions) {
@@ -408,6 +416,7 @@ export class CockpitUI {
     if (weaponLabel.textContent !== weaponText) {
       weaponLabel.innerHTML = `${weaponIconMarkup(self.weapon)}<span>${weaponText}</span>`;
       weaponLabel.style.setProperty('--rank', weapon.color);
+      this.get('weapon-stats').textContent = `${weapon.damage} damage per hit · ${weapon.skill}`;
     }
     const bomb = this.get<HTMLButtonElement>('bomb-control');
     bomb.hidden = !self.bomb;
@@ -500,9 +509,13 @@ export class CockpitUI {
         box.innerHTML = `<span class="guide-caption">Line up with a gate</span><div class="guide-grid">${pickups.map(pickup => {
           const item = pickup.item === 'bomb' ? BOMB : WEAPONS[pickup.item];
           const lane = pickup.x < -1 ? 'LEFT' : pickup.x > 1 ? 'RIGHT' : 'CENTER';
-          const detail = pickup.item === 'bomb' ? (self.bomb ? 'Already carried' : '3 problems · Crew risk') :
-            pickup.item === self.weapon ? 'Already equipped' : WEAPONS[pickup.item].skill;
-          return `<div class="guide-item" style="--rank:${item.color}"><i>${lane}${pickup.item === 'bomb' ? '' : ` · LV ${pickup.item}`}</i><b>${weaponIconMarkup(pickup.item)}<span>${item.name}</span></b><span>${detail}</span></div>`;
+          const damage = pickup.item === 'bomb' ? `${item.damage} damage to all enemies` : `${item.damage} damage per hit`;
+          const detail = pickup.item === 'bomb' ? '3 review answers' : WEAPONS[pickup.item].skill;
+          const status = pickup.item === 'bomb' ? (self.bomb ? 'Already carried' : '') :
+            pickup.item === self.weapon ? 'Already equipped' : '';
+          return `<div class="guide-item" style="--rank:${item.color}"><i>${lane}${pickup.item === 'bomb' ? '' : ` · LV ${pickup.item}`}</i>
+            <b>${weaponIconMarkup(pickup.item)}<span>${item.name}</span></b><span class="guide-damage">${damage}</span>
+            <span>${detail}</span>${status ? `<span>${status}</span>` : ''}</div>`;
         }).join('')}</div>`;
         this.stageKey = key;
       }
@@ -514,6 +527,10 @@ export class CockpitUI {
     box.hidden = !flying || (!question && !this.weaponAlert);
     box.dataset.reportOnly = String(!question);
     this.get('math-prompt').hidden = !question;
+    const correction = this.weaponAlert?.correction;
+    // Keep a retired solution visible through rearming unless the same
+    // expression rolled again. The active answer always stays private.
+    this.get('failure-solution').hidden = !correction || Boolean(question?.expressions.includes(correction.expression));
     if (!question) {
       this.questionId = null;
       this.lastAnswer = null;
@@ -529,13 +546,23 @@ export class CockpitUI {
     box.dataset.bomb = String(isBomb);
     const title = isBomb ? 'Math Bomb · armed' : `LV ${question.weapon} · ${weapon.name}`;
     this.get('math-weapon').innerHTML = `${weaponIconMarkup(question.weapon)}<span>${title}</span>`;
+    this.get('math-skill').textContent = question.lesson?.label ?? 'Three review answers';
+    this.get('math-damage').textContent = isBomb ? `${weapon.damage} damage to every enemy` : `${weapon.damage} damage per hit`;
+    const example = question.lesson?.example;
+    this.get('math-example').hidden = !example;
+    this.get('example-expression').textContent = example ?? '';
     this.get('hint').textContent = question.hint;
+    const next = question.lesson?.next;
+    this.get('math-next').hidden = !next;
+    this.get('math-next').textContent = next ?
+      `Next in ${next.correctNeeded} correct ${next.correctNeeded === 1 ? 'shot' : 'shots'} · ${next.label}` : '';
     const submit = this.get<HTMLButtonElement>('math-submit');
     submit.innerHTML = `${isBomb ? 'Detonate' : 'Fire'} <kbd>Enter</kbd>`;
     submit.disabled = false;
     this.get('equations').innerHTML = question.expressions.map((expression, index) => {
       const label = isBomb ? `Answer ${index + 1}` : 'Answer';
-      return `<label class="equation"><span class="expression">${esc(expression)}</span><input aria-label="${label}" type="text" inputmode="numeric" maxlength="10" autocomplete="off" spellcheck="false" required placeholder="?"></label>`;
+      return `<label class="equation"><span id="expression-${index}" class="expression">${esc(expression)}</span>
+        <input aria-label="${label}" aria-describedby="expression-${index} hint" type="text" inputmode="numeric" maxlength="10" autocomplete="off" spellcheck="false" required placeholder="?"></label>`;
     }).join('');
     this.lastAnswer = this.get('equations').querySelector('input');
     this.keepAnswerFocus();
@@ -649,19 +676,22 @@ export class CockpitUI {
 
     const report = weaponFailureFor(state, index);
     if (!report) return;
-    const lifetime = report.kind === 'backblast' ? 3.6 : 2.4;
+    const correction = event.failure?.correction;
+    const lifetime = report.kind === 'backblast' || correction ? 3.6 : 2.4;
     // A reconnect can replay the room's event history. Only surface fresh failures.
     const remaining = lifetime - (state.time - (event.failure?.at ?? state.time));
     if (remaining <= 0) return;
-    this.weaponAlert = { kind: report.kind, until: this.updatedAt + remaining * 1000 };
+    this.weaponAlert = { kind: report.kind, until: this.updatedAt + remaining * 1000, correction };
     const panel = this.get('weapon-failure');
     panel.dataset.kind = report.kind;
     this.get('failure-title').textContent = report.title;
     this.get('failure-detail').textContent = report.detail;
+    this.get('failure-solution').textContent = correction?.solution ?? '';
     this.get('failure-amount').textContent = report.shieldLoss === null ? '' : `−${report.shieldLoss}`;
     this.get('failure-damage').hidden = report.shieldLoss === null;
     panel.hidden = false;
-    this.get('weapon-announcement').textContent = `${report.title}. ${report.detail}${report.shieldLoss === null ? '' : ` You lost ${report.shieldLoss} shield.`}`;
+    const shield = report.shieldLoss === null ? '' : ` You lost ${report.shieldLoss} shield.`;
+    this.get('weapon-announcement').textContent = `${report.title}. ${report.detail}${shield}${correction ? ` Worked answer. ${correction.solution}.` : ''}`;
   }
 
   private clearWeaponAlert(): void {

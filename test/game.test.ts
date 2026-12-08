@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GameSession } from '../src/game/session.ts';
-import { BOMB, correctAnswer, makeQuestion, publicQuestion, shieldReward } from '../src/game/math.ts';
-import { seededRandom } from '../src/game/random.ts';
+import { BOMB, WEAPONS } from '../src/game/math.ts';
 import type { Snapshot } from '../src/shared/model.ts';
 import { DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
 import { FORWARD_SPEED, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
@@ -54,19 +53,43 @@ function until(game: GameSession, predicate: (snap: Snapshot) => boolean, option
   assert.fail('Expected point was not reached during the simulated run.');
 }
 
-test('generated prompts have integer answers, redact keys, and reward time left', () => {
-  const random = seededRandom(726);
-  for (let i = 0; i < 100; i++) {
-    for (const rank of [1, 2, 3, 'bomb'] as const) {
-      const current = makeQuestion(i, 3, rank, 20, random, true);
-      assert.ok(correctAnswer(current, current.expressions.map(solve)));
-      assert.equal(correctAnswer(current, current.expressions.map(() => '')), false);
-      assert.ok(!Object.hasOwn(publicQuestion(current)!, 'answers'));
+test('early weapon upgrades keep the ordered lessons through the linked boss', () => {
+  const game = start(1);
+  const skills = [];
+  for (let index = 0; index < 9; index++) {
+    const state = until(game, snap => snap.question !== null, { x: 3.8, answer: false });
+    const question = state.question!;
+    skills.push(question.lesson?.skill);
+    if (index === 0) {
+      assert.equal(question.weapon, 2);
+      assert.match(question.expressions[0], /^\d+ \+ \d+$/u);
     }
+    if (index === 8) assert.equal(state.enemies[0].phase, 2);
+    game.command(crew[0], { type: 'answer', question: question.id, values: question.expressions.map(solve) });
+    if (index === 0) assert.equal(game.snapshot(crew[0]).events.at(-1)?.amount, WEAPONS[2].damage);
   }
-  const base = makeQuestion(9, 3, 1, 0, random);
-  assert.equal(shieldReward(base, 2), 18);
-  assert.equal(shieldReward(base, 6), 6);
+  assert.deepEqual(skills, [
+    'two-numbers', 'two-numbers', 'three-numbers', 'three-numbers', 'multiply', 'multiply',
+    'multiply-first', 'multiply-first', 'parentheses',
+  ]);
+});
+
+test('room pilots progress independently and get the same skill back after a miss', () => {
+  const game = start(2);
+  const first = until(game, snap => snap.question !== null, { size: 2, answer: false });
+  const other = game.snapshot(crew[1]).question!;
+  game.command(crew[0], { type: 'answer', question: first.question!.id, values: first.question!.expressions.map(solve) });
+  game.command(crew[1], { type: 'answer', question: other.id, values: ['-999'] });
+  game.tick(1.1);
+  const next = game.snapshot(crew[0]);
+  const retry = game.snapshot(crew[1]);
+  assert.match(next.question!.expressions[0], / − /u);
+  assert.match(retry.question!.expressions[0], / \+ /u);
+  assert.equal(next.question?.lesson?.skill, 'two-numbers');
+  assert.equal(retry.question?.lesson?.skill, 'two-numbers');
+  assert.ok(retry.events.find(event => event.type === 'misfire')?.failure?.correction);
+  assert.equal(next.events.find(event => event.type === 'misfire')?.failure?.correction, undefined);
+  assert.ok(retry.players.every(player => !Object.hasOwn(player, 'practice')));
 });
 
 test('one synced conversation holds course time while the crew steers on both axes', () => {
@@ -149,7 +172,10 @@ test('a wrong shot skips damage and recharge, then opens a fresh problem after r
   assert.deepEqual(missed.enemies, damaged.enemies);
   const last = missed.events.length - 1;
   assert.equal(missed.events[last].type, 'misfire');
-  assert.deepEqual(missed.events[last].failure, { reason: 'wrong-answer', at: damaged.time });
+  const expression = damaged.question!.expressions[0];
+  assert.deepEqual(missed.events[last].failure, {
+    reason: 'wrong-answer', at: damaged.time, correction: { expression, solution: `${expression} = ${solve(expression)}` },
+  });
   assert.deepEqual(weaponFailureFor(missed, last), {
     kind: 'miss', title: 'Wrong answer', detail: 'No shot fired. No shield recharge.', shieldLoss: null,
   });
@@ -160,6 +186,7 @@ test('a wrong shot skips damage and recharge, then opens a fresh problem after r
   game.tick(0.2);
   const next = game.snapshot(crew[0]).question;
   assert.ok(next && next.id !== questionId);
+  assert.equal(next.lesson?.skill, damaged.question!.lesson?.skill);
   game.command(crew[0], { type: 'answer', question: next.id, values: next.expressions.map(solve) });
   const recharged = game.snapshot(crew[0]);
   assert.equal(recharged.players[0].shield, 100);
@@ -371,9 +398,12 @@ test('an expired bomb still spends the pickup and records the reason for the bac
   assert.equal(expired.players[0].bomb, false);
   assert.equal(expired.question, null);
   assert.ok(expired.events[index].failure!.at >= armed.question!.deadline);
+  const fireWhileArmed = expired.events.slice(0, index).filter(event => event.id > (armed.events.at(-1)?.id ?? 0) &&
+    event.source === 'enemy' && event.targetId === crew[0]).reduce((loss, event) => loss + (event.amount ?? 0), 0);
+  const shieldAtBackblast = armed.players[0].shield - fireWhileArmed;
   assert.deepEqual(weaponFailureFor(expired, index), {
     kind: 'backblast', title: 'Math Bomb backblast', detail: 'Your bomb · Time expired. Bomb spent. Crew shields hit.',
-    shieldLoss: BOMB.backblast,
+    shieldLoss: Math.min(BOMB.backblast, shieldAtBackblast),
   });
 });
 

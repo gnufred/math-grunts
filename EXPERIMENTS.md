@@ -1,5 +1,15 @@
 # MATH GRUNTS experiment log
 
+## 9 December 2026 · Ordered math practice
+
+The old generators jumped from multiplication to remainders or from parentheses to percentages and equations at the same rank. The Moon could add least common multiples mid-fight. The new lesson table takes one step at a time through two-number arithmetic, three numbers, multiplication facts, operation order, and parentheses. The first Auditor gives two chances to fire, so requiring two correct shots lets a pilot see addition and subtraction before the next subject. An early upgrade changes the damage and leaves the pilot on their current skill. The research and the full sequence are in the design notes. [Math progression](MATH-PROGRESSION.md)
+
+With the initial timers and recovery curve, a scripted solo pilot using the Staple Gun at six seconds per correct answer lost all shield at the boss. I gave correct regular shots 8 shield before the speed bonus and let routine starter questions run for 12 seconds. In the revised run the same pilot cleared Flood Bypass in 170.6 seconds with 32 shield. The upgraded Pressure Line run cleared in 95.5 seconds at the same answer pace. At eight seconds per correct answer the starter run still wiped during Impound Patrol.
+
+The first narrow-screen check showed the rearmed prompt and its worked correction taking eight pixels more than the panel's allotted height. The console now rises when it shows the two together. An opening worked example also appeared beside the same addition in reverse, so the example now uses a pair outside the opening generator's range.
+
+The production build and all 37 tests passed. A solo Chromium run took early upgrades, worked through all five skills, and cleared the boss. At 390 pixels the console kept the worked correction and next input in view. Two local WebSocket pilots advanced independently, and reloading restored the active lesson. A separate solo run verified the 70-damage bomb display and detonated it with three review answers.
+
 ## 9 December 2026 · Boost through the tunnel split and merge
 
 The shortened junction left 13.75 world units to turn after the route locked. The widened walls also began only 6.5 units beyond the ship when the fork was first announced, so the chamber appeared in view all at once. The new fork is laid out beyond the visible tunnel. The squad travels 52.5 units after the lock and still reaches the mouth 4.5 seconds after the choice opens. The merge uses a longer approach for the same reason.

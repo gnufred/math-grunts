@@ -2,6 +2,13 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 0.6.0 · 9 December 2026
+
+- Math now progresses from two numbers to three, then multiplication, multiplication before addition or subtraction, and parentheses. Correct shots advance the pilot as far as their weapon allows.
+- Weapon gates and the cockpit show damage and skills. New steps have worked examples and extra answer time, and missed shots show the worked answer.
+- Correct regular shots give a base amount of shield plus a speed bonus. The Math Bomb uses three review problems and gives the pilot 18 seconds to solve them.
+- Multiplayer protocol revision 5 carries each pilot's lesson and worked corrections.
+
 ## 0.5.0 · 9 December 2026
 
 - The squad accelerates through full-length approaches at the tunnel split and merge, then eases back to cruise. The junction stays at 4.5 seconds and the branch walls line up with the mouths.

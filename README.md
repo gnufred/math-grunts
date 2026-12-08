@@ -33,9 +33,9 @@ Line up laterally with a weapon gate to equip its level. New gear bursts out of 
 
 In co-op, all pilots appear at their steering positions on the same depth plane. Your ship is fully opaque. Other players and solo wingmates appear at 50% opacity.
 
-Enemies keep attacking while the equation is open and the active answer stays focused even after clicking the cockpit. Correct answers fire at an automatically assigned target and convert remaining answer time to shield. Higher weapon levels deal more damage and use harder math. Gates also let you go back to an easier level.
+Enemies keep attacking while the equation is open and the active answer stays focused even after clicking the cockpit. Correct answers fire at an automatically assigned target and restore shield. Faster answers restore more. The first shot asks for basic addition. Each new skill shows a worked example, and correct shots take you from two numbers to three, then multiplication, mixed operations, and parentheses as your weapon allows. Gates show the damage and skills for each weapon. [Math progression](MATH-PROGRESSION.md)
 
-A wrong answer or timeout on a regular weapon spends the shot. You deal zero damage and regain zero shield, then get another problem after the weapon rearms. The console reports the outcome at the equation, and enemy hits appear by the crew shield bars. The Math Bomb is spent when its three-answer prompt opens. Get all three answers right before the timer expires or the backblast hits the crew and costs each active pilot up to 25 shield.
+A wrong answer or timeout on a regular weapon spends the shot. The console works out that problem and gives you another from the same skill after rearming. Enemy hits appear by the crew shield bars. The Math Bomb is spent when its three review problems open. Get all three right in 18 seconds to deal 70 damage to every enemy. A wrong or late answer costs each active pilot up to 25 shield.
 
 The active stopwatch counts up to a five-minute cutoff. Crew dialogue holds forward travel, enemies, damage, and the stopwatch while pilots can still steer within the current tunnel section. In a room, each living pilot can ready the next line, with automatic advance after 18 seconds. Finish with one pilot alive to set a local best for that crew size. A wipe starts a fresh run with fresh math and a new draw from the story exchanges.
 
@@ -55,6 +55,7 @@ Agents can open a reproducible view directly, such as `/shipyard/?pilot=molt&vie
 | Forward speed and distance along the course | `src/shared/flight-path.ts` |
 | Physical track profile and collision rules | `src/shared/track-layout.ts`, `src/game/collision.ts` |
 | Weapon levels, arithmetic, and shield recovery | `src/game/math.ts` |
+| Skill order, examples, and problem generators | `src/game/math-curriculum.ts` |
 | Enemy strength, firing patterns, and co-op scaling | `src/game/encounter.ts` |
 | Story selection and room-shared exchanges | `src/game/story.ts`, `src/game/story/` |
 | WebGL scene, geometry, and effects | `src/client/scene.ts`, `src/client/tunnel.ts`, `src/client/effects.ts`, `src/client/meshes.ts` |

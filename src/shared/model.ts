@@ -11,6 +11,7 @@ export const PILOTS = {
 
 export type PilotId = keyof typeof PILOTS;
 export type WeaponRank = 1 | 2 | 3;
+export type MathSkill = 'two-numbers' | 'three-numbers' | 'multiply' | 'multiply-first' | 'parentheses';
 export type Route = 'bypass' | 'pressure';
 export type EnemyKind = 'auditor' | 'printer' | 'goose' | 'cutlet' | 'moon';
 export type Phase = 'lobby' | 'flying' | 'dialogue' | 'won' | 'lost';
@@ -56,6 +57,12 @@ export interface QuestionView {
   id: number;
   expressions: string[];
   hint: string;
+  lesson: {
+    skill: MathSkill;
+    label: string;
+    example?: string;
+    next?: { label: string; correctNeeded: number };
+  } | null;
   weapon: WeaponRank | 'bomb';
   targetId: number;
   openedAt: number;
@@ -109,6 +116,11 @@ export interface DebrisView extends DebrisPlacement {
 export type ImpactSource = 'enemy' | 'bomb' | 'wall' | 'debris';
 export type MathFailureReason = 'wrong-answer' | 'timeout';
 
+export interface MathCorrection {
+  expression: string;
+  solution: string;
+}
+
 export interface StageView {
   id: string;
   label: string;
@@ -127,7 +139,7 @@ export interface GameEvent {
   amount?: number;
   source?: ImpactSource;
   recovered?: number;
-  failure?: { reason: MathFailureReason; at: number };
+  failure?: { reason: MathFailureReason; at: number; correction?: MathCorrection };
   pickup?: PickupResult;
   text?: string;
 }
