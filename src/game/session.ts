@@ -4,8 +4,9 @@ import type {
   Snapshot, Steering, StoryLine, TrackView,
 } from '../shared/model.ts';
 import type { GameInput } from '../shared/protocol.ts';
-import { FORWARD_SPEED, PORTAL_AFTER_DECISION, trackLandmarks } from '../shared/track-layout.ts';
-import { BRANCHES, EXIT, INTRO, MERGE_APPROACH_SECONDS } from './course.ts';
+import { MERGE_APPROACH_SECONDS, PORTAL_AFTER_DECISION, SPLIT_APPROACH_DISTANCE, trackDistance } from '../shared/flight-path.ts';
+import { trackLandmarks } from '../shared/track-layout.ts';
+import { BRANCHES, EXIT, INTRO } from './course.ts';
 import type { CourseStep } from './course.ts';
 import {
   constrainToTunnel, crossesDebris, DEBRIS_DAMAGE, flightPoint, WALL_DAMAGE, WALL_REARM_DISTANCE, WALL_REARM_SECONDS,
@@ -23,6 +24,7 @@ const LATERAL_SPEED = 8.5;
 const VERTICAL_SPEED = 6.3;
 const PICKUP_RADIUS = 1.28;
 const SIDE_PICKUP_RADIUS = 1.65;
+const MOUTH_GUIDANCE_CLEARANCE = 0.18;
 const DIALOGUE_AUTO_ADVANCE = 18;
 const MAX_EVENTS = 32;
 const NEUTRAL: Steering = { x: 0, y: 0 };
@@ -180,9 +182,21 @@ export class GameSession {
     }
     if (this.phase !== 'flying' || !this.stage) return;
 
+    const end = Math.min(this.time + delta, RUN_LIMIT);
+    if (this.stage.kind === 'fork') {
+      // Resolve the leader's position at the lock, then fly the rest of the
+      // tick on the selected rail. Packet timing cannot extend the decision.
+      const lock = this.stageStarted + this.stage.seconds;
+      if (this.time < lock && lock < end) this.flyTo(lock);
+    }
+    if (this.phase === 'flying') this.flyTo(end);
+  }
+
+  private flyTo(end: number): void {
+    if (!this.stage) return;
     const previousTime = this.time;
     const before = previousTime - this.stageStarted;
-    this.time = Math.min(this.time + delta, RUN_LIMIT);
+    this.time = end;
     if (this.time >= RUN_LIMIT) {
       this.finish('limit');
       return;
@@ -203,7 +217,7 @@ export class GameSession {
           this.collectAtGate(this.stage.id, pickup, previousX, (pickup.at - before) / (age - before));
         }
       }
-      if (age >= this.stage.seconds) {
+      if (this.time >= this.stageStarted + this.stage.seconds) {
         if (this.stage.kind === 'fork') this.commitRoute();
         this.nextStep();
       }
@@ -326,16 +340,19 @@ export class GameSession {
       for (const player of this.livingPlayers()) player.nextQuestion = this.time + 0.45;
     } else {
       for (const obstacle of next.debris ?? []) {
-        this.debris.push({ ...obstacle, id: ++this.serial, at: this.time + obstacle.at });
+        const at = this.time + obstacle.at;
+        this.debris.push({ ...obstacle, id: ++this.serial, at, station: trackDistance(at, this.track) });
       }
     }
   }
 
   private movePilots(delta: number, previousTime = this.time): void {
     const advancing = this.time > previousTime;
-    const before = previousTime * FORWARD_SPEED;
-    const after = this.time * FORWARD_SPEED;
+    const before = trackDistance(previousTime, this.track);
+    const after = trackDistance(this.time, this.track);
     const marks = trackLandmarks(this.track);
+    const mouth = this.route && marks.split !== null && after >= marks.split - SPLIT_APPROACH_DISTANCE && after < marks.split
+      ? marks.split : null;
     if (advancing) this.debris = this.debris.filter(obstacle => obstacle.at >= previousTime - 2);
 
     // Only human-controlled, living craft exist in the authoritative player
@@ -347,8 +364,14 @@ export class GameSession {
         y: player.y + player.steering.y * delta * VERTICAL_SPEED,
       };
       const contact = constrainToTunnel(move, this.route, after, marks);
-      player.x = contact.position.x;
-      player.y = contact.position.y;
+      // Once the route locks, the squad's guidance fits personal steering
+      // through that mouth. Build a little clearance for the narrowing bend
+      // beyond it. Only the surrounding physical walls deal damage.
+      const guideMargin = mouth === null ? 0 : (1 - (mouth - after) / SPLIT_APPROACH_DISTANCE) * MOUTH_GUIDANCE_CLEARANCE;
+      const position = mouth === null ? contact.position :
+        constrainToTunnel(contact.position, this.route, mouth, marks, guideMargin).position;
+      player.x = position.x;
+      player.y = position.y;
       if (contact.clearance >= WALL_REARM_DISTANCE) player.touchingWall = false;
       // Comms keeps the same wall limits. Damage contacts resume with the rail.
       if (!advancing) continue;

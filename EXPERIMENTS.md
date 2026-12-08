@@ -1,5 +1,13 @@
 # MATH GRUNTS experiment log
 
+## 9 December 2026 · Boost through the tunnel split and merge
+
+The shortened junction left 13.75 world units to turn after the route locked. The widened walls also began only 6.5 units beyond the ship when the fork was first announced, so the chamber appeared in view all at once. The new fork is laid out beyond the visible tunnel. The squad travels 52.5 units after the lock and still reaches the mouth 4.5 seconds after the choice opens. The merge uses a longer approach for the same reason.
+
+A shared curve converts the race clock to forward distance. The squad ramps up from 11 to 42 units per second at the fork and to 29 at the merge, then eases back to cruise over 0.8 seconds after each mouth. The floor, roof, and outer bevels meet the branch geometry at both mouths. The first lane-guidance test delivered a ship precisely on the edge of the narrowing Pressure Line, where the next step caused a scrape. I added a small clearance as the squad approaches the selected mouth. Wall contacts still use the visible cross-section. Debris now carries a fixed station for both WebGL and swept collision.
+
+The production build and all 33 tests passed. Chromium tracked 46 continuous frames around the split and 75 around the merge in a solo Flood Bypass run. Both portals were built outside the view and retained their positions through the crossing. In a local two-player WebSocket room, Vesper chose Pressure Line while the host steered left. Both views crossed the same physical station and retained independent steering. The collision tests verify that a salvage obstacle still hits at its world station during the merge boost.
+
 ## 9 December 2026 · Weapon gate feedback
 
 The opening left lane offered the Staple Gun, which the pilot already carried. That gate produced no feedback. A new weapon only changed the small loadout label and briefly shared the line used for damage warnings. I also reproduced a timing error near the lane edge. In a 50 ms tick a ship could enter or leave a lane after crossing the gate and still be judged by its final position. The session now samples the pilot at the gate plane and reports the gate location, gear, and result. The lane still works at any flyable altitude.

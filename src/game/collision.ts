@@ -1,6 +1,6 @@
 import { clamp } from '../shared/model.ts';
 import type { DebrisView, Route, Steering } from '../shared/model.ts';
-import { FLIGHT_CENTER_Y, flightSection, FORWARD_SPEED, railX, TUNNEL_POINTS } from '../shared/track-layout.ts';
+import { FLIGHT_CENTER_Y, flightSection, profileX, railX, TUNNEL_POINTS } from '../shared/track-layout.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
 
 export const WALL_DAMAGE = 8;
@@ -37,19 +37,20 @@ function nearestOnEdge(point: Steering, start: Steering, end: Steering): Steerin
 // Use the renderer's octagon, including the flared junctions. Insetting each
 // face by the hull's support radius makes contact match the bevels as well as
 // the ceiling and the side panels. Pick the closest legal point on a scrape.
-export function constrainToTunnel(point: Steering, route: Route | null, distance: number, marks: Landmarks) {
+export function constrainToTunnel(point: Steering, route: Route | null, distance: number, marks: Landmarks, extraClearance = 0) {
   const section = flightSection(route, distance, marks);
   const planes = TUNNEL_POINTS.map(([fromX, fromY], index) => {
     const [toX, toY] = TUNNEL_POINTS[(index + 1) % TUNNEL_POINTS.length];
-    const tangentialX = (toX - fromX) * section.width;
+    const edgeX = profileX(section, fromX);
+    const tangentialX = profileX(section, toX) - edgeX;
     const tangentialY = toY - fromY;
     const length = Math.hypot(tangentialX, tangentialY);
     const normalX = -tangentialY / length;
     const normalY = tangentialX / length;
     return {
       x: normalX, y: normalY,
-      threshold: normalX * (fromX * section.width + section.offset) + normalY * (fromY - FLIGHT_CENTER_Y) +
-        Math.hypot(normalX * HULL.x, normalY * HULL.y),
+      threshold: normalX * edgeX + normalY * (fromY - FLIGHT_CENTER_Y) +
+        Math.hypot(normalX * HULL.x, normalY * HULL.y) + extraClearance,
     };
   });
   const clearance = Math.min(...planes.map(plane => plane.x * point.x + plane.y * point.y - plane.threshold));
@@ -76,7 +77,7 @@ export function flightPoint(local: Steering, distance: number, route: Route | nu
 // Test the whole tick against an inflated obstacle. An object crossed in a
 // slow update, or while steering diagonally, can still hit the pilot.
 export function crossesDebris(from: FlightPoint, to: FlightPoint, debris: DebrisView, route: Route | null, marks: Landmarks): boolean {
-  const station = debris.at * FORWARD_SPEED;
+  const { station } = debris;
   const depth = debris.radius + HULL.z;
   if (to.distance < station - depth || from.distance > station + depth) return false;
   const objectX = debris.x + railX(route, station, marks);

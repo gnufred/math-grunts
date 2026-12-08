@@ -27,7 +27,9 @@ For the production build, run `npm run build` and `npm start`. The built client 
 
 The [keyboard guide](KEYBOARD.md) lists the controls for every screen.
 
-Everyone flies at the same forward speed. At Overflow Junction, the live HUD shows the safer Flood Bypass on the left and the harder Pressure Line on the right. Vesper has 3.25 seconds to steer toward a route before the choice locks and the squad flies through the selected mouth. Line up laterally with a weapon gate to equip its level. New gear bursts out of the gate and snaps into your ship. The loadout confirms the change or tells you that the gear is already equipped. The opening is clear of debris. Farther into the course, wall scrapes cost 8 shield and debris hits cost 14. Pull away from the wall before another scrape can register. Solo wingmates steer over obstacles in their formation lane and fire cosmetic shots.
+The squad shares a forward speed that ramps up through the tunnel split and merge and eases back to cruise. At Overflow Junction, the live HUD shows the safer Flood Bypass on the left and the harder Pressure Line on the right. Vesper has 3.25 seconds to steer toward a route before the choice locks. The squad reaches the selected mouth 4.5 seconds after the choice opens.
+
+Line up laterally with a weapon gate to equip its level. New gear bursts out of the gate and snaps into your ship. The loadout confirms the change or tells you that the gear is already equipped. The opening is clear of debris. Farther into the course, wall scrapes cost 8 shield and debris hits cost 14. Pull away from the wall before another scrape can register. Solo wingmates steer over obstacles in their formation lane and fire cosmetic shots.
 
 In co-op, all pilots appear at their steering positions on the same depth plane. Your ship is fully opaque. Other players and solo wingmates appear at 50% opacity.
 
@@ -50,6 +52,7 @@ Agents can open a reproducible view directly, such as `/shipyard/?pilot=molt&vie
 | Room entry, reconnects, and authoritative snapshots | `server/rooms.ts`, `src/shared/protocol.ts` |
 | Shared flight, combat, and run clock | `src/game/session.ts` |
 | Tunnel sequence, both routes, debris, and weapon gates | `src/game/course.ts` |
+| Forward speed and distance along the course | `src/shared/flight-path.ts` |
 | Physical track profile and collision rules | `src/shared/track-layout.ts`, `src/game/collision.ts` |
 | Weapon levels, arithmetic, and shield recovery | `src/game/math.ts` |
 | Enemy strength, firing patterns, and co-op scaling | `src/game/encounter.ts` |

@@ -11,7 +11,8 @@ import { debrisMesh, enemyMesh, pickupMesh } from './meshes.ts';
 import { releaseModel } from './release-model.ts';
 import { shipMesh } from './ships/models.ts';
 import { escortDodge } from './escort.ts';
-import { FLIGHT_CENTER_Y, FORWARD_SPEED, railX, trackLandmarks } from '../shared/track-layout.ts';
+import { FORWARD_SPEED, PORTAL_AFTER_DECISION, trackDistance, trackSpeed } from '../shared/flight-path.ts';
+import { FLIGHT_CENTER_Y, railX, trackLandmarks } from '../shared/track-layout.ts';
 import { TunnelTrack } from './tunnel.ts';
 import { WingmateLayer } from './wingmate-layer.ts';
 import { PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
@@ -30,6 +31,7 @@ const FORMATION = [
 interface Ship {
   group: Group;
   pilot: PilotId;
+  localX: number;
   heading: number;
   escortSlot?: number;
   lastShot?: number;
@@ -79,6 +81,9 @@ export class TunnelScene {
   private lastEvent = 0;
   private lastRun: string | null = null;
   private selection = 0;
+  private baseFov = 65;
+  private dustDistance = 0;
+  private readonly reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -146,18 +151,21 @@ export class TunnelScene {
     const atBay = !state || state.phase === 'lobby';
     const comms = state?.phase === 'dialogue';
     const flightTime = this.flightTime(now, dt);
-    const distance = atBay ? 2.2 : flightTime * FORWARD_SPEED;
+    const distance = atBay ? 2.2 : trackDistance(flightTime, state?.track);
+    const speed = state?.phase === 'flying' ? trackSpeed(flightTime, state.track) : FORWARD_SPEED;
+    const boost = clamp((speed / FORWARD_SPEED - 1) / 2.8, 0, 1);
     const marks = trackLandmarks(state?.track);
     const center = railX(state?.route ?? null, distance, marks);
 
-    this.aimCamera(atBay, comms, now, dt, center, railX(state?.route ?? null, distance + 16, marks));
+    this.aimCamera(atBay, comms, now, dt, center, railX(state?.route ?? null, distance + 16, marks), boost);
     this.setFog(distance, state, dt);
     this.track.draw(distance);
-    this.drawDust(center, now, atBay ? 0.035 : comms ? 0.38 : 0.32);
+    this.dustDistance += speed * dt;
+    this.drawDust(center, atBay ? 0.035 : comms ? 0.38 : 0.32, boost);
     this.hangar.visible = atBay;
     if (atBay) this.drawHangar(now, dt);
     else if (state) {
-      this.drawShips(state, distance, center, now, dt);
+      this.drawShips(state, distance, center, speed, now, dt);
       this.drawEnemies(state, distance, flightTime);
       this.drawPickups(state, distance, now);
       this.drawDebris(state, distance, flightTime);
@@ -177,17 +185,23 @@ export class TunnelScene {
     // A held arrow, answer, and room ticks can all send snapshots. Sampling
     // slightly behind the race clock lets the scene advance through their
     // timing jitter without moving the tunnel backward on packet arrival.
-    const estimate = this.state.time + clamp(now - this.receivedAt, 0, 0.085) - FEED_DELAY;
+    const lock = !this.state.route && this.state.track.splitAt !== null ? this.state.track.splitAt - PORTAL_AFTER_DECISION : Infinity;
+    const estimate = Math.min(lock, this.state.time + clamp(now - this.receivedAt, 0, 0.085) - FEED_DELAY);
     const gap = Math.max(0, estimate - this.renderedTime);
     this.renderedTime += Math.min(gap, dt * clamp(1 + (gap - dt) * 8, 0.65, 2.2));
     return this.renderedTime;
   }
 
-  private aimCamera(atBay: boolean, comms: boolean, now: number, dt: number, center: number, ahead: number): void {
+  private aimCamera(atBay: boolean, comms: boolean, now: number, dt: number, center: number, ahead: number, boost: number): void {
     const y = 3.52 + Math.sin(now * 1.45) * (comms ? 0.085 : 0.032);
     this.camera.position.set(center, y, 11.6);
     this.gaze.lerp(new Vector3(atBay ? 0 : center + (ahead - center) * 0.69, 0.68, -24), 1 - Math.exp(-7 * dt));
     this.camera.lookAt(this.gaze);
+    const fov = this.baseFov + (this.reduceMotion.matches ? 0 : 6 * boost);
+    if (Math.abs(this.camera.fov - fov) > 0.005) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
   }
 
   private setFog(distance: number, state: Snapshot | null, dt: number): void {
@@ -215,18 +229,19 @@ export class TunnelScene {
     const height = Math.max(1, canvas.clientHeight);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
-    this.camera.fov = this.camera.aspect < 0.9 ? 76 : 65;
+    this.baseFov = this.camera.aspect < 0.9 ? 76 : 65;
+    this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
   }
 
   private syncShips(state: Snapshot | null): void {
     const active = state?.runId ? state.players.filter(player => player.shield > 0 && player.connected) : [];
     const ids = new Set(active.map(player => player.id));
-    const distance = (state?.time ?? 0) * FORWARD_SPEED;
+    const distance = trackDistance(state?.time ?? 0, state?.track);
     const center = railX(state?.route ?? null, distance, trackLandmarks(state?.track));
     for (const player of active) {
       const parent = player.id === state?.selfId ? this.scene : this.wingmates.ships;
-      this.addShip(player.id, player.pilot, center + player.x, FLIGHT_CENTER_Y + player.y, parent);
+      this.addShip(player.id, player.pilot, center, player.x, FLIGHT_CENTER_Y + player.y, parent);
     }
     if (state?.runId && !state.online && active.length) {
       // Solo wingmates belong to the view, not to the session. They occupy no
@@ -234,7 +249,7 @@ export class TunnelScene {
       const crew = (Object.keys(PILOTS) as PilotId[]).filter(pilot => pilot !== active[0].pilot);
       for (const [index, pilot] of crew.entries()) {
         const id = `escort-${pilot}`;
-        this.addShip(id, pilot, center + FORMATION[index].x, FORMATION[index].y, this.wingmates.ships, index);
+        this.addShip(id, pilot, center, FORMATION[index].x, FORMATION[index].y, this.wingmates.ships, index);
         ids.add(id);
       }
     }
@@ -247,17 +262,17 @@ export class TunnelScene {
     this.canvas.dataset.ships = String(this.ships.size);
   }
 
-  private addShip(id: string, pilot: PilotId, x: number, y: number, parent: Group | Scene, escortSlot?: number): void {
+  private addShip(id: string, pilot: PilotId, rail: number, x: number, y: number, parent: Group | Scene, escortSlot?: number): void {
     const current = this.ships.get(id);
     if (current?.pilot === pilot && current.group.parent === parent) return;
     if (current) releaseModel(current.group);
     const group = shipMesh(pilot);
-    group.position.set(x, y, escortSlot === undefined ? 0 : FORMATION[escortSlot].z);
-    this.ships.set(id, { group, pilot, heading: x, escortSlot });
+    group.position.set(rail + x, y, escortSlot === undefined ? 0 : FORMATION[escortSlot].z);
+    this.ships.set(id, { group, pilot, localX: x, heading: rail + x, escortSlot });
     parent.add(group);
   }
 
-  private drawShips(state: Snapshot, distance: number, center: number, now: number, dt: number): void {
+  private drawShips(state: Snapshot, distance: number, center: number, speed: number, now: number, dt: number): void {
     const ease = 1 - Math.exp(-13 * dt);
     const marks = trackLandmarks(state.track);
     const soloDrift = state.phase === 'dialogue' ? 0.21 : 0.078;
@@ -266,9 +281,9 @@ export class TunnelScene {
       const ship = this.ships.get(player.id);
       if (!ship) continue;
       // Human pilots share the rail cross-section used by the simulation.
-      const x = center + player.x + Math.sin(now * 2.65 + index) * drift;
+      const x = player.x + Math.sin(now * 2.65 + index) * drift;
       const y = FLIGHT_CENTER_Y + player.y + Math.cos(now * 2.9 + index) * drift;
-      this.positionShip(ship, x, y, 0, dt, ease);
+      this.positionShip(ship, center, x, y, 0, dt, ease);
     }
     let dodging = 0;
     for (const ship of this.ships.values()) {
@@ -280,17 +295,20 @@ export class TunnelScene {
         x: slot.x + Math.sin(now * 1.13 + index * 2.3) * 0.72,
         y: slot.y + Math.cos(now * 1.65 + index * 2.1) * 0.49 - FLIGHT_CENTER_Y,
       };
-      const y = escortDodge(base, (distance - z) / FORWARD_SPEED, state.debris);
+      const y = escortDodge(base, distance - z, state.debris, speed);
       if (Math.abs(y - base.y) > 0.1) dodging++;
-      const x = railX(state.route, distance - z, marks) + base.x;
-      this.positionShip(ship, x, y + FLIGHT_CENTER_Y, z, dt, ease);
+      const rail = railX(state.route, distance - z, marks);
+      this.positionShip(ship, rail, base.x, y + FLIGHT_CENTER_Y, z, dt, ease);
     }
     this.canvas.dataset.escortsDodging = String(dodging);
   }
 
-  private positionShip(ship: Ship, x: number, y: number, z: number, dt: number, ease: number): void {
+  private positionShip(ship: Ship, rail: number, x: number, y: number, z: number, dt: number, ease: number): void {
     const model = ship.group;
-    model.position.x += (x - model.position.x) * ease;
+    // Smooth personal steering in rail coordinates. Smoothing world X as
+    // well would make the hull lag behind the chamber on the boosted turn.
+    ship.localX += (x - ship.localX) * ease;
+    model.position.x = rail + ship.localX;
     model.position.y += (y - model.position.y) * ease;
     model.position.z = z;
     const turn = clamp((model.position.x - ship.heading) * -0.045 / Math.max(dt, 0.01), -0.53, 0.53);
@@ -304,7 +322,7 @@ export class TunnelScene {
       if (this.enemies.has(enemy.id)) continue;
       const group = enemyMesh(enemy.kind);
       const time = state?.time ?? 0;
-      const center = railX(state?.route ?? null, time * FORWARD_SPEED + enemy.depth, trackLandmarks(state?.track));
+      const center = railX(state?.route ?? null, trackDistance(time, state?.track) + enemy.depth, trackLandmarks(state?.track));
       group.position.set(center + enemy.x, 0.45, -enemy.depth - 10);
       group.scale.setScalar(0.35);
       this.enemies.set(enemy.id, { group, kind: enemy.kind, arrived: time });
@@ -347,7 +365,7 @@ export class TunnelScene {
   private drawPickups(state: Snapshot, distance: number, now: number): void {
     const marks = trackLandmarks(state.track);
     for (const [key, pickup] of this.pickups) {
-      const station = pickup.at * FORWARD_SPEED;
+      const station = trackDistance(pickup.at, state.track);
       const offset = distance - station;
       if (offset > 4) {
         releaseModel(pickup.group);
@@ -388,7 +406,7 @@ export class TunnelScene {
     for (const obstacle of state.debris) {
       const group = this.obstacles.get(obstacle.id);
       if (!group) continue;
-      const station = obstacle.at * FORWARD_SPEED;
+      const { station } = obstacle;
       group.position.set(obstacle.x + railX(state.route, station, marks), FLIGHT_CENTER_Y + obstacle.y, distance - station);
       group.rotation.set(obstacle.id + time * 0.26, obstacle.id * 0.7 + time * 0.29, obstacle.id * 0.5);
     }
@@ -421,16 +439,16 @@ export class TunnelScene {
     this.scene.add(dust);
   }
 
-  private drawDust(center: number, now: number, opacity: number): void {
+  private drawDust(center: number, opacity: number, boost: number): void {
     // The cockpit idles and glints keep flowing under dialogue. Course
     // geometry, hazards, and enemy animation still use the frozen race clock.
     this.dustMaterial.opacity = opacity;
     for (let index = 0; index < DUST_COUNT; index++) {
       const x = center + Math.sin(index * 17.73) * 8.3;
       const y = Math.cos(index * 8.24) * 2.95 + 0.62;
-      const depth = ((index * 7.61 + now * (10 + index % 4)) % 92) - 78;
+      const depth = ((index * 7.61 + this.dustDistance * (0.91 + (index % 4) * 0.09)) % 92) - 78;
       const length = Math.min(1, (depth + 78) * 0.11, (14 - depth) * 0.18);
-      this.streaks.setXYZ(index * 2, x, y, depth - length * 1.26);
+      this.streaks.setXYZ(index * 2, x, y, depth - length * (1.26 + 2.4 * boost));
       this.streaks.setXYZ(index * 2 + 1, x, y, depth);
     }
     this.streaks.needsUpdate = true;
@@ -480,9 +498,10 @@ export class TunnelScene {
     if (state?.phase !== 'flying' || state.time - pickup.at > PICKUP_CUE_MAX_AGE) return;
     const { item, x } = pickup.gate;
     const color = (item === 'bomb' ? BOMB : WEAPONS[item]).color;
-    const station = pickup.at * FORWARD_SPEED;
+    const station = trackDistance(pickup.at, state.track);
     const origin = new Vector3(
-      x + railX(state.route, station, trackLandmarks(state.track)), PICKUP_HEIGHT, this.renderedTime * FORWARD_SPEED - station,
+      x + railX(state.route, station, trackLandmarks(state.track)), PICKUP_HEIGHT,
+      trackDistance(this.renderedTime, state.track) - station,
     );
     const key = pickupKey(pickup.stageId, pickup.gate);
     const model = this.pickups.get(key);

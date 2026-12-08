@@ -16,6 +16,7 @@ These are the current gameplay rules to preserve as the game evolves.
 
 - Keep gameplay rules in `src/game/` so solo and co-op use the same simulation. In multiplayer, `server/rooms.ts` runs the authoritative session and passes snapshots through `src/shared/protocol.ts`.
 - Use `src/shared/track-layout.ts` for the geometry that both rendering and collision depend on. Put changes to encounters, pickups, and debris in `src/game/course.ts` when they belong to the authored level.
+- Keep forward speed in `src/shared/flight-path.ts`. Convert race time to world distance there so junction geometry, hazards, and the camera follow the same motion through a boost.
 - Keep keyboard input, focus, HUD, WebGL, audio, and cosmetic motion in `src/client/`. The asset and gameplay source map is in [README.md](README.md).
 
 ## Keyboard controls

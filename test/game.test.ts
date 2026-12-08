@@ -5,6 +5,7 @@ import { BOMB, correctAnswer, makeQuestion, publicQuestion, shieldReward } from 
 import { seededRandom } from '../src/game/random.ts';
 import type { Snapshot } from '../src/shared/model.ts';
 import { DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
+import { FORWARD_SPEED, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
 import { weaponFailureFor } from '../src/client/weapon-feedback.ts';
 import { solve } from './solve.ts';
 
@@ -258,12 +259,31 @@ test('the live fork passes from combat to Vesper’s shared route without a dial
   assert.equal(locked.route, 'pressure');
   assert.equal(game.snapshot(crew[1]).route, 'pressure');
   assert.deepEqual(locked.track, game.snapshot(crew[1]).track);
-  assert.ok(locked.time >= forkStarted + fork.stage.duration);
+  assert.ok(Math.abs(locked.time - locked.stage!.age - forkStarted - fork.stage.duration) < 1e-8);
   assert.ok(locked.time < fork.track.splitAt!);
+  // The host can keep steering toward the unchosen side, but the mouth
+  // guidance fits the ship into the squad's lane during the approach.
+  game.command(crew[0], { type: 'drive', x: -1, y: 0 });
+  game.tick(fork.track.splitAt! - locked.time - 0.025);
+  game.command(crew[0], { type: 'drive', x: 0, y: 0 });
+  const beforeMouth = game.snapshot(crew[0]).players[0];
   const passed = until(game, snap => snap.time > fork.track.splitAt!, { size: 2 });
+  assert.ok(Math.abs(passed.players[0].x - beforeMouth.x) < 0.05);
+  assert.equal(passed.players[0].shield, beforeMouth.shield);
   assert.equal(passed.stage?.id, 'pressure');
   assert.equal(passed.dialogue, null);
   assert.equal(passed.events.filter(event => event.type === 'route').length, 1);
+});
+
+test('a salvage obstacle stays at its boosted world station and still hits at crossing', () => {
+  const game = start(1);
+  const arrival = until(game, snap => snap.stage?.id === 'salvage', { x: 0 });
+  const obstacle = arrival.debris.find(debris => debris.kind === 'scrap' && debris.at > arrival.time);
+  assert.ok(obstacle);
+  assert.equal(obstacle.station, trackDistance(obstacle.at, arrival.track));
+  assert.ok(trackSpeed(obstacle.at, arrival.track) > FORWARD_SPEED);
+  const passed = until(game, snap => snap.time > obstacle.at + 0.2, { x: obstacle.x });
+  assert.equal(passed.players[0].shield, arrival.players[0].shield - DEBRIS_DAMAGE);
 });
 
 test('a gate confirms gear already equipped and ignores ships outside its lane', () => {

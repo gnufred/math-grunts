@@ -3,11 +3,12 @@ import {
   Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, Shape, ShapeGeometry, Vector3,
 } from 'three';
 import { seededRandom } from '../game/random.ts';
+import { SPLIT_APPROACH_DISTANCE } from '../shared/flight-path.ts';
 import {
-  CELL_LENGTH, cellSpans, channelProfile, MERGE_TURN_DISTANCE, MOUTH_OFFSET, SPLIT_FLARE_DISTANCE, trackLandmarks,
+  CELL_LENGTH, cellSpans, channelProfile, MERGE_TURN_DISTANCE, MOUTH_OFFSET, profileX, trackLandmarks,
   TUNNEL_POINTS,
 } from '../shared/track-layout.ts';
-import type { Channel, ChannelSpan, Landmarks } from '../shared/track-layout.ts';
+import type { Channel, ChannelProfile, ChannelSpan, Landmarks } from '../shared/track-layout.ts';
 import type { TrackView } from '../shared/model.ts';
 
 const AHEAD = 148;
@@ -44,9 +45,9 @@ function quad(positions: number[], colors: number[], tint: Color, a: Frame, b: F
   }
 }
 
-function framePoint(facet: number, fitted: { x: number; width: number }, z: number, inset: number): Frame {
+function framePoint(facet: number, fitted: ChannelProfile, z: number, inset: number): Frame {
   const [x, y] = TUNNEL_POINTS[facet];
-  return [fitted.x + x * fitted.width * inset, y * inset, z];
+  return [profileX(fitted, x * inset), y * inset, z];
 }
 
 function skin(span: ChannelSpan, origin: number, marks: Landmarks): Mesh {
@@ -68,8 +69,8 @@ function skin(span: ChannelSpan, origin: number, marks: Landmarks): Mesh {
     }
     if (trimPass) return;
     for (const side of [-1, 1]) {
-      const ax = front.x + side * 5.85 * front.width;
-      const bx = back.x + side * 5.85 * back.width;
+      const ax = profileX(front, side * 5.85);
+      const bx = profileX(back, side * 5.85);
       quad(positions, colors, rail, [ax - 0.026, -2.927, za], [ax + 0.026, -2.927, za],
         [bx + 0.026, -2.927, zb], [bx - 0.026, -2.927, zb]);
     }
@@ -101,7 +102,7 @@ function createCell(index: number, marks: Landmarks): Cell {
       for (const sign of [-1, 1]) {
         const lamp = new Mesh(trimBox, tinyLamp);
         lamp.scale.set(0.56, 0.07, 1.28);
-        lamp.position.set(profile.x + sign * 6.57 * profile.width, 5.85, station - at);
+        lamp.position.set(profileX(profile, sign * 6.57), 5.85, station - at);
         group.add(lamp);
       }
     }
@@ -164,7 +165,7 @@ export class TunnelTrack {
     if (!splitChanged && !mergeChanged) return;
 
     const split = splitChanged
-      ? Math.min(this.marks.split ?? Infinity, next.split ?? Infinity) - SPLIT_FLARE_DISTANCE : Infinity;
+      ? Math.min(this.marks.split ?? Infinity, next.split ?? Infinity) - SPLIT_APPROACH_DISTANCE : Infinity;
     const merge = mergeChanged
       ? Math.min(this.marks.merge ?? Infinity, next.merge ?? Infinity) - MERGE_TURN_DISTANCE : Infinity;
     for (const [index, cell] of this.cells) {

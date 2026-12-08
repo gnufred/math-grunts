@@ -2,7 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
-## Unreleased
+## 0.5.0 · 9 December 2026
+
+- The squad accelerates through full-length approaches at the tunnel split and merge, then eases back to cruise. The junction stays at 4.5 seconds and the branch walls line up with the mouths.
+- Multiplayer protocol revision 4 shares the boosted travel curve and fixed debris positions.
 
 - Expanded cockpit comms from 30 to 120 conversation batches and from six to 18 salvage contracts. Each job keeps its own reveal and closing line.
 - Documented the four pilots' backstories, speech, and relationships in [CREW.md](CREW.md).

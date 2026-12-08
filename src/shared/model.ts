@@ -102,6 +102,8 @@ export interface DebrisPlacement {
 
 export interface DebrisView extends DebrisPlacement {
   id: number;
+  /** Fixed station used by rendering and swept collision. */
+  station: number;
 }
 
 export type ImpactSource = 'enemy' | 'bomb' | 'wall' | 'debris';

@@ -1,8 +1,6 @@
 import type { DebrisPlacement, EnemyKind, PickupView, Route } from '../shared/model.ts';
+import { JUNCTION_SECONDS } from '../shared/flight-path.ts';
 import type { StoryBeat } from './story.ts';
-
-export const JUNCTION_SECONDS = 3.25;
-export const MERGE_APPROACH_SECONDS = 6.6;
 
 export type CourseStep =
   | { kind: 'dialogue'; beat: StoryBeat }
