@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 0.8.1 · 9 December 2026
+
+- Published the full solo contract and Shipyard on GitHub Pages. The public build loads assets under the project path and links to the source for the deployed version.
+
 ## 0.8.0 · 9 December 2026
 
 - Wrong answers and timeouts open a worked-answer popup with number lines, equal groups, and highlighted steps. Space continues to the next shot while the race and combat run in real time.

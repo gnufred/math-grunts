@@ -90,6 +90,7 @@ p, h1, h2 { margin: 0; }
 .tagline { color: #e9dcd4; font-size: clamp(1.02rem, 1.8vw, 1.44rem); font-weight: 620; }
 .bay-controls { max-width: 990px; width: 88%; }
 .mode-deck { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mode-deck:has(.mode-card:only-child) { grid-template-columns: minmax(0, 315px); }
 .mode-card {
   position: relative; text-align: left; min-height: 110px; display: grid; grid-template-columns: 39px 1fr;
   grid-template-rows: 1fr max-content; column-gap: 13px; align-items: center; padding: 19px 17px;

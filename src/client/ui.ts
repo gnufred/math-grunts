@@ -9,6 +9,7 @@ import type { CrewSlot } from './crew-roster.ts';
 import { bombBackblastFor, MATH_FAILURE_LABELS, PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
 import { pickupIconMarkup } from './pickup-icons.ts';
 import { MathReviewPanel } from './math-review.ts';
+import { CREW_ROOMS_AVAILABLE, portraitUrl, SITE_BASE } from './site.ts';
 
 export interface UiActions {
   action: (name: string, value?: string) => void;
@@ -17,7 +18,13 @@ export interface UiActions {
   lane: (index: number) => void;
 }
 
-const modes = ['solo', 'create', 'join'] as const;
+const modes = [
+  { action: 'solo', name: 'Solo run', detail: 'Fly on your own', icon: '◈' },
+  ...(CREW_ROOMS_AVAILABLE ? [
+    { action: 'create', name: 'Create crew', detail: 'Host up to four pilots', icon: '▦' },
+    { action: 'join', name: 'Join crew', detail: 'Enter a room code', icon: '⌁' },
+  ] : []),
+];
 const routeNames = { bypass: 'Flood Bypass', pressure: 'Pressure Line' } as const;
 
 function esc(value: string): string {
@@ -46,11 +53,10 @@ function saveBest(size: number, time: number): void {
   try { localStorage.setItem(`math-grunts:best:${size}`, String(time)); } catch { /* Private sessions can still race. */ }
 }
 
-function portrait(pilot: PilotId): string {
-  return `/portraits/${pilot}.webp`;
-}
-
 function uiTemplate(): string {
+  const sourceUrl = import.meta.env.VITE_SOURCE_URL;
+  const version = sourceUrl ? `<a class="game-version" href="${esc(sourceUrl)}">v${APP_VERSION} source</a>` :
+    `<span class="game-version">v${APP_VERSION}</span>`;
   return `
     <canvas id="world" aria-label="3D salvage tunnel"></canvas>
     <div class="screen-tone" aria-hidden="true"></div>
@@ -58,7 +64,7 @@ function uiTemplate(): string {
       <div class="brand"><span class="brand-mark" aria-hidden="true">M<span>G</span></span><span>MATH GRUNTS</span></div>
       <div class="masthead-tools">
         <span id="channel" class="channel"><i></i><span>LAUNCH BAY</span></span>
-        <a class="icon-button shipyard-link" href="/shipyard/">Shipyard</a>
+        <a class="icon-button shipyard-link" href="${SITE_BASE}shipyard/">Shipyard</a>
         <button data-action="sound" id="sound" class="icon-button" aria-pressed="false" aria-label="Mute audio">Sound <b>on</b></button>
       </div>
     </header>
@@ -71,19 +77,13 @@ function uiTemplate(): string {
       </div>
       <div class="bay-controls">
         <div class="mode-deck">
-          <button type="button" class="mode-card" data-action="solo" data-mode="0">
-            <span class="mode-icon" aria-hidden="true">◈</span><strong>Solo run</strong><small>Fly on your own</small>
-          </button>
-          <button type="button" class="mode-card" data-action="create" data-mode="1">
-            <span class="mode-icon" aria-hidden="true">▦</span><strong>Create crew</strong><small>Host up to four pilots</small>
-          </button>
-          <button type="button" class="mode-card" data-action="join" data-mode="2">
-            <span class="mode-icon" aria-hidden="true">⌁</span><strong>Join crew</strong><small>Enter a room code</small>
-          </button>
+          ${modes.map(({ action, name, detail, icon }, index) => `<button type="button" class="mode-card" data-action="${action}" data-mode="${index}">
+            <span class="mode-icon" aria-hidden="true">${icon}</span><strong>${name}</strong><small>${detail}</small>
+          </button>`).join('')}
         </div>
         <div class="dock-footer">
-          <div class="keys"><kbd>←</kbd><kbd>→</kbd> Select <kbd>Enter</kbd> Confirm</div>
-          <div class="dock-best">SOLO BEST <strong id="bay-best">—</strong><span class="game-version">v${APP_VERSION}</span></div>
+          <div class="keys">${CREW_ROOMS_AVAILABLE ? '<kbd>←</kbd><kbd>→</kbd> Select <kbd>Enter</kbd> Confirm' : '<kbd>Enter</kbd> Launch'}</div>
+          <div class="dock-best">SOLO BEST <strong id="bay-best">—</strong>${version}</div>
         </div>
       </div>
     </section>
@@ -291,7 +291,7 @@ export class CockpitUI {
   }
 
   shiftLane(direction: number): void { this.setLane(this.selected + direction); }
-  chooseLane(): void { this.actions.action(modes[this.selected]); }
+  chooseLane(): void { this.actions.action(modes[this.selected].action); }
 
   showJoin(code = ''): void {
     this.get('join-box').hidden = false;
@@ -391,7 +391,7 @@ export class CockpitUI {
       const yours = player?.id === self?.id;
       const status = yours ? 'YOUR PILOT' : player ? (player.connected ? 'CREWED' : 'RECONNECTING') : 'AVAILABLE';
       return `<button class="pilot-card" style="--pilot:${pilot.color}" type="button" data-action="pilot" data-value="${id}" data-selected="${yours}" ${player && !yours ? 'disabled' : ''}>
-        <img src="${portrait(id)}" alt="">
+        <img src="${portraitUrl(id)}" alt="">
         <div class="pilot-info"><span class="pilot-state">${status}</span><strong>${pilot.name}</strong>
           <span>${pilot.role} / ${id === 'vesper' ? 'Route lead' : pilot.species}</span><p>${esc(pilot.description)}</p></div>
       </button>`;
@@ -451,7 +451,7 @@ export class CockpitUI {
       `role="meter" aria-label="${profile.name} shield" aria-valuenow="${slot.shield}" aria-valuemin="0" aria-valuemax="100"`;
     return `<div class="crew-shield" data-pilot="${slot.pilot}" data-status="${slot.status}" data-self="${slot.own}"
         style="--pilot:${profile.color};--shield:${(slot.shield ?? 0) / 100}">
-      <img src="${portrait(slot.pilot)}" alt="">
+      <img src="${portraitUrl(slot.pilot)}" alt="">
       <div class="crew-name"><strong>${profile.name}</strong>${role ? `<small>${role}</small>` : ''}</div>
       <b class="crew-value"${slot.own ? ' id="self-shield"' : ''}>${value}</b>
       <div class="crew-track" ${meter}><i></i></div>
@@ -617,7 +617,7 @@ export class CockpitUI {
       this.dialogueId = dialogue.id;
       const pilot = PILOTS[dialogue.speaker];
       box.style.setProperty('--speaker', pilot.color);
-      this.get<HTMLImageElement>('talk-portrait').src = portrait(dialogue.speaker);
+      this.get<HTMLImageElement>('talk-portrait').src = portraitUrl(dialogue.speaker);
       this.get('talk-speaker').textContent = pilot.name;
       this.get('talk-line').textContent = dialogue.text;
     }

@@ -1,5 +1,11 @@
 # MATH GRUNTS experiment log
 
+## 9 December 2026 · Publishing the game on GitHub Pages
+
+The cockpit and Shipyard used root-relative paths for portraits and navigation. The public build now uses the project base path that Pages reports. The Pages workflow builds only the browser game and Shipyard, runs the shared tests, and uploads the static files with a link to the source commit. The Node build continues to serve the frontend and WebSocket rooms together.
+
+All 45 tests passed. A static Chromium preview under `/math-grunts/` loaded the full Shipyard fleet, returned to the launch bay, showed a crew portrait in dialogue, and fired the first solo math shot. A separate local two-pilot WebSocket room still launched and shared the opening dialogue.
+
 ## 9 December 2026 · Worked answers after a missed shot
 
 Previously the solution appeared in a short strip, sometimes under a fresh problem with its own deadline. A miss now holds that pilot's next shot until they continue from a dedicated review. In the new panel, a number line makes the direction of addition or subtraction visible, equal groups show multiplication, and each step of a longer problem highlights the part it replaces. The graded answer and the steps come from the same arithmetic expression.

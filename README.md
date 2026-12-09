@@ -2,6 +2,10 @@
 
 A browser speedrun roguelike for one to four salvage pilots. Work out the arithmetic while a sentient toilet shoots citations at you, steal the valuable bits, and settle a moon's divorce by destroying both sides of the marital property.
 
+## Play in your browser
+
+[Play MATH GRUNTS](https://gnufred.dev/math-grunts/). The public build includes the full solo run and the Shipyard. Run the server below to host or join online crew rooms.
+
 ## Run it
 
 Use Node.js 22.18 or newer.
@@ -69,6 +73,8 @@ Agents can open a reproducible view directly, such as `/shipyard/?pilot=molt&vie
 | Cockpit UI, crew shields, controls, and local bests | `src/client/ui.ts`, `src/client/crew-roster.ts`, `src/client/main.ts`, `src/client/styles.css` |
 
 Run `npm test` to exercise the shared game rules and `npm run check` to type-check source and tests. The [experiment log](EXPERIMENTS.md) records the reasons for the changes, what broke, and how the prototype was checked.
+
+GitHub Actions publishes the static build from `main`. To check the project path locally, run `npm run build:pages -- --base /math-grunts/` and `npx vite preview --outDir dist-pages --base /math-grunts/`. Open the `/math-grunts/` path on the printed preview address. [Pages workflow](.github/workflows/pages.yml)
 
 The [crew bible](CREW.md) covers pilot backstories, relationships, and how to write each voice.
 

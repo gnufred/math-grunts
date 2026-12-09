@@ -9,6 +9,7 @@ import { onlineConnection, readSeat, soloConnection } from './transport.ts';
 import type { GameConnection } from './transport.ts';
 import { CockpitUI } from './ui.ts';
 import { PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
+import { CREW_ROOMS_AVAILABLE } from './site.ts';
 
 const root = document.querySelector<HTMLElement>('#game');
 if (!root) throw new Error('Missing game screen.');
@@ -292,10 +293,12 @@ function sampleController(): void {
   armHeld = armed;
 }
 
-const invitation = new URLSearchParams(location.search).get('crew')?.toUpperCase();
-const seat = readSeat();
-if (seat && (!invitation || invitation === seat.code)) openOnline({ type: 'resume', code: seat.code, token: seat.token });
-else if (invitation && CODE_PATTERN.test(invitation)) ui.showJoin(invitation);
+if (CREW_ROOMS_AVAILABLE) {
+  const invitation = new URLSearchParams(location.search).get('crew')?.toUpperCase();
+  const seat = readSeat();
+  if (seat && (!invitation || invitation === seat.code)) openOnline({ type: 'resume', code: seat.code, token: seat.token });
+  else if (invitation && CODE_PATTERN.test(invitation)) ui.showJoin(invitation);
+}
 
 function draw(now: number): void {
   sampleController();

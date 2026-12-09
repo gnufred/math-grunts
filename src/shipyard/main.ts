@@ -1,5 +1,6 @@
 import './shipyard.css';
 import { SHIP_DESIGNS } from '../client/ships/designs.ts';
+import { portraitUrl, SITE_BASE } from '../client/site.ts';
 import { PILOTS, isPilot } from '../shared/model.ts';
 import type { PilotId } from '../shared/model.ts';
 import { APP_VERSION } from '../shared/version.ts';
@@ -14,9 +15,9 @@ const labels: Record<Proportion, string> = { span: 'Wingspan', height: 'Height',
 const pilots = Object.keys(PILOTS) as PilotId[];
 root.innerHTML = `
   <header class="yard-header">
-    <a class="yard-brand" href="/"><span aria-hidden="true">MG</span><strong>MATH GRUNTS</strong></a>
+    <a class="yard-brand" href="${SITE_BASE}"><span aria-hidden="true">MG</span><strong>MATH GRUNTS</strong></a>
     <span class="yard-version">v${APP_VERSION}</span>
-    <a class="quiet-button return-link" href="/">Launch bay</a>
+    <a class="quiet-button return-link" href="${SITE_BASE}">Launch bay</a>
   </header>
   <main class="yard-main">
     <div class="yard-title">
@@ -29,7 +30,7 @@ root.innerHTML = `
         <div class="fleet-list">
           ${pilots.map(pilot => `<button type="button" class="fleet-button" data-pilot="${pilot}" aria-pressed="false"
             style="--fleet-color:${SHIP_DESIGNS[pilot].color}">
-            <img src="/portraits/${pilot}.webp" alt="">
+            <img src="${portraitUrl(pilot)}" alt="">
             <span><strong>${PILOTS[pilot].name}</strong><small>${SHIP_DESIGNS[pilot].name}</small></span>
             <i aria-hidden="true"></i>
           </button>`).join('')}
