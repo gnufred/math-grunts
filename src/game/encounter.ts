@@ -17,6 +17,13 @@ export const ENEMIES = {
 } as const;
 
 const BOSS_DEPTH = { warden: 20.5, compound: 23.2, moon: 27 } as const;
+const BOSS_SHIELD_MULTIPLIER = 2;
+
+export function startingEnemyShield(kind: EnemyKind, difficultyScale: number, crewScale: number): number {
+  // Apply the boss multiplier after rounding so each grade and crew size gets exactly twice the shield.
+  const scaledShield = Math.round(ENEMIES[kind].shield * difficultyScale * crewScale);
+  return isMathBoss(kind) || kind === 'repo-tug' ? scaledShield * BOSS_SHIELD_MULTIPLIER : scaledShield;
+}
 
 export interface Enemy {
   id: number;
@@ -59,7 +66,7 @@ function makeEnemy(id: number, kind: EnemyKind, slot: number, groupSize: number,
   const lanes = groupSize === 1 ? formation.lastShipLanes : formation.lanes;
   const info = ENEMIES[kind];
   const boss = isMathBoss(kind);
-  const shield = Math.round(info.shield * tuning.shield * (boss ? Math.max(1, groupSize) : 1));
+  const shield = startingEnemyShield(kind, tuning.shield, boss ? Math.max(1, groupSize) : 1);
   return {
     id, kind, shield, maxShield: shield,
     x: boss ? 0 : lanes[slot % lanes.length],

@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 16.0.2
+
+- Double starting HP for the Write-Off Warden, Compounding Error, Divorced Moon, and Foreclosure Tug at every difficulty and crew size.
+- Start a fresh Normal best-time record for the tougher boss fights.
+
 ## 16.0.1
 
 - Keep the tunnel moving and steering active through the Write-Off Warden and Compounding Error reveals. Their guns and math prompts start after the reveal.

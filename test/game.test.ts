@@ -157,6 +157,9 @@ void test('a standalone Gallery keeps firing and its recap before returning to t
   const [pilot] = crew;
   const game = start(1, 517, { format: 'side-shooter', grade: 1 });
   game.command(pilot, { type: 'blaster', firing: true });
+  const encounter = until(game, state => Boolean(state.sideShooter?.enemies.some(enemy => enemy.kind === 'repo-tug')));
+  const tug = expectPresent(encounter.sideShooter?.enemies.find(enemy => enemy.kind === 'repo-tug'));
+  assert.equal(tug.maxShield, 2 * Math.round(ENEMIES['repo-tug'].shield * 1.9));
   const recap = until(game, state => state.modeRecap?.mode === 'side-shooter');
   assert.equal(recap.time, SIDE_SECONDS);
   assert.equal(recap.flightMode, 'side-shooter');
@@ -228,6 +231,8 @@ void test('Math Challenges keep all four junctions and reach the original final 
     return matches(state);
   });
   const compound = mathOnly(state => state.bossIntro?.kind === 'compound');
+  const intact = compound.players.filter(player => player.shield > 0).length;
+  assert.equal(compound.enemies[0].maxShield, 2 * Math.round(ENEMIES.compound.shield * DIFFICULTIES[1].combat.shield * intact));
   game.tick(0.5);
   const approach = game.snapshot(crew[0]);
   assert.ok(Math.abs(approach.time - compound.time - 0.5) < 1e-8);
@@ -303,6 +308,8 @@ void test('the Warden reveal moves the shared rail, then live shield cells repai
   const intro = until(game, state => state.bossIntro?.kind === 'warden', { size: 2 });
   assert.deepEqual(intro.bossIntro, game.snapshot(wing).bossIntro);
   assert.equal(intro.question, null);
+  const ships = intro.players.filter(player => player.shield > 0).length;
+  assert.equal(intro.enemies[0].maxShield, 2 * Math.round(ENEMIES.warden.shield * DIFFICULTIES[1].combat.shield * ships));
   game.command(pilot, { type: 'drive', x: 0, y: 0.25 });
   game.tick(0.7);
   const playing = game.snapshot(pilot);
@@ -962,7 +969,21 @@ void test('a fatal backblast reports the actual shield loss and keeps the cause 
 void test('a solo and four-pilot crew can finish a full course and reset run gear', () => {
   for (const size of [1, 4]) {
     const game = start(size);
-    const options = { size, pose: flyHardRoutes, avoidSprintMines: true };
+    const pose = (state: Snapshot): FlightPose => {
+      const { stage, track, time } = state;
+      if (stage?.kind === 'combat' || stage?.kind === 'recovery') {
+        // Longer fights make reaching the vented cells part of a hard-route clear.
+        const recoveryAt = stage.kind === 'recovery' ? time - stage.age : null;
+        const station = trackDistance(time, track);
+        const repair = state.shieldOrbs.find(orb => {
+          const ahead = shieldOrbPosition(orb, time + 0.35, track, recoveryAt).station - station;
+          return ahead > 0 && ahead < 24;
+        });
+        if (repair) return repair.landing;
+      }
+      return flyHardRoutes(state);
+    };
+    const options = { size, pose, avoidSprintMines: true };
     const beforeGallery = until(game, snap => snap.modeRecap?.mode === 'math-tunnel', options);
     const opening = expectPresent(beforeGallery.modeRecap);
     assert.equal(opening.mode, 'math-tunnel');
@@ -994,7 +1015,7 @@ void test('a solo and four-pilot crew can finish a full course and reset run gea
       options);
     assert.equal(boss.enemies.length, 1);
     const intact = boss.players.filter(player => player.shield > 0).length;
-    assert.equal(boss.enemies[0].maxShield, Math.round(ENEMIES.moon.shield * intact * DIFFICULTIES[5].combat.shield));
+    assert.equal(boss.enemies[0].maxShield, 2 * Math.round(ENEMIES.moon.shield * DIFFICULTIES[5].combat.shield * intact));
     assert.deepEqual(boss.track.junctions.map(junction => junction.passages.pressure.mouthWidth),
       [2, 3, 4, 5].map(level => DIFFICULTIES[level as 2 | 3 | 4 | 5].mouthWidth));
     const beforeDebrief = until(game, snap => snap.modeRecap?.mode === 'math-tunnel', options);
@@ -1381,27 +1402,25 @@ void test('Gallery shots keep the power and body scale they had at launch', () =
 });
 
 void test('gallery bolts damage a pilot in their lane and higher-grade debris uses the shared shatter', () => {
-  const game = start(1);
+  const contract = { format: 'side-shooter', grade: 3 } as const;
+  const game = start(4, 517, contract);
   const [pilot] = crew;
-  const entry = until(game, state => state.flightMode === 'side-shooter', { pose: snap => flyHardRoutes(snap, 'RRLR') });
-  const scrap = entry.debris.find(obstacle => obstacle.kind === 'scrap');
-  assert.ok(scrap);
   const armed = until(game, state => Boolean(state.sideShooter?.bolts.some(bolt => bolt.platform === 'enemy')));
   const bolt = expectPresent(armed.sideShooter?.bolts.find(projectile => projectile.platform === 'enemy'));
   const fire = expectPresent(armed.events.find(event => event.type === 'patrol-fire' && event.id === bolt.id)?.fire);
   assert.equal(fire.platform, 'enemy');
   assert.ok(fire.origin);
-  const before = entry.events.at(-1)?.id ?? 0;
-  const underFire = until(game, state => state.events.some(event =>
-    event.type === 'impact' && event.source === 'enemy' && event.id > before), { pose: () => ({ x: 0, y: bolt.y }) });
-  const hit = underFire.events.find(event => event.type === 'impact' && event.source === 'enemy' &&
-    event.id > before);
-  assert.equal(hit?.targetId, pilot);
+  const hitByBolt = (state: Snapshot) => state.events.find(event => event.type === 'impact' &&
+    event.source === 'enemy' && event.targetId === pilot);
+  const underFire = until(game, state => Boolean(hitByBolt(state)), { pose: () => ({ x: 0, y: bolt.y }) });
+  const hit = expectPresent(hitByBolt(underFire));
   assert.ok(expectPresent(hit.amount) > 0);
   assert.equal(hit.fire?.platform, 'enemy');
   assert.ok(hit.hitPosition);
 
-  const debrisHit = until(game, state => state.events.some(event => event.debrisImpact?.obstacle.id === scrap.id),
+  const debrisRun = start(4, 517, contract);
+  const scrap = expectPresent(debrisRun.snapshot(pilot).debris.find(obstacle => obstacle.kind === 'scrap'));
+  const debrisHit = until(debrisRun, state => state.events.some(event => event.debrisImpact?.obstacle.id === scrap.id),
     { pose: () => ({ x: 0, y: scrap.y }) });
   assert.equal(debrisHit.events.find(event => event.debrisImpact?.obstacle.id === scrap.id)?.amount, DEBRIS_DAMAGE);
   assert.equal(debrisHit.events.find(event => event.debrisImpact?.obstacle.id === scrap.id)?.debrisImpact?.shatters, true);
@@ -1487,9 +1506,10 @@ void test('a centered pilot can clear the easier layout variants by answering ma
       assert.equal(snap.players[0].x, 0);
       assert.equal(snap.players[0].y, 0);
       assert.equal(snap.debris.length, 0);
-      assert.ok(!snap.events.some(event => event.type === 'impact' && event.source !== 'enemy'));
+      assert.ok(!snap.events.some(event => event.type === 'impact' && event.targetId === crew[0] &&
+        (event.source === 'wall' || event.source === 'debris' || event.source === 'mine')));
       return snap.phase === 'won';
-    }, { pace: 6 });
+    }, { pace: 2 });
     assert.ok(done.players[0].shield > 0);
     assert.deepEqual(done.track.junctions.map(junction => [junction.route, junction.passages.bypass.mouthWidth]),
       Array.from({ length: 4 }, () => ['bypass', DIFFICULTIES[1].mouthWidth]));

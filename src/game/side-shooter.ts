@@ -11,7 +11,7 @@ import { SPACESUIT_HULL } from '../shared/ship-roll.ts';
 import { closestContact } from './collision.ts';
 import type { FlightPoint } from './collision.ts';
 import type { Difficulty } from './difficulty.ts';
-import { ENEMIES, hitEnemy } from './encounter.ts';
+import { ENEMIES, hitEnemy, startingEnemyShield } from './encounter.ts';
 import { sweepGalleryMath } from './gallery-math.ts';
 import type { GalleryMathPlan } from './gallery-math.ts';
 import { pick } from './random.ts';
@@ -241,7 +241,7 @@ export class SideShooter {
       this.schedule.shift();
       const tug = plan.kind === 'repo-tug';
       const crewScale = tug ? 1 + (this.pilots.size - 1) * 0.30 : 1;
-      const health = Math.round(ENEMIES[plan.kind].shield * (1 + (this.difficulty - 1) * 0.08) * crewScale);
+      const health = startingEnemyShield(plan.kind, 1 + (this.difficulty - 1) * 0.08, crewScale);
       const id = this.nextId();
       this.enemies.push({ ...plan, id, entryStation: this.station + plan.at * FORWARD_SPEED + 17 + (plan.spacing ?? 0),
         shield: health, maxShield: health, attackAt: plan.at + (tug ? ENEMIES['repo-tug'].first : 0.86), fired: false });

@@ -22,8 +22,8 @@ export type CourseStep = TravelStep | ForkStep
   | { kind: 'side'; id: string; label: string; seconds: number }
   | { kind: 'finish' };
 
-// This course times the moving mid-boss approaches.
-export const COURSE_RECORD_VERSION = 16;
+// This course uses the higher boss shield pools.
+export const COURSE_RECORD_VERSION = 17;
 
 const GALLERY = { kind: 'side', id: 'seizure-gallery', label: wireText('mode.sideShooter'), seconds: SIDE_SECONDS } as const;
 const SPRINT = { kind: 'magnetic', id: 'magnetic-sprint', label: wireText('mode.magneticSprint') } as const;

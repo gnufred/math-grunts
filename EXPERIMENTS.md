@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Doubled boss HP in 16.0.2
+
+The Math Tunnel and Seizure Gallery use one starting shield calculation. Applying the boss multiplier after rounding doubles the exact previous pool at every grade and crew size. The armor phases and shield drops use the resulting pool as before.
+
+The scaling check compared every grade with one to four ships against 16.0.1. Solo and four-pilot crews both cleared the grade-five course using the existing shield pickups. All 16 seeded grade-one Normal runs cleared with a scripted pilot answering after two seconds. At a four-second pace, 14 cleared and two reached the five-minute cutoff. These timings use three autopilots and a centered human pilot.
+
+Chromium verified all four boss pools in solo play and the Warden's shared shield value in a localhost WebSocket room. Strict lint, 125 tests on Node 22 and 24, and both production builds passed.
+
 ## Moving mid-boss reveals in 16.0.1
 
 The Warden and Compounding Error now spend their reveal time on the shared rail. Their first attack and prompt still use the same delay measured from the end of the reveal. The browser samples the cinematic pose and tunnel station on the same interpolated clock, so the reveal can hand off to combat without a jump. The Divorced Moon still opens on a held rail. Normal's best-time record starts fresh because its two moving approaches add 4.9 seconds to the timed course.
