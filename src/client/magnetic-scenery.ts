@@ -3,7 +3,8 @@ import {
   Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry,
 } from 'three';
 import {
-  MAGNETIC_ACCENT, MAGNETIC_CENTER_Y, MAGNETIC_FINISH, MAGNETIC_RADIUS, MAGNETIC_SHIP_RADIUS, MAGNETIC_START, magneticPoint,
+  MAGNETIC_ACCENT, MAGNETIC_CENTER_Y, MAGNETIC_FINISH, MAGNETIC_PLATE_HALF_DEPTH, MAGNETIC_RADIUS, MAGNETIC_SHIP_RADIUS,
+  MAGNETIC_START, magneticPlateArcs, magneticPoint,
 } from '../shared/magnetic-track.ts';
 import type { MagneticObstacle, MagneticSection } from '../shared/magnetic-track.ts';
 import { profileX, TUNNEL_POINTS } from '../shared/track-layout.ts';
@@ -36,6 +37,8 @@ const PITCH = new MeshBasicMaterial({ color: '#582b26', side: DoubleSide });
 const START_GATE = new MeshBasicMaterial({ color: MAGNETIC_ACCENT, side: DoubleSide });
 const FINISH_GATE = new MeshBasicMaterial({ color: '#f5efb9', side: DoubleSide });
 const CHECKER = new MeshBasicMaterial({ color: '#24464b', side: DoubleSide });
+const SLOT_EDGE = new MeshBasicMaterial({ color: '#8fffd9', side: DoubleSide });
+const PLATE_INNER_RADIUS = MAGNETIC_RADIUS - 2.45;
 
 function sector(angle: number, halfArc: number, inner: number, outer: number, depth: number): BufferGeometry {
   const vertices: number[] = [];
@@ -63,10 +66,10 @@ function sector(angle: number, halfArc: number, inner: number, outer: number, de
   return geometry;
 }
 
-function hazardPlate({ angle, halfArc }: MagneticObstacle): Group {
+function hazardPlate({ angle, halfArc }: Pick<MagneticObstacle, 'angle' | 'halfArc'>): Group {
   const group = new Group();
-  const inner = MAGNETIC_RADIUS - 2.45;
-  group.add(new Mesh(sector(angle, halfArc, inner, MAGNETIC_RADIUS, 2.5), PLATE));
+  const inner = PLATE_INNER_RADIUS;
+  group.add(new Mesh(sector(angle, halfArc, inner, MAGNETIC_RADIUS, 2 * MAGNETIC_PLATE_HALF_DEPTH), PLATE));
   const lip = new Mesh(sector(angle, halfArc, inner, inner + 0.17, 0.05), STRIPE);
   lip.position.z = 1.28;
   group.add(lip);
@@ -77,6 +80,19 @@ function hazardPlate({ angle, halfArc }: MagneticObstacle): Group {
       index % 2 === 0 ? STRIPE : PITCH);
     marker.position.z = 1.29;
     group.add(marker);
+  }
+  return group;
+}
+
+function obstacleMesh(obstacle: MagneticObstacle): Group {
+  if (obstacle.slotHalfArc === undefined) return hazardPlate(obstacle);
+  const group = new Group();
+  for (const plate of magneticPlateArcs(obstacle)) group.add(hazardPlate(plate));
+  for (const side of [-1, 1]) {
+    const edge = obstacle.angle + side * (obstacle.slotHalfArc + 0.018);
+    const stripe = new Mesh(sector(edge, 0.018, PLATE_INNER_RADIUS, MAGNETIC_RADIUS - 0.06, 0.06), SLOT_EDGE);
+    stripe.position.z = MAGNETIC_PLATE_HALF_DEPTH + 0.065;
+    group.add(stripe);
   }
   return group;
 }
@@ -106,7 +122,7 @@ export class MagneticScenery {
     this.group.clear();
     this.fixtures = section ? [
       { group: gate(false), distance: MAGNETIC_START },
-      ...section.obstacles.map(obstacle => ({ group: hazardPlate(obstacle), distance: obstacle.distance })),
+      ...section.obstacles.map(obstacle => ({ group: obstacleMesh(obstacle), distance: obstacle.distance })),
       { group: gate(true), distance: MAGNETIC_FINISH },
     ] : [];
     for (const fixture of this.fixtures) this.group.add(fixture.group);

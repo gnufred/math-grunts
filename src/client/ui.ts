@@ -146,12 +146,14 @@ function uiTemplate(): string {
       <div id="stage-guide" class="stage-guide" hidden></div>
       ${magneticHudMarkup}
       ${sideShooterHudMarkup}
-      <div class="flight-keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> Steer</div>
+      <div class="flight-keys"><span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> Steer</span> <span><kbd>A</kbd><kbd>D</kbd> Roll</span></div>
       <div id="touch-control" class="touch-control" role="group" aria-label="Flight controls">
+        <button type="button" data-roll="left" aria-label="Hold to roll left" aria-keyshortcuts="A">↶ Roll</button>
         <button type="button" data-steer-x="-1" aria-label="Steer left">◀</button>
         <button type="button" id="touch-down" data-steer-y="-1" aria-label="Steer down"><span class="touch-flight">▼</span><span class="touch-race">Brake</span></button>
         <button type="button" id="touch-up" data-steer-y="1" aria-label="Steer up"><span class="touch-flight">▲</span><span class="touch-race">Boost</span></button>
         <button type="button" data-steer-x="1" aria-label="Steer right">▶</button>
+        <button type="button" data-roll="right" aria-label="Hold to roll right" aria-keyshortcuts="D">Roll ↷</button>
         <button type="button" id="touch-fire" class="touch-fire" aria-label="Hold to fire blaster" aria-keyshortcuts="Space" hidden>Fire</button>
       </div>
     </div>
@@ -559,6 +561,7 @@ export class CockpitUI {
     const pilotTime = state.time + lead / FORWARD_SPEED;
     const obstacle = state.debris.find(object => {
       const secondsAhead = object.at - pilotTime;
+      if (object.kind === 'roll-gate') return secondsAhead >= -0.15 && secondsAhead <= 2.1;
       if (secondsAhead < 0 || secondsAhead > 1.7) return false;
       const size = obstacleHalfSize(object);
       return Math.abs(object.x - self.x) <= size.x + 1.36 && Math.abs(object.y - self.y) <= size.y + 0.43;
@@ -566,6 +569,7 @@ export class CockpitUI {
     const incoming = this.get('incoming');
     let cue = '';
     if (warning) cue = 'Incoming fire';
+    else if (obstacle?.kind === 'roll-gate') cue = 'Aim for the cyan gap and roll';
     else if (obstacle?.kind === 'beam') cue = obstacle.y > 1.5 ? 'Duck under the barrier' : 'Climb over the barrier';
     else if (obstacle?.kind === 'pillar') cue = 'Steer around the pillar';
     else if (obstacle) cue = 'Debris ahead';

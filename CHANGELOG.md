@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 2.3.0
+
+- Hold **A** or **D** to roll the ship onto its side in the Math Tunnel and Magnetic Sprint. Controller bumpers and touch Roll buttons do the same.
+- Thread cyan roll gates on the two hardest routes. In the sprint, clearing the gap lets you keep boosting through the plate.
+- The new course has its own local best times. Room clients and hosts use protocol revision 13.
+
 ## 2.2.2
 
 - Connect Fine Print's rear wing roots to the fuselage and seat both exhaust nozzles clear of the wing bevel.

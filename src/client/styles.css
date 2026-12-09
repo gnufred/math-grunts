@@ -253,6 +253,7 @@ kbd {
 .flight-feedback:empty { display: none; }
 .flight-feedback[data-bad="true"] { color: #ffae99; }
 .flight-keys { position: absolute; bottom: 20px; right: var(--edge); background: #221923b7; padding: 5px 6px; }
+.flight-keys span + span { margin-inline-start: 7px; }
 .stage-guide {
   position: absolute; left: 50%; bottom: var(--flight-bottom); transform: translateX(-50%); text-align: center;
   width: min(90%, 550px); display: grid; gap: 5px; padding: 7px; background: #241e28ba;
@@ -321,6 +322,7 @@ kbd {
 .magnetic-controls { font-size: 0.68rem; }
 .magnetic-controls kbd { margin-inline-end: 2px; }
 .magnetic-controls b { color: var(--magnetic-accent); }
+.magnetic-slot { margin: 6px 0 0; color: var(--magnetic-accent); font-size: 0.72rem; }
 #magnetic-ranks { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 2px; }
 #magnetic-ranks li {
   display: grid; grid-template-columns: 2ch 1fr auto; gap: 7px;
@@ -584,10 +586,10 @@ kbd {
 @media (pointer: coarse) {
   .cockpit { --flight-bottom: 68px; }
   #math-submit kbd { display: none; }
-  .touch-control { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; position: absolute; left: 13px; right: 13px; bottom: 13px; }
-  .touch-control button { border: 1px solid var(--line); background: #302734e8; padding: 10px 18px; pointer-events: auto; touch-action: none; }
+  .touch-control { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; position: absolute; left: 13px; right: 13px; bottom: 13px; }
+  .touch-control button { border: 1px solid var(--line); background: #302734e8; min-height: 44px; padding: 5px 2px; pointer-events: auto; touch-action: none; }
   .cockpit[data-flight-mode="side-shooter"] .touch-control { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(62px, 1.65fr); }
-  .cockpit[data-flight-mode="side-shooter"] .touch-control button { padding-inline: 5px; }
+  .cockpit[data-flight-mode="side-shooter"] .touch-control [data-roll] { display: none; }
   .touch-control .touch-fire { color: #24281d; background: #dbff80; font: 750 0.83rem/1 var(--mono); }
   .touch-control .touch-fire:active { background: #b6d367; }
   .side-key-label { display: none; }

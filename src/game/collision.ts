@@ -1,6 +1,7 @@
 import { clamp } from '../shared/model.ts';
 import type { DebrisImpact, DebrisView, Steering } from '../shared/model.ts';
-import { obstacleHalfSize } from '../shared/obstacles.ts';
+import { obstacleHalfSize, rollGatePanels } from '../shared/obstacles.ts';
+import { FLIGHT_HULL, hullRadius, ROLL_GATE_HULL, sweptHull } from '../shared/ship-roll.ts';
 import { FLIGHT_CENTER_Y, flightSection, profileX, railX, TUNNEL_POINTS } from '../shared/track-layout.ts';
 import type { ChannelProfile, Landmarks } from '../shared/track-layout.ts';
 
@@ -8,7 +9,6 @@ export const WALL_DAMAGE = 8;
 export const DEBRIS_DAMAGE = 14;
 export const WALL_REARM_DISTANCE = 0.18;
 export const WALL_REARM_SECONDS = 0.65;
-const HULL = { x: 1.36, y: 0.43, z: 0.98 };
 
 interface Plane {
   x: number;
@@ -35,7 +35,7 @@ function nearestOnEdge(point: Steering, start: Steering, end: Steering): Steerin
   return { x: start.x + x * along, y: start.y + y * along };
 }
 
-function insetWallPlanes(section: ChannelProfile): Plane[] {
+function insetWallPlanes(section: ChannelProfile, roll = 0): Plane[] {
   return TUNNEL_POINTS.map(([fromX, fromY], index) => {
     const [toX, toY] = TUNNEL_POINTS[(index + 1) % TUNNEL_POINTS.length];
     const edgeX = profileX(section, fromX);
@@ -47,7 +47,7 @@ function insetWallPlanes(section: ChannelProfile): Plane[] {
     return {
       x: normalX, y: normalY,
       threshold: normalX * edgeX + normalY * (fromY - FLIGHT_CENTER_Y) +
-        Math.hypot(normalX * HULL.x, normalY * HULL.y),
+        hullRadius(FLIGHT_HULL, roll, normalX, normalY),
     };
   });
 }
@@ -61,16 +61,16 @@ const STRAIGHT_CORNERS = wallCorners(STRAIGHT_PLANES);
 
 // Inset the renderer's octagon by the hull radius. Most stations share the
 // straight profile, so rebuild the boundary only where a passage changes it.
-export function constrainToTunnel(point: Steering, distance: number, marks: Landmarks) {
+export function constrainToTunnel(point: Steering, distance: number, marks: Landmarks, roll = 0) {
   const { profile } = flightSection(distance, marks);
   const x = profile.x - railX(distance, marks);
-  const straight = x === 0 && profile.width === 1 && profile.spread === 0;
-  const planes = straight ? STRAIGHT_PLANES : insetWallPlanes({ x, width: profile.width, spread: profile.spread });
+  const straightAndLevel = x === 0 && profile.width === 1 && profile.spread === 0 && roll === 0;
+  const planes = straightAndLevel ? STRAIGHT_PLANES : insetWallPlanes({ x, width: profile.width, spread: profile.spread }, roll);
   let clearance = Infinity;
   for (const plane of planes) clearance = Math.min(clearance, plane.x * point.x + plane.y * point.y - plane.threshold);
   if (clearance >= -1e-8) return { position: point, hit: false, clearance };
 
-  const vertices = straight ? STRAIGHT_CORNERS : wallCorners(planes);
+  const vertices = straightAndLevel ? STRAIGHT_CORNERS : wallCorners(planes);
   let position = { ...vertices[0] };
   let best = Infinity;
   for (const [index, start] of vertices.entries()) {
@@ -84,18 +84,19 @@ export function constrainToTunnel(point: Steering, distance: number, marks: Land
   return { position, hit: true, clearance: 0 };
 }
 
-export function constrainFlight(from: Steering, desired: Steering, before: number, after: number, marks: Landmarks) {
+export function constrainFlight(from: Steering, desired: Steering, before: number, after: number, marks: Landmarks,
+  beforeRoll = 0, afterRoll = beforeRoll) {
   const entrance = marks.find(junction => junction.route && before < junction.split && junction.split <= after);
-  if (!entrance) return constrainToTunnel(desired, after, marks);
+  if (!entrance) return constrainToTunnel(desired, after, marks, afterRoll);
 
   // Measure at the actual bulkhead. A fast tick can end in a wider stretch
   // behind it even though the hull had to fit through the smaller aperture.
   const fraction = (entrance.split - before) / (after - before);
   const crossing = { x: from.x + (desired.x - from.x) * fraction, y: from.y + (desired.y - from.y) * fraction };
-  const mouth = constrainToTunnel(crossing, entrance.split, marks);
-  if (!mouth.hit) return constrainToTunnel(desired, after, marks);
+  const mouth = constrainToTunnel(crossing, entrance.split, marks, beforeRoll + (afterRoll - beforeRoll) * fraction);
+  if (!mouth.hit) return constrainToTunnel(desired, after, marks, afterRoll);
   const remaining = { x: mouth.position.x + desired.x - crossing.x, y: mouth.position.y + desired.y - crossing.y };
-  return { ...constrainToTunnel(remaining, after, marks), hit: true, clearance: 0 };
+  return { ...constrainToTunnel(remaining, after, marks, afterRoll), hit: true, clearance: 0 };
 }
 
 export function flightPoint(local: Steering, distance: number, marks: Landmarks): FlightPoint {
@@ -104,20 +105,39 @@ export function flightPoint(local: Steering, distance: number, marks: Landmarks)
 
 // Test the whole tick against an inflated obstacle. An object crossed in a
 // slow update, or while steering diagonally, can still hit the pilot.
-export function debrisContact(from: FlightPoint, to: FlightPoint, debris: DebrisView, marks: Landmarks): DebrisImpact['point'] | null {
+export function debrisContact(from: FlightPoint, to: FlightPoint, debris: DebrisView, marks: Landmarks,
+  beforeRoll = 0, afterRoll = beforeRoll): DebrisImpact['point'] | null {
   const { station } = debris;
   const size = obstacleHalfSize(debris);
-  if (to.distance < station - size.z - HULL.z || from.distance > station + size.z + HULL.z) return null;
+  const hull = debris.kind === 'roll-gate' ? ROLL_GATE_HULL : FLIGHT_HULL;
+  if (to.distance < station - size.z - hull.z || from.distance > station + size.z + hull.z) return null;
   const obstacle = flightPoint(debris, station, marks);
-  const reach = { x: size.x + HULL.x, y: size.y + HULL.y, distance: size.z + HULL.z };
+  const sweep = sweptHull(hull, beforeRoll, afterRoll);
+  if (debris.kind === 'roll-gate') {
+    let first: { fraction: number; point: DebrisImpact['point'] } | null = null;
+    for (const { offset, halfSize } of rollGatePanels(debris)) {
+      const panel = { ...obstacle, x: obstacle.x + offset };
+      const reach = { x: halfSize.x + sweep.x, y: halfSize.y + sweep.y, distance: halfSize.z + sweep.z };
+      const fraction = boxContact(from, to, panel, reach);
+      if (fraction !== null && (!first || fraction < first.fraction)) {
+        first = { fraction, point: contactPoint(from, to, panel, halfSize, fraction) };
+      }
+    }
+    return first?.point ?? null;
+  }
+  const reach = { x: size.x + sweep.x, y: size.y + sweep.y, distance: size.z + sweep.z };
   const fraction = 'radius' in debris ? closestContact(from, to, obstacle, obstacle, reach) : boxContact(from, to, obstacle, reach);
-  if (fraction === null) return null;
+  return fraction === null ? null : contactPoint(from, to, obstacle, size, fraction);
+}
+
+function contactPoint(from: FlightPoint, to: FlightPoint, obstacle: FlightPoint, size: { x: number; y: number; z: number },
+  fraction: number): DebrisImpact['point'] {
   // Clip effects to the object itself. Collision uses the larger bounds that
   // account for the ship's hull, including when a tick jumps past the face.
   return {
     x: clamp(from.x + (to.x - from.x) * fraction, obstacle.x - size.x, obstacle.x + size.x),
     y: clamp(from.y + (to.y - from.y) * fraction, obstacle.y - size.y, obstacle.y + size.y),
-    station: clamp(from.distance + (to.distance - from.distance) * fraction, station - size.z, station + size.z),
+    station: clamp(from.distance + (to.distance - from.distance) * fraction, obstacle.distance - size.z, obstacle.distance + size.z),
   };
 }
 

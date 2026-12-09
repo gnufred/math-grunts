@@ -97,8 +97,8 @@ export function onlineConnection(request: RoomRequest, callbacks: ConnectionCall
       if (closed || current !== socket) return;
       const message = JSON.parse(String(event.data)) as ServerMessage;
       if (message.type === 'joined') {
-        // A pre-versioned server can accept the room request but won't
-        // understand the second steering axis. Stop before taking its seat.
+        // Check the room protocol before taking its seat. Every pilot needs
+        // the same controls and obstacle shapes on the shared course.
         if (message.protocol !== PROTOCOL_VERSION) {
           closed = true;
           storeSeat(null);

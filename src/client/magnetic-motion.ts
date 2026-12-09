@@ -32,6 +32,7 @@ export class MagneticMotion {
         distance: before.distance + (racer.distance - before.distance) * proportion,
         angle: before.angle + (racer.angle - before.angle) * proportion,
         speed: before.speed + (racer.speed - before.speed) * proportion,
+        roll: before.roll + (racer.roll - before.roll) * proportion,
       };
     });
   }

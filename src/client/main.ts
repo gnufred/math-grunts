@@ -3,6 +3,7 @@ import { CODE_PATTERN } from '../shared/protocol.ts';
 import type { GameInput, RoomRequest } from '../shared/protocol.ts';
 import { clamp, isPilot } from '../shared/model.ts';
 import type { FlightMode, Snapshot, Steering } from '../shared/model.ts';
+import type { RollDirection } from '../shared/ship-roll.ts';
 import { CueAudio } from './audio.ts';
 import { DamageFeedback } from './damage-feedback.ts';
 import { FlightClock } from './flight-clock.ts';
@@ -28,10 +29,13 @@ const flightClock = new FlightClock();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const held = new Set<string>();
 const touches = new Map<number, Steering>();
+const rollTouches = new Map<number, RollDirection>();
 const firingPointers = new Set<number>();
 const still: Steering = { x: 0, y: 0 };
 let gamepadDirection = still;
+let gamepadRoll: RollDirection = 0;
 let direction = still;
+let roll: RollDirection = 0;
 let lastControlMode: FlightMode | 'idle' = 'idle';
 let lastTransmission = 0;
 let sentFire = false;
@@ -234,6 +238,13 @@ function controlDirection(magnetic: boolean): Steering {
   return gamepadDirection;
 }
 
+function controlRoll(): RollDirection {
+  const buttons = [...rollTouches.values()];
+  const left = held.has('a') || gamepadRoll === -1 || buttons.includes(-1);
+  const right = held.has('d') || gamepadRoll === 1 || buttons.includes(1);
+  return left === right ? 0 : left ? -1 : 1;
+}
+
 function steeringActive(): boolean {
   if (!state || state.paused || !ui.canOpenGameMenu || ui.gameMenuVisible) return false;
   const { selfId, players } = state;
@@ -243,6 +254,7 @@ function steeringActive(): boolean {
 function clearFlightInput(): void {
   held.clear();
   touches.clear();
+  rollTouches.clear();
   firingPointers.clear();
 }
 
@@ -250,19 +262,21 @@ function updateDirection(now = performance.now()): void {
   const magnetic = state?.phase === 'flying' ? state.magneticRace : null;
   const mode = !steeringActive() || magnetic?.phase === 'regroup' ? 'idle' : state?.flightMode ?? 'math-tunnel';
   const desired = mode === 'idle' ? still : controlDirection(mode === 'magnetic-sprint');
+  const desiredRoll = mode === 'math-tunnel' || mode === 'magnetic-sprint' ? controlRoll() : 0;
   // Repeat only a held input. This also repairs a lost first steering message
   // after a tab reconnects, while key release is sent immediately.
-  if (mode !== lastControlMode || desired.x !== direction.x || desired.y !== direction.y ||
-      ((desired.x !== 0 || desired.y !== 0) && now - lastTransmission > 350)) {
+  if (mode !== lastControlMode || desired.x !== direction.x || desired.y !== direction.y || desiredRoll !== roll ||
+      ((desired.x !== 0 || desired.y !== 0 || desiredRoll !== 0) && now - lastTransmission > 350)) {
     const axisMode = mode === 'idle' ? lastControlMode : mode;
     lastControlMode = mode;
     direction = desired;
+    roll = desiredRoll;
     lastTransmission = now;
     // A personal menu closes only its pilot's inputs, so explicitly release
     // the previous axes while the rest of the room is still flying.
     if (ui.canOpenGameMenu && !state?.paused) {
-      if (axisMode === 'magnetic-sprint') send({ type: 'race-drive', turn: direction.x, throttle: direction.y });
-      else if (axisMode !== 'idle') send({ type: 'drive', ...direction });
+      if (axisMode === 'magnetic-sprint') send({ type: 'race-drive', turn: direction.x, throttle: direction.y, roll });
+      else if (axisMode !== 'idle') send({ type: 'drive', ...direction, roll });
     }
   }
 }
@@ -321,7 +335,8 @@ window.addEventListener('keydown', event => {
   // Steering belongs to the active ship, including when a portrait or answer
   // field has focus. Consume the keys here to keep them from moving the caret.
   const magnetic = state?.phase === 'flying' && state.magneticRace;
-  if (steeringActive() && (steeringKeys.includes(key) || (magnetic && (key === 'w' || key === 's')))) {
+  const rollKey = state?.flightMode !== 'side-shooter' && (key === 'a' || key === 'd');
+  if (steeringActive() && (steeringKeys.includes(key) || rollKey || (magnetic && (key === 'w' || key === 's')))) {
     held.add(key);
     event.preventDefault();
     updateDirection();
@@ -392,6 +407,17 @@ for (const button of root.querySelectorAll<HTMLButtonElement>('[data-steer-x], [
   });
 }
 
+for (const button of root.querySelectorAll<HTMLButtonElement>('[data-roll]')) {
+  const side = button.dataset.roll === 'left' ? -1 : 1;
+  bindFlightPointer(button, id => {
+    rollTouches.set(id, side);
+    updateDirection();
+  }, id => {
+    rollTouches.delete(id);
+    updateDirection();
+  });
+}
+
 bindFlightPointer(ui.get<HTMLButtonElement>('touch-fire'), id => {
   firingPointers.add(id);
   updateBlaster();
@@ -410,11 +436,13 @@ function sampleController(): void {
     // never stop the keyboard controls or the render loop.
     controllersAvailable = false;
     gamepadDirection = still;
+    gamepadRoll = 0;
     buttonHeld = false;
     return;
   }
   if (!pad) {
     gamepadDirection = still;
+    gamepadRoll = 0;
     buttonHeld = false;
     armHeld = false;
     return;
@@ -427,6 +455,9 @@ function sampleController(): void {
   };
   if (ui.bayVisible && next.x && next.x !== gamepadDirection.x) ui.shiftLane(next.x);
   gamepadDirection = next;
+  const rollLeft = Boolean(pad.buttons[4]?.pressed);
+  const rollRight = Boolean(pad.buttons[5]?.pressed);
+  gamepadRoll = rollLeft === rollRight ? 0 : rollLeft ? -1 : 1;
   const pressed = Boolean(pad.buttons[0]?.pressed);
   const armed = Boolean(pad.buttons[2]?.pressed);
   if (pressed && !buttonHeld) confirm();

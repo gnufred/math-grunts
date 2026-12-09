@@ -1,13 +1,18 @@
 import { isPilot } from './model.ts';
 import type { PilotId, Snapshot, Steering } from './model.ts';
 import type { MagneticControls } from './magnetic-track.ts';
+import type { RollDirection } from './ship-roll.ts';
+
+export interface FlightControls extends Steering {
+  roll?: RollDirection;
+}
 
 export type GameInput =
   | { type: 'pilot'; pilot: PilotId }
   | { type: 'ready' }
   | { type: 'start' }
   | { type: 'set-paused'; paused: boolean }
-  | ({ type: 'drive' } & Steering)
+  | ({ type: 'drive' } & FlightControls)
   | ({ type: 'race-drive' } & MagneticControls)
   | { type: 'blaster'; firing: boolean }
   | { type: 'advance'; dialogue: number }
@@ -33,6 +38,10 @@ export const SEAT_TOKEN_PATTERN = /^[a-f0-9]{48}$/;
 
 function axis(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 1;
+}
+
+function rollDirection(value: unknown): value is RollDirection | undefined {
+  return value === undefined || value === -1 || value === 0 || value === 1;
 }
 
 // Keep transport validation at the boundary. The session can then reject stale or
@@ -72,10 +81,14 @@ export function parseClientMessage(json: string): ClientMessage | null {
       if (isPilot(message.pilot)) return { type: 'pilot', pilot: message.pilot };
       break;
     case 'drive':
-      if (axis(message.x) && axis(message.y)) return { type: 'drive', x: message.x, y: message.y };
+      if (axis(message.x) && axis(message.y) && rollDirection(message.roll)) {
+        return { type: 'drive', x: message.x, y: message.y, ...(message.roll === undefined ? {} : { roll: message.roll }) };
+      }
       break;
     case 'race-drive':
-      if (axis(message.turn) && axis(message.throttle)) return { type: 'race-drive', turn: message.turn, throttle: message.throttle };
+      if (axis(message.turn) && axis(message.throttle) && rollDirection(message.roll)) {
+        return { type: 'race-drive', turn: message.turn, throttle: message.throttle, ...(message.roll === undefined ? {} : { roll: message.roll }) };
+      }
       break;
     case 'advance':
       if (typeof message.dialogue === 'number' && Number.isSafeInteger(message.dialogue)) {

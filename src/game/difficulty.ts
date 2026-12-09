@@ -1,7 +1,7 @@
 import type { PassageView, Route } from '../shared/model.ts';
 
 export type Difficulty = 1 | 2 | 3 | 4 | 5;
-export type Hazard = 'scrap' | 'pillar' | 'canister' | 'floor-beam' | 'ceiling-beam';
+export type Hazard = 'scrap' | 'pillar' | 'canister' | 'floor-beam' | 'ceiling-beam' | 'roll-gate';
 
 export interface CombatTuning {
   shield: number;
@@ -26,13 +26,13 @@ export const DIFFICULTIES: Record<Difficulty, PassageView & { hazards: readonly 
     combat: { shield: 1, damage: 0.86, interval: 1.06, escort: true },
   },
   4: {
-    mouthWidth: 0.53, width: 0.68, hazardLabel: 'Tight mouth · Pillars and low barriers',
-    hazards: ['scrap', 'pillar', 'canister', 'floor-beam'],
+    mouthWidth: 0.53, width: 0.68, hazardLabel: 'Tight mouth · Roll gate and low barriers',
+    hazards: ['scrap', 'pillar', 'canister', 'floor-beam', 'roll-gate'],
     combat: { shield: 1.1, damage: 1, interval: 1, escort: true },
   },
   5: {
-    mouthWidth: 0.43, width: 0.60, hazardLabel: 'Tightest mouth · High and low barriers',
-    hazards: ['scrap', 'pillar', 'canister', 'floor-beam', 'ceiling-beam'],
+    mouthWidth: 0.43, width: 0.60, hazardLabel: 'Tight roll gate · High and low barriers',
+    hazards: ['scrap', 'pillar', 'canister', 'floor-beam', 'roll-gate', 'ceiling-beam'],
     combat: { shield: 1.22, damage: 1.12, interval: 0.94, escort: true },
   },
 };

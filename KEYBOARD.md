@@ -5,6 +5,7 @@
 | Key | Action |
 | --- | --- |
 | **↑ ↓ ← →** | Steer a living ship up, down, left, and right in regular flight, including through shield orbs after fights. The arrows work during crew dialogue, while typing an answer, and while reviewing a miss. Hold two directions to steer diagonally. |
+| **A / D** | Hold to roll a quarter turn left or right. Use the arrows to line up with a cyan gate while rolled. Release to level the ship. |
 | **Space** | Continue from a worked answer or the current crew portrait. In co-op a portrait waits for the crew, and a worked answer waits for its pilot. |
 | **Enter** | Submit the current shot or all three Math Bomb answers. Enter also activates a focused Continue button. |
 | **Number keys** | Type an integer answer in the focused field. Standard text editing keys work inside the field. |
@@ -15,7 +16,7 @@ During comms, steering moves your ship within the held tunnel section. The race 
 
 At a junction, the route leader steers **←** for an easier passage or **→** for a harder one. A centered leader chooses the easier passage. The selection applies to the whole squad when the countdown ends.
 
-On a controller, the stick or D-pad steers, the south button continues or submits, and the west button arms a bomb. Use the keyboard or your device's text input to type the answers. On touch screens, the arrow buttons steer and the equation form has its own **Fire** button.
+On a controller, the stick or D-pad steers, the bumpers roll, the south button continues or submits, and the west button arms a bomb. Use the keyboard or your device's text input to type the answers. On touch screens, use the arrows and hold either **Roll** button. The equation form has its own **Fire** button.
 
 ## Seizure Gallery
 
@@ -34,8 +35,9 @@ Use **Space** when the cockpit has focus. A focused menu or sound button can sti
 | **← →** | Orbit the wall in either direction. Your ship stays attached to the circular tunnel. |
 | **W** | Hold to boost. |
 | **S** | Hold to brake for tighter turns. Release to return to cruise speed. |
+| **A / D** | Hold to roll left or right relative to the wall. Orbit into the cyan gap and hold the roll until the ship clears it. Release to level the ship. |
 
-With a controller, move the stick or D-pad horizontally to orbit and vertically to boost or brake. On touch screens, use the orbit arrows and the Boost and Brake buttons. The squad automatically returns to regular steering after the standings.
+With a controller, move the stick or D-pad horizontally to orbit and vertically to boost or brake. Hold a bumper to roll. On touch screens, use the orbit arrows and the Boost, Brake, and Roll buttons. The squad automatically returns to regular steering after the standings.
 
 ## Menus and Shipyard
 

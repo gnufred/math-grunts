@@ -4,8 +4,9 @@ import { escortDodge } from '../src/client/escort.ts';
 import { constrainFlight, constrainToTunnel, debrisContact, flightPoint } from '../src/game/collision.ts';
 import { shieldOrbContact } from '../src/game/shield-recovery.ts';
 import { DIFFICULTIES } from '../src/game/difficulty.ts';
+import { planPassage } from '../src/game/course.ts';
 import type { DebrisView, ShieldOrb } from '../src/shared/model.ts';
-import { FORWARD_SPEED } from '../src/shared/flight-path.ts';
+import { BRANCH_SECONDS, FORWARD_SPEED, PORTAL_AFTER_DECISION, trackDistance } from '../src/shared/flight-path.ts';
 import { trackLandmarks } from '../src/shared/track-layout.ts';
 
 const marks = trackLandmarks();
@@ -41,6 +42,34 @@ test('a fast hit on a pillar puts the chips on its forward face', () => {
   const through = flightPoint({ x: 0, y: 4 }, 185, marks);
   assert.deepEqual(debrisContact(approach, through, pillar, marks), { x: 0, y: 4, station: 179.32 });
   assert.equal(debrisContact({ ...approach, x: 3 }, { ...through, x: 3 }, pillar, marks), null);
+});
+
+test('the two high-grade roll gates sweep both panels and leave a path over the top', () => {
+  for (const current of [2, 3, 4] as const) {
+    const fork = { kind: 'fork', id: 'test', label: 'Test Junction' } as const;
+    const passage = planPassage(fork, current, 'pressure', () => 0.5);
+    const gate = passage.travel.debris?.find(item => item.kind === 'roll-gate');
+    if (current === 2) {
+      assert.equal(gate, undefined);
+      continue;
+    }
+    assert.ok(gate);
+    const lockAt = 30;
+    const splitAt = lockAt + PORTAL_AFTER_DECISION;
+    const track = { junctions: [{ id: fork.id, lockAt, splitAt, mergeAt: splitAt + BRANCH_SECONDS, route: 'pressure' as const,
+      passages: { pressure: passage.view, bypass: DIFFICULTIES[1] } }] };
+    const landmarks = trackLandmarks(track);
+    const obstacle = { ...gate, id: 21, station: trackDistance(lockAt + gate.at, track) };
+    const contact = (x: number, y: number, before = 0, after = before) => debrisContact(
+      flightPoint({ x, y }, obstacle.station - 6, landmarks), flightPoint({ x, y }, obstacle.station + 6, landmarks),
+      obstacle, landmarks, before, after);
+    assert.ok(contact(0, 0), 'the level hull must strike a panel');
+    assert.equal(contact(-0.36, 0, Math.PI / 2), null);
+    assert.equal(contact(0.36, 0, -Math.PI / 2), null);
+    assert.ok(contact(1, 0, Math.PI / 2), 'a rolled hull still has to line up with the gap');
+    assert.ok(contact(0, 0, Math.PI / 2, 0), 'part of the sweep still has a wide hull');
+    assert.equal(contact(0, 5.2), null);
+  }
 });
 
 test('a swept debris hit survives a tick that starts and ends past the surface', () => {

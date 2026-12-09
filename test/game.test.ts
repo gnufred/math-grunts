@@ -36,15 +36,17 @@ function clearDialogue(game: GameSession, size: number): void {
   assert.fail('Shared conversation did not finish.');
 }
 
-function steer(game: GameSession, id: string, x: number, y?: number): void {
+function steer(game: GameSession, id: string, x: number, y?: number, roll?: -1 | 0 | 1): void {
   const player = game.snapshot(id).players.find(candidate => candidate.id === id);
   assert.ok(player);
   game.command(id, { type: 'drive', x: Math.abs(x - player.x) < 0.45 ? 0 : Math.sign(x - player.x),
-    y: y === undefined || Math.abs(y - player.y) < 0.28 ? 0 : Math.sign(y - player.y) });
+    y: y === undefined || Math.abs(y - player.y) < 0.28 ? 0 : Math.sign(y - player.y), roll });
 }
 
+type FlightPose = Steering & { roll?: -1 | 0 | 1 };
+
 function until(game: GameSession, predicate: (snap: Snapshot) => boolean,
-  options: { size?: number; x?: number; answer?: boolean; pace?: number; pose?: (snap: Snapshot) => Steering } = {}): Snapshot {
+  options: { size?: number; x?: number; answer?: boolean; pace?: number; pose?: (snap: Snapshot) => FlightPose } = {}): Snapshot {
   const size = options.size ?? 1;
   for (let step = 0; step < 6400; step++) {
     const snapshot = game.snapshot(crew[0]);
@@ -59,18 +61,19 @@ function until(game: GameSession, predicate: (snap: Snapshot) => boolean,
       }
     }
     const pose = options.pose?.(snapshot);
-    if (pose) for (const id of crew.slice(0, size)) steer(game, id, pose.x, pose.y);
+    if (pose) for (const id of crew.slice(0, size)) steer(game, id, pose.x, pose.y, pose.roll);
     else if (options.x !== undefined) for (const id of crew.slice(0, size)) steer(game, id, options.x);
     game.tick(0.05);
   }
   assert.fail('Expected point was not reached during the simulated run.');
 }
 
-function flyHardRoutes(state: Snapshot, choices = 'RRRR'): Steering {
+function flyHardRoutes(state: Snapshot, choices = 'RRRR'): FlightPose {
   const stage = state.stage;
   if (stage?.kind === 'fork') return { x: choices[state.track.junctions.length - 1] === 'R' ? 1.65 : -1.65, y: 0 };
   if (stage?.kind !== 'travel') return { x: 0, y: 0 };
   const obstacle = state.debris.find(item => state.time < item.at + 0.20);
+  if (obstacle?.kind === 'roll-gate') return { x: 0, y: 0, roll: state.time > obstacle.at - 0.65 ? -1 : 0 };
   if (obstacle?.kind === 'pillar') return { x: -Math.sign(obstacle.x) * 2, y: 0 };
   if (obstacle?.kind === 'canister' || (obstacle?.kind === 'beam' && obstacle.y < 0)) return { x: 0, y: 2.3 };
   if (obstacle) return { x: 0, y: 0 };
@@ -358,12 +361,14 @@ test('only the current route leader can hold the room, including a live shot, or
 
   const combat = until(game, snap => snap.question !== null, { size: 2, answer: false });
   const question = combat.question!;
-  game.command(crew[0], { type: 'drive', x: 1, y: 1 });
+  game.command(crew[0], { type: 'drive', x: 1, y: 1, roll: -1 });
+  game.tick(0.13);
   game.command(crew[1], { type: 'set-paused', paused: true });
   const heldShot = game.snapshot(crew[0]);
+  assert.ok(heldShot.players[0].roll > 1);
   assert.ok(game.command(crew[0], { type: 'set-paused', paused: false }));
   game.command(crew[0], { type: 'answer', question: question.id, values: question.expressions.map(solve) });
-  game.command(crew[0], { type: 'drive', x: -1, y: -1 });
+  game.command(crew[0], { type: 'drive', x: -1, y: -1, roll: 1 });
   game.tick(310);
   assert.deepEqual(game.snapshot(crew[0]), heldShot);
   assert.equal(game.snapshot(crew[1]).paused, true);
@@ -372,12 +377,13 @@ test('only the current route leader can hold the room, including a live shot, or
   assert.equal(game.snapshot(crew[0]).leaderId, crew[0]);
   assert.equal(game.snapshot(crew[0]).paused, true);
   game.command(crew[0], { type: 'set-paused', paused: false });
-  game.tick(0.1);
+  game.tick(0.2);
   const resumed = game.snapshot(crew[0]);
   assert.equal(resumed.paused, false);
   assert.equal(resumed.question?.id, question.id);
   assert.equal(resumed.players[0].x, heldShot.players[0].x);
   assert.equal(resumed.players[0].y, heldShot.players[0].y);
+  assert.equal(resumed.players[0].roll, 0);
   game.command(crew[0], { type: 'answer', question: question.id, values: question.expressions.map(solve) });
   assert.ok(game.snapshot(crew[0]).events.some(event => event.type === 'shot' && event.actorId === crew[0]));
 });

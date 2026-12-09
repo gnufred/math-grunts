@@ -1,8 +1,11 @@
 import { clamp } from './model.ts';
+import { hullRadius, ROLL_GATE_HULL } from './ship-roll.ts';
+import type { RollDirection } from './ship-roll.ts';
 
 export const MAGNETIC_CENTER_Y = 1.55;
 export const MAGNETIC_RADIUS = 7.25;
 export const MAGNETIC_SHIP_RADIUS = 5.94;
+export const MAGNETIC_PLATE_HALF_DEPTH = 1.25;
 export const MAGNETIC_START = 40;
 export const MAGNETIC_FINISH = MAGNETIC_START + 320;
 export const MAGNETIC_LENGTH = MAGNETIC_FINISH + 80;
@@ -21,12 +24,17 @@ export interface MagneticSection {
 export interface MagneticControls {
   turn: number;
   throttle: number;
+  roll?: RollDirection;
 }
 
-export interface MagneticObstacle {
-  readonly distance: number;
+interface MagneticArc {
   readonly angle: number;
   readonly halfArc: number;
+}
+
+export interface MagneticObstacle extends MagneticArc {
+  readonly distance: number;
+  readonly slotHalfArc?: number;
 }
 
 export interface MagneticRacerView {
@@ -34,6 +42,7 @@ export interface MagneticRacerView {
   readonly distance: number;
   readonly angle: number;
   readonly speed: number;
+  readonly roll: number;
   readonly penalty: number;
 }
 
@@ -55,6 +64,23 @@ export interface MagneticRaceView {
 export function angleBetween(from: number, to: number): number {
   const difference = to - from;
   return Math.atan2(Math.sin(difference), Math.cos(difference));
+}
+
+export function magneticPlateArcs(obstacle: MagneticObstacle): readonly MagneticArc[] {
+  const { angle, halfArc, slotHalfArc } = obstacle;
+  if (slotHalfArc === undefined) return [obstacle];
+  const panel = (halfArc - slotHalfArc) / 2;
+  const offset = slotHalfArc + panel;
+  return [{ angle: angle - offset, halfArc: panel }, { angle: angle + offset, halfArc: panel }];
+}
+
+export function magneticHullRadius(roll: number): number {
+  const radialReach = hullRadius(ROLL_GATE_HULL, roll, 0, 1);
+  return Math.min(MAGNETIC_SHIP_RADIUS, MAGNETIC_RADIUS - radialReach - 0.15);
+}
+
+export function magneticSlotHullArc(roll: number): number {
+  return Math.atan2(hullRadius(ROLL_GATE_HULL, roll, 1, 0), magneticHullRadius(roll));
 }
 
 export function magneticProgress(distance: number): number {

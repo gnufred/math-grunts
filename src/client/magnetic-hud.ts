@@ -1,4 +1,8 @@
-import { MAGNETIC_ENTRY_SECONDS, MAGNETIC_RESULTS_SECONDS, MAGNETIC_SPEED, magneticProgress } from '../shared/magnetic-track.ts';
+import {
+  angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_PLATE_HALF_DEPTH, MAGNETIC_RESULTS_SECONDS, MAGNETIC_SPEED,
+  magneticProgress, magneticSlotHullArc,
+} from '../shared/magnetic-track.ts';
+import { ROLL_GATE_HULL } from '../shared/ship-roll.ts';
 import { PILOTS } from '../shared/model.ts';
 import type { Snapshot } from '../shared/model.ts';
 
@@ -15,8 +19,10 @@ export const magneticHudMarkup = `
         <span><kbd>←</kbd><kbd>→</kbd> Orbit</span>
         <span><kbd>W</kbd> Boost</span>
         <span><kbd>S</kbd> Brake</span>
+        <span><kbd>A</kbd><kbd>D</kbd> Roll</span>
         <b id="magnetic-pace"></b>
       </div>
+      <p class="magnetic-slot" id="magnetic-slot" hidden></p>
     </div>
     <div id="magnetic-results" hidden>
       <div class="magnetic-head">
@@ -68,9 +74,26 @@ export class MagneticHud {
     this.text('magnetic-time', `${(entry ? Math.max(0, MAGNETIC_ENTRY_SECONDS - race.phaseAge) : race.elapsed).toFixed(entry ? 1 : 2)}s`);
     this.text('magnetic-pace', me && !entry ?
       `${me.speed > MAGNETIC_SPEED.cruise + 2 ? 'Boost' : me.speed < MAGNETIC_SPEED.cruise - 2 ? 'Slow' : 'Cruise'} ${Math.round(me.speed)}` : '');
+    this.showSlot(state, entry ? undefined : me);
     const meter = this.elements.get('magnetic-progress')!;
     meter.style.setProperty('--magnetic-progress', String(progress));
     meter.setAttribute('aria-valuenow', String(Math.floor(progress * 100)));
+  }
+
+  private showSlot(state: Snapshot, racer: { angle: number; distance: number; roll: number } | undefined): void {
+    const clearDepth = MAGNETIC_PLATE_HALF_DEPTH + ROLL_GATE_HULL.z;
+    const slot = racer && state.track.magnetic?.obstacles.find(obstacle =>
+      obstacle.slotHalfArc !== undefined && obstacle.distance >= racer.distance - clearDepth);
+    const visible = Boolean(racer && slot && slot.distance - racer.distance < 78);
+    const label = this.elements.get('magnetic-slot')!;
+    label.hidden = !visible;
+    if (!racer || !slot?.slotHalfArc || !visible) return;
+
+    const offset = angleBetween(racer.angle, slot.angle);
+    const aimed = Math.abs(offset) + magneticSlotHullArc(Math.PI / 2) < slot.slotHalfArc;
+    const ready = aimed && Math.abs(offset) + magneticSlotHullArc(racer.roll) < slot.slotHalfArc;
+    this.text('magnetic-slot', ready ? 'Gap lined up · Keep roll held' :
+      aimed ? 'Cyan gap · Hold roll' : `Cyan gap · Orbit ${offset < 0 ? 'left' : 'right'} and roll`);
   }
 
   private showStandings(state: Snapshot, elapsed: number): void {

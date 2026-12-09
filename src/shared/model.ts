@@ -27,6 +27,7 @@ export interface PlayerView {
   pilot: PilotId;
   x: number;
   y: number;
+  roll: number;
   shield: number;
   weapon: WeaponRank;
   bomb: boolean;
@@ -149,7 +150,11 @@ export type DebrisPlacement = {
   at: number;
   x: number;
   y: number;
-} & ({ kind: 'scrap' | 'canister'; radius: number } | { kind: 'pillar' | 'beam'; halfSize: ObstacleHalfSize });
+} & (
+  { kind: 'scrap' | 'canister'; radius: number } |
+  { kind: 'pillar' | 'beam'; halfSize: ObstacleHalfSize } |
+  { kind: 'roll-gate'; halfSize: ObstacleHalfSize; halfGap: number }
+);
 
 export type DebrisView = DebrisPlacement & {
   id: number;

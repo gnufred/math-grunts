@@ -80,7 +80,7 @@ test('repeated approaches accelerate smoothly and later junctions never move ear
   }
 });
 
-test('the wire version identifies joins and the steering command validates both axes', () => {
+test('the wire version identifies joins and flight controls validate steering and roll', () => {
   assert.match(APP_VERSION, /^\d+\.\d+\.\d+$/);
   assert.deepEqual(parseClientMessage(JSON.stringify({ type: 'join', code: 'ABC234', protocol: PROTOCOL_VERSION })),
     { type: 'join', code: 'ABC234', protocol: PROTOCOL_VERSION });
@@ -88,9 +88,14 @@ test('the wire version identifies joins and the steering command validates both 
   assert.deepEqual(parseClientMessage('{"type":"drive","x":-1,"y":1}'), { type: 'drive', x: -1, y: 1 });
   assert.equal(parseClientMessage('{"type":"drive","direction":1}'), null);
   assert.equal(parseClientMessage('{"type":"drive","x":-1,"y":1.1}'), null);
+  assert.deepEqual(parseClientMessage('{"type":"drive","x":-1,"y":1,"roll":-1}'), { type: 'drive', x: -1, y: 1, roll: -1 });
+  assert.equal(parseClientMessage('{"type":"drive","x":0,"y":0,"roll":0.5}'), null);
   assert.deepEqual(parseClientMessage('{"type":"race-drive","turn":-1,"throttle":1}'),
     { type: 'race-drive', turn: -1, throttle: 1 });
   assert.equal(parseClientMessage('{"type":"race-drive","turn":2,"throttle":0}'), null);
+  assert.deepEqual(parseClientMessage('{"type":"race-drive","turn":0,"throttle":1,"roll":1}'),
+    { type: 'race-drive', turn: 0, throttle: 1, roll: 1 });
+  assert.equal(parseClientMessage('{"type":"race-drive","turn":0,"throttle":0,"roll":"1"}'), null);
   assert.deepEqual(parseClientMessage('{"type":"blaster","firing":true}'), { type: 'blaster', firing: true });
   assert.equal(parseClientMessage('{"type":"blaster","firing":"true"}'), null);
   assert.deepEqual(parseClientMessage('{"type":"set-paused","paused":false}'), { type: 'set-paused', paused: false });

@@ -3,8 +3,9 @@ import type {
   DebrisPlacement, DebrisView, DialogueView, FlightMode, GameEvent, ImpactSource, MathFailureReason, Phase, PickupView, PilotId, PlayerView, Route, RunResult,
   ShieldOrb, Snapshot, StageView, Steering, StoryLine, TrackView,
 } from '../shared/model.ts';
-import type { GameInput } from '../shared/protocol.ts';
+import type { FlightControls, GameInput } from '../shared/protocol.ts';
 import type { MagneticControls } from '../shared/magnetic-track.ts';
+import { advanceRoll, targetRoll } from '../shared/ship-roll.ts';
 import { BRANCH_SECONDS, JUNCTION_SECONDS, PORTAL_AFTER_DECISION, trackDistance } from '../shared/flight-path.ts';
 import { routeFromSteering, trackLandmarks } from '../shared/track-layout.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
@@ -39,9 +40,10 @@ const MAX_EVENTS = 32;
 const NEUTRAL: Steering = { x: 0, y: 0 };
 const NEUTRAL_RACE: MagneticControls = { turn: 0, throttle: 0 };
 const SIDE_TICK = 1 / 30;
+const ROLL_TICK = 1 / 60;
 
 interface Player extends PlayerView {
-  steering: Steering;
+  steering: FlightControls;
   raceControls: MagneticControls;
   weaponCycle: WeaponCycle;
   practice: MathPractice;
@@ -113,7 +115,7 @@ export class GameSession {
     const pilot = (Object.keys(PILOTS) as PilotId[]).find(candidate => !used.has(candidate));
     if (!pilot) return false;
     this.players.set(id, {
-      id, pilot, x: 0, y: 0, shield: MAX_SHIELD, weapon: 1, bomb: false, armed: false,
+      id, pilot, x: 0, y: 0, roll: 0, shield: MAX_SHIELD, weapon: 1, bomb: false, armed: false,
       connected: true, ready: this.players.size === 0, steering: NEUTRAL, raceControls: NEUTRAL_RACE,
       weaponCycle: { mode: 'rearming', readyAt: 0 },
       practice: {}, touchingWall: false, wallReadyAt: 0, debrisHits: new Set(), collectedOrbs: new Set(),
@@ -176,11 +178,13 @@ export class GameSession {
         const x = clamp(input.x, -1, 1);
         const y = clamp(input.y, -1, 1);
         const length = Math.max(1, Math.hypot(x, y));
-        player.steering = { x: x / length, y: y / length };
+        player.steering = { x: x / length, y: y / length, roll: this.sideShooter ? 0 : input.roll };
         break;
       }
       case 'race-drive':
-        if (this.magneticRace) player.raceControls = { turn: clamp(input.turn, -1, 1), throttle: clamp(input.throttle, -1, 1) };
+        if (this.magneticRace) {
+          player.raceControls = { turn: clamp(input.turn, -1, 1), throttle: clamp(input.throttle, -1, 1), roll: input.roll };
+        }
         break;
       case 'blaster':
         if (this.phase === 'flying' && player.shield > 0) this.sideShooter?.setFiring(id, input.firing);
@@ -260,7 +264,12 @@ export class GameSession {
       // Short deterministic sweeps keep the side-scroller's moving patrols,
       // bolt life and cooldowns consistent across solo and network tick sizes.
       if (kind === 'side') this.flySideTo(Math.min(end, boundary, this.time + SIDE_TICK));
-      else this.flyTo(Math.min(end, boundary));
+      else {
+        // A roll that starts late in a slow tick must still meet the leading
+        // face of an obstacle. Subdivide only while a hull is changing shape.
+        const rolling = this.livingPlayers().some(player => player.roll !== targetRoll(player.steering.roll));
+        this.flyTo(Math.min(end, boundary, rolling ? this.time + ROLL_TICK : Infinity));
+      }
     }
   }
 
@@ -311,7 +320,7 @@ export class GameSession {
       // These offsets only take effect once the ships leave the curved wall.
       for (const { id, x } of race.formation()) {
         const player = this.players.get(id)!;
-        Object.assign(player, { x, y: 0, touchingWall: false, wallReadyAt: this.time });
+        Object.assign(player, { x, y: 0, roll: 0, touchingWall: false, wallReadyAt: this.time });
       }
     }
     if (race.done) {
@@ -433,7 +442,7 @@ export class GameSession {
       member.weaponCycle = { mode: 'rearming', readyAt: 0 };
       member.collectedOrbs.clear();
       Object.assign(member, {
-        x: [0, -0.75, 0.75, 1.5][index], y: 0, shield: member.connected ? MAX_SHIELD : 0,
+        x: [0, -0.75, 0.75, 1.5][index], y: 0, roll: 0, shield: member.connected ? MAX_SHIELD : 0,
         weapon: 1, bomb: false, armed: false, steering: NEUTRAL, raceControls: NEUTRAL_RACE,
         practice: {}, touchingWall: false, wallReadyAt: 0, debrisHits: new Set(),
       });
@@ -461,7 +470,7 @@ export class GameSession {
       player.weaponCycle = { mode: 'rearming', readyAt: 0 };
       player.collectedOrbs.clear();
       Object.assign(player, {
-        ready: player.id === this.hostId, steering: NEUTRAL, raceControls: NEUTRAL_RACE, shield: MAX_SHIELD, weapon: 1,
+        ready: player.id === this.hostId, steering: NEUTRAL, raceControls: NEUTRAL_RACE, shield: MAX_SHIELD, weapon: 1, roll: 0,
         bomb: false, armed: false, practice: {},
       });
     }
@@ -490,7 +499,7 @@ export class GameSession {
       this.retireUnfiredShots();
       this.debris = [];
       const pilots = [...this.players.values()].filter(player => player.shield > 0);
-      this.magneticRace = new MagneticRace(pilots.map(player => player.id), this.track.magnetic!.obstacles);
+      this.magneticRace = new MagneticRace(pilots, this.track.magnetic!.obstacles);
       for (const pilot of pilots) {
         pilot.steering = NEUTRAL;
         pilot.raceControls = NEUTRAL_RACE;
@@ -573,7 +582,9 @@ export class GameSession {
       const toStation = after + (sideMove?.lead ?? 0);
       const from = flightPoint(player, fromStation, marks);
       const desired = sideMove?.desired ?? steerMathTunnel(player, player.steering, delta);
-      const contact = constrainFlight(player, desired, fromStation, toStation, marks);
+      const beforeRoll = player.roll;
+      player.roll = advanceRoll(beforeRoll, player.steering.roll, delta);
+      const contact = constrainFlight(player, desired, fromStation, toStation, marks, beforeRoll, player.roll);
       player.x = contact.position.x;
       player.y = contact.position.y;
       if (contact.clearance >= WALL_REARM_DISTANCE) player.touchingWall = false;
@@ -591,7 +602,7 @@ export class GameSession {
       for (const obstacle of this.debris) {
         if (player.shield <= 0) break;
         if (player.debrisHits.has(obstacle.id)) continue;
-        const point = debrisContact(from, to, obstacle, marks);
+        const point = debrisContact(from, to, obstacle, marks, beforeRoll, player.roll);
         if (!point) continue;
         player.debrisHits.add(obstacle.id);
         const shatters = 'radius' in obstacle && !shattered.has(obstacle.id);

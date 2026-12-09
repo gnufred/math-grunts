@@ -6,7 +6,7 @@ import {
 import { enemyFlightOffset } from '../shared/enemy-flight.ts';
 import { clamp, PILOTS } from '../shared/model.ts';
 import type { DebrisImpact, EnemyKind, GameEvent, PickupResult, PickupView, PilotId, ShieldPickup, Snapshot } from '../shared/model.ts';
-import { angleBetween, MAGNETIC_SHIP_RADIUS, MAGNETIC_SPEED, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
+import { angleBetween, MAGNETIC_SHIP_RADIUS, MAGNETIC_SPEED, magneticHullRadius, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
 import type { MagneticRacerView } from '../shared/magnetic-track.ts';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { constrainToTunnel } from '../game/collision.ts';
@@ -52,6 +52,7 @@ interface Ship {
   localX: number;
   lead: number;
   heading: number;
+  roll: number;
   escortSlot?: number;
   lastShot?: number;
   field?: MagneticField;
@@ -416,7 +417,7 @@ export class TunnelScene {
     const hull = shipMesh(pilot);
     const group = new Group().add(hull);
     group.position.set(rail + x, y, escortSlot === undefined ? 0 : FORMATION[escortSlot].z);
-    this.ships.set(id, { group, hull, pilot, localX: x, lead: 0, heading: rail + x, escortSlot });
+    this.ships.set(id, { group, hull, pilot, localX: x, lead: 0, heading: rail + x, roll: 0, escortSlot });
     parent.add(group);
   }
 
@@ -433,11 +434,14 @@ export class TunnelScene {
       const y = FLIGHT_CENTER_Y + player.y + Math.cos(now * 2.9 + index) * drift;
       const lead = state.sideShooter?.pilots.find(pose => pose.id === player.id)?.lead ?? 0;
       ship.lead = state.sideShooter ? ship.lead + (lead - ship.lead) * ease : 0;
-      this.positionShip(ship, railX(distance + ship.lead, this.marks), x, y, -ship.lead, dt, ease);
+      ship.roll += (player.roll - ship.roll) * (this.reduceMotion.matches ? 1 : 1 - Math.exp(-34 * dt));
+      this.positionShip(ship, railX(distance + ship.lead, this.marks), x, y, -ship.lead, dt, ease, ship.roll);
+      ship.hull.rotation.z = ship.roll;
+      ship.hull.position.set(0, 0, 0);
       if (player.id === state.selfId) {
         // The hull can jolt without moving the rail position, aim, or camera.
         ship.hull.position.set(shake * 0.34 * (1 - sideMix), Math.abs(shake) * 0.10, shake * 0.24 * sideMix);
-        ship.hull.rotation.z = shake * -0.13;
+        ship.hull.rotation.z -= shake * 0.13;
       }
     }
     let dodging = 0;
@@ -466,11 +470,17 @@ export class TunnelScene {
       const ship = this.ships.get(player.id);
       const racer = racers.find(candidate => candidate.id === player.id);
       if (!ship || !racer) continue;
-      this.positionMagneticShip(ship, entry, follow.distance, racer.distance, racer.angle,
+      const contact = this.positionMagneticShip(ship, entry, follow.distance, racer.distance, racer.angle,
         player.x, FLIGHT_CENTER_Y + player.y, now);
+      ship.roll = racer.roll;
+      // The pad and camera follow the orbit. Only the hull rolls and lifts
+      // inward to leave room for the wing nearest the curved wall.
+      ship.hull.position.set(0, (MAGNETIC_SHIP_RADIUS - magneticHullRadius(ship.roll)) * contact, 0);
+      ship.hull.rotation.z = ship.roll;
       if (player.id === state.selfId) {
-        ship.hull.position.set(shake * 0.34, Math.abs(shake) * 0.10, 0);
-        ship.hull.rotation.z = shake * -0.13;
+        ship.hull.position.x = shake * 0.34;
+        ship.hull.position.y += Math.abs(shake) * 0.10;
+        ship.hull.rotation.z -= shake * 0.13;
       }
     }
     for (const ship of this.ships.values()) {
@@ -483,7 +493,7 @@ export class TunnelScene {
   }
 
   private positionMagneticShip(ship: Ship, entry: number, observer: number, distance: number, angle: number,
-    freeX: number, freeY: number, now: number): void {
+    freeX: number, freeY: number, now: number): number {
     const contact = magneticRoundness(distance);
     const rail = railX(entry + distance, this.marks);
     const point = magneticPoint(angle, MAGNETIC_SHIP_RADIUS);
@@ -497,9 +507,10 @@ export class TunnelScene {
       model.add(ship.field.group);
     }
     ship.field?.draw(contact, now, this.reduceMotion.matches);
+    return contact;
   }
 
-  private positionShip(ship: Ship, rail: number, x: number, y: number, z: number, dt: number, ease: number): void {
+  private positionShip(ship: Ship, rail: number, x: number, y: number, z: number, dt: number, ease: number, roll = 0): void {
     const model = ship.group;
     // Smooth personal steering in rail coordinates. Smoothing world X as
     // well would make the hull lag behind the chamber on the boosted turn.
@@ -508,7 +519,7 @@ export class TunnelScene {
     model.position.y += (y - model.position.y) * ease;
     model.position.z = z;
     const turn = clamp((model.position.x - ship.heading) * -0.045 / Math.max(dt, 0.01), -0.53, 0.53);
-    model.rotation.z += (turn - model.rotation.z) * ease;
+    model.rotation.z += (turn * Math.cos(roll) - model.rotation.z) * ease;
     model.rotation.x += (clamp((model.position.y - y) * 0.36, -0.18, 0.18) - model.rotation.x) * ease;
     ship.heading = model.position.x;
   }

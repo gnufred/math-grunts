@@ -90,7 +90,7 @@ export class FlightGuide {
     this.show('entry', `entry:${junction.id}`, () => `<span>Route locked</span><strong>${ROUTE_NAMES[route]}</strong>
       <span data-entry-hint></span>`);
     const entrance = trackDistance(junction.splitAt, state.track);
-    const needsRoom = constrainToTunnel(self, entrance, trackLandmarks(state.track)).hit;
+    const needsRoom = constrainToTunnel(self, entrance, trackLandmarks(state.track), self.roll).hit;
     const hint = this.root.querySelector<HTMLElement>('[data-entry-hint]')!;
     setLabel(hint, needsRoom ? 'Center your ship' : 'Approaching the mouth');
     hint.classList.toggle('entry-warning', needsRoom);

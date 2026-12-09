@@ -2,6 +2,16 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Quarter-roll gates in 2.3.0
+
+A and D move the hull toward a quarter turn in 0.18 seconds. The arrows still control its path. The simulation owns the roll and uses the projected hull for clearance. In the sprint, the magnetic pad stays on the wall as the rolled hull lifts enough to give the outside wing room. A slotted plate checks the entire crossing from nose to tail.
+
+The first tunnel-gate placement passed a straight-line collision test and failed in Chromium. The passage was still curving at the plate, moving the hull sideways across the slot during its sweep. The grade 4 and 5 gates now sit in the straight between bends. The regression test builds that actual passage, then checks a level hit, both roll directions, and the line above the gate.
+
+Chromium verified both roll keys during a focused math answer and checked that Escape released the roll. A grade 4 solo pilot braked, orbited, cleared the sprint gate at full boost, and returned to the boss tunnel. A 390 px touch viewport and an emulated controller verified hold and release. A separate simulation completed both mirrored sprint layouts at grades 4 and 5 with left and right input sampled at 20 and 30 Hz.
+
+Two Chromium clients in a local WebSocket room took the same grade 4 and 5 tunnel passages. The level pilot lost 14 shield at each gate. The rolled pilot cleared both gates, then took both grade 5 sprint slots above 57 while the level pilot dropped to 24.6 at the first one. Both clients agreed on the standings and rejoined the boss tunnel. The production builds and all 75 automated tests passed.
+
 ## Fine Print's rear geometry in 2.2.2
 
 Fine Print's rear view showed two separate seams. The fuselage tapered inward faster than the wing roots, leaving an opening on each side. The trailing wing bevel also reached into the nozzle rims. Tapered graphite fairings bridge the wing roots to the fuselage, and the engine assemblies sit farther aft so their rims clear the bevel.

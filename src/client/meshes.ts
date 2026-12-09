@@ -7,6 +7,7 @@ import type { DebrisView, EnemyKind } from '../shared/model.ts';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
 import type { PickupItem } from '../shared/model.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
+import { rollGatePanels } from '../shared/obstacles.ts';
 import { pickupIconTexture } from './pickup-icons.ts';
 
 const box = new BoxGeometry(1, 1, 1);
@@ -140,13 +141,26 @@ export function shieldOrbMesh(): Group {
 
 export const DEBRIS_STRIPE = '#eab453';
 export const DEBRIS_PAINT: Record<DebrisView['kind'], string> = {
-  scrap: '#986450', canister: '#7e696b', pillar: '#625540', beam: '#625540',
+  scrap: '#986450', canister: '#7e696b', pillar: '#625540', beam: '#625540', 'roll-gate': '#465668',
 };
 
 export function debrisMesh(obstacle: DebrisView): Group {
   const root = new Group();
   const warning = matte(DEBRIS_STRIPE);
   const paint = matte(DEBRIS_PAINT[obstacle.kind]);
+  if (obstacle.kind === 'roll-gate') {
+    const light = glow('#8fffd9');
+    for (const { offset, halfSize: { x, y, z } } of rollGatePanels(obstacle)) {
+      root.add(part(box, paint, offset, 0, 0, x * 2, y * 2, z * 2));
+      const side = Math.sign(offset);
+      const edge = side * obstacle.halfGap;
+      root.add(part(box, light, edge + side * 0.09, 0, z + 0.025, 0.17, y * 1.94, 0.05));
+      for (const height of [-y * 0.62, 0, y * 0.62]) {
+        root.add(part(box, light, edge + side * 0.49, height, z + 0.025, 0.79, 0.11, 0.05));
+      }
+    }
+    return root;
+  }
   if ('halfSize' in obstacle) {
     const { x, y, z } = obstacle.halfSize;
     root.add(part(box, paint, 0, 0, 0, x * 2, y * 2, z * 2));
