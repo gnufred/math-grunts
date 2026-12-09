@@ -2,6 +2,14 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 19.0.0
+
+- Fly longer, seeded tunnel rooms with curved passages, scrap, spinning saws, and the occasional flying cat.
+- Field the same four-pilot crew in solo and online play. Autopilots fill open seats and take over a disconnected pilot's ship until they return.
+- Fly straight into the next game mode while the previous section's scoreboard appears at the bottom of the cockpit.
+- Play standalone Math Challenges, Gallery, Sprint, or Fast Math. Mixed runs feature memory boosts, equation pickups, a MIDI soundtrack, and the Music Garage.
+- Use the seeded playtest CLI to reach a checkpoint, inspect a worked answer, or test a local room. Self-hosted rooms use protocol 26, and the current Normal course record is 18.
+
 ## 18.0.1
 
 - Give crew reservations, course surveys, rail contacts, and math input separate owners.
