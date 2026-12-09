@@ -6,6 +6,7 @@ import { pilotCanFly } from '../shared/model.ts';
 import type { AutopilotCompetency, QuestionView, Snapshot } from '../shared/model.ts';
 import type { GameInput } from '../shared/protocol.ts';
 import { galleryAutopilot, sprintAutopilot, tunnelAutopilot } from './autopilot-flight.ts';
+import { quizAnswer } from './earth/math.ts';
 import { chooseNumberTiles, trySolve } from './autopilot-math.ts';
 import { autopilotProfile } from './autopilot-profile.ts';
 import type { FlightProfile } from './autopilot-profile.ts';
@@ -82,7 +83,10 @@ export class Autopilot {
     const readyAt = time + baseTime + (rank - 1) * 0.45 + hesitation + (question.numberTarget ? 0.8 : 0);
     const correct = this.random() < this.profile.accuracy;
     let values: string[] | undefined;
-    if (question.numberTarget) values = chooseNumberTiles(question.numberTarget, correct);
+    if (question.quiz) {
+      const known = quizAnswer(question);
+      if (known) values = [correct ? known : String(Number(known) % question.quiz.choices.length + 1)];
+    } else if (question.numberTarget) values = chooseNumberTiles(question.numberTarget, correct);
     else {
       const answers = question.expressions.map(trySolve);
       if (answers.length && answers.every(answer => answer !== undefined)) {

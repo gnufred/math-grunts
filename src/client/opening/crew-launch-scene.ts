@@ -4,7 +4,7 @@ import { LEVEL_ONE_OPENING_SECONDS } from '../../shared/campaign.ts';
 import { clamp } from '../../shared/model.ts';
 import type { PilotId } from '../../shared/model.ts';
 import { CrewRunner } from './crew-runner.ts';
-import { box, light, matte, piece } from './geometry.ts';
+import { box, light, matte, piece } from '../model-geometry.ts';
 import { RUN_SPEED } from './run-cycle.ts';
 
 const DECK_START = -13;

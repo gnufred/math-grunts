@@ -1,5 +1,6 @@
 import { Group } from 'three';
 import { BossHull } from '../client/boss-meshes.ts';
+import { OrbitalPatrol, stationModel } from '../client/earth/orbit-models.ts';
 import { enemyMesh } from '../client/meshes.ts';
 import { RepoClampMesh } from '../client/navigation-hazard-meshes.ts';
 import { shipMesh } from '../client/ships/models.ts';
@@ -72,10 +73,10 @@ function enemyPreview(kind: EnemyKind): Preview {
       body.rotation.y = Math.sin(time * 1.2) * 0.18;
       charge.draw(energy);
       if (hull instanceof BossHull) {
-        const phase = clip === 'brace' ? (windup > 0.3 ? 2 : 1) : clip === 'split' || clip === 'rings' ? 2 : 1;
-        const hullEnergy = clip === 'shutters' || clip === 'split' ? windup : energy;
+        const phase = clip === 'brace' ? (windup > 0.3 ? 2 : 1) : clip === 'split' || clip === 'rings' || clip === 'deploy' || clip === 'exam' ? 2 : 1;
+        const hullEnergy = clip === 'shutters' || clip === 'split' || clip === 'deploy' || clip === 'exam' ? windup : energy;
         hull.draw(time, phase, hullEnergy, false);
-      }
+      } else if (hull instanceof OrbitalPatrol) hull.draw(time, energy, false);
     },
   };
 }
@@ -128,5 +129,9 @@ export function previewExhibit({ subject }: Exhibit): Preview {
     case 'boss': return enemyPreview(subject.enemy);
     case 'spider': return spiderPreview();
     case 'repo-clamp': return repoClampPreview();
+    case 'iss': {
+      const body = stationModel();
+      return { rig: body, body, draw: (_clip, time) => { body.rotation.z = Math.sin(time * 0.79) * 0.072; } };
+    }
   }
 }

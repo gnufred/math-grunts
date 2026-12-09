@@ -8,7 +8,7 @@ import type { FlightControls } from '../shared/protocol.ts';
 import { shieldOrbPosition } from '../shared/shield-orbs.ts';
 import { spiderLegAngle } from '../shared/sprint-spider.ts';
 import { trackLandmarks } from '../shared/track-layout.ts';
-import { constrainToTunnel } from './collision.ts';
+import { constrainToOrbit, constrainToTunnel } from './collision.ts';
 import type { FlightProfile } from './autopilot-profile.ts';
 
 const LOOK_AHEAD = 2.2;
@@ -57,7 +57,8 @@ function steerAroundDebris(state: Snapshot, pilot: PlayerView, aim: Steering, st
   const gate = obstacle?.kind === 'roll-gate' ? obstacle : undefined;
   const roll = gate ? Math.sign(FORMATION[pilot.pilot].x) < 0 ? -1 : 1 : 0;
   const preferred = gate ? { x: 0, y: 0 } : obstacle ? avoidObstacle(aim, station, obstacle, speed, profile.lookAhead) : aim;
-  const { position } = constrainToTunnel(preferred, station, trackLandmarks(state.track), pilot.roll, pilot.inSpacesuit);
+  const { position } = state.track.orbit && !sideView ? constrainToOrbit(preferred) :
+    constrainToTunnel(preferred, station, trackLandmarks(state.track), pilot.roll, pilot.inSpacesuit);
   return {
     x: sideView ? 0 : axis(pilot.x, position.x, profile.steeringGain),
     y: axis(pilot.y, position.y, profile.steeringGain),
@@ -81,6 +82,9 @@ export function tunnelAutopilot(state: Snapshot, pilot: PlayerView, profile: Fli
   const offers = stage?.pickups.filter(gate => gate.item !== null && gate.at > stage.age && gate.at - stage.age <= 1.45) ?? [];
   const pickup = offers.find(gate => Math.sign(gate.x) === Math.sign(FORMATION[pilot.pilot].x)) ?? offers.at(0);
   // Choose a steady lane even when the nearest repair orb changes sides.
+  const scrap = pilot.shield > 74 && state.orbitalSalvage?.find(target => target.station > station &&
+    target.station - station < 27 && Math.abs(target.x - aim.x) < 2.25);
+  if (scrap) aim = scrap;
   if (pickup) aim = { x: pickup.x, y: aim.y };
   return steerAroundDebris(state, pilot, aim, station, speed, profile);
 }

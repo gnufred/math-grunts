@@ -17,12 +17,13 @@ import { fastMathTierName } from './fast-math-hud.ts';
 
 const PILOT_IDS = Object.keys(PILOTS) as PilotId[];
 const MODE_LABELS = {
-  mixed: 'contract.mixed', 'math-challenges': 'contract.mathChallenges', race: 'contract.race',
+  mixed: 'contract.mixed', 'earth-orbit': 'contract.earth', 'math-challenges': 'contract.mathChallenges', race: 'contract.race',
   'side-shooter': 'contract.sideShooter', 'fast-math': 'mode.fastMath',
 } as const satisfies Record<CrewMode, string>;
 
 const MODE_GOALS = {
   mixed: t('contract.mixedGoal', { minutes: RUN_LIMIT / 60 }),
+  'earth-orbit': t('contract.earthGoal', { minutes: RUN_LIMIT / 60 }),
   'math-challenges': t('contract.mathGoal', { minutes: RUN_LIMIT / 60 }),
   race: t('contract.raceGoal', { rooms: CONTRACT_GRADES.length }),
   'side-shooter': t('contract.sideGoal', { rooms: CONTRACT_GRADES.length }),

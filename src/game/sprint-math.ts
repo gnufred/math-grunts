@@ -18,12 +18,12 @@ const ROWS = [
 // Include decoys on the same side so the median number can't give away the answer.
 const NEIGHBORS = [[-2, -1], [-2, 1], [-1, 2], [1, 2]] as const;
 
-export function planSprintMath(random: Random): SprintMathPlan[] {
+export function planSprintMath(random: Random, orbit = false): SprintMathPlan[] {
   const startWithAddition = random() < 0.5;
   return ROWS.map(({ lanes, ...row }, index) => {
     const addition = index % 2 === 0 ? startWithAddition : !startWithAddition;
-    const left = addition ? integer(random, 2, 7) : integer(random, 4, 9);
-    const right = integer(random, 1, addition ? 5 : left - 2);
+    const left = orbit ? integer(random, 9, 18) : addition ? integer(random, 2, 7) : integer(random, 4, 9);
+    const right = integer(random, 1, addition ? (orbit ? 8 : 5) : left - 2);
     const answer = addition ? left + right : left - right;
     const decoys = pick(random, NEIGHBORS);
     const values = decoys.map(offset => answer + offset);

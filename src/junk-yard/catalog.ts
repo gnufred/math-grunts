@@ -10,6 +10,7 @@ export const GROUPS = {
   ships: 'junkYard.group.ships',
   enemies: 'junkYard.group.enemies',
   bosses: 'junkYard.group.bosses',
+  landmarks: 'junkYard.group.landmarks',
 } as const;
 
 export const ANIMATIONS = {
@@ -26,6 +27,8 @@ export const ANIMATIONS = {
   sweep: 'junkYard.animation.sweep',
   cell: 'junkYard.animation.cell',
   clamp: 'junkYard.animation.clamp',
+  deploy: 'junkYard.animation.deploy',
+  exam: 'junkYard.animation.exam',
 } as const;
 
 export type ExhibitGroup = keyof typeof GROUPS;
@@ -36,7 +39,7 @@ type Subject =
   | { kind: 'ship'; pilot: PilotId }
   | { kind: 'patrol'; enemy: Patrol }
   | { kind: 'boss'; enemy: ArmedBoss }
-  | { kind: 'spider' | 'repo-clamp' };
+  | { kind: 'spider' | 'repo-clamp' | 'iss' };
 
 export interface Exhibit {
   id: string;
@@ -66,6 +69,9 @@ const patrolDescriptions: Record<Patrol, PlainMessageKey> = {
   printer: 'junkYard.description.printer',
   goose: 'junkYard.description.goose',
   cutlet: 'junkYard.description.cutlet',
+  'sun-harvester': 'junkYard.description.sunHarvester',
+  'scrap-tug': 'junkYard.description.scrapTug',
+  'grok-drone': 'junkYard.description.grokDrone',
 };
 const patrols: Exhibit[] = (Object.keys(patrolDescriptions) as Patrol[]).map(enemy => ({
   id: enemy,
@@ -81,6 +87,8 @@ const bossDemonstrations: Record<ArmedBoss, { description: PlainMessageKey; clip
   warden: { description: 'junkYard.description.warden', clip: 'shutters' },
   compound: { description: 'junkYard.description.compound', clip: 'rings' },
   moon: { description: 'junkYard.description.moon', clip: 'split' },
+  'number-nerd': { description: 'junkYard.description.numberNerd', clip: 'exam' },
+  elon: { description: 'junkYard.description.elon', clip: 'deploy' },
   'repo-tug': { description: 'junkYard.description.repoTug', clip: 'brace' },
 };
 const bosses: Exhibit[] = (Object.keys(bossDemonstrations) as ArmedBoss[]).map(enemy => ({
@@ -106,6 +114,15 @@ export const EXHIBITS: readonly Exhibit[] = [
     clips: ['clamp'],
   },
   ...bosses,
+  {
+    id: 'iss',
+    group: 'landmarks',
+    subject: { kind: 'iss' },
+    name: { key: 'junkYard.iss' },
+    description: 'junkYard.description.iss',
+    color: '#ffc97c',
+    clips: ['drift'],
+  },
   {
     id: 'spider',
     group: 'bosses',

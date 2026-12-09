@@ -7,6 +7,7 @@ import type { SideGallery } from '../shared/side-shooter.ts';
 import { routeFromSteering } from '../shared/track-layout.ts';
 import type { ForkStep } from './course.ts';
 import { STARTING_DIFFICULTY } from './difficulty.ts';
+import { ORBIT_START_GRADE, planOrbitJunction } from './earth/course.ts';
 import { planJunction } from './navigation-rooms.ts';
 import type { PassagePlan } from './navigation-rooms.ts';
 import { randomFor } from './random.ts';
@@ -29,16 +30,18 @@ interface SprintPlan {
 // The session decides when a fork opens or a stage starts.
 export class CourseRoute {
   readonly seed: number;
-  private survey: TrackView = { junctions: [] };
-  private difficulty: Difficulty = STARTING_DIFFICULTY;
+  private survey: TrackView;
+  private difficulty: Difficulty;
   private choice: Route | null = null;
   private previous: PassagePlan['layout'] | undefined;
   private choices: Record<Route, PassagePlan> | null = null;
   private sprintMath: readonly SprintMathPlan[] = [];
   private nextSprint?: SprintPlan;
 
-  constructor(seed = 0) {
+  constructor(seed = 0, orbit = false) {
     this.seed = seed;
+    this.survey = { junctions: [], ...(orbit ? { orbit: true } : {}) };
+    this.difficulty = orbit ? ORBIT_START_GRADE : STARTING_DIFFICULTY;
   }
 
   get track(): TrackView { return this.survey; }
@@ -48,7 +51,7 @@ export class CourseRoute {
   setRoomGrade(grade: Difficulty): void { this.difficulty = grade; }
 
   openFork(fork: ForkStep, at: number): void {
-    const choices = planJunction(fork, this.difficulty, this.previous, this.seed);
+    const choices = this.survey.orbit ? planOrbitJunction(fork, this.difficulty) : planJunction(fork, this.difficulty, this.previous, this.seed);
     this.choices = choices;
     const lockAt = at + JUNCTION_SECONDS;
     const splitAt = lockAt + PORTAL_AFTER_DECISION;
@@ -106,7 +109,7 @@ export class CourseRoute {
 
   private planSprint(station: number, grade: Difficulty, variant: SprintVariant, index: number, connections?: RoomConnections): SprintPlan {
     const race = planSprintLayout(station, grade, variant, this.seed, index);
-    const math = planSprintMath(randomFor(this.seed, `sprint-math:${index}`));
+    const math = planSprintMath(randomFor(this.seed, `sprint-math:${index}`), this.survey.orbit);
     return { layout: { ...race, connections, mathGates: math.map(plan => plan.gate) }, math };
   }
 

@@ -1,11 +1,10 @@
 .launch-deck { display: grid; gap: 7px; width: min(100%, 416px); }
 .launch-deck .mode-deck { width: 100%; }
 .campaign-levels {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
+  display: grid; grid-template-columns: 1fr; gap: 7px;
   padding: 0; margin: 0; list-style: none;
 }
-.campaign-current { grid-column: 1 / -1; }
-.campaign-current button { width: 100%; }
+.campaign-playable .mode-card { width: 100%; min-height: 51px; }
 .campaign-name { display: grid; gap: 3px; }
 .campaign-number { font: 800 .72rem/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
 .campaign-name strong { font-size: clamp(1.02rem, 3.9vw, 1.28rem); line-height: 1.12; }
@@ -49,4 +48,31 @@
 
 @media (pointer: coarse) {
   .dialogue[data-opening="true"] .talk-content button kbd { display: none; }
+}
+
+.mode-card[data-value="earth-orbit"] { background: #b2e8ef; border-color: #b2e8ef; color: #172a33; }
+.mode-card[data-value="earth-orbit"]:hover { background: #dcf7fa; }
+.score-salvage { color: #ffce75; }
+.boss-intro[data-hostile-voice="true"] { grid-template-columns: minmax(0, 1fr); --speaker: #ff9988; }
+.boss-intro[data-hostile-voice="true"] #boss-speaker:empty { display: none; }
+
+.math[data-quiz="true"] .equations { display: block; }
+.quiz-question { margin: 0 0 8px; color: var(--paper); font-size: clamp(.88rem, 3vw, 1.08rem); line-height: 1.23; }
+.quiz-row { display: flex; gap: 7px; align-items: center; }
+.quiz-choices { display: grid; flex: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.quiz-choice {
+  min-height: 34px; padding: 5px; border: 1px solid var(--line); border-radius: 3px; white-space: nowrap;
+  font-size: .79rem; color: var(--paper); background: #272231;
+}
+.quiz-choice b { color: #ffce75; margin-right: 2px; }
+.quiz-row input {
+  flex: 0 1 43px; width: 43px; min-width: 0; height: 36px; padding: 4px; text-align: center;
+  border: 1px solid var(--rank, var(--line)); border-radius: 3px; color: var(--paper); background: #100e17;
+  font: 700 1rem var(--mono);
+}
+@media (max-width: 389px) {
+  .quiz-row { gap: 5px; }
+  .quiz-choice { font-size: .74rem; padding-inline: 3px; }
+  .quiz-choice b { margin-right: 0; }
+  .quiz-row input { flex-basis: 31px; }
 }

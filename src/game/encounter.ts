@@ -13,10 +13,15 @@ export const ENEMIES = {
   warden: { nameKey: BOSS_NAME_KEYS.warden, shield: 83, interval: 5.2, first: 5.2, damage: 10, color: '#ffc16e' },
   compound: { nameKey: BOSS_NAME_KEYS.compound, shield: 120, interval: 4.65, first: 5.4, damage: 11, color: '#77f4dd' },
   moon: { nameKey: BOSS_NAME_KEYS.moon, shield: 158, interval: 5.2, first: 5.6, damage: 13, color: '#cab2f5' },
+  'sun-harvester': { nameKey: 'enemy.name.sunHarvester', shield: 69, interval: 4.6, first: 4.4, damage: 12, color: '#ffc16c' },
+  'scrap-tug': { nameKey: 'enemy.name.scrapTug', shield: 84, interval: 5.1, first: 4.9, damage: 13, color: '#eb9480' },
+  'grok-drone': { nameKey: 'enemy.name.grokDrone', shield: 56, interval: 5.7, first: 4.8, damage: 9, color: '#f37ad7' },
+  'number-nerd': { nameKey: BOSS_NAME_KEYS['number-nerd'], shield: 151, interval: 5.0, first: 6.1, damage: 11, color: '#7eeddb' },
+  elon: { nameKey: BOSS_NAME_KEYS.elon, shield: 226, interval: 4.9, first: 6.7, damage: 13, color: '#ff9988' },
   'repo-tug': { nameKey: BOSS_NAME_KEYS['repo-tug'], shield: 96, interval: 2.28, first: 1.95, damage: 9, color: '#fc8e73' },
 } as const;
 
-const BOSS_DEPTH = { warden: 20.5, compound: 23.2, moon: 27 } as const;
+const BOSS_DEPTH = { warden: 20.5, compound: 23.2, moon: 27, 'number-nerd': 20, elon: 23 } as const;
 const BOSS_SHIELD_MULTIPLIER = 2;
 
 export function startingEnemyShield(kind: EnemyKind, difficultyScale: number, crewScale: number): number {
@@ -37,6 +42,7 @@ export interface Enemy {
   assignee: string | null;
   printed: boolean;
   tuning: CombatTuning;
+  formationSlot?: number;
 }
 
 export interface EnemyAttack {
@@ -74,6 +80,7 @@ function makeEnemy(id: number, kind: EnemyKind, slot: number, groupSize: number,
     spawnedAt: now,
     attackAt: now + info.first * tuning.interval + (slot % 4) * formation.stagger,
     assignee, printed: false, tuning,
+    ...(kind === 'grok-drone' ? { formationSlot: slot } : {}),
   };
 }
 
@@ -105,6 +112,7 @@ export function viewEnemy(enemy: Enemy, living: string[], time: number): EnemyVi
     id: enemy.id, kind: enemy.kind, x: enemy.x, depth: enemy.depth, spawnedAt: enemy.spawnedAt,
     shield: enemy.shield, maxShield: enemy.maxShield, attackingIn: Math.max(0, enemy.attackAt - time),
     targetIds: enemyTargets(enemy, living), phase: enemyPhase(enemy),
+    ...(enemy.formationSlot === undefined ? {} : { formationSlot: enemy.formationSlot }),
   };
 }
 

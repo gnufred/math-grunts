@@ -1,3 +1,4 @@
+import { ORBIT_ROUTES } from '../game/earth/course.ts';
 import { ROUTE_NAME_KEYS } from '../game/navigation-rooms.ts';
 import { JOBS } from '../game/story.ts';
 import { BOSS_NAME_KEYS } from '../shared/boss-encounters.ts';
@@ -95,14 +96,14 @@ function routeRow(point: RunWaypoint): RouteRow {
   }
 }
 
-function scoredRoomRow(room: ScoredRoom, bosses: readonly BossWaypoint[], priorMode?: SteeringMode): RouteRow {
+function scoredRoomRow(room: ScoredRoom, bosses: readonly BossWaypoint[], orbit: boolean, priorMode?: SteeringMode): RouteRow {
   const { mode, grade, points, startedAt, endedAt, cleared } = room;
   const title = wireLabel(room.label);
   const modeName = t(MODE_NAMES[mode]);
   const encounters = bosses.filter(boss => boss.at >= startedAt && (boss.at < endedAt || !cleared && boss.at === endedAt));
   const details = [];
   if (mode !== priorMode && title !== modeName) details.push(modeName);
-  if (room.route) details.push(t(ROUTE_NAME_KEYS[room.route]));
+  if (room.route) details.push(t((orbit ? ORBIT_ROUTES : ROUTE_NAME_KEYS)[room.route]));
   for (const boss of encounters) details.push(`${t(BOSS_NAME_KEYS[boss.boss])} · ${bossResolution(boss)}`);
   details.push([scoreGradeLabel(grade), scoreBasisLabel(room.basis)].filter(Boolean).join(' · '));
   if (!cleared) details.push(t('score.interrupted'));
@@ -129,11 +130,11 @@ function waypointMarkup(row: RouteRow, index: number, rows: readonly RouteRow[])
     </li>`;
 }
 
-function routeMarkup(result: RunResult, finishLabel: string): string {
+function routeMarkup(result: RunResult, finishLabel: string, orbit: boolean): string {
   const points = result.report?.waypoints ?? [];
   const scored = result.report?.score.rooms ?? [];
   const bosses = points.filter(point => point.kind === 'boss');
-  const rows = scored.length ? scored.map((room, index) => scoredRoomRow(room, bosses, scored[index - 1]?.mode)) :
+  const rows = scored.length ? scored.map((room, index) => scoredRoomRow(room, bosses, orbit, scored[index - 1]?.mode)) :
     points.map(routeRow);
   const last = rows.at(-1);
   if (!last) {
@@ -152,7 +153,7 @@ function routeMarkup(result: RunResult, finishLabel: string): string {
 
 function overviewMarkup(result: RunResult, heading: string, modeLabel?: string): string {
   const { bombFailure, report } = result;
-  const contract = language === 'fr' ? JOBS.find(job => job.label === result.job)?.fr.label ?? result.job : result.job;
+  const contract = language === 'fr' ? JOBS.find(job => job.label === result.job)?.fr.label ?? wireLabel(result.job) : wireLabel(result.job);
   return `
     <h2 id="result-heading">${heading}</h2>
     ${modeLabel ? '' : `<p class="debrief-contract">${escapeHtml(contract)}</p>`}
@@ -191,7 +192,7 @@ export function renderRunDebrief(panel: HTMLElement, result: RunResult, state: S
   const heading = t(completed ?? OUTCOMES[result.reason]);
   panel.dataset.reason = result.reason;
   requireElement(panel, '#result-overview').innerHTML = overviewMarkup(result, heading, standalone && t(standalone.title));
-  requireElement(panel, '#result-route').innerHTML = routeMarkup(result, heading);
+  requireElement(panel, '#result-route').innerHTML = routeMarkup(result, heading, Boolean(state.track.orbit));
   renderRoomProgress(requireElement(panel, '#result-room-progress'), result.report?.score);
   requireElement(panel, '#result-stats').innerHTML = statsMarkup(result, format);
   const pilots = result.report?.pilots ?? [];

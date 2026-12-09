@@ -23,15 +23,16 @@ export function scoreBasisLabel(basis: ScoreBasis): string {
     return basis.firstFinishSeconds === null ? t('score.noFinisher') :
       t('score.firstFinish', { time: timecode(basis.firstFinishSeconds) });
   }
-  if (basis.dealt === 0 && basis.taken === 0) return '';
-  return t('score.damageBasis', { dealt: numberLabel(basis.dealt), taken: numberLabel(basis.taken) });
+  const damage = basis.dealt || basis.taken ? t('score.damageBasis', { dealt: numberLabel(basis.dealt), taken: numberLabel(basis.taken) }) : '';
+  const salvage = basis.salvage ? t('orbit.salvage.scored', { points: numberLabel(basis.salvage) }) : '';
+  return [damage, salvage].filter(Boolean).join(' · ');
 }
 
 export const scoreHudMarkup = `
   <div id="flight-score" class="flight-score" aria-label="${t('score.squadTotal')}" hidden>
     <span id="score-room"></span>
     <strong id="score-points"></strong>
-    <span id="score-grade"></span>
+    <span id="score-grade"></span><span id="score-salvage" class="score-salvage" hidden></span>
   </div>`;
 
 function setLabel(element: HTMLElement, label: string): void {
@@ -43,12 +44,14 @@ export class ScoreHud {
   private readonly room: HTMLElement;
   private readonly points: HTMLElement;
   private readonly grade: HTMLElement;
+  private readonly salvage: HTMLElement;
 
   constructor(root: HTMLElement) {
     this.root = root;
     this.room = requireElement(root, '#score-room');
     this.points = requireElement(root, '#score-points');
     this.grade = requireElement(root, '#score-grade');
+    this.salvage = requireElement(root, '#score-salvage');
   }
 
   render(score: ScoreProgress | null, held: boolean): void {
@@ -60,6 +63,9 @@ export class ScoreHud {
       t('score.roomsCleared', { count: completed, total: roomCount }));
     setLabel(this.grade, held ? t('score.held') : current ? scoreGradeLabel(current.grade) : '');
     this.grade.hidden = !held && !current;
+    const salvage = current?.basis.kind === 'damage' ? current.basis.salvage : undefined;
+    this.salvage.hidden = !salvage;
+    if (salvage) setLabel(this.salvage, t('orbit.salvage.bonus', { points: numberLabel(salvage) }));
     this.points.dataset.negative = String(total < 0);
   }
 }

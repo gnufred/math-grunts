@@ -40,6 +40,7 @@ export class CueAudio {
       if (event.galleryPickup.upgrade) this.tone(400, 900, 0.22, 'triangle', 0.14);
       else this.tone(390, 175, 0.22, 'triangle', 0.13);
     }
+    if (event.orbitalSalvage && event.actorId === self) this.tone(470, 860, 0.18, 'triangle', 0.09);
     if (event.type === 'destroy' && event.actorId === self && event.source !== 'bomb') this.tone(132, 43, 0.27, 'sawtooth', 0.06);
     if (event.type === 'bomb') {
       this.tone(event.failure ? 105 : 164, 37, 0.52, 'triangle', 0.15);

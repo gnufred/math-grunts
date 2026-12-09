@@ -6,7 +6,7 @@ const SPRINT_CRUISE_SECONDS = (MAGNETIC_FINISH - MAGNETIC_START) / MAGNETIC_SPEE
 const GRADE_MULTIPLIER_STEP = 0.25;
 
 export type ScoreBasis =
-  | { readonly kind: 'damage'; readonly dealt: number; readonly taken: number }
+  | { readonly kind: 'damage'; readonly dealt: number; readonly taken: number; readonly salvage?: number }
   | { readonly kind: 'sprint'; readonly firstFinishSeconds: number | null };
 
 export interface RoomScore {
@@ -45,7 +45,7 @@ export function scoreMultiplier(grade: Difficulty): number {
 }
 
 export function baseRoomPoints(basis: ScoreBasis): number {
-  if (basis.kind === 'damage') return basis.dealt - basis.taken;
+  if (basis.kind === 'damage') return basis.dealt - basis.taken + (basis.salvage ?? 0);
   const seconds = basis.firstFinishSeconds;
   return seconds !== null && seconds > 0 ? SPRINT_CRUISE_POINTS * SPRINT_CRUISE_SECONDS / seconds : 0;
 }

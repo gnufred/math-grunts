@@ -3,6 +3,10 @@ import { gradeNumberTarget } from './fast-math-target.ts';
 
 // Work from the displayed expression. A controller needs no access to the weapon's answer key.
 export function solve(expression: string): string {
+  const modulo = /^(\d+) mod (\d+)$/u.exec(expression);
+  if (modulo && Number(modulo[2]) > 0) return String(Number(modulo[1]) % Number(modulo[2]));
+  const equation = /^(\d+)x \+ (\d+) = (\d+)$/u.exec(expression);
+  if (equation && Number(equation[1]) > 0) return String((Number(equation[3]) - Number(equation[2])) / Number(equation[1]));
   const tokens = expression.match(/\d+|[+−×÷()-]/gu) ?? [];
   if (tokens.join('') !== expression.replace(/\s+/gu, '')) throw new SyntaxError(`Unknown problem: ${expression}`);
   let cursor = 0;

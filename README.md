@@ -21,11 +21,12 @@ Every run launches all four pilots. Play solo with three autopilots, or bring fr
 
 ## Fly the contract
 
-The launch bay shows the three campaign levels. Level 1 is playable, and Levels 2 and 3 are marked **Upcoming**. Use **Mode** in the Crew Bay to choose a standalone mode. The host can switch to or from Fast Math. The squad leader can choose which salvage route to fly. A human flying Vesper leads when available, and the host leads the bay otherwise.
+The launch bay offers **Level 1 · Salvage Run** and **Level 2 · Orbital Collection**. Level 3 is marked **Upcoming**. Use **Mode** in the Crew Bay to choose a standalone mode. The host can switch to or from Fast Math. The squad leader can choose which salvage route to fly. A human flying Vesper leads when available, and the host leads the bay otherwise.
 
 | Mode | What you fly |
 |---|---|
 | **Level 1 · Salvage Run** | 13 rooms. Race and fly the Gallery at grade 1 before the first Math Tunnel fight. |
+| **Level 2 · Orbital Collection** | 12 rooms above Earth. Dodge red wreckage, collect gold scrap during fights, and clear the air corridor, the quizmaster, and Elon’s Grok escort. |
 | **Math Challenges** | 11 rooms with four junctions, weapon pickups, and math bosses, through the Divorced Moon and the salvage exit. |
 | **Race** | Run five Magnetic Sprints through a continuous cylinder. The first finisher locks each room’s standings as the crew glides to the next start. |
 | **Side Shooter** | Survive five 18-second blaster rooms with fresh patrols and equation pickups in each. The camera stays side-on during the firing break between rooms. |
@@ -35,13 +36,21 @@ Magnetic Sprint and Seizure Gallery each have six layouts. The Sprint runs 480 t
 
 Standalone Race and Side Shooter start at grade 1 and raise the difficulty by one after each room. Each picks five distinct layouts for the run. Your shields and squad score carry forward. The debrief opens after room 5, and the Crew Bay remembers your selected format for the next run.
 
+### Level 2 over Earth
+
+First & Final wants a cut of a runaway satellite fleet. Start at grade 2 with Addition at level 3. Choose **Clear Orbit** or the **Junk Belt** at three junctions. The upper grade adds denser wreckage and mines. Fly close to gold tags for 24 base points per piece. The first ship there claims the piece for the squad. Blue orbs still repair shields.
+
+Boost and brake through the air corridor using the Sprint controls. The Gallery mixes blaster shots with multiplication and division. After the ISS flyby, choose the correct number fact to shoot Number Nerd. Elon and his Grok drones bring remainders and one-variable equations into the last fight. The math timer, automatic targeting, and worked answers all use the regular cockpit.
+
+The runaway fleet and the boss fight are fictional satire. The premise draws on the plan for up to a million orbital data centers and ESA's tracking of real debris. [Starmind plan](https://spaceflightnow.com/2026/11/26/fcc-green-lights-spacexs-plan-to-launch-1-million-starmind-data-center-satellites/) · [ESA space environment report](https://www.esa.int/articles/esa-space-environment-report-2026)
+
 ### Squad scoring
 
 The cockpit shows your room, the squad's running score, and the current grade. Each fork shows the grade you would enter on either branch. Damage from all four pilots, including autopilots, counts toward the squad.
 
 | Room | Base points |
 |---|---|
-| **Math Tunnel and Seizure Gallery** | Enemy shield removed minus crew shield lost. Flight hazards and bomb backblast count as shield lost. Repairs restore shields without changing the score. |
+| **Math Tunnel and Seizure Gallery** | Enemy shield removed minus crew shield lost, plus any orbital salvage. Flight hazards and bomb backblast count as shield lost. Repairs restore shields without changing the score. |
 | **Magnetic Sprint** | The first pilot across the line sets the squad's score. A cruise-speed time earns about 400 base points and a faster finish earns more. |
 
 Grades 1 through 5 multiply the room’s points by **×1.00, ×1.25, ×1.50, ×1.75, and ×2.00**. Each room adds its rounded result to the total, including any penalty. A fork and its chosen passage count as one room. Recovery belongs to its fight, and the score holds while the crew talks.
@@ -54,7 +63,7 @@ For online crews, run the game server with Node.js 22.18 or newer. Download the 
 npm exec --yes --package='./gnufred-math-grunts-VERSION.tgz' -- math-grunts
 ```
 
-Choose **Host a room** from the launch bay. Share a link with **Copy invite**, or tell your crew the six-character code for **Join a room**. Each guest selects **Ready up** before the host selects **Start run**. [Local launch bay](http://127.0.0.1:5173)
+Choose **Host a room** from the launch bay. Share a link with **Copy invite**, or tell your crew the six-character code for **Join a room**. The squad leader can select **Level 2 · Orbital Collection** in the Crew Bay. Each guest selects **Ready up** before the host selects **Start run**. [Local launch bay](http://127.0.0.1:5173)
 
 The server binds to `127.0.0.1:5173` by default. Set `MG_HOST` and `MG_PORT` to choose another address or port. Friends need a server address they can reach. The browser build and WebSocket endpoint share one origin. For an HTTPS reverse proxy, enable WebSocket upgrades and preserve the original `Host` header. The package is also available as `@gnufred/math-grunts` to accounts with access. [GitHub Packages npm registry guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry)
 

@@ -2,6 +2,16 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Earth orbit in 29.0.0
+
+Earth uses the shared flight rules and scores gold scrap at 24 base points. The ship that reaches a tag first consumes it for the squad. The first Earth tests ended too quickly with Addition starting at level 3. The second pass raised the orbital patrol and boss shields and kept the short missile warning and boss recovery drops.
+
+With 3.5-second scripted answers, sixteen Clear Orbit runs cleared across one and four human seats. All eight four-seat crews on the pressure route reached grade 5 and cleared. The eight solo pressure runs wiped. With 5.5-second answers, the sixteen Clear Orbit runs still cleared and the pressure crews wiped. Forty paired runs across the existing five modes matched their 28.1.0 results.
+
+The first Earth render stretched the map at the visible pole. Tilting the globe and turning the map brought a coastline into the chase and Gallery views. The French quiz fit above the flight controls after its three choices moved onto one row. The rocket's forebody uses one main shell with a separate belly plate, so the two skins no longer intersect along the nose. All five new enemies and bosses and the ISS model were inspected in the Junk Yard.
+
+Two Chromium seats on localhost cleared all twelve rooms, shared twelve salvage receipts and the debrief, and kept their quiz and reviews private. The French seat resumed during the ISS flyby. The static Pages build loaded the Earth WebP under `/math-grunts/` and launched Level 2. Strict lint, 146 tests, and the package build passed.
+
 ## Level 1 crew opening in 28.1.0
 
 All four pilots run along a salvage gantry before the intake. The first portrait-width framing put the outer runners against the edges. Moving the camera back on narrow screens keeps their silhouettes clear above the mission card. The run cycle plants feet in deck space during contact. A reduced-motion setting holds the camera and crew in one pose.

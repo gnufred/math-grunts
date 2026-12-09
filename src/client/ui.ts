@@ -1,6 +1,7 @@
 import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { ENEMIES } from '../game/encounter.ts';
 import { COURSE_RECORD_VERSION } from '../game/course.ts';
+import { ORBIT_ROUTES } from '../game/earth/course.ts';
 import { ROUTE_NAME_KEYS } from '../game/navigation-rooms.ts';
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import { includesMathTunnel } from '../shared/contract-format.ts';
@@ -676,7 +677,8 @@ export class CockpitUI {
       const percent = percentLabel(SPACESUIT_DAMAGE_SCALE);
       routeInfo = state.flightMode === 'math-tunnel' ? t('roster.mathSuit', { percent }) :
         side ? t('roster.gallerySuit', { percent }) : t('roster.sprintSuit');
-    } else if (state.stage?.id === 'intake') routeInfo = t('flight.firstObjective');
+    } else if (state.stage?.id === 'earth-arrival') routeInfo = t('orbit.salvage.hint');
+    else if (state.stage?.id === 'intake') routeInfo = t('flight.firstObjective');
     this.setText('race-route', routeInfo);
     this.get('race-route').hidden = !routeInfo;
     this.get('race-route').dataset.spacesuit = String(self.inSpacesuit);
@@ -855,9 +857,12 @@ export class CockpitUI {
     const pilot = PILOTS[intro.line.speaker];
     card.dataset.boss = intro.kind;
     card.style.setProperty('--speaker', pilot.color);
-    this.get('boss-portrait', HTMLImageElement).src = portraitUrl(intro.line.speaker);
+    const portrait = this.get('boss-portrait', HTMLImageElement);
+    portrait.hidden = Boolean(intro.line.voice);
+    card.dataset.hostileVoice = String(portrait.hidden);
+    if (!intro.line.voice) portrait.src = portraitUrl(intro.line.speaker);
     this.setText('boss-name', t(BOSS_NAME_KEYS[intro.kind]));
-    this.setText('boss-speaker', pilot.name);
+    this.setText('boss-speaker', intro.line.voice ? '' : pilot.name);
     this.setText('boss-line', storyText(intro.line));
   }
 
@@ -983,7 +988,7 @@ export class CockpitUI {
     this.get('bomb-backblast').textContent = '';
   }
 
-  private feedback(event: GameEvent, { selfId, players }: Snapshot): void {
+  private feedback(event: GameEvent, { selfId, players, track, time }: Snapshot): void {
     let text = '';
     let bad = false;
     if (event.type === 'shot' && event.actorId === selfId) {
@@ -994,7 +999,7 @@ export class CockpitUI {
       const obstacle = event.debrisImpact?.obstacle.kind;
       const contact = obstacle === REPO_CLAMP_KIND ? 'feedback.repoClampHit' : obstacle === 'saw' ? 'feedback.sawStrike' : 'feedback.debrisImpact';
       const cause = t(event.source === 'mine' ? 'feedback.mineStrike' : event.source === 'wall' ? 'feedback.wallScrape' :
-        event.source === 'debris' ? contact : event.source === 'bomb' ? 'feedback.bombBackblast' : 'feedback.enemyHit');
+        event.source === 'debris' ? contact : event.source === 'bomb' ? 'feedback.bombBackblast' : event.fire?.missile ? 'orbit.missileHit' : 'feedback.enemyHit');
       const amount = event.amount === undefined ? t('feedback.shieldHit') : t('shield.lost', { points: numberLabel(event.amount) });
       text = `${cause} · ${amount}`;
       bad = true;
@@ -1003,8 +1008,11 @@ export class CockpitUI {
     } else if (event.type === 'spacesuit-down' && event.targetId === selfId) {
       text = t('roster.suitLost');
       bad = true;
+    } else if (event.orbitalSalvage && event.actorId === selfId && time - event.orbitalSalvage.at < PICKUP_CUE_MAX_AGE) {
+      text = t('orbit.salvage.caught', { points: event.amount ?? 0 });
     } else if (event.type === 'route') {
-      text = event.route ? t('passage.lockedChoice', { route: t(ROUTE_NAME_KEYS[event.route]) }) : t('passage.locked');
+      const names = track.orbit ? ORBIT_ROUTES : ROUTE_NAME_KEYS;
+      text = event.route ? t('passage.lockedChoice', { route: t(names[event.route]) }) : t('passage.locked');
     } else if (event.type === 'bomb' && !event.failure) {
       text = t(event.bombBlast?.hits.length ? 'weapon.bombDetonated' : 'bomb.emptyBlast');
     }

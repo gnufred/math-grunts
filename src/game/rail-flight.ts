@@ -51,7 +51,7 @@ export function advanceRailCrew(pilots: readonly CrewPilot[], tick: RailTick, co
     const beforeRoll = pilot.roll;
     pilot.roll = advanceRoll(beforeRoll, pilot.steering.roll, seconds);
     const holdsHeading = pilot.connected && !sideMove;
-    const wall = constrainFlight(pilot, desired, fromStation, toStation, marks, beforeRoll, pilot.roll, pilot.inSpacesuit, holdsHeading);
+    const wall = constrainFlight(pilot, desired, fromStation, toStation, marks, beforeRoll, pilot.roll, pilot.inSpacesuit, holdsHeading, track.orbit);
     pilot.x = wall.position.x;
     pilot.y = wall.position.y;
     if (wall.clearance >= WALL_REARM_DISTANCE) pilot.touchingWall = false;

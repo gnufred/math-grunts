@@ -89,10 +89,17 @@ export function constrainToTunnel(point: Steering, distance: number, marks: Land
   return { position, hit: true, clearance: 0 };
 }
 
+export function constrainToOrbit(position: Steering) {
+  // Radar coverage bounds the field. Ships can hold the edge without a wall impact.
+  return { position: { x: clamp(position.x, -8.7, 8.7), y: clamp(position.y, -3.3, 5) },
+    hit: false, clearance: Infinity };
+}
+
 export function constrainFlight(from: Steering, desired: Steering, before: number, after: number, marks: Landmarks,
-  beforeRoll = 0, afterRoll = beforeRoll, inSpacesuit = false, holdsHeading = false) {
+  beforeRoll = 0, afterRoll = beforeRoll, inSpacesuit = false, holdsHeading = false, orbit = false) {
   // Manual input adds a world-space displacement. Check the walls in the rail frame at the destination.
   const destination = holdsHeading ? { x: railOffsetAt(desired.x, before, after, marks), y: desired.y } : desired;
+  if (orbit) return constrainToOrbit(destination);
   const entrance = marks.find(junction => junction.route && before < junction.split && junction.split <= after);
   if (!entrance) return constrainToTunnel(destination, after, marks, afterRoll, inSpacesuit);
 

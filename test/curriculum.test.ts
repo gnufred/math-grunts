@@ -20,7 +20,7 @@ void test('every lesson produces valid whole-number work and a separate worked e
       const { solution, example } = lesson.generate(random, correct);
       const answer = String(solution.answer);
       assert.equal(solve(solution.expression), answer);
-      assert.ok(Number.isInteger(solution.answer) && solution.answer >= 0);
+      assert.ok(Number.isSafeInteger(solution.answer));
       let expression = solution.expression;
       for (const step of solution.steps) {
         assert.equal(step.expression.map(part => part.text).join(''), expression);
@@ -32,7 +32,8 @@ void test('every lesson produces valid whole-number work and a separate worked e
       }
       assert.equal(expression, answer);
       const exampleSteps = example.split(/ → | = /u);
-      assert.ok(exampleSteps.every(step => solve(step) === exampleSteps.at(-1)));
+      const exampleAnswer = solve(exampleSteps.at(-1) ?? '');
+      assert.ok(exampleSteps.every(step => solve(step) === exampleAnswer));
     }
   }
 });
@@ -58,26 +59,28 @@ void test('weapon levels scale operands and damage while preserving each family'
       assert.match(weaponLesson({ kind: 'addition', level }).generate(random, trial).solution.expression, expected);
       const difference = weaponLesson({ kind: 'subtraction', level }).generate(random, trial).solution;
       assert.match(difference.expression, /^\d+ − \d+$/u);
+      if (level <= 3) assert.ok(difference.answer >= 0);
       const product = weaponLesson({ kind: 'multiplication', level }).generate(random, trial).solution;
       const quotient = weaponLesson({ kind: 'division', level }).generate(random, trial).solution;
       assert.match(product.expression, /^\d+ × \d+$/u);
       assert.match(quotient.expression, /^\d+ ÷ \d+$/u);
       assert.equal(product.steps[0].operation.left >= 10, level >= 2);
-      assert.equal(quotient.steps[0].operation.right >= 10, level === 3);
+      assert.equal(quotient.steps[0].operation.right >= 10, level >= 3);
       const compound = weaponLesson({ kind: 'compound', level }).generate(random, trial).solution;
       assert.equal(compound.steps.length, level + 1);
       assert.doesNotMatch(compound.expression, /[()×÷]/u);
       const priority = weaponLesson({ kind: 'priority', level }).generate(random, trial).solution;
       assert.equal(priority.steps[0].rule, 'parentheses');
-      assert.equal(priority.steps.at(-1)?.operation.operator, '×');
+      if (level <= 3) assert.equal(priority.steps.at(-1)?.operation.operator, '×');
+      else assert.equal(priority.steps.length, 5);
     }
   }
   for (const kind of WEAPON_ORDER) {
-    const [first, second, third] = WEAPON_LEVELS.map(level => {
+    const damage = WEAPON_LEVELS.map(level => {
       const weapon = { kind, level };
       return weaponDamage(weapon, withUpgrade(STARTING_LOADOUT, weapon));
     });
-    assert.ok(first < second && second < third);
+    assert.ok(damage.slice(1).every((next, index) => next > damage[index]));
   }
 });
 

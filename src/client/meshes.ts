@@ -6,6 +6,7 @@ import {
 import { REPO_CLAMP_KIND } from '../shared/model.ts';
 import type { DebrisView, EnemyKind } from '../shared/model.ts';
 import { isMathBoss } from '../shared/boss-encounters.ts';
+import { OrbitalPatrol, satelliteWreck } from './earth/orbit-models.ts';
 import { BossHull } from './boss-meshes.ts';
 import { PICKUP_DETAILS, WEAPON_GATE_REACH } from '../game/pickups.ts';
 import type { PickupItem } from '../shared/model.ts';
@@ -44,6 +45,7 @@ function part(geometry: BufferGeometry, material: MeshStandardMaterial | MeshBas
 
 export function enemyMesh(kind: EnemyKind): Group {
   if (isMathBoss(kind) || kind === 'repo-tug') return new BossHull(kind);
+  if (kind === 'sun-harvester' || kind === 'scrap-tug' || kind === 'grok-drone') return new OrbitalPatrol(kind);
   const model = new Group();
   const dark = matte('#36313d');
   const hot = glow('#ff9f75');
@@ -147,11 +149,17 @@ export function shieldOrbMesh(): Group {
 
 export const DEBRIS_STRIPE = '#eab453';
 export const DEBRIS_PAINT: Record<DebrisView['kind'], string> = {
+  'satellite-wreck': '#c97462',
   scrap: '#986450', canister: '#7e696b', pillar: '#625540', beam: '#625540', 'roll-gate': '#465668',
   mine: MINE_RED, saw: '#b6ccd7', [REPO_CLAMP_KIND]: '#f4b543',
 };
 
 export function debrisMesh(obstacle: DebrisView): Group {
+  if (obstacle.kind === 'satellite-wreck') {
+    const wreck = satelliteWreck();
+    wreck.scale.setScalar(obstacle.radius);
+    return wreck;
+  }
   if (obstacle.kind === 'mine') return new MineMesh(obstacle.radius, obstacle.id * 0.83);
   if (obstacle.kind === 'saw') return new SawMesh(obstacle.radius);
   if (obstacle.kind === REPO_CLAMP_KIND) return new RepoClampMesh(obstacle.coat);

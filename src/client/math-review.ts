@@ -1,7 +1,7 @@
 import type { MathReview, MathStep } from '../shared/model.ts';
 import { requireElement } from './dom.ts';
 import { MATH_FAILURE_LABELS } from './weapon-feedback.ts';
-import { numberLabel, singular, t } from './locale.ts';
+import { numberLabel, singular, t, wireLabel } from './locale.ts';
 import { keyShortcuts, primaryKey } from './control-guide.ts';
 
 const STEP_TITLES = {
@@ -204,14 +204,28 @@ export class MathReviewPanel {
   private showProblem(review: MathReview, index: number): void {
     const { solution, submitted } = review.problems[index];
     this.answerLabel.textContent = t(review.numberTarget ? 'review.oneSolution' : 'review.correctAnswer');
-    this.equation.textContent = `${solution.expression} =`;
-    this.answer.textContent = String(solution.answer);
+    const note = solution.annotation;
+    this.equation.textContent = note?.answerText ? '' : `${wireLabel(solution.expression)} ${note ? '→' : '='}`;
+    this.answer.textContent = note?.answerText ?? String(solution.answer);
     this.submission.hidden = review.reason === 'timeout';
     this.submission.textContent = submitted === null ? t('review.noWholeNumber') :
       submitted === solution.answer ? t('review.correctSubmission') :
       t(review.numberTarget ? 'fastMath.tileTotal' : 'review.submitted', { answer: submitted });
     [...this.problems.children].forEach((button, position) => { button.setAttribute('aria-pressed', String(position === index)); });
     this.steps.replaceChildren(...solution.steps.map(step => renderStep(step, solution.steps.length > 1)));
+    if (note) {
+      const item = document.createElement('li');
+      const explanation = document.createElement('p');
+      explanation.textContent = wireLabel(note.note);
+      item.append(explanation);
+      for (const line of note.working ?? []) {
+        const working = document.createElement('div');
+        working.className = 'review-transformation';
+        working.textContent = line;
+        item.append(working);
+      }
+      this.steps.append(item);
+    }
     this.content.scrollTop = 0;
   }
 }

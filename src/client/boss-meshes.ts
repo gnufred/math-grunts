@@ -3,6 +3,7 @@ import {
   MeshStandardMaterial, OctahedronGeometry, SphereGeometry, TorusGeometry,
 } from 'three';
 import type { BufferGeometry, Material, Side } from 'three';
+import { buildElon, buildNumberNerd } from './earth/orbit-models.ts';
 import type { BossPhase, MathBossKind } from '../shared/boss-encounters.ts';
 
 const BOX = new BoxGeometry();
@@ -187,7 +188,7 @@ function buildTug(root: Group): Animate {
 }
 
 const HULLS: Record<ArmedBoss, (root: Group) => Animate> = {
-  warden: buildWarden, compound: buildCompound, moon: buildMoon, 'repo-tug': buildTug,
+  warden: buildWarden, compound: buildCompound, moon: buildMoon, 'repo-tug': buildTug, 'number-nerd': buildNumberNerd, elon: buildElon,
 };
 
 export class BossHull extends Group {

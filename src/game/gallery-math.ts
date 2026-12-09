@@ -7,7 +7,8 @@ import { SIDE_LEAD_LIMITS } from '../shared/side-shooter.ts';
 import { closestContact } from './collision.ts';
 import type { FlightPoint } from './collision.ts';
 import { drawProblem, LESSONS } from './math-curriculum.ts';
-import { pick } from './random.ts';
+import { operation, explainArithmetic } from './math-solution.ts';
+import { integer, pick } from './random.ts';
 import type { Random } from './random.ts';
 
 export interface GalleryMathPlan {
@@ -32,9 +33,16 @@ function rowPassAge(age: number, debris: readonly DebrisPlacement[]): number {
   return clamp(age, earliest, latest);
 }
 
-export function planGalleryMath(station: number, debris: readonly DebrisPlacement[], random: Random, nextId: () => number): GalleryMathPlan[] {
+function orbitGalleryProblem(index: number, random: Random) {
+  const factor = integer(random, 3, 8);
+  const quotient = integer(random, 2, 7);
+  const expression = index === 0 ? operation(factor, '×', quotient) : operation(factor * quotient, '÷', factor);
+  return explainArithmetic(expression);
+}
+
+export function planGalleryMath(station: number, debris: readonly DebrisPlacement[], random: Random, nextId: () => number, orbit = false): GalleryMathPlan[] {
   return ROW_TIMES.map((age, index) => {
-    const { solution } = drawProblem(LESSONS[0], index, random, []);
+    const solution = orbit ? orbitGalleryProblem(index, random) : drawProblem(LESSONS[0], index, random, []).solution;
     const { expression, answer } = solution;
     const wrong = answer + pick(random, answer >= 2 ? [-2, -1, 1, 2] : [1, 2]);
     const trueLane = random() < 0.5 ? 0 : 1;

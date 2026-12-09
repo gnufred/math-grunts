@@ -1,6 +1,6 @@
 import { Group, TorusGeometry } from 'three';
 import type { PilotId } from '../../shared/model.ts';
-import { box, facet, light, link, matte, piece, shell, tuft } from './geometry.ts';
+import { box, facet, light, link, matte, piece, shell, tuft } from '../model-geometry.ts';
 
 const skull = shell([[-0.50, 0.58, 0.65], [-0.23, 0.96, 0.94], [0.18, 1, 1], [0.45, 0.72, 0.79], [0.53, 0.39, 0.46]]);
 const muzzle = shell([[-0.50, 0.62, 0.75], [-0.14, 1, 1], [0.25, 0.9, 0.95], [0.50, 0.55, 0.69]]);

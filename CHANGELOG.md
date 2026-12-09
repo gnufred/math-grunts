@@ -2,6 +2,13 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 29.0.0
+
+- Play **Level 2 · Orbital Collection** in solo and crew rooms. Clean up twelve rooms over Earth, sprint through a transparent air corridor, and pass the International Space Station before Number Nerd's quiz.
+- Fly through gold-tagged salvage for squad points while dodging red wreckage and missiles. The three route choices raise or lower the orbital grade between 2 and 5.
+- Start at Addition level 3 and upgrade to levels 4 and 5. Take on remainders and equations against the fictional Elon Musk and his Grok escorts.
+- Inspect the new enemies, bosses, and ISS model in the Junk Yard. Self-hosted rooms use protocol 35. Update the server and browser together.
+
 ## 28.1.0
 
 - Play the mixed contract as **Level 1 · Salvage Run**. The launch bay previews the two upcoming campaign levels in English and French.

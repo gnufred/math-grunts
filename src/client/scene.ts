@@ -3,7 +3,11 @@ import {
   Float32BufferAttribute, Fog, Group, HemisphereLight, LineBasicMaterial, LineSegments,
   Mesh, MeshBasicMaterial, PerspectiveCamera, RingGeometry, Scene, Vector3, WebGLRenderer,
 } from 'three';
-import { enemyFlightOffset } from '../shared/enemy-flight.ts';
+import { OrbitScene } from './earth/orbit-scene.ts';
+import { OrbitMissile, ORBIT_MISSILE_HIT } from './earth/missile.ts';
+import { OrbitalPatrol } from './earth/orbit-models.ts';
+import { SALVAGE_GOLD } from '../shared/orbit-salvage.ts';
+import { enemyFlightOffset, firesOrbitMissiles } from '../shared/enemy-flight.ts';
 import { clamp, PILOTS, pilotCanFly } from '../shared/model.ts';
 import type { DebrisImpact, EnemyKind, GameEvent, PickupResult, PickupView, PilotId, ShieldPickup, Snapshot, WeaponFire } from '../shared/model.ts';
 import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_SHIP_RADIUS, MAGNETIC_SPEED, magneticBendX, magneticHullRadius, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
@@ -82,6 +86,7 @@ interface Hostile {
   group: Group;
   kind: EnemyKind;
   charge: EnemyCharge;
+  missile?: OrbitMissile;
   recoil?: Recoil;
 }
 
@@ -153,6 +158,7 @@ export class TunnelScene {
   private receivedAt = 0;
   private lastFrame = 0;
   private launchScene?: CrewLaunchScene;
+  private orbitScene?: OrbitScene;
   private launchReceivedAt = 0;
   private launchAge = 0;
   private introReceivedAt = 0;
@@ -282,6 +288,7 @@ export class TunnelScene {
     for (const [id, model] of this.enemies) {
       if (!state?.enemies.some(enemy => enemy.id === id)) {
         releaseModel(model.group);
+        if (model.missile) releaseModel(model.missile);
         this.enemies.delete(id);
       }
     }
@@ -355,16 +362,31 @@ export class TunnelScene {
     const ahead = held ? center : railX(distance + 16, this.marks) +
       (sprinting ? magneticBendX(sprinting.section.bends, sprinting.follow.distance + 16) : 0);
     this.aimCamera(atBay, held, now, dt, center, ahead, fov, follow?.angle ?? 0, sprinting?.contact ?? 0, sideMix, cinematic);
-    this.setFog(distance, held, dt, sideMix);
-    this.track.group.visible = !held;
-    this.coastingTrack.group.visible = held;
+    const orbit = !atBay && state.track.orbit === true;
+    const far = orbit ? 284 : 170;
+    if (this.camera.far !== far) {
+      this.camera.far = far;
+      this.camera.updateProjectionMatrix();
+    }
+    this.setFog(distance, held, dt, sideMix, orbit);
+    if (orbit) {
+      if (!this.orbitScene) {
+        this.orbitScene = new OrbitScene();
+        this.scene.add(this.orbitScene.group);
+      }
+      this.scene.background = this.orbitScene.background;
+      this.orbitScene.draw(state, this.camera, distance, this.marks, flightTime, this.reduceMotion.matches, held);
+    } else this.scene.background = this.fogColor;
+    if (this.orbitScene) this.orbitScene.group.visible = orbit;
+    this.track.group.visible = !held && !orbit;
+    this.coastingTrack.group.visible = held && !orbit;
     this.courseObjects.visible = !atBay && !held && !sprinting;
     this.magneticScenery.group.visible = this.magneticPreview.group.visible = !atBay && !held;
     if (held) {
       this.sceneryOffset += scenerySpeed * dt;
-      this.coastingTrack.draw(distance + this.sceneryOffset);
+      if (!orbit) this.coastingTrack.draw(distance + this.sceneryOffset);
     } else {
-      this.track.draw(distance);
+      if (!orbit) this.track.draw(distance);
       this.magneticScenery.draw(distance, flightTime, this.reduceMotion.matches, section && magneticRace ? {
         elapsed: Math.min(magneticRace.elapsed, Math.max(0, flightTime - section.startAt - MAGNETIC_ENTRY_SECONDS)),
         mathCue: magneticRace.mathCue, angle: follow?.angle,
@@ -447,12 +469,13 @@ export class TunnelScene {
     }
   }
 
-  private setFog(distance: number, held: boolean, dt: number, sideMix: number): void {
+  private setFog(distance: number, held: boolean, dt: number, sideMix: number, orbit: boolean): void {
     const { channel } = flightSection(distance, this.marks);
-    lightColor(this.desiredFog, this.appearance.lightAt(distance, channel), 'fog');
+    if (orbit) this.desiredFog.set('#080f25');
+    else lightColor(this.desiredFog, this.appearance.lightAt(distance, channel), 'fog');
     this.fogColor.lerp(this.desiredFog, 1 - Math.exp(-2.2 * dt));
     this.fog.color.copy(this.fogColor);
-    const range = held ? COMMS_VISIBILITY : FLIGHT_VISIBILITY;
+    const range = orbit ? 195 : held ? COMMS_VISIBILITY : FLIGHT_VISIBILITY;
     this.fog.near = 14 + sideMix * 13;
     this.fog.far += (range - this.fog.far) * (1 - Math.exp(-3.2 * dt));
   }
@@ -652,7 +675,9 @@ export class TunnelScene {
       group.scale.setScalar(0.35);
       const charge = new EnemyCharge(enemy.kind);
       group.add(charge);
-      this.enemies.set(enemy.id, { group, kind: enemy.kind, charge });
+      const missile = firesOrbitMissiles(enemy.kind) ? new OrbitMissile() : undefined;
+      if (missile) this.courseObjects.add(missile);
+      this.enemies.set(enemy.id, { group, kind: enemy.kind, charge, missile });
       this.courseObjects.add(group);
     }
   }
@@ -701,6 +726,15 @@ export class TunnelScene {
       const charge = clamp(1 - timeToFire / (boss ? 1.20 : 0.68), 0, 1);
       model.charge.draw(reveal ? 0 : charge);
       if (group instanceof BossHull) group.draw(poseTime, enemy.phase, reveal ? 0.90 * flourish : charge, reduced);
+      else if (group instanceof OrbitalPatrol) group.draw(bossAge, charge, reduced);
+      if (model.missile) {
+        const targetId = enemy.targetIds.includes(state.selfId) ? state.selfId : enemy.targetIds[0];
+        const target = targetId ? this.ships.get(targetId)?.hull : undefined;
+        const armed = timeToFire > 0 && timeToFire < 0.68 && !reveal && !reduced;
+        const muzzle = armed ? model.charge.origins().at(0) : undefined;
+        model.missile.draw(muzzle, armed ? target?.localToWorld(new Vector3(0, 0.29, -0.56)) : undefined,
+          timeToFire, enemy.id % 2 ? -1 : 1);
+      }
     }
   }
 
@@ -831,6 +865,11 @@ export class TunnelScene {
     if (event.pickup) this.playPickup(event.pickup, ship, time, event.id, event.actorId === state?.selfId);
     if (event.bombPickup) this.playBombPickup(event.bombPickup, ship, time, event.id);
     if (event.shieldPickup) this.playShieldPickup(event.shieldPickup, ship, time, event.id);
+    if (event.orbitalSalvage && state && state.time - event.orbitalSalvage.at < PICKUP_CUE_MAX_AGE) {
+      const rail = trackDistance(this.renderedTime, state.track);
+      const contact = placeShieldOrb(new Vector3(), event.orbitalSalvage, rail, this.marks);
+      this.effects.burst(contact, 1.26, ['#fff0c1', SALVAGE_GOLD, '#b87544'], time, event.id, rail);
+    }
     const galleryPickup = event.galleryPickup;
     if (galleryPickup && state?.sideShooter && state.time - galleryPickup.at < PICKUP_CUE_MAX_AGE) {
       const rail = trackDistance(this.renderedTime, state.track);
@@ -939,9 +978,12 @@ export class TunnelScene {
     } else if (event.type === 'impact' && hostile && event.targetId) {
       const target = this.ships.get(event.targetId)?.hull;
       if (!target) return;
-      const hostileStyle = isMathBoss(hostile.kind) ? BOSS_FIRE : ENEMY_FIRE;
+      const hostileStyle = fire.missile ? ORBIT_MISSILE_HIT : isMathBoss(hostile.kind) ? BOSS_FIRE : ENEMY_FIRE;
       const contact = target.localToWorld(new Vector3(0, 0.31, -0.77));
-      this.laserVolley(hostile.charge.origins(), contact, hostileStyle, frame, event.id);
+      if (fire.missile) {
+        this.effects.weaponImpact(contact, TOWARD_CREW, hostileStyle, frame, event.id);
+        for (const origin of hostile.charge.origins()) this.effects.weapons.muzzle(origin, TOWARD_CREW, hostileStyle, frame);
+      } else this.laserVolley(hostile.charge.origins(), contact, hostileStyle, frame, event.id);
       hostile.recoil = { at: now, distance: hostileStyle.recoil };
     }
   }

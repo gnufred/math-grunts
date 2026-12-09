@@ -1,4 +1,5 @@
 import type { MathReview, QuestionView, WorkedSolution } from '../shared/model.ts';
+import { nerdQuestion, orbitEquation } from './earth/math.ts';
 import { drawProblem } from './math-curriculum.ts';
 import { bombProblems, INTRO_SHOTS, practicedShots, weaponLesson } from './weapon-curriculum.ts';
 import type { WeaponPractice } from './weapon-curriculum.ts';
@@ -31,6 +32,8 @@ export function makeQuestion(
   previous: readonly string[] = [],
   boss?: MathBossKind,
 ): Question {
+  if (boss === 'number-nerd') return nerdQuestion(id, targetId, weapon, time, random, previous);
+  if (boss === 'elon') return orbitEquation(id, targetId, weapon, time, random, previous);
   const lesson = weaponLesson(weapon, boss);
   const correct = practicedShots(practice, weapon);
   const learning = correct < INTRO_SHOTS;
@@ -64,7 +67,7 @@ export function makeBombQuestion(id: number, loadout: WeaponLoadout, time: numbe
 }
 
 function submittedInteger(value?: string): number | null {
-  const trimmed = value?.trim() ?? '';
+  const trimmed = value?.trim().replace(/^−/u, '-') ?? '';
   return /^[+-]?\d{1,9}$/.test(trimmed) ? Number(trimmed) : null;
 }
 

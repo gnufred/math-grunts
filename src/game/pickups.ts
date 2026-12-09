@@ -11,12 +11,16 @@ const SIDE_LANE = WEAPON_GATE_REACH * 2;
 interface UpgradeStop {
   at: number;
   cap: WeaponLevel;
+  unlock?: WeaponLevel;
 }
 
-const LEVEL_ONE_UPGRADES: Readonly<Record<string, UpgradeStop | undefined>> = {
+const WEAPON_UPGRADES: Readonly<Record<string, UpgradeStop | undefined>> = {
   intake: { at: 2.1, cap: 3 },
   'recovery-canteen': { at: 1.8, cap: 3 },
   'recovery-arbitration': { at: 1.8, cap: 3 },
+  'earth-arrival': { at: 2.45, cap: 4, unlock: 2 },
+  'earth-station-pass': { at: 2.75, cap: 5, unlock: 2 },
+  'recovery-earth-nerd': { at: 1.8, cap: 5, unlock: 2 },
 };
 
 export interface WeaponRow extends UpgradeStop {
@@ -24,7 +28,7 @@ export interface WeaponRow extends UpgradeStop {
 }
 
 export function weaponRowFor(seed: number, stageId: string): WeaponRow | undefined {
-  const stop = LEVEL_ONE_UPGRADES[stageId];
+  const stop = WEAPON_UPGRADES[stageId];
   if (!stop) return;
   const random = randomFor(seed, `weapon-row:${stageId}`);
   const remaining = [...LEVEL_ONE_WEAPONS];
@@ -35,7 +39,7 @@ export function weaponRowFor(seed: number, stageId: string): WeaponRow | undefin
 export function weaponGatesFor(row: WeaponRow, loadout: WeaponLoadout): PickupView[] {
   const upgrades: EquippedWeapon[] = [];
   for (const kind of row.order) {
-    const level = WEAPON_LEVELS.at(loadout[kind] ?? 0);
+    const level = WEAPON_LEVELS.at(loadout[kind] ?? ((row.unlock ?? 1) - 1));
     if (level && level <= row.cap) upgrades.push({ kind, level });
     if (upgrades.length === 2) break;
   }

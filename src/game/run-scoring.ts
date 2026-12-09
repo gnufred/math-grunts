@@ -40,6 +40,12 @@ export class RunScoring {
     this.current = { ...room, basis: { ...basis, [kind]: basis[kind] + amount } };
   }
 
+  recordSalvage(points: number): void {
+    const room = this.current;
+    if (room?.basis.kind !== 'damage') return;
+    this.current = { ...room, basis: { ...room.basis, salvage: (room.basis.salvage ?? 0) + points } };
+  }
+
   finishSprint(seconds: number): void {
     const room = this.current;
     if (room?.basis.kind !== 'sprint' || room.basis.firstFinishSeconds !== null) return;

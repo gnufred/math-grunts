@@ -8,7 +8,7 @@ import { CHECKPOINTS, MODES, SessionPlaytest, validCrewSize } from './playtest/s
 import type { Mode } from './playtest/session.ts';
 
 const HELP = `Usage
-  npm run --silent qa -- [normal|math|gallery|race|fast-math] [options]
+  npm run --silent qa -- [normal|earth|math|gallery|race|fast-math] [options]
   npm run --silent qa -- room
 
 Options

@@ -1,9 +1,11 @@
 import type { BossId } from '../../shared/boss-encounters.ts';
 import type { StoryLine } from '../../shared/model.ts';
+import { EARTH_BOSS_ARRIVALS } from './earth.ts';
 import { pick } from '../random.ts';
 import type { Random } from '../random.ts';
 
 export const BOSS_ARRIVALS: Record<BossId, readonly StoryLine[]> = {
+  ...EARTH_BOSS_ARRIVALS,
   warden: [
     { speaker: 'vesper', text: 'It says my ship is deductible. Open the fucking vault.',
       textFr: 'Il dit que mon vaisseau est déductible. Ouvrez-moi ce putain de coffre.' },

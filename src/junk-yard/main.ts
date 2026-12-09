@@ -125,7 +125,7 @@ function showExhibit(exhibit: Exhibit): void {
   selected = exhibit;
   picker.value = exhibit.id;
   const { subject, subtitle } = exhibit;
-  const type = subtitle ? t(subtitle) : t(exhibit.group === 'bosses' ? 'junkYard.boss' : 'junkYard.enemy');
+  const type = subtitle ? t(subtitle) : t(exhibit.group === 'bosses' ? 'junkYard.boss' : exhibit.group === 'landmarks' ? 'junkYard.landmark' : 'junkYard.enemy');
   get('yard-model-name').textContent = exhibitName(exhibit);
   get('yard-model-type').textContent = subject.kind === 'ship' ? `${PILOTS[subject.pilot].name} · ${type}` : type;
   get('yard-description').textContent = t(exhibit.description);

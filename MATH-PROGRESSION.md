@@ -17,7 +17,7 @@ The What Works Clearinghouse recommends systematic practice, clear math language
 | Compound | `8 + 4 − 2` | `15 + 8 − 4 + 12` | `70 + 25 − 12 + 30 − 6` |
 | Priority | `(2 + 3) × 4` | `5 × (11 − 4)` | `(23 + 16) × 8` |
 
-Every pilot starts with Addition level 1. Level 1 and Math Challenges have three upgrade stops, in the intake and during shield recovery after the Write-Off Warden and Compounding Error. The left and right gates each offer a different weapon family, drawn from the run seed. Stay in the **No upgrade** lane in the center to keep your current arsenal. A family at its cap gives way to another eligible offer.
+In Level 1 and Math Challenges, every pilot starts with Addition level 1. Level 1 and Math Challenges have three upgrade stops, in the intake and during shield recovery after the Write-Off Warden and Compounding Error. The left and right gates each offer a different weapon family, drawn from the run seed. Stay in the **No upgrade** lane in the center to keep your current arsenal. A family at its cap gives way to another eligible offer.
 
 Each pilot collects their own equipment for the run. The first pickup of a family unlocks it at level 1, and repeats increase that family's level. The cockpit lists your current arsenal in the order above. The most recent pickup fires first, then questions cycle through all installed weapons. Reconnecting restores your loadout and practice.
 
@@ -33,6 +33,16 @@ Priority level 2 or 3 uses the same operation and number ranges in Compounding E
 
 The Divorced Moon uses two parentheses with the same two numbers for Priority level 2 or 3. Its example illustrates the difference of squares, as in `(9 + 4) × (9 − 4) = 81 − 16 = 65`. The worked answer walks through the individual groups and the multiplication. Every boss is also beatable with the standard rotation of the weapons you own, including Addition alone.
 
+## Level 2 over Earth
+
+Level 2 starts with Addition level 3. Its three stops are the Earth approach, ISS flyby, and Number Nerd recovery. New families start at level 2 here. The first stop offers upgrades up to level 4, and the next two can reach level 5. Larger operands, signed subtraction, and two groups in Priority keep the existing operations in play.
+
+Number Nerd shuffles three options and asks for a choice by number. Its bank includes the golden ratio, the only even prime, and the answer from *The Hitchhiker's Guide to the Galaxy*. A miss shows the fact behind the correct choice while the fight continues. Tap a choice to fire or type its number and press **Space**.
+
+The final boss alternates remainders such as `17 mod 5` with equations such as `3x + 2 = 17`. For a remainder, find the largest multiple that fits and report what is left. For an equation, subtract the constant and divide by the coefficient. Both skills show a worked example. Every equipped weapon can answer either question and fires for its usual damage.
+
+The air corridor uses larger sums and differences for memory boosts. Earth’s Gallery starts with multiplication, then uses exact division on the second power-up. Their controls and rewards follow the usual Sprint and Gallery rules.
+
 ## Reviewing a missed shot
 
 A wrong answer or timeout replaces the firing form with the exact problem and its answer. A number line shows addition and subtraction. Small products and quotients use dots in groups. Larger products split a factor into tens and ones, and larger quotients show the multiplication that checks the answer. Multi-step problems highlight the next operation and show what to write after replacing it with its result.
@@ -46,6 +56,6 @@ The last enemy of each six-target Fast Math wave asks for a target total. Basic 
 ## Where to tune it
 
 - Add or rebalance number ranges, example text, and timers in the family curriculum. Fast Math keeps its own three practice tiers. [Weapon curriculum](src/game/weapon-curriculum.ts) · [Fast Math lessons](src/game/math-curriculum.ts)
-- The shared weapon table owns family order, display keys, per-level damage, and the damage added by each pickup. The stop table caps Level 1 offers at weapon level 3. When a later campaign level needs ranks 4 or 5, extend the typed level tables and set a higher cap on its own stops. [Weapon data](src/shared/weapons.ts) · [Upgrade stops](src/game/pickups.ts)
+- The shared weapon table owns family order, display keys, per-level damage, and the damage added by each pickup. The stop table caps Level 1 offers at weapon level 3. Earth enables levels 4 and 5 through its own stop caps. [Weapon data](src/shared/weapons.ts) · [Upgrade stops](src/game/pickups.ts)
 - Add future operations such as remainders or equations only to the campaign pools that teach them. Grading and review use the same expression. Give each new operation a worked example and a visual model. [Arithmetic](src/game/math-solution.ts) · [Worked answers](src/client/math-review.ts)
 - Keep the gate preview, gate crossing, and firing cycle in sync. The session owns pickups and sends each pilot their own live question and worked answer. [Session](src/game/session.ts) · [Firing cycle](src/game/math-tunnel.ts)

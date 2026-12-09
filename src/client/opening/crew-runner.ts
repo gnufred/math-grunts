@@ -3,7 +3,7 @@ import type { Material } from 'three';
 import { PILOTS } from '../../shared/model.ts';
 import type { PilotId } from '../../shared/model.ts';
 import { crewHead } from './crew-heads.ts';
-import { box, facet, link, matte, piece, shell, tuft } from './geometry.ts';
+import { box, facet, link, matte, piece, shell, tuft } from '../model-geometry.ts';
 import { runningPose, SHIN, THIGH } from './run-cycle.ts';
 
 const jacket = shell([[-0.50, 0.74, 0.80], [-0.28, 0.78, 0.93], [0.26, 1, 1], [0.44, 0.93, 0.80], [0.50, 0.57, 0.60]]);

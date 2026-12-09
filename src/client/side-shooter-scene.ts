@@ -7,6 +7,7 @@ import { FLIGHT_CENTER_Y } from '../shared/track-layout.ts';
 import { enemyMesh } from './meshes.ts';
 import { releaseModel } from './release-model.ts';
 import { blasterBolt, EnemyCharge, ENEMY_FIRE, recoilOffset } from './weapon-effects.ts';
+import { OrbitalPatrol } from './earth/orbit-models.ts';
 import { BossHull } from './boss-meshes.ts';
 import type { Recoil } from './weapon-effects.ts';
 import { GalleryMathScene } from './gallery-math-scene.ts';
@@ -100,6 +101,7 @@ export class SideShooterScene {
       patrol.charge.draw(enemy.charge);
       const full = enemy.shield / enemy.maxShield;
       if (patrol.hull instanceof BossHull) patrol.hull.draw(frameTime, full <= 0.5 ? 2 : 1, enemy.charge, reduced);
+      else if (patrol.hull instanceof OrbitalPatrol) patrol.hull.draw(frameTime, enemy.charge, reduced);
       patrol.meter.scale.z = 1.26 * full;
       patrol.meter.position.z = 0.63 * (1 - full);
       patrol.meter.material.color.set(enemy.charge > 0 ? '#ffdd91' : '#f08469');

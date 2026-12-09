@@ -1,3 +1,5 @@
+import { isEarthContract } from '../shared/campaign.ts';
+import { planEarthCourse } from './earth/course.ts';
 import { wireText } from '../shared/i18n/wire-text.ts';
 import { CONTRACT_GRADES } from '../shared/contract-format.ts';
 import type { ContractFormat } from '../shared/contract-format.ts';
@@ -21,10 +23,10 @@ export interface TravelStep {
   debris?: DebrisPlacement[];
 }
 export interface ForkStep { kind: 'fork'; id: string; label: string }
-export interface SprintStep { kind: 'magnetic'; id: string; label: string; layout: SprintVariant; grade: Difficulty }
-export interface GalleryStep { kind: 'side'; id: string; label: string; layout: GalleryVariant; grade: Difficulty; seconds: number }
+export interface SprintStep { kind: 'magnetic'; id: string; label: string; layout: SprintVariant; grade?: Difficulty }
+export interface GalleryStep { kind: 'side'; id: string; label: string; layout: GalleryVariant; grade?: Difficulty; seconds: number }
 export type CourseStep = TravelStep | ForkStep | SprintStep | GalleryStep
-  | { kind: 'dialogue'; beat: StoryBeat }
+  | { kind: 'dialogue'; beat: StoryBeat | 'earth-launch' | 'earth-station' | 'earth-board' | 'earth-exit' }
   | { kind: 'dialogue'; beat: 'easter-egg'; id: string }
   | { kind: 'combat'; id: string; label: string; enemy: EnemyKind; escort?: EnemyKind }
   | { kind: 'finish' };
@@ -55,6 +57,7 @@ export function countRooms(steps: readonly CourseStep[]): number {
 }
 
 export function planContract(seed: number, format: ContractFormat = 'mixed'): CourseStep[] {
+  if (isEarthContract(format)) return planEarthCourse(seed);
   if (format === 'race') {
     const layouts = layoutOrder(seed, 'contract:sprint-order', SPRINT_VARIANTS);
     return CONTRACT_GRADES.map((grade, index) => sprintRoom(grade, layouts[index]));

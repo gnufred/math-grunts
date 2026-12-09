@@ -28,6 +28,9 @@ const PATROL_HULL: Record<PatrolKind, { centerY: number; height: number; depth: 
   printer: { centerY: 0.12, height: 0.82, depth: 1.65 },
   goose: { centerY: 0.5, height: 0.95, depth: 1.3 },
   cutlet: { centerY: 0.12, height: 0.7, depth: 1.25 },
+  'sun-harvester': { centerY: 0.15, height: 0.72, depth: 1.25 },
+  'scrap-tug': { centerY: 0.15, height: 0.74, depth: 1.66 },
+  'grok-drone': { centerY: 0, height: 0.76, depth: 1.02 },
   'repo-tug': { centerY: 0.04, height: 1.31, depth: 2.85 },
 };
 
@@ -90,7 +93,7 @@ interface SideEvents extends GalleryDamageEvents {
   mathPickup?(pilotId: string, pickup: Omit<GalleryMathPickup, 'at'>): void;
 }
 
-export function planGallery(difficulty: Difficulty, crewSize: number, random: Random, variant: GalleryVariant): GalleryPlan {
+export function planGallery(difficulty: Difficulty, crewSize: number, random: Random, variant: GalleryVariant, orbit = false): GalleryPlan {
   const { scrapHigh, shift, patrols: base } = GALLERY_LAYOUTS[variant];
   // Give every crew the same brief aiming window at the start of a room.
   const patrols: PatrolPlan[] = [{ at: 1.5, kind: 'cutlet', y: 0.2 }, ...base];
@@ -118,10 +121,15 @@ export function planGallery(difficulty: Difficulty, crewSize: number, random: Ra
   }
   patrols.push({ at: 8.68, kind: 'repo-tug', y: difficulty === 1 ? 2.44 : scrapHigh ? 1.68 : 1.12 });
   return {
-    patrols: patrols.map((row, index) => index === 0 ? row : { ...row,
+    patrols: patrols.map(patrol => {
+      if (!orbit || patrol.kind === 'repo-tug') return patrol;
+      const kind = patrol.kind === 'printer' || patrol.kind === 'auditor' ? 'scrap-tug' : 'sun-harvester';
+      return { ...patrol, kind } satisfies PatrolPlan;
+    }).map((row, index) => index === 0 ? row : { ...row,
       at: row.at + (random() - 0.5) * 0.28, y: row.y + (random() - 0.5) * 0.20,
     }).sort((a, b) => a.at - b.at),
-    debris,
+    debris: orbit ? debris.map(obstacle => obstacle.kind === 'scrap' || obstacle.kind === 'canister' ?
+      { ...obstacle, kind: 'satellite-wreck' } : obstacle) : debris,
   };
 }
 

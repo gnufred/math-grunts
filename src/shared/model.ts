@@ -8,6 +8,7 @@ import type { ModeRecapView } from './mode-recap.ts';
 import type { FastMathTier, FastMathView, MatchMode } from './fast-math.ts';
 import type { NumberTarget } from './number-target.ts';
 import type { ContractSelection } from './contract-format.ts';
+import type { OrbitSalvage } from './orbit-salvage.ts';
 import type { OpeningView } from './campaign.ts';
 import type { EquippedWeapon, WeaponKind, WeaponLevel, WeaponLoadout } from './weapons.ts';
 import type { BombBlast, BombChallengeView, BombDrop, BombPickup } from './math-bomb.ts';
@@ -28,10 +29,10 @@ export const PILOTS = {
 export type PilotId = keyof typeof PILOTS;
 export type WeaponPlatform = 'ship' | 'spacesuit' | 'enemy';
 export type PickupItem = WeaponKind | 'bomb' | 'skip';
-export type MathSkill = 'addition' | 'subtraction' | 'division' | 'compound' | 'two-numbers' | 'three-numbers' | 'multiply' | 'multiply-first' | 'parentheses' | 'distribution' | 'difference-of-squares';
+export type MathSkill = 'addition' | 'subtraction' | 'division' | 'compound' | 'two-numbers' | 'three-numbers' | 'multiply' | 'multiply-first' | 'parentheses' | 'distribution' | 'difference-of-squares' | 'remainder' | 'linear-equation';
 export type ArithmeticOperator = '+' | '−' | '×' | '÷';
 export type Route = 'bypass' | 'pressure';
-export type EnemyKind = 'auditor' | 'printer' | 'goose' | 'cutlet' | 'repo-tug' | MathBossKind;
+export type EnemyKind = 'auditor' | 'printer' | 'goose' | 'cutlet' | 'repo-tug' | 'sun-harvester' | 'scrap-tug' | 'grok-drone' | MathBossKind;
 export type Phase = 'lobby' | 'flying' | 'dialogue' | 'won' | 'lost';
 export type FlightMode = 'math-tunnel' | 'magnetic-sprint' | 'side-shooter' | 'fast-math';
 export type SteeringMode = Exclude<FlightMode, 'fast-math'>;
@@ -91,6 +92,7 @@ export interface JunctionView {
 
 export interface TrackView {
   readonly junctions: readonly JunctionView[];
+  readonly orbit?: true;
   readonly magneticSections?: readonly MagneticSection[];
   readonly magneticPreview?: MagneticLayout;
   readonly sideGalleries?: readonly SideGallery[];
@@ -108,11 +110,13 @@ export interface EnemyView {
   attackingIn: number;
   targetIds: string[];
   phase: BossPhase;
+  formationSlot?: number;
 }
 
 export interface QuestionView {
   id: number;
   numberTarget?: NumberTarget;
+  quiz?: { id: string; choices: readonly string[] };
   expressions: string[];
   hint: string;
   lesson: {
@@ -130,6 +134,7 @@ export interface StoryLine {
   speaker: PilotId;
   text: string;
   textFr: string;
+  voice?: 'elon';
 }
 
 export interface DialogueView extends Omit<StoryLine, 'textFr'> {
@@ -197,7 +202,7 @@ export type DebrisPlacement = {
   x: number;
   y: number;
 } & (
-  { kind: 'scrap' | 'canister'; radius: number } |
+  { kind: 'scrap' | 'canister' | 'satellite-wreck'; radius: number } |
   { kind: 'mine'; radius: number } |
   { kind: 'pillar' | 'beam'; halfSize: ObstacleHalfSize } |
   { kind: 'roll-gate'; halfSize: ObstacleHalfSize; halfGap: number } |
@@ -224,6 +229,7 @@ export type MathFailureReason = 'wrong-answer' | 'timeout';
 export interface WeaponFire {
   platform: WeaponPlatform;
   at: number;
+  missile?: true;
   rank?: WeaponLevel;
   weapon?: WeaponKind;
   galleryPower?: GalleryPower;
@@ -246,6 +252,7 @@ export interface WorkedSolution {
   expression: string;
   answer: number;
   steps: MathStep[];
+  annotation?: { note: string; working?: readonly string[]; answerText?: string };
 }
 
 export interface MathReview {
@@ -268,7 +275,7 @@ export type StageView = {
 export interface GameEvent {
   id: number;
   type: 'shot' | 'blaster' | 'patrol-fire' | 'blaster-hit' | 'impact' | 'destroy' | 'bomb' | 'bomb-pickup' | 'misfire' | 'pickup' | 'shield-pickup' | 'route' | 'timeout' |
-    'down' | 'spacesuit-down' | 'race-bump' | 'boss-cue' | 'boss-phase' | 'gallery-power';
+    'down' | 'spacesuit-down' | 'race-bump' | 'boss-cue' | 'boss-phase' | 'gallery-power' | 'orbital-salvage';
   actorId?: string;
   targetId?: string;
   enemyId?: number;
@@ -282,6 +289,7 @@ export interface GameEvent {
   bombPickup?: BombPickup;
   bombBlast?: BombBlast;
   shieldPickup?: ShieldPickup;
+  orbitalSalvage?: OrbitSalvage & { at: number };
   galleryPickup?: GalleryMathPickup;
   hitPosition?: ShieldOrbPosition;
   wreckPosition?: ShieldOrbPosition;
@@ -329,6 +337,7 @@ export interface Snapshot {
   magneticRace: MagneticRaceView | null;
   sideShooter: SideShooterView | null;
   debris: DebrisView[];
+  orbitalSalvage?: readonly OrbitSalvage[];
   enemies: EnemyView[];
   shieldOrbs: ShieldOrb[];
   bombDrop: BombDrop | null;

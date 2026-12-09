@@ -9,11 +9,11 @@ export function levelLabel(level: number): string {
 
 export const campaignMarkup = `
   <ol class="campaign-levels" aria-label="${t('campaign.levels')}">
-    ${CAMPAIGN_LEVELS.map(level => 'format' in level ? `<li class="campaign-current" aria-current="true">
-      <button type="button" class="mode-card" data-action="solo" aria-label="${t('launch.solo')}"
+    ${CAMPAIGN_LEVELS.map(level => 'format' in level ? `<li class="campaign-playable">
+      <button type="button" class="mode-card" data-action="solo" data-value="${level.format}" aria-label="${t('launch.solo')} · ${levelLabel(level.number)} · ${t(level.title)}"
         aria-describedby="campaign-level-${level.number}">
         <span class="campaign-name" id="campaign-level-${level.number}"><span class="campaign-number">${levelLabel(level.number)}</span>
-          <strong>${t('campaign.salvage')}</strong></span>
+          <strong>${t(level.title)}</strong></span>
         <span class="campaign-play">${t('launch.solo')} ${primaryKey('confirm')}</span>
       </button>
     </li>` : `<li class="campaign-upcoming">

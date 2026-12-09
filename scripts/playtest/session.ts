@@ -1,4 +1,5 @@
 import { galleryAutopilot, sprintAutopilot, tunnelAutopilot } from '../../src/game/autopilot-flight.ts';
+import { quizAnswer } from '../../src/game/earth/math.ts';
 import { chooseNumberTiles, solve } from '../../src/game/autopilot-math.ts';
 import { autopilotProfile } from '../../src/game/autopilot-profile.ts';
 import { GameSession } from '../../src/game/session.ts';
@@ -14,6 +15,7 @@ import { railX, ROUTE_SIDES, trackLandmarks } from '../../src/shared/track-layou
 
 export const MODES = {
   normal: 'mixed',
+  earth: 'earth-orbit',
   math: 'math-challenges',
   gallery: 'side-shooter',
   race: 'race',
@@ -66,6 +68,11 @@ function checkpoint(name: string): (state: Snapshot) => boolean {
 }
 
 export function solvePrompt(question: QuestionView): string[] {
+  if (question.quiz) {
+    const answer = quizAnswer(question);
+    if (!answer) throw new Error(`Could not answer quiz ${question.id}.`);
+    return [answer];
+  }
   if (!question.numberTarget) return question.expressions.map(solve);
   const values = chooseNumberTiles(question.numberTarget, true);
   if (!values) throw new Error(`Could not solve tile prompt ${question.id}.`);

@@ -9,7 +9,10 @@ import type {
 import type { GameInput } from '../shared/protocol.ts';
 import { includesMathTunnel } from '../shared/contract-format.ts';
 import type { ContractSelection } from '../shared/contract-format.ts';
-import { LEVEL_ONE, LEVEL_ONE_OPENING_SECONDS } from '../shared/campaign.ts';
+import { isEarthContract, LEVEL_ONE, LEVEL_ONE_OPENING_SECONDS } from '../shared/campaign.ts';
+import { EARTH_BRIEFING, EARTH_EXIT, EARTH_STATION, ELON_CHALLENGE } from './story/earth.ts';
+import { OrbitalField } from './earth/debris.ts';
+import { SALVAGE_POINTS } from '../shared/orbit-salvage.ts';
 import { LEVEL_ONE_BRIEFING } from './story/launch.ts';
 import { BOSS_INTRO_SECONDS, bossIntroHoldsRail, isMathBoss } from '../shared/boss-encounters.ts';
 import type { BossId, BossIntro } from '../shared/boss-encounters.ts';
@@ -23,7 +26,7 @@ import type { Landmarks } from '../shared/track-layout.ts';
 import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../shared/shield-orbs.ts';
 import { BOMB, bombDropPosition, supportsMathBomb } from '../shared/math-bomb.ts';
 import type { BombDrop, BombHit } from '../shared/math-bomb.ts';
-import { enemyFlightOffset } from '../shared/enemy-flight.ts';
+import { enemyFlightOffset, firesOrbitMissiles } from '../shared/enemy-flight.ts';
 import { countRooms, planContract } from './course.ts';
 import type { CourseStep, ForkStep, GalleryStep, SprintStep } from './course.ts';
 import { ROUTE_NAME_KEYS } from './navigation-rooms.ts';
@@ -36,7 +39,7 @@ import type { Enemy } from './encounter.ts';
 import { MagneticRace } from './magnetic-race.ts';
 import { mathReviewCycle, mathTarget, openMathShot, rearmSolvedShot, resolveMathShot } from './math-tunnel.ts';
 import { gradeShot, makeBombQuestion } from './math.ts';
-import { weaponDamage, withUpgrade } from '../shared/weapons.ts';
+import { ORBIT_LOADOUT, weaponDamage, withUpgrade } from '../shared/weapons.ts';
 import type { FailedAnswer, Question } from './math.ts';
 import { weaponGateFor, weaponGatesFor, weaponRowFor } from './pickups.ts';
 import type { WeaponRow } from './pickups.ts';
@@ -74,11 +77,12 @@ type ActiveStage = Exclude<CourseStep, { kind: 'dialogue' | 'fork' | 'finish' }>
 
 interface Dialogue {
   id: number;
-  lines: StoryLine[];
+  lines: readonly StoryLine[];
   index: number;
   waited: number;
   ready: Set<string>;
   opening: boolean;
+  timeout: number;
 }
 
 interface ActiveBomb {
@@ -142,6 +146,7 @@ export class GameSession {
   private bombWreck: string | null = null;
   private bombChallenge: ActiveBomb | null = null;
   private debris: DebrisView[] = [];
+  private orbitField?: OrbitalField;
   private result: RunResult | null = null;
   private journal = new RunJournal();
   private events: GameEvent[] = [];
@@ -318,8 +323,7 @@ export class GameSession {
       // ships at the end of the opening, with launch formation intact.
       if (!this.dialogue.opening) this.movePilots(delta);
       this.dialogue.waited += delta;
-      const duration = this.dialogue.opening ? LEVEL_ONE_OPENING_SECONDS : DIALOGUE_AUTO_ADVANCE;
-      if (this.dialogueReady() || this.dialogue.waited + 1e-8 >= duration) this.advanceDialogue();
+      if (this.dialogueReady() || this.dialogue.waited + 1e-8 >= this.dialogue.timeout) this.advanceDialogue();
       return;
     }
     if (this.phase !== 'flying') return;
@@ -393,6 +397,7 @@ export class GameSession {
     const row = 'weaponRow' in this.stage ? this.stage.weaponRow : undefined;
     const previousX = row && before < row.at && age >= row.at ?
       new Map(this.crew.flying().map(player => [player.id, player.x])) : null;
+    this.surveyOrbitalField();
     this.movePilots(this.time - previousTime, previousTime);
     if (this.finishIfWiped()) return;
 
@@ -574,6 +579,7 @@ export class GameSession {
       revision: this.revision, runId: this.runId, phase: this.phase, paused: this.paused, code: this.code,
       selfId: id, hostId: this.hostId, leaderId: this.leaderId,
       players, time: this.time, route: this.course.lastChoice, stage, track: { ...this.course.track }, debris: this.debris.slice(),
+      ...(this.orbitField ? { orbitalSalvage: [...this.orbitField.salvage.values()] } : {}),
       flightMode: this.flightMode, modeRecap, score: this.journal.scoring.progress(),
       matchMode: this.matchMode, contract: this.contract,
       fastMathTier: player?.fastMathTier ?? 'basic', fastMath,
@@ -608,13 +614,15 @@ export class GameSession {
     if (humans.some(member => member !== player && !member.ready)) return 'room.error.crewNotReady';
     const fastMath = this.matchMode === 'fast-math';
     const mathTunnel = includesMathTunnel(this.contract.format);
+    const orbit = !fastMath && isEarthContract(this.contract.format);
     const seed = this.newSeed();
     const plan = fastMath ? [] : planContract(seed, this.contract.format);
     const occupied = this.crew.size;
     this.crew.launch(seed);
     this.revision += this.crew.size - occupied;
     const crew = this.crew.flight;
-    this.resetRun(new CourseRoute(seed), new RunJournal(crew, countRooms(plan)));
+    if (orbit) for (const pilot of crew) pilot.weapons = ORBIT_LOADOUT;
+    this.resetRun(new CourseRoute(seed, orbit), new RunJournal(crew, countRooms(plan)));
     if (!fastMath) this.bombWreck = bombWreckStage(seed, this.contract.format);
     // Keep dialogue on its own stream so another math attempt can't change
     // the story we already committed to for this run.
@@ -677,10 +685,15 @@ export class GameSession {
     this.bombWreck = null;
     this.bombChallenge = null;
     this.debris = [];
+    this.orbitField = undefined;
     this.events = [];
   }
 
   private nextStep(boundary: 'room' | 'branch' = 'room'): void {
+    if (this.orbitField) {
+      this.orbitField = undefined;
+      this.debris = [];
+    }
     if (this.stage?.kind === 'recovery') this.shieldOrbs = [];
     this.bombDrop = null;
     if (boundary === 'room') this.journal.scoring.close(this.time);
@@ -690,6 +703,18 @@ export class GameSession {
       return;
     }
     if (next.kind === 'dialogue') {
+      if (next.beat === 'earth-launch') {
+        this.beginDialogue(EARTH_BRIEFING, false, 4.25);
+        return;
+      }
+      if (next.beat === 'earth-board') {
+        this.beginDialogue([bossArrival('elon', this.storyRandom)], false, 4.25);
+        return;
+      }
+      if (next.beat === 'earth-station' || next.beat === 'earth-exit') {
+        this.beginDialogue(next.beat === 'earth-station' ? EARTH_STATION : EARTH_EXIT, false, 3.65);
+        return;
+      }
       const lines = next.beat === 'easter-egg' ? getEasterEgg(randomFor(this.course.seed, `easter-egg:${next.id}`)) :
         getExchange(next.beat, this.job, this.course.lastChoice, this.storyRandom);
       // Draw the launch exchange so the same seed still picks the later story cards.
@@ -716,6 +741,7 @@ export class GameSession {
     if (boundary === 'room') {
       this.journal.scoring.open({ id: next.id, label: next.label, mode, grade: this.course.grade }, this.time);
     }
+    this.startOrbitalField();
     switch (next.kind) {
       case 'fork': this.course.openFork(next, this.time); break;
       case 'side': this.beginSideShooter(next, roomConnections(next.kind, previousRoom, followingRoom)); break;
@@ -729,7 +755,7 @@ export class GameSession {
     const { section, math } = this.course.sprintAt(this.time, step.layout, connections);
     const next = this.remaining.at(0);
     if (next?.kind === 'magnetic') {
-      this.course.previewSprintAfter(section, next.layout, next.grade, this.remaining.at(1)?.kind === 'magnetic');
+      this.course.previewSprintAfter(section, next.layout, next.grade ?? this.course.grade, this.remaining.at(1)?.kind === 'magnetic');
     }
     this.retireUnfiredShots();
     this.debris = [];
@@ -751,7 +777,7 @@ export class GameSession {
     const pilots = this.crew.ships();
     this.wavePilots = Math.max(1, pilots.length);
     const tuning = DIFFICULTIES[this.course.grade].combat;
-    const enemies = tuning.escort && next.escort ? [next.enemy, next.escort] : [next.enemy];
+    const enemies = (tuning.escort || next.enemy === 'elon') && next.escort ? [next.enemy, next.escort] : [next.enemy];
     this.dropRandom = randomFor(this.course.seed, `drops:${next.id}`);
     const formation = next.id === 'inspection' || isMathBoss(next.enemy) ? undefined : randomFor(this.course.seed, `formation:${next.id}`);
     this.enemies = makeWave(enemies, pilots.map(player => player.id), this.time, tuning, () => ++this.serial, formation);
@@ -761,7 +787,7 @@ export class GameSession {
       this.journal.reachBoss(boss.kind, this.time, this.course.grade);
       this.bossIntro = {
         age: 0, duration: BOSS_INTRO_SECONDS, enemyId: boss.id, kind: boss.kind,
-        line: bossArrival(boss.kind, randomFor(this.course.seed, `boss:${boss.kind}:arrival`)),
+        line: boss.kind === 'elon' ? ELON_CHALLENGE : bossArrival(boss.kind, randomFor(this.course.seed, `boss:${boss.kind}:arrival`)),
       };
       if (!bossIntroHoldsRail(boss.kind)) {
         // Keep the original warning and weapon timing measured from the end of the moving reveal.
@@ -797,16 +823,28 @@ export class GameSession {
     const gallery = this.course.galleryAt(this.time, connections);
     const pilots = this.crew.flying();
     const layout = planGallery(this.course.grade, pilots.filter(pilot => pilot.shield > 0).length,
-      randomFor(this.course.seed, stageId), step.layout);
+      randomFor(this.course.seed, stageId), step.layout, this.course.track.orbit);
     const nextId = () => ++this.serial;
     const mathStream = stageId === 'seizure-gallery' ? 'gallery-math' : `gallery-math:${stageId}`;
-    const math = planGalleryMath(gallery.station, layout.debris, randomFor(this.course.seed, mathStream), nextId);
+    const math = planGalleryMath(gallery.station, layout.debris, randomFor(this.course.seed, mathStream), nextId, this.course.track.orbit);
     this.sideShooter = new SideShooter(gallery.station, pilots, this.course.grade, layout, nextId, math);
     for (const pilot of pilots) {
       pilot.steering = NEUTRAL;
       pilot.collectedOrbs.clear();
     }
     this.placeDebris(layout.debris);
+  }
+
+  private startOrbitalField(): void {
+    const stage = this.stage;
+    if (!this.course.track.orbit || !stage || stage.kind === 'side' || stage.kind === 'magnetic') return;
+    this.orbitField = new OrbitalField(this.course.seed, stage.id, this.course.grade, this.time,
+      'seconds' in stage ? stage.seconds : RUN_LIMIT - this.time, () => ++this.serial);
+    this.surveyOrbitalField();
+  }
+
+  private surveyOrbitalField(): void {
+    if (this.orbitField) this.debris.push(...this.orbitField.survey(this.time, this.course.track));
   }
 
   private placeDebris(placements: readonly DebrisPlacement[]): void {
@@ -827,17 +865,23 @@ export class GameSession {
       damage: (pilot, amount, source, impact) => this.damagePilot(pilot, amount, source, impact ? { debrisImpact: impact } : {}),
       collectShields: (pilot, from, to, marks) => {
         if (this.shieldOrbs.length) this.collectShieldOrbs(pilot, from, to, previousTime, marks);
+        if (!this.orbitField) return;
+        for (const orbitalSalvage of this.orbitField.collect(from, to, marks)) {
+          this.journal.scoring.recordSalvage(SALVAGE_POINTS);
+          this.emit({ type: 'orbital-salvage', actorId: pilot.id, amount: SALVAGE_POINTS,
+            orbitalSalvage: { ...orbitalSalvage, at: this.time } });
+        }
       },
     });
     if (contacts && this.bombDrop && this.time > previousTime) this.collectBombPod(this.bombDrop, previousTime, contacts);
   }
 
-  private beginDialogue(lines: StoryLine[], opening: boolean): void {
+  private beginDialogue(lines: readonly StoryLine[], opening: boolean, timeout = DIALOGUE_AUTO_ADVANCE): void {
     this.phase = 'dialogue';
     this.retireUnfiredShots();
     this.dialogue = {
       id: ++this.serial, lines,
-      index: 0, waited: 0, ready: new Set(), opening,
+      index: 0, waited: 0, ready: new Set(), opening, timeout: opening ? LEVEL_ONE_OPENING_SECONDS : timeout,
     };
   }
 
@@ -965,7 +1009,8 @@ export class GameSession {
         const player = this.crew.get(id);
         if (!player) continue;
         this.damagePilot(player, attack.damage, 'enemy', {
-          enemyId: attack.source.id, fire: { platform: 'enemy', at: this.time },
+          enemyId: attack.source.id, fire: { platform: 'enemy', at: this.time,
+            ...(firesOrbitMissiles(attack.source.kind) ? { missile: true } : {}) },
         });
       }
     }
@@ -1078,6 +1123,7 @@ export class GameSession {
       kind: 'recovery', id, label: wireText('stage.shieldRecovery'), seconds: RECOVERY_SECONDS,
       weaponRow: weaponRowFor(this.course.seed, id),
     };
+    // The existing orbital field carries its visible salvage into this pass.
     this.stageStarted = this.time;
   }
 
@@ -1201,7 +1247,8 @@ export class GameSession {
     this.retireUnfiredShots();
     this.result = {
       reason, time: this.time, route: this.course.lastChoice, crewSize: this.crew.flight.length,
-      autopilotCount: this.crew.flight.filter(pilot => !pilot.connected).length, job: this.job.label,
+      autopilotCount: this.crew.flight.filter(pilot => !pilot.connected).length,
+      job: this.course.track.orbit ? wireText('orbit.job') : this.job.label,
       ...this.journal.combatTotals(), report: this.journal.finish(),
     };
     if (bombFailure) this.result.bombFailure = bombFailure;

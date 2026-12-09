@@ -13,6 +13,7 @@ const PICKUP_REACH = { x: 1.65, y: 1.08, distance: 1.9 };
 
 export function bombWreckStage(seed: number, format: ContractFormat): string | null {
   if (format === 'race') return null;
+  if (format === 'earth-orbit') return pick(randomFor(seed, 'earth:bomb-wreck'), ['earth-relay', 'earth-crossfire', 'earth-harvester-line']);
   if (format === 'side-shooter') return 'seizure-gallery';
   return pick(randomFor(seed, 'math-bomb:wreck'), ['inspection', 'impound']);
 }

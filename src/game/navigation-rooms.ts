@@ -69,7 +69,7 @@ export const ROUTE_NAME_KEYS = { bypass: 'passage.name.bypass', pressure: 'passa
 
 export interface PassagePlan {
   difficulty: Difficulty;
-  layout: (typeof ROOMS)[number]['id'];
+  layout: (typeof ROOMS)[number]['id'] | 'lower-orbit' | 'upper-orbit';
   view: PassageView;
   travel: TravelStep;
 }

@@ -2,7 +2,7 @@ export const LEVEL_ONE_WEAPONS = ['addition', 'subtraction', 'multiplication', '
 export const WEAPON_ORDER = [...LEVEL_ONE_WEAPONS] as const;
 export type WeaponKind = typeof WEAPON_ORDER[number];
 
-export const WEAPON_LEVELS = [1, 2, 3] as const;
+export const WEAPON_LEVELS = [1, 2, 3, 4, 5] as const;
 export type WeaponLevel = typeof WEAPON_LEVELS[number];
 export type ByWeaponLevel<T> = Readonly<Record<WeaponLevel, T>>;
 
@@ -15,15 +15,16 @@ export type WeaponLoadout = Readonly<{ addition: WeaponLevel } & Partial<Record<
 
 export const STARTING_WEAPON = { kind: 'addition', level: 1 } as const satisfies EquippedWeapon;
 export const STARTING_LOADOUT = { addition: STARTING_WEAPON.level } as const satisfies WeaponLoadout;
+export const ORBIT_LOADOUT = { addition: 3 } as const satisfies WeaponLoadout;
 export const SKIP_GATE_COLOR = '#a4b7c7';
 
 export const WEAPON_DETAILS = {
-  addition: { nameKey: 'weapon.name.addition', detailKey: 'weapon.detail.addition', color: '#caeb77', damage: { 1: 18, 2: 23, 3: 28 } },
-  subtraction: { nameKey: 'weapon.name.subtraction', detailKey: 'weapon.detail.subtraction', color: '#ffd576', damage: { 1: 20, 2: 25, 3: 30 } },
-  multiplication: { nameKey: 'weapon.name.multiplication', detailKey: 'weapon.detail.multiplication', color: '#ffac74', damage: { 1: 22, 2: 27, 3: 32 } },
-  division: { nameKey: 'weapon.name.division', detailKey: 'weapon.detail.division', color: '#7eeddb', damage: { 1: 22, 2: 27, 3: 32 } },
-  compound: { nameKey: 'weapon.name.compound', detailKey: 'weapon.detail.compound', color: '#f5a6c9', damage: { 1: 24, 2: 29, 3: 34 } },
-  priority: { nameKey: 'weapon.name.priority', detailKey: 'weapon.detail.priority', color: '#c8a9ff', damage: { 1: 26, 2: 31, 3: 36 } },
+  addition: { nameKey: 'weapon.name.addition', detailKey: 'weapon.detail.addition', color: '#caeb77', damage: { 1: 18, 2: 23, 3: 28, 4: 34, 5: 41 } },
+  subtraction: { nameKey: 'weapon.name.subtraction', detailKey: 'weapon.detail.subtraction', color: '#ffd576', damage: { 1: 20, 2: 25, 3: 30, 4: 37, 5: 43 } },
+  multiplication: { nameKey: 'weapon.name.multiplication', detailKey: 'weapon.detail.multiplication', color: '#ffac74', damage: { 1: 22, 2: 27, 3: 32, 4: 39, 5: 45 } },
+  division: { nameKey: 'weapon.name.division', detailKey: 'weapon.detail.division', color: '#7eeddb', damage: { 1: 22, 2: 27, 3: 32, 4: 39, 5: 45 } },
+  compound: { nameKey: 'weapon.name.compound', detailKey: 'weapon.detail.compound', color: '#f5a6c9', damage: { 1: 24, 2: 29, 3: 34, 4: 41, 5: 47 } },
+  priority: { nameKey: 'weapon.name.priority', detailKey: 'weapon.detail.priority', color: '#c8a9ff', damage: { 1: 26, 2: 31, 3: 36, 4: 43, 5: 50 } },
 } as const satisfies Record<WeaponKind, { nameKey: string; detailKey: string; color: string; damage: ByWeaponLevel<number> }>;
 
 const DAMAGE_PER_UPGRADE = 14;
