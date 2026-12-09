@@ -1,23 +1,24 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Difficulty } from '../src/game/difficulty.ts';
-import { MagneticRace, magneticObstacles, planSprintSpider } from '../src/game/magnetic-race.ts';
+import { MagneticRace } from '../src/game/magnetic-race.ts';
+import { magneticObstacles, planSprintLayout, SPRINT_VARIANTS } from '../src/game/sprint-layouts.ts';
 import { planSprintMath } from '../src/game/sprint-math.ts';
 import { seededRandom } from '../src/game/random.ts';
 import { SPRINT_MATH_LANE_HALF_ARC } from '../src/shared/sprint-math.ts';
-import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_FINISH, MAGNETIC_SPEED, MAGNETIC_START } from '../src/shared/magnetic-track.ts';
+import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_FINISH, MAGNETIC_SPEED, MAGNETIC_START, magneticBendX } from '../src/shared/magnetic-track.ts';
 import type { MagneticControls } from '../src/shared/magnetic-track.ts';
 import { clamp } from '../src/shared/model.ts';
 import type { SprintSpider } from '../src/shared/sprint-spider.ts';
 
 const lineUp = (...ids: string[]) => ids.map(id => ({ id, roll: 0, inSpacesuit: false }));
 
-void test('both seeded boost rows have readable choices clear of sprint hazards', () => {
+void test('all three boost rows stay clear of plates, mines and spider legs across the six layouts', () => {
   const grades: Difficulty[] = [1, 2, 3, 4, 5];
   for (const seed of [8, 24, 517, 741]) {
     const gates = planSprintMath(seededRandom(seed));
     assert.deepEqual(gates, planSprintMath(seededRandom(seed)));
-    assert.equal(gates.length, 2);
+    assert.equal(gates.length, 3);
     for (const { gate, answer, expression } of gates) {
       assert.match(expression, /^[1-9] [−+] [1-9]$/);
       const [left, operation, right] = expression.split(' ');
@@ -27,8 +28,11 @@ void test('both seeded boost rows have readable choices clear of sprint hazards'
       assert.equal(gate.lanes.filter(lane => lane.value === answer).length, 1);
       assert.ok(gate.lanes.every(lane => Math.abs(lane.angle) > SPRINT_MATH_LANE_HALF_ARC));
       for (const grade of grades) {
-        const hazards = [...magneticObstacles(grade, seededRandom(seed)), ...planSprintSpider(grade, seededRandom(seed)).legs];
-        assert.ok(hazards.every(hazard => Math.abs(hazard.distance - gate.distance) > 3.5));
+        for (const variant of SPRINT_VARIANTS) {
+          const { obstacles, spider } = planSprintLayout(0, grade, variant, seed, 0);
+          const hazards = [...obstacles, ...spider.legs];
+          assert.ok(hazards.every(hazard => Math.abs(hazard.distance - gate.distance) > 3.5), variant);
+        }
       }
     }
   }
@@ -76,13 +80,24 @@ void test('a sprint answer is recalled at the gate and gives only its pilot a br
 void test('the route grades keep earlier magnetic plates and make later layouts tighter', () => {
   const grades: Difficulty[] = [1, 2, 3, 4, 5];
   const startingLines = new Set<number>();
-  for (const roll of [0.15, 0.52, 0.75]) {
-    const layouts = grades.map(grade => magneticObstacles(grade, () => roll));
+  assert.equal(MAGNETIC_FINISH - MAGNETIC_START, 480);
+  for (const variant of SPRINT_VARIANTS) {
+    const layouts = grades.map(grade => magneticObstacles(grade, () => 0.52, variant));
     startingLines.add(layouts[0][0].distance);
-    assert.deepEqual(layouts.map(layout => layout.filter(obstacle => obstacle.kind !== 'mine').length), [2, 3, 5, 6, 7]);
-    assert.deepEqual(layouts.map(layout => layout.filter(obstacle => obstacle.kind === 'mine').length), [0, 0, 0, 0, 3]);
-    assert.deepEqual(layouts.map(layout => layout.filter(plate => plate.slotHalfArc !== undefined).length), [0, 0, 0, 1, 2]);
-    assert.ok(layouts[0].every(plate => Math.abs(plate.angle) > plate.halfArc + 1.0));
+    assert.deepEqual(layouts.map(layout => layout.filter(obstacle => obstacle.kind !== 'mine').length), [5, 7, 9, 11, 12]);
+    assert.deepEqual(layouts.map(layout => layout.filter(obstacle => obstacle.kind === 'mine').length), [0, 0, 0, 0, 4]);
+    assert.deepEqual(layouts.map(layout => layout.filter(plate => plate.slotHalfArc !== undefined).length), [0, 0, 0, 2, 3]);
+    assert.ok(layouts[0].every(plate => Math.abs(plate.angle) > plate.halfArc + 0.85));
+    const { bends, obstacles, spider } = planSprintLayout(0, 1, variant, 517, 0);
+    assert.equal(obstacles.filter(plate => plate.distance > MAGNETIC_START + 320).length, 3);
+    assert.ok(bends.length >= 2 && bends[0][0] > spider.cell.distance + 4);
+    assert.equal(magneticBendX(bends, MAGNETIC_START), 0);
+    assert.equal(magneticBendX(bends, MAGNETIC_FINISH), 0);
+    for (const [start, apex, end, offset] of bends) {
+      assert.equal(magneticBendX(bends, apex), offset);
+      assert.equal(magneticBendX(bends, start), 0);
+      assert.equal(magneticBendX(bends, end), 0);
+    }
     for (const [index, layout] of layouts.slice(0, -1).entries()) {
       for (const plate of layout) {
         const after = layouts[index + 1].find(candidate => candidate.distance === plate.distance);
@@ -91,7 +106,7 @@ void test('the route grades keep earlier magnetic plates and make later layouts 
       }
     }
   }
-  assert.equal(startingLines.size, 3);
+  assert.equal(startingLines.size, 6);
 });
 
 void test('a large sprint tick still destroys both pilots who touch one mine together and stops a wipe at contact', () => {
@@ -147,7 +162,7 @@ void test('a moving spider claw slows one racer while the clear lane can collect
   ]);
   const strikes: string[] = [];
   const cells: string[] = [];
-  race.advance(9, drivers, (id, _opponent, boss) => {
+  race.advance(11, drivers, (id, _opponent, boss) => {
     assert.equal(boss, 'spider');
     strikes.push(id);
   }, () => assert.fail('A claw is a slowdown.'), id => cells.push(id));
@@ -158,8 +173,8 @@ void test('a moving spider claw slows one racer while the clear lane can collect
 });
 
 void test('mirrored sprint slots pass both rolls at full boost and catch a ship leveling inside the gap', () => {
-  for (const [grade, mirror] of [[4, 0.25], [5, 0.75]] as const) {
-    const slot = magneticObstacles(grade, () => mirror).findLast(plate => plate.slotHalfArc !== undefined);
+  for (const [grade, mirror, variant] of [[4, 0.25, 'stage.sprintUtility'], [5, 0.75, 'stage.sprintLongBank']] as const) {
+    const slot = magneticObstacles(grade, () => mirror, variant).findLast(plate => plate.slotHalfArc !== undefined);
     assert.ok(slot);
     for (const mode of ['left', 'right', 'flat', 'early-release'] as const) {
       const race: MagneticRace = new MagneticRace(lineUp('pilot'), [slot]);
@@ -167,7 +182,7 @@ void test('mirrored sprint slots pass both rolls at full boost and catch a ship 
       const drivers = new Map([['pilot', controls]]);
       const hits: string[] = [];
       race.advance(MAGNETIC_ENTRY_SECONDS, drivers, () => assert.fail('Unexpected contact on the starting grid.'));
-      for (let frame = 0; frame < 420 && race.phase === 'racing'; frame++) {
+      for (let frame = 0; frame < 600 && race.phase === 'racing'; frame++) {
         const [racer] = race.view().racers;
         const roll = mode === 'left' ? -1 :
           mode === 'right' || (mode === 'early-release' && racer.distance < slot.distance - 3.85) ? 1 : 0;
@@ -260,10 +275,11 @@ void test('a swept crew impact works across the orbit seam and holds the finish 
 });
 
 void test('crossing the finish in the same tick ranks by the first crossing and preserves a dead heat', () => {
-  for (const throttle of [0.998, 1]) {
+  for (const throttle of [0.999, 1]) {
     const race = new MagneticRace(lineUp('first-seat', 'second-seat'), []);
     const drivers = new Map([['first-seat', { turn: 0, throttle }], ['second-seat', { turn: 0, throttle: 1 }]]);
-    race.advance(MAGNETIC_ENTRY_SECONDS + 5.5, drivers, () => assert.fail('Unexpected contact.'));
+    race.advance(MAGNETIC_ENTRY_SECONDS + (MAGNETIC_FINISH - MAGNETIC_START) / MAGNETIC_SPEED.boost,
+      drivers, () => assert.fail('Unexpected contact.'));
     assert.equal(race.phase, 'racing');
     race.advance(0.2, drivers, () => assert.fail('Unexpected contact.'));
     const { phase, standings } = race.view();

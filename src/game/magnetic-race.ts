@@ -15,9 +15,6 @@ import { SPRINT_MATH_SECONDS, SPRINT_MATH_SPEED, sprintMathLane } from '../share
 import type { SprintMathCue } from '../shared/sprint-math.ts';
 import { SPIDER_CELL_READY_AT, SPIDER_LEG_HALF_DEPTH, spiderLegAngle } from '../shared/sprint-spider.ts';
 import type { SpiderLeg, SprintSpider } from '../shared/sprint-spider.ts';
-import type { Difficulty } from './difficulty.ts';
-import { integer } from './random.ts';
-import type { Random } from './random.ts';
 import type { SprintMathPlan } from './sprint-math.ts';
 
 const GRID_ANGLES = [0, -0.51, 0.51, 1.02];
@@ -41,74 +38,6 @@ type ReportMine = (pilot: string, raceAge: number) => boolean;
 type ReportSpiderCell = (pilot: string, raceAge: number) => void;
 type SpiderProgress = 'reached' | 'passed';
 type ReportSpider = (progress: SpiderProgress, raceAge: number) => void;
-
-type PlatePosition = readonly [fromStart: number, angle: number];
-interface SprintPlate {
-  grade: Difficulty;
-  halfArc: number;
-  slotHalfArc?: number;
-  positions: readonly [PlatePosition, PlatePosition, PlatePosition];
-}
-
-// Each column is a complete line through the cylinder. Keep recovery room
-// between plates and leave the floor open on the easiest routes.
-const HAZARDS: readonly SprintPlate[] = [
-  { grade: 1, halfArc: 0.45, positions: [[45, -1.95], [51, 2.45], [42, -2.52]] },
-  { grade: 2, halfArc: 0.49, positions: [[81, 0.22], [96, -0.27], [79, 1.05]] },
-  { grade: 3, halfArc: 0.81, positions: [[122, -0.94], [129, 1.82], [118, -0.18]] },
-  { grade: 1, halfArc: 0.49, positions: [[163, 1.87], [170, -1.58], [158, -2.25]] },
-  { grade: 4, halfArc: 1.03, slotHalfArc: 0.348, positions: [[203, 0.17], [211, -0.4], [197, -0.92]] },
-  { grade: 3, halfArc: 0.85, positions: [[245, 2.74], [246, 2.89], [237, 1.64]] },
-  { grade: 5, halfArc: 1.35, slotHalfArc: 0.326, positions: [[281, -0.78], [287, 0.53], [278, 0.7]] },
-];
-
-const MINE_ROWS = [
-  { fromStart: 65, angles: [0.09, -0.15, 0.18] },
-  { fromStart: 146, angles: [-1.46, 1.03, -1.85] },
-  { fromStart: 264, angles: [2.26, 3.04, 0.76] },
-] as const;
-
-export function magneticObstacles(difficulty: Difficulty, random: Random): MagneticObstacle[] {
-  const layout = integer(random, 0, HAZARDS[0].positions.length - 1);
-  const side = random() < 0.5 ? -1 : 1;
-  const plates = HAZARDS.flatMap(({ positions, halfArc, grade, slotHalfArc }) => {
-    const [fromStart, lane] = positions[layout];
-    // Sample all rows before filtering. The same seed keeps the lower-grade
-    // plates in place when a higher grade adds more of them.
-    const distance = MAGNETIC_START + fromStart + (random() - 0.5) * 4.8;
-    const angle = side * (lane + (random() - 0.5) * 0.24);
-    if (grade > difficulty) return [];
-    return [{
-      distance, angle, halfArc: halfArc + (difficulty - grade) * 0.10,
-      ...(slotHalfArc === undefined ? {} : { slotHalfArc: slotHalfArc - (difficulty - grade) * 0.014 }),
-    }];
-  });
-  if (difficulty < 5) return plates;
-  const mines = MINE_ROWS.map(({ fromStart, angles }): MagneticObstacle => ({
-    kind: 'mine', distance: MAGNETIC_START + fromStart + (random() - 0.5) * 3.2,
-    angle: side * (angles[layout] + (random() - 0.5) * 0.18), halfArc: MINE_RADIUS / MAGNETIC_SHIP_RADIUS,
-  }));
-  return [...plates, ...mines].sort((a, b) => a.distance - b.distance);
-}
-
-export function planSprintSpider(difficulty: Difficulty, random: Random): SprintSpider {
-  const mirror = random() < 0.5 ? -1 : 1;
-  const offset = (random() - 0.5) * 3.2;
-  const legs: SpiderLeg[] = [122, 134, 148, 161].flatMap((distance, index) => [-1, 1].map(side => {
-    const inward = side === mirror * (index % 2 === 0 ? 1 : -1);
-    // Both feet stay clear of the default floor line on the easiest routes.
-    // On stronger routes the alternating front claw can rake across it.
-    const base = difficulty <= 2 ? (inward ? 1.52 : 1.86) :
-      (inward ? 0.83 - (difficulty - 3) * 0.13 : 1.48 + index * 0.09);
-    return {
-      distance: distance + offset, angle: side * base,
-      swing: side * (0.18 + difficulty * 0.041), halfArc: 0.17 + difficulty * 0.038,
-      offset: index * 1.22 + (side < 0 ? 2.14 : 0),
-    };
-  }));
-  return { distance: 141 + offset, angle: Math.PI + mirror * 0.16, legs,
-    cell: { distance: 175 + offset, angle: mirror * 0.46 } };
-}
 
 interface Pace {
   distance: number;

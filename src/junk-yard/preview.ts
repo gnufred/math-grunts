@@ -7,7 +7,7 @@ import { Spacesuit } from '../client/ships/spacesuits.ts';
 import { SprintPropulsion } from '../client/sprint-propulsion.ts';
 import { SprintSpiderMesh } from '../client/sprint-spider-mesh.ts';
 import { EnemyCharge } from '../client/weapon-effects.ts';
-import { planSprintSpider } from '../game/magnetic-race.ts';
+import { planSprintSpider } from '../game/sprint-layouts.ts';
 import { seededRandom } from '../game/random.ts';
 import { enemyFlightOffset } from '../shared/enemy-flight.ts';
 import { clamp } from '../shared/model.ts';

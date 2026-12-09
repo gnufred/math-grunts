@@ -12,9 +12,11 @@ import { railOffsetAt, railX, trackLandmarks } from '../src/shared/track-layout.
 import { DIFFICULTIES } from '../src/game/difficulty.ts';
 import { ENEMIES } from '../src/game/encounter.ts';
 import { LATERAL_SPEED } from '../src/game/math-tunnel.ts';
+import { GALLERY_VARIANTS } from '../src/game/gallery-layouts.ts';
 import { planGallery, SideShooter } from '../src/game/side-shooter.ts';
 import { planGalleryMath, sweepGalleryMath } from '../src/game/gallery-math.ts';
 import { randomFor } from '../src/game/random.ts';
+import { SPRINT_VARIANTS } from '../src/game/sprint-layouts.ts';
 import { getEasterEgg } from '../src/game/story/easter-eggs.ts';
 import { MAX_SHIELD, SPACESUIT_DAMAGE_SCALE, clamp } from '../src/shared/model.ts';
 import type { ShieldOrb, Snapshot, Steering } from '../src/shared/model.ts';
@@ -158,8 +160,9 @@ void test('the leader selects the Gallery and its first layout matches Normal at
   assert.ok(!gallery.debris.some(item => item.kind === 'mine'));
 
   const mixed = start(2);
-  const approach = until(mixed, state => Boolean(state.sideShooter), { size: 2, pose: state => flyHardRoutes(state, 'LLLL') });
+  const approach = until(mixed, state => Boolean(state.sideShooter), { size: 2 });
   assert.equal(approach.score?.current?.grade, 1);
+  assert.equal(approach.stage?.label, gallery.stage.label);
   const normalize = (state: Snapshot) => {
     const station = expectPresent(state.track.sideGalleries?.at(-1)).station;
     return expectPresent(state.sideShooter).mathRows.map(row => ({
@@ -173,7 +176,7 @@ void test('the leader selects the Gallery and its first layout matches Normal at
   const fired = until(mixed, state => state.events.some(event => event.type === 'blaster' && event.actorId === host),
     { size: 2 });
   assert.equal(fired.flightMode, 'side-shooter');
-  assert.equal(fired.modeRecap?.mode, 'math-tunnel');
+  assert.equal(fired.modeRecap, undefined);
   assert.equal(game.command(guest, { type: 'contract-format', format: 'race' }), undefined);
   assert.equal(game.snapshot(host).contract.format, 'side-shooter');
 });
@@ -277,7 +280,7 @@ void test('Race regroups through five connected rooms with a shared score for ea
     assert.ok(Math.abs(section.station - (grade - 1) * MAGNETIC_LENGTH) < 1e-8);
     assert.equal(section.obstacles.some(obstacle => obstacle.kind === 'mine'), grade === 5);
     if (grade === 5) assert.ok(section.obstacles.some(obstacle => obstacle.slotHalfArc !== undefined));
-    assert.equal(section.mathGates.length, 2);
+    assert.equal(section.mathGates.length, 3);
     const regroup = until(game, state => state.magneticRace?.phase === 'regroup', { size: 2, avoidSprintMines: true });
     assert.equal(regroup.question, null);
     const { standings, elapsed } = expectPresent(regroup.magneticRace);
@@ -328,6 +331,44 @@ void test('room counts ignore the seeded position of dialogue and room points sc
   assert.equal(roomPoints({ kind: 'sprint', firstFinishSeconds: null }, 5), 0);
   assert.ok(roomPoints({ kind: 'sprint', firstFinishSeconds: 6 }, 2) >
     roomPoints({ kind: 'sprint', firstFinishSeconds: 8 }, 2));
+});
+
+void test('Normal reaches both opening minigames without flight or math input and rotates their layouts', () => {
+  const seenSprint = new Set<string>();
+  const seenGallery = new Set<string>();
+  for (let seed = 1; seed <= 32; seed++) {
+    const steps = planContract(seed);
+    const sprints = steps.filter(step => step.kind === 'magnetic');
+    const galleries = steps.filter(step => step.kind === 'side');
+    assert.equal(sprints.length, 1);
+    assert.equal(galleries.length, 1);
+    const sprint = expectPresent(sprints.at(0));
+    const gallery = expectPresent(galleries.at(0));
+    assert.equal(sprint.grade, 1);
+    assert.equal(gallery.grade, 1);
+    seenSprint.add(sprint.layout);
+    seenGallery.add(gallery.layout);
+    for (const mode of ['race', 'side-shooter'] as const) {
+      const standalone = planContract(seed, mode).flatMap(step => 'layout' in step ? [step.layout] : []);
+      assert.equal(standalone[0], mode === 'race' ? sprint.layout : gallery.layout);
+      assert.equal(new Set(standalone).size, 5);
+    }
+
+    const game = start(4, seed);
+    const options = { size: 4, answer: false };
+    const sprintEntry = until(game, state => Boolean(state.magneticRace), options);
+    assert.equal(sprintEntry.stage?.label, sprint.label);
+    assert.equal(sprintEntry.score?.current?.number, 2);
+    assert.ok(sprintEntry.time < 5);
+    const galleryEntry = until(game, state => Boolean(state.sideShooter), options);
+    assert.equal(galleryEntry.stage?.label, gallery.label);
+    assert.equal(galleryEntry.score?.current?.number, 3);
+    assert.equal(galleryEntry.question, null);
+    assert.ok(galleryEntry.time < 25);
+    assert.ok(galleryEntry.players.every(pilot => pilot.shield > 0));
+  }
+  assert.deepEqual(seenSprint, new Set(SPRINT_VARIANTS));
+  assert.deepEqual(seenGallery, new Set(GALLERY_VARIANTS));
 });
 
 void test('Math Challenges keep all four junctions and reach the original final boss', () => {
@@ -547,7 +588,7 @@ void test('one synced conversation holds course time while the crew steers on bo
 void test('both easter egg moments play a seeded bilingual exchange on the shared comms clock', () => {
   const [host, guest] = crew;
   const cases = [
-    { seed: 517, moment: 'intake', before: 'intake', after: 'inspection', format: 'mixed' },
+    { seed: 517, moment: 'intake', before: 'seizure-gallery', after: 'inspection', format: 'mixed' },
     { seed: 11, moment: 'impound', before: 'salvage-junction-bypass', after: 'impound', format: 'math-challenges' },
   ] as const;
   for (const { seed, moment, before, after, format } of cases) {
@@ -580,7 +621,7 @@ void test('both easter egg moments play a seeded bilingual exchange on the share
 void test('reconnecting to the same dialogue card keeps Continue and an offline pilot can catch up', () => {
   const [host, guest] = crew;
   const game = start(2);
-  const aside = until(game, state => state.stage?.id === 'intake' && state.phase === 'dialogue', { size: 2 });
+  const aside = until(game, state => state.stage?.id === 'seizure-gallery' && state.phase === 'dialogue', { size: 2 });
   const first = expectPresent(aside.dialogue);
   game.command(guest, { type: 'advance', dialogue: first.id });
   assert.ok(game.snapshot(guest).dialogue?.advanced);
@@ -695,11 +736,11 @@ void test('a wrong shot spends the chance to fire, and the next correct shot lea
 });
 
 void test('answering quickly clears an encounter before it can fire', () => {
-  const fast = until(start(1), snap => snap.stage?.kind === 'fork');
+  const fast = until(start(1, 517, 'math-challenges'), snap => snap.stage?.kind === 'fork');
   assert.equal(fast.players[0].shield, 100);
   assert.ok(!fast.events.some(event => event.source === 'enemy'));
 
-  const slow = start(1);
+  const slow = start(1, 517, 'math-challenges');
   const hit = until(slow, snap => snap.events.some(event => event.source === 'enemy'), { answer: false });
   const cleared = until(slow, snap => snap.stage?.kind === 'fork');
   assert.equal(cleared.players[0].shield, hit.players[0].shield);
@@ -747,7 +788,7 @@ void test('a human wall scrape is charged once until the pilot separates', () =>
 });
 
 void test('scrap shatters once for the room and damages every pilot who hits it on that step', () => {
-  const game = start(4);
+  const game = start(4, 517, 'math-challenges');
   const approach = until(game, snap => snap.stage?.id === 'junction-pressure', { size: 4, x: 1.45 });
   const [obstacle] = approach.debris;
   assert.ok(obstacle);
@@ -1292,46 +1333,37 @@ void test('a solo and four-pilot crew can finish a full course and reset run gea
       return flyHardRoutes(state);
     };
     const options = { size, pose, avoidSprintMines: true };
+    const sprintEntry = until(game, snap => snap.magneticRace?.phase === 'entry', options);
+    const opening = expectPresent(sprintEntry.modeRecap);
+    assert.equal(opening.mode, 'math-tunnel');
+    assert.equal(opening.stats.attempted, 0);
+    assert.equal(sprintEntry.question, null);
+    assert.equal(sprintEntry.sideShooter, null);
+    assert.equal(sprintEntry.track.magneticSections?.at(-1)?.startAt, opening.endedAt);
+    for (const id of crew.slice(1, size)) assert.deepEqual(game.snapshot(id).modeRecap, opening);
+
+    const galleryEntry = until(game, snap => Boolean(snap.sideShooter), options);
+    assert.equal(galleryEntry.flightMode, 'side-shooter');
+    assert.equal(galleryEntry.question, null);
+    assert.equal(galleryEntry.magneticRace, null);
+    const inspection = until(game, snap => snap.stage?.id === 'inspection', options);
+    const gallery = expectPresent(inspection.modeRecap);
+    assert.equal(gallery.mode, 'side-shooter');
+    assert.equal(inspection.flightMode, 'math-tunnel');
+    assert.equal(inspection.sideShooter, null);
+    assert.equal(gallery.stats.attempted, 0);
+    assert.ok(Math.abs(gallery.stats.seconds - SIDE_SECONDS) < 1e-8);
+    assert.ok(inspection.time - gallery.endedAt < 0.051);
+
     const comms = until(game, snap => snap.stage?.id === 'recovery-canteen' && snap.phase === 'dialogue', options);
     const heldScore = expectPresent(comms.score);
-    assert.equal(heldScore.completed, 4);
+    assert.equal(heldScore.completed, 6);
     assert.equal(heldScore.current, null);
     assert.ok(heldScore.total > 0);
     game.tick(0.35);
     const duringComms = game.snapshot(crew[0]);
     assert.equal(duringComms.time, comms.time);
     assert.deepEqual(duringComms.score, heldScore);
-    const galleryEntry = until(game, snap => snap.modeRecap?.mode === 'math-tunnel', options);
-    const opening = expectPresent(galleryEntry.modeRecap);
-    assert.equal(opening.mode, 'math-tunnel');
-    assert.equal(galleryEntry.flightMode, 'side-shooter');
-    assert.ok(galleryEntry.sideShooter);
-    assert.ok(galleryEntry.time - opening.endedAt < 0.051);
-    assert.equal(trackDistance(opening.endedAt, galleryEntry.track), galleryEntry.track.sideGalleries?.at(-1)?.station);
-    assert.ok(opening.stats.correct > 0);
-    assert.equal(galleryEntry.question, null);
-    for (const id of crew.slice(1, size)) assert.deepEqual(game.snapshot(id).modeRecap, opening);
-
-    game.command(crew[0], { type: 'drive', x: 0, y: 1 });
-    game.tick(0.2);
-    const flying = game.snapshot(crew[0]);
-    assert.ok(flying.players[0].y > galleryEntry.players[0].y);
-    assert.ok(Math.abs(flying.time - galleryEntry.time - 0.2) < 1e-8);
-    assert.deepEqual(flying.modeRecap, opening);
-    game.command(crew[0], { type: 'set-paused', paused: true });
-    game.tick(3);
-    assert.equal(game.snapshot(crew[0]).time, flying.time);
-    game.command(crew[0], { type: 'set-paused', paused: false });
-
-    const sprintEntry = until(game, snap => snap.modeRecap?.mode === 'side-shooter', options);
-    const gallery = expectPresent(sprintEntry.modeRecap);
-    assert.equal(gallery.mode, 'side-shooter');
-    assert.equal(sprintEntry.flightMode, 'magnetic-sprint');
-    assert.equal(sprintEntry.magneticRace?.phase, 'entry');
-    assert.equal(sprintEntry.sideShooter, null);
-    assert.equal(sprintEntry.track.magneticSections?.at(-1)?.startAt, gallery.endedAt);
-    assert.equal(gallery.stats.attempted, 0);
-    assert.ok(Math.abs(gallery.stats.seconds - SIDE_SECONDS) < 1e-8);
     const boss = until(game, snap => snap.stage?.id === 'joint-property' && snap.enemies.length > 0,
       options);
     assert.equal(boss.enemies.length, 1);
@@ -1346,20 +1378,19 @@ void test('a solo and four-pilot crew can finish a full course and reset run gea
     assert.equal(result.route, 'pressure');
     assert.ok(result.time > 35 && result.time < 180, `${size} human pilots finished in ${result.time}s`);
     assert.ok(result.kills >= 15);
-    assert.equal(result.kills, opening.stats.kills + gallery.stats.kills + 1);
-    assert.ok(result.attempted > opening.stats.attempted);
-    assert.ok(result.correct > opening.stats.correct);
+    assert.ok(result.kills > gallery.stats.kills);
+    assert.ok(result.attempted >= result.correct && result.correct > 0);
     const { waypoints, pilots, score, damageDealt, damageTaken } = expectPresent(result.report);
     assert.equal(score.completed, 13);
     assert.equal(score.roomCount, 13);
     assert.equal(score.total, score.rooms.reduce((total, room) => total + room.points, 0));
     assert.deepEqual(score.rooms.map(room => [room.id, room.grade]), [
-      ['intake', 1], ['inspection', 1], ['junction', 2], ['canteen', 2], ['salvage-junction', 3], ['impound', 3],
-      ['maintenance-junction', 4], ['arbitration', 4], ['property-junction', 5], ['seizure-gallery', 5],
-      ['magnetic-sprint', 5], ['joint-property', 5], ['egress', 5],
+      ['intake', 1], ['magnetic-sprint', 1], ['seizure-gallery', 1], ['inspection', 1], ['junction', 2], ['canteen', 2],
+      ['salvage-junction', 3], ['impound', 3], ['maintenance-junction', 4], ['arbitration', 4], ['property-junction', 5],
+      ['joint-property', 5], ['egress', 5],
     ]);
-    assert.equal(opening.stats.points, score.rooms.slice(0, 9).reduce((total, room) => total + room.points, 0));
-    assert.equal(gallery.stats.points, score.rooms[9].points);
+    assert.equal(opening.stats.points, score.rooms[0].points);
+    assert.equal(gallery.stats.points, score.rooms[2].points);
     assert.equal(damageDealt, pilots.reduce((total, pilot) => total + pilot.damageDealt, 0));
     assert.equal(damageTaken, pilots.reduce((total, pilot) => total + pilot.damageTaken, 0));
     assert.equal(pilots.length, 4);
@@ -1367,13 +1398,13 @@ void test('a solo and four-pilot crew can finish a full course and reset run gea
     assert.equal(pilots.reduce((total, pilot) => total + pilot.kills, 0), result.kills);
     assert.ok(pilots.every(pilot => pilot.sprint));
     assert.deepEqual(waypoints.filter(point => point.kind === 'mode').map(({ mode, grade }) => [mode, grade]),
-      [['math-tunnel', 1], ['side-shooter', 5], ['magnetic-sprint', 5], ['math-tunnel', 5]]);
+      [['math-tunnel', 1], ['magnetic-sprint', 1], ['side-shooter', 1], ['math-tunnel', 1]]);
     assert.deepEqual(waypoints.filter(point => point.kind === 'junction').map(({ choice, grade }) => [choice, grade]),
       [['pressure', 2], ['pressure', 3], ['pressure', 4], ['pressure', 5]]);
     const encounters = waypoints.filter(point => point.kind === 'boss');
     assert.deepEqual(encounters.map(({ boss, resolution }) => [boss, resolution?.outcome]),
-      [['warden', 'defeated'], ['compound', 'defeated'], ['repo-tug', size === 1 ? 'defeated' : 'passed'],
-        ['spider', 'passed'], ['moon', 'defeated']]);
+      [['spider', 'passed'], ['repo-tug', size === 1 ? 'defeated' : 'passed'], ['warden', 'defeated'],
+        ['compound', 'defeated'], ['moon', 'defeated']]);
     const sprintStart = expectPresent(waypoints.find(point => point.kind === 'mode' && point.mode === 'magnetic-sprint'));
     const spider = expectPresent(encounters.find(point => point.boss === 'spider'));
     assert.ok(spider.at > sprintStart.at && expectPresent(spider.resolution).at < boss.time);
@@ -1389,10 +1420,10 @@ void test('a solo and four-pilot crew can finish a full course and reset run gea
 
 void test('the crew sprints independently, locks the same standings, and rolls out at one station', () => {
   const game = start(2);
-  const approach = until(game, snap => snap.stage?.id === 'property-junction-bypass', { size: 2 });
+  const approach = until(game, snap => snap.stage?.id === 'intake', { size: 2 });
   const section = expectPresent(approach.track.magneticSections?.at(-1));
   assert.ok(section.station > trackDistance(approach.time, approach.track));
-  assert.equal(section.obstacles.length, 2);
+  assert.equal(section.obstacles.length, 5);
   game.command(crew[0], { type: 'race-drive', turn: 0, throttle: -1 });
   const entry = until(game, snap => snap.magneticRace?.phase === 'entry', { size: 2 });
   assert.equal(entry.track.magneticSections?.at(-1), section);
@@ -1437,23 +1468,24 @@ void test('the crew sprints independently, locks the same standings, and rolls o
   const reforming = expectPresent(game.snapshot(crew[0]).magneticRace);
   assert.deepEqual(reforming.standings, race.standings);
   assert.ok(reforming.racers[1].distance > MAGNETIC_FINISH);
-  const fight = until(game, snap => snap.stage?.id === 'joint-property', { size: 2 });
-  assert.equal(fight.magneticRace, null);
-  const exit = expectPresent(fight.track.magneticSections?.at(-1)?.exitAt, 'Expected a station to rejoin the tunnel');
-  assert.ok(Math.abs(trackDistance(exit, fight.track) - (section.station + MAGNETIC_LENGTH)) < 1e-8);
-  assert.equal(trackSpeed(exit, fight.track), FORWARD_SPEED);
-  const ready = until(game, snap => snap.question !== null, { size: 2, answer: false });
-  game.command(crew[0], { type: 'drive', x: 0, y: 1 });
-  game.tick(0.1);
-  assert.ok(game.snapshot(crew[0]).players[0].y > ready.players[0].y);
+  const surveyedGallery = expectPresent(result.track.sideGalleries?.at(-1));
+  assert.equal(surveyedGallery.station, section.station + MAGNETIC_LENGTH);
+  const gallery = until(game, snap => snap.stage?.id === 'seizure-gallery', { size: 2 });
+  assert.equal(gallery.magneticRace, null);
+  assert.equal(gallery.track.sideGalleries?.length, 1);
+  assert.equal(gallery.track.sideGalleries.at(-1), surveyedGallery);
+  const exit = expectPresent(gallery.track.magneticSections?.at(-1)?.exitAt);
+  assert.ok(Math.abs(trackDistance(exit, gallery.track) - surveyedGallery.station) < 1e-8);
+  assert.equal(trackSpeed(exit, gallery.track), FORWARD_SPEED);
 });
 
 void test('a mine ejects its pilot in all three modes and the crew shares the radio reaction', () => {
   const [pilot, wing] = crew;
   for (const mode of ['math-tunnel', 'side-shooter', 'magnetic-sprint'] as const) {
-    const game = start(2);
+    const format = mode === 'math-tunnel' ? 'math-challenges' : mode === 'magnetic-sprint' ? 'race' : 'side-shooter';
+    const game = start(2, 517, format);
     const entry = until(game, state => mode === 'math-tunnel' ? state.stage?.id === 'property-junction-pressure' :
-      state.flightMode === mode, { size: 2, pose: flyHardRoutes });
+      state.score?.current?.grade === 5, { size: 2, pose: flyHardRoutes, avoidSprintMines: true });
     const mine = mode === 'magnetic-sprint' ?
       expectPresent(entry.track.magneticSections?.at(-1)?.obstacles.find(obstacle => obstacle.kind === 'mine')) :
       expectPresent(entry.debris.find(obstacle => obstacle.kind === 'mine'));
@@ -1574,13 +1606,10 @@ void test('a math pilot keeps the live question through ejection and reconnect a
 void test('a short blaster tap shared over the gallery clears a patrol and both pilots can collect its drop', () => {
   const game = start(4);
   const [host, guest] = crew;
-  until(game, state => state.stage?.id === 'inspection' && state.stage.age >= 6.35,
-    { size: 4, x: 0, answer: false });
-  // Keep the inspection damage for this Gallery repair check by using a
-  // lane outside the Math bosses' easy-route cells.
-  until(game, state => state.stage?.id === 'property-junction-bypass', { size: 4,
-    pose: state => ({ x: state.stage?.kind === 'fork' ? 0 : 3.18, y: 0 }) });
-  const entry = until(game, state => state.flightMode === 'side-shooter', { size: 4, x: 0 });
+  const intake = until(game, state => state.stage?.id === 'intake', { size: 4 });
+  const scrap = expectPresent(intake.debris.at(0));
+  const entry = until(game, state => state.flightMode === 'side-shooter', { size: 4, avoidSprintMines: true,
+    pose: state => state.time < scrap.at + 0.1 ? scrap : { x: 0, y: 0 } });
   assert.ok(entry.players.slice(0, 2).every(player => player.shield < 100));
   assert.equal(entry.question, null);
   assert.equal(entry.stage?.duration, SIDE_SECONDS);
@@ -1621,7 +1650,7 @@ void test('a short blaster tap shared over the gallery clears a patrol and both 
     assert.equal(pickup.orbId, hit.shieldOrbs[0].id);
     repaired += pickup.restored;
   }
-  const next = until(game, state => state.magneticRace !== null, { size: 2 });
+  const next = until(game, state => state.stage?.id === 'inspection', { size: 4 });
   const recap = expectPresent(next.modeRecap);
   assert.equal(recap.mode, 'side-shooter');
   assert.equal(recap.stats.kills, 1);
@@ -1629,18 +1658,15 @@ void test('a short blaster tap shared over the gallery clears a patrol and both 
   assert.equal(recap.stats.shieldRestored, repaired);
   assert.equal(recap.stats.pilots.filter(pilot => pilot.shieldRestored > 0).length, 2);
   assert.ok(Math.abs((next.time - expectPresent(next.stage).age) - (entryTime + SIDE_SECONDS)) < 1e-8);
-  assert.equal(next.flightMode, 'magnetic-sprint');
+  assert.equal(next.flightMode, 'math-tunnel');
   assert.equal(next.sideShooter, null);
   assert.deepEqual(next.shieldOrbs, []);
-  const racing = until(game, state => state.magneticRace?.phase === 'racing', { size: 2 });
-  assert.deepEqual(racing.modeRecap, recap);
-  const pace = expectPresent(racing.magneticRace?.racers.find(racer => racer.id === host));
-  game.command(host, { type: 'race-drive', turn: 0, throttle: 1 });
+  assert.deepEqual(game.snapshot(guest).modeRecap, recap);
+  game.command(host, { type: 'drive', x: 0, y: 1 });
   game.tick(0.15);
   const turned = game.snapshot(host);
   assert.deepEqual(turned.modeRecap, recap);
-  const racer = expectPresent(turned.magneticRace?.racers.find(racer => racer.id === host));
-  assert.ok(racer.distance > pace.distance && racer.speed > pace.speed);
+  assert.ok(turned.players[0].y > next.players[0].y);
   game.tick(MODE_RECAP_SECONDS);
   assert.equal(game.snapshot(host).modeRecap, undefined);
 });
@@ -1708,9 +1734,9 @@ void test('Gallery pilots can make independent choices in the same equation rows
   assert.deepEqual(powers(), [4, 2]);
   flyThrough(rows[1]);
   assert.deepEqual(powers(), [5, 1]);
-  const sprint = until(game, state => state.flightMode === 'magnetic-sprint', { size: 2, x: 0 });
-  assert.equal(sprint.sideShooter, null);
-  assert.deepEqual(sprint.players.map(player => player.weapon), weapons);
+  const inspection = until(game, state => state.stage?.id === 'inspection', { size: 2, x: 0 });
+  assert.equal(inspection.sideShooter, null);
+  assert.deepEqual(inspection.players.map(player => player.weapon), weapons);
 });
 
 void test('Gallery shots keep the power and body scale they had at launch', () => {
@@ -1794,10 +1820,12 @@ void test('gallery bolts damage a pilot in their lane and higher-grade debris us
   assert.ok(!debrisHit.debris.some(obstacle => obstacle.id === scrap.id));
 });
 
-void test('all three gallery layouts can be drawn and keep their patrol and obstacle budgets', () => {
-  const openingKinds = new Set<string>();
-  for (const seed of [517, 3, 1]) {
-    const plan = (grade: 1 | 3, crewSize: number) => planGallery(grade, crewSize, randomFor(seed, 'seizure-gallery'));
+void test('all six gallery layouts can be drawn and keep their patrol and obstacle budgets', () => {
+  const openingPatterns = new Set<string>();
+  const seed = 517;
+  for (const variant of GALLERY_VARIANTS) {
+    const plan = (grade: 1 | 2 | 3 | 4 | 5, crewSize: number) =>
+      planGallery(grade, crewSize, randomFor(seed, 'seizure-gallery'), variant);
     const harder = plan(3, 4);
     assert.deepEqual(harder, plan(3, 4));
     assert.equal(harder.patrols.length, 14);
@@ -1808,9 +1836,9 @@ void test('all three gallery layouts can be drawn and keep their patrol and obst
     assert.deepEqual(easier.debris, []);
     assert.equal(easier.patrols.length, 7);
     assert.equal(easier.patrols.filter(row => row.kind === 'repo-tug').length, 1);
-    openingKinds.add(easier.patrols.map(row => row.kind).join(','));
+    openingPatterns.add(JSON.stringify(easier.patrols));
     for (const grade of [1, 2, 3, 4, 5] as const) {
-      const { debris } = planGallery(grade, 1, randomFor(seed, 'seizure-gallery'));
+      const { debris } = plan(grade, 1);
       const mines = debris.filter(item => item.kind === 'mine');
       assert.equal(mines.length, grade === 5 ? 3 : 0);
       let serial = 0;
@@ -1829,24 +1857,30 @@ void test('all three gallery layouts can be drawn and keep their patrol and obst
       }
     }
   }
-  assert.equal(openingKinds.size, 3);
+  assert.equal(openingPatterns.size, 6);
 });
 
 void test('a crew shares its seeded layouts and a missed shot cannot reroll the rest of the course', () => {
   function survey(seed: number, miss: boolean) {
     const game = start(2, seed);
-    if (miss) {
-      until(game, snap => snap.question !== null, { size: 2, answer: false });
-      const question = expectPresent(game.snapshot(crew[1]).question);
-      game.command(crew[1], { type: 'answer', question: question.id, values: ['-999'] });
-      game.command(crew[1], { type: 'continue-math-review', question: question.id });
-    }
-
+    let missed = false;
     const layouts = new Map<string, unknown>();
     const entry = until(game, snap => {
       const stage = snap.stage;
-      if (!stage || layouts.has(stage.id)) return snap.magneticRace?.phase === 'entry';
-      if (stage.id === 'junction-pressure' || stage.id === 'seizure-gallery') {
+      if (miss && !missed && stage?.id === 'inspection') {
+        const question = game.snapshot(crew[1]).question;
+        if (question) {
+          game.command(crew[1], { type: 'answer', question: question.id, values: ['-999'] });
+          game.command(crew[1], { type: 'continue-math-review', question: question.id });
+          missed = true;
+        }
+      }
+      if (!stage || layouts.has(stage.id)) return false;
+      if (stage.id === 'seizure-gallery') {
+        assert.deepEqual(game.snapshot(crew[1]).sideShooter?.mathRows, snap.sideShooter?.mathRows);
+        layouts.set(stage.id, { label: stage.label, math: snap.sideShooter?.mathRows.map(row => row.cells) });
+      }
+      if (stage.id === 'junction-pressure') {
         const peer = game.snapshot(crew[1]);
         assert.deepEqual(peer.track, snap.track);
         assert.deepEqual(peer.debris, snap.debris);
@@ -1860,10 +1894,12 @@ void test('a crew shares its seeded layouts and a missed shot cannot reroll the 
         layouts.set(stage.id, snap.enemies.map(({ kind, x, depth }) => ({ kind, x, depth })));
         assert.deepEqual(game.snapshot(crew[1]).enemies, snap.enemies);
       }
-      return snap.magneticRace?.phase === 'entry';
+      return layouts.has('impound');
     }, { size: 2, pose: snap => flyHardRoutes(snap, 'RRLR') });
-    const sprint = expectPresent(entry.track.magneticSections?.at(-1)).obstacles;
-    assert.deepEqual(game.snapshot(crew[1]).track.magneticSections?.at(-1)?.obstacles, sprint);
+    assert.equal(missed, miss);
+    const { bends, obstacles: sprint } = expectPresent(entry.track.magneticSections?.at(-1));
+    assert.deepEqual(game.snapshot(crew[1]).track.magneticSections, entry.track.magneticSections);
+    assert.ok(bends.length > 0);
     return { tunnel: layouts.get('junction-pressure'), wave: layouts.get('impound'), gallery: layouts.get('seizure-gallery'), sprint };
   }
 
@@ -2016,7 +2052,7 @@ void test('collecting a fourth orb is blocked and partial repairs cap the shield
 });
 
 void test('a neutral ship leaves all orbs behind when the route guide opens', () => {
-  const game = start(1);
+  const game = start(1, 517, 'math-challenges');
   until(game, snap => snap.players[0].shield === 100 - INTAKE_HIT, { answer: false });
   const recovery = until(game, snap => snap.stage?.kind === 'recovery');
   const fork = until(game, snap => snap.stage?.kind === 'fork');
@@ -2042,7 +2078,7 @@ void test('idle ticks do not produce new lobby or results snapshots', () => {
 });
 
 void test('shield loss can wipe the crew, and the five-minute active clock is a hard cutoff', () => {
-  const game = start(4);
+  const game = start(4, 517, 'math-challenges');
   const lost = until(game, snap => snap.phase === 'lost', { size: 4, answer: false });
   assert.equal(lost.result?.reason, 'wipe');
   assert.ok(lost.players.every(player => player.shield === 0 && !player.inSpacesuit));
@@ -2057,7 +2093,7 @@ void test('shield loss can wipe the crew, and the five-minute active clock is a 
   assert.deepEqual(interrupted.basis, { kind: 'damage', dealt: 0, taken: MAX_SHIELD * 4 + wipe.score.rooms[0].points });
   assert.equal(wipe.score.total, -MAX_SHIELD * 4);
 
-  const stalled = start(4);
+  const stalled = start(4, 517, 'math-challenges');
   const soleTarget = until(stalled, snap => snap.stage?.id === 'inspection' && snap.enemies.length > 0, { size: 4 });
   assert.equal(soleTarget.enemies.length, 4);
   // Keep the crew in the early wave and clear enough enemies to survive the cutoff.

@@ -2,6 +2,16 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Opening minigames and longer Sprints in 25.0.0
+
+The Gallery and Sprint used to follow the fourth fork. Three seeded comparisons on the bypass and pressure routes reached the Gallery at 1:45–2:05 and the Sprint at 2:03–2:23 of active flight. Normal now puts both grade 1 rooms after the intake, ahead of the first Math Tunnel fight. The contract still has 13 rooms.
+
+The timed Sprint grew from 320 to 480 units. The extra stretch adds curved track, three grade 1 plates, one more memory boost, and further plates and a mine at higher grades. Both minigames draw from six authored layouts. The standalone contracts choose five distinct layouts while climbing through the grades.
+
+In 128 seeded checks with one or four human seats, the Sprint opened at about five seconds and the Gallery by twenty seconds of active flight. Four idle seats reached both rooms with shields intact across 32 seeds. A four-seat Chromium and localhost WebSocket run of Chicane into Crossfire reached the Gallery at 17.45 seconds. The wall, ships, camera, and obstacles followed the same bends, and the Gallery cutaway joined the Sprint turnout without a jump. Both standalone modes cleared all five grades in four-seat localhost rooms.
+
+All 48 scripted Normal runs reached both rooms. Six solo pressure runs wiped later in the contract. Strict lint, 138 tests, the package archive, and the Pages build passed.
+
 ## Manual tunnel turns in 24.1.0
 
 The cockpit stored every ship as an offset from the rail, so a held offset carried a human ship around each bend. Manual steering now holds a world-space heading. The collision sweep projects that heading into the entrance at the moment the ship crosses it. The cockpit points out which way to steer toward the opening, and autopilot ships use the rail to follow the squad.

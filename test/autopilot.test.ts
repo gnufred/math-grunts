@@ -125,7 +125,7 @@ void test('local and socket-style loops share combat and comms when a human flie
   assert.equal(local.session.snapshot(host).dialogue?.index, 1);
   checkParity();
 
-  for (let step = 0; step < 420; step++) {
+  for (let step = 0; step < 1000; step++) {
     for (const { session } of [local, remote]) {
       const dialogue = session.snapshot(host).dialogue;
       if (dialogue) session.command(host, { type: 'advance', dialogue: dialogue.id });

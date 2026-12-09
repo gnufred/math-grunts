@@ -44,6 +44,12 @@ const WIRED_MESSAGES = {
   'stage.arbitration': 'Arbitration Detail',
   'stage.exit': 'Salvage Exit',
   'stage.foodCourt': 'Unlicensed Food Court',
+  'stage.galleryCheckpoint': 'Gallery · Checkpoint',
+  'stage.galleryCrossfire': 'Gallery · Crossfire',
+  'stage.galleryDive': 'Gallery · Dive Patrol',
+  'stage.galleryGuard': 'Gallery · Center Guard',
+  'stage.galleryLowSweep': 'Gallery · Low Sweep',
+  'stage.galleryStagger': 'Gallery · Staggered Patrol',
   'stage.impound': 'Impound Patrol',
   'stage.inspection': 'Entry Inspection',
   'stage.intake': 'Sewage Intake',
@@ -53,6 +59,12 @@ const WIRED_MESSAGES = {
   'stage.propertyJunction': 'Joint Property Junction',
   'stage.salvageJunction': 'Salvage Junction',
   'stage.shieldRecovery': 'Shield Recovery',
+  'stage.sprintChicane': 'Sprint · Chicane',
+  'stage.sprintDrain': 'Sprint · Drain Line',
+  'stage.sprintLongBank': 'Sprint · Long Bank',
+  'stage.sprintSpillway': 'Sprint · Spillway',
+  'stage.sprintSwitchback': 'Sprint · Switchback',
+  'stage.sprintUtility': 'Sprint · Utility Loop',
 } as const satisfies Partial<Record<PlainMessageKey, string>>;
 
 export type WireTextKey = keyof typeof WIRED_MESSAGES;

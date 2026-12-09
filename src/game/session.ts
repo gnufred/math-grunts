@@ -11,7 +11,7 @@ import { includesMathTunnel } from '../shared/contract-format.ts';
 import type { ContractSelection } from '../shared/contract-format.ts';
 import { BOSS_INTRO_SECONDS, bossIntroHoldsRail, isMathBoss } from '../shared/boss-encounters.ts';
 import type { BossId, BossIntro } from '../shared/boss-encounters.ts';
-import { MAGNETIC_SHIP_RADIUS, magneticPoint } from '../shared/magnetic-track.ts';
+import { MAGNETIC_LENGTH, MAGNETIC_RESULTS_SECONDS, MAGNETIC_SHIP_RADIUS, magneticPoint } from '../shared/magnetic-track.ts';
 import { SPIDER_CELL_ID } from '../shared/sprint-spider.ts';
 import { targetRoll } from '../shared/ship-roll.ts';
 import { JUNCTION_SECONDS, trackDistance } from '../shared/flight-path.ts';
@@ -23,7 +23,7 @@ import { BOMB, bombDropPosition, supportsMathBomb } from '../shared/math-bomb.ts
 import type { BombDrop, BombHit } from '../shared/math-bomb.ts';
 import { enemyFlightOffset } from '../shared/enemy-flight.ts';
 import { countRooms, planContract } from './course.ts';
-import type { CourseStep, ForkStep } from './course.ts';
+import type { CourseStep, ForkStep, GalleryStep, SprintStep } from './course.ts';
 import { ROUTE_NAME_KEYS } from './navigation-rooms.ts';
 import { CourseRoute } from './course-route.ts';
 import type { FlightPoint } from './collision.ts';
@@ -436,6 +436,14 @@ export class GameSession {
       return;
     }
     if (reachedFinish) {
+      const next = this.remaining.at(0);
+      if (next?.kind === 'side') {
+        // The finish fixes the turnout's end time and station. Give WebGL the
+        // Gallery cutaway before the side view begins.
+        const start = this.time + MAGNETIC_RESULTS_SECONDS - race.view().phaseAge;
+        this.course.galleryAt(start, roomConnections('side', 'magnetic', this.remaining.at(1)?.kind),
+          next.grade, section.station + MAGNETIC_LENGTH);
+      }
       // These offsets only take effect once the ships leave the curved wall.
       for (const { id, x } of race.formation()) {
         const player = this.crew.get(id);
@@ -690,18 +698,18 @@ export class GameSession {
     }
     switch (next.kind) {
       case 'fork': this.course.openFork(next, this.time); break;
-      case 'side': this.beginSideShooter(next.id, roomConnections(next.kind, previousRoom, followingRoom)); break;
-      case 'magnetic': this.beginSprint(roomConnections(next.kind, previousRoom, followingRoom)); break;
+      case 'side': this.beginSideShooter(next, roomConnections(next.kind, previousRoom, followingRoom)); break;
+      case 'magnetic': this.beginSprint(next, roomConnections(next.kind, previousRoom, followingRoom)); break;
       case 'combat': this.beginMathCombat(next); break;
       case 'travel': this.beginTravel(next); break;
     }
   }
 
-  private beginSprint(connections?: RoomConnections): void {
-    const { section, math } = this.course.sprintAt(this.time, connections);
+  private beginSprint(step: SprintStep, connections?: RoomConnections): void {
+    const { section, math } = this.course.sprintAt(this.time, step.layout, connections);
     const next = this.remaining.at(0);
     if (next?.kind === 'magnetic') {
-      this.course.previewSprintAfter(section, next.grade ?? section.grade, this.remaining.at(1)?.kind === 'magnetic');
+      this.course.previewSprintAfter(section, next.layout, next.grade, this.remaining.at(1)?.kind === 'magnetic');
     }
     this.retireUnfiredShots();
     this.debris = [];
@@ -749,21 +757,19 @@ export class GameSession {
 
   private beginTravel(next: Extract<CourseStep, { kind: 'travel' }>): void {
     const upcoming = this.remaining.at(0);
+    if (upcoming?.kind === 'magnetic') {
+      this.course.sprintAt(this.time + next.seconds, upcoming.layout,
+        roomConnections('magnetic', 'travel', this.remaining.at(1)?.kind), upcoming.grade);
+    }
     if (upcoming?.kind === 'side') {
-      // Survey both camera turnouts before the last branch rejoins the trunk.
-      const start = this.time + next.seconds;
-      const afterGallery = this.remaining.at(1);
-      const grade = upcoming.grade ?? this.course.grade;
-      this.course.galleryAt(start, roomConnections('side', 'travel', afterGallery?.kind), grade);
-      if (afterGallery?.kind === 'magnetic') {
-        this.course.sprintAt(start + upcoming.seconds, roomConnections('magnetic', 'side', this.remaining.at(2)?.kind),
-          afterGallery.grade ?? grade);
-      }
+      this.course.galleryAt(this.time + next.seconds,
+        roomConnections('side', 'travel', this.remaining.at(1)?.kind), upcoming.grade);
     }
     this.placeDebris(next.debris ?? []);
   }
 
-  private beginSideShooter(stageId: string, connections?: RoomConnections): void {
+  private beginSideShooter(step: GalleryStep, connections?: RoomConnections): void {
+    const { id: stageId } = step;
     this.dropRandom = randomFor(this.course.seed, `drops:${stageId}`);
     this.retireUnfiredShots();
     this.debris = [];
@@ -771,7 +777,7 @@ export class GameSession {
     const gallery = this.course.galleryAt(this.time, connections);
     const pilots = this.crew.flying();
     const layout = planGallery(this.course.grade, pilots.filter(pilot => pilot.shield > 0).length,
-      randomFor(this.course.seed, stageId));
+      randomFor(this.course.seed, stageId), step.layout);
     const nextId = () => ++this.serial;
     const mathStream = stageId === 'seizure-gallery' ? 'gallery-math' : `gallery-math:${stageId}`;
     const math = planGalleryMath(gallery.station, layout.debris, randomFor(this.course.seed, mathStream), nextId);

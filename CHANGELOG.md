@@ -2,6 +2,13 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 25.0.0
+
+- Normal opens with Magnetic Sprint and Seizure Gallery after the intake, before the first Math Tunnel fight.
+- Magnetic Sprint and Seizure Gallery each have six layouts. Standalone contracts draw five distinct layouts per run.
+- Extend the timed Sprint by 50% to 480 flight units, with connected bends, extra plates, a third memory boost, and additional obstacles on higher grades.
+- Start a new Normal best-time record. Multiplayer protocol 32 shares the longer curved tracks, so update the browser and room server together.
+
 ## 24.1.0
 
 - Human pilots steer through Math Tunnel bends. Autopilot ships follow the rail, and the cockpit shows which way to steer into the selected opening.

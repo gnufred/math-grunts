@@ -1,7 +1,8 @@
 import {
   BoxGeometry, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Sprite, SpriteMaterial,
 } from 'three';
-import { MAGNETIC_CENTER_Y, MAGNETIC_RADIUS, MAGNETIC_SHIP_RADIUS, magneticPoint } from '../shared/magnetic-track.ts';
+import { MAGNETIC_CENTER_Y, MAGNETIC_RADIUS, MAGNETIC_SHIP_RADIUS, magneticBendX, magneticPoint } from '../shared/magnetic-track.ts';
+import type { MagneticBend } from '../shared/magnetic-track.ts';
 import { SPRINT_MATH_ACCENT, SPRINT_MATH_LANE_HALF_ARC, sprintMathLane } from '../shared/sprint-math.ts';
 import type { SprintMathCue, SprintMathGate, SprintMathLane } from '../shared/sprint-math.ts';
 import { trackLabelTexture } from './track-label.ts';
@@ -59,10 +60,12 @@ export class SprintMathScenery {
   private readonly sign = new Sprite(new SpriteMaterial({ transparent: true, alphaTest: 0.1,
     depthWrite: false, fog: false, toneMapped: false }));
   private gates: { gate: SprintMathGate; group: Group; lanes: ReturnType<typeof drawLane>[] }[] = [];
+  private bends: readonly MagneticBend[] = [];
   private expression = '';
 
-  sync(layout: readonly SprintMathGate[]): void {
+  sync(layout: readonly SprintMathGate[], bends: readonly MagneticBend[]): void {
     this.group.clear();
+    this.bends = bends;
     this.sign.material.map?.dispose();
     this.sign.material.map = null;
     this.sign.visible = false;
@@ -70,6 +73,7 @@ export class SprintMathScenery {
     this.gates = layout.map(gate => {
       const lanes = gate.lanes.map(drawLane);
       const group = new Group().add(...lanes.map(lane => lane.group));
+      group.position.x = magneticBendX(bends, gate.distance);
       group.visible = false;
       return { gate, group, lanes };
     });
@@ -87,7 +91,7 @@ export class SprintMathScenery {
         this.sign.material.map = trackLabelTexture(cue.expression, 576, SPRINT_MATH_ACCENT);
         this.sign.material.needsUpdate = true;
       }
-      this.sign.position.set(0, MAGNETIC_CENTER_Y + 0.28, distance - read.gate.previewUntil);
+      this.sign.position.set(magneticBendX(this.bends, read.gate.previewUntil), MAGNETIC_CENTER_Y + 0.28, distance - read.gate.previewUntil);
     }
     for (const { gate, group, lanes } of this.gates) {
       const z = distance - gate.distance;

@@ -1,11 +1,15 @@
 import { wireText } from '../shared/i18n/wire-text.ts';
-import { CONTRACT_GRADES, includesMathTunnel } from '../shared/contract-format.ts';
+import { CONTRACT_GRADES } from '../shared/contract-format.ts';
 import type { ContractFormat } from '../shared/contract-format.ts';
 import type { DebrisPlacement, Difficulty, EnemyKind } from '../shared/model.ts';
 import { SIDE_SECONDS } from '../shared/side-shooter.ts';
+import { GALLERY_VARIANTS } from './gallery-layouts.ts';
+import type { GalleryVariant } from './gallery-layouts.ts';
 import { planIntake } from './navigation-rooms.ts';
 import type { WeaponRow } from './pickups.ts';
-import { randomFor } from './random.ts';
+import { integer, randomFor } from './random.ts';
+import { SPRINT_VARIANTS } from './sprint-layouts.ts';
+import type { SprintVariant } from './sprint-layouts.ts';
 import type { StoryBeat } from './story.ts';
 
 export interface TravelStep {
@@ -17,19 +21,32 @@ export interface TravelStep {
   debris?: DebrisPlacement[];
 }
 export interface ForkStep { kind: 'fork'; id: string; label: string }
-export type CourseStep = TravelStep | ForkStep
+export interface SprintStep { kind: 'magnetic'; id: string; label: string; layout: SprintVariant; grade: Difficulty }
+export interface GalleryStep { kind: 'side'; id: string; label: string; layout: GalleryVariant; grade: Difficulty; seconds: number }
+export type CourseStep = TravelStep | ForkStep | SprintStep | GalleryStep
   | { kind: 'dialogue'; beat: StoryBeat }
   | { kind: 'dialogue'; beat: 'easter-egg'; id: string }
   | { kind: 'combat'; id: string; label: string; enemy: EnemyKind; escort?: EnemyKind }
-  | { kind: 'magnetic'; id: string; label: string; grade?: Difficulty }
-  | { kind: 'side'; id: string; label: string; seconds: number; grade?: Difficulty }
   | { kind: 'finish' };
 
-// Manual tunnel turns change which Normal times are comparable.
-export const COURSE_RECORD_VERSION = 21;
+// The longer Sprint and the new mixed room order change comparable Normal times.
+export const COURSE_RECORD_VERSION = 22;
 
-const GALLERY = { kind: 'side', id: 'seizure-gallery', label: wireText('mode.sideShooter'), seconds: SIDE_SECONDS } as const;
-const SPRINT = { kind: 'magnetic', id: 'magnetic-sprint', label: wireText('mode.magneticSprint') } as const;
+function layoutOrder<T>(seed: number, stream: string, variants: readonly T[]): T[] {
+  const random = randomFor(seed, stream);
+  const remaining = [...variants];
+  return variants.map(() => remaining.splice(integer(random, 0, remaining.length - 1), 1)[0]);
+}
+
+function sprintRoom(grade: Difficulty, layout: SprintVariant): SprintStep {
+  return { kind: 'magnetic', id: grade === 1 ? 'magnetic-sprint' : `magnetic-sprint-${grade}`,
+    label: wireText(layout), layout, grade };
+}
+
+function galleryRoom(grade: Difficulty, layout: GalleryVariant): GalleryStep {
+  return { kind: 'side', id: grade === 1 ? 'seizure-gallery' : `seizure-gallery-${grade}`,
+    label: wireText(layout), layout, grade, seconds: SIDE_SECONDS };
+}
 
 export function countRooms(steps: readonly CourseStep[]): number {
   // A fork owns its later branch. Dialogue and recovery use the surrounding
@@ -38,35 +55,41 @@ export function countRooms(steps: readonly CourseStep[]): number {
 }
 
 export function planContract(seed: number, format: ContractFormat = 'mixed'): CourseStep[] {
-  if (!includesMathTunnel(format)) {
-    const room = format === 'race' ? SPRINT : GALLERY;
-    // The opening room keeps its original seed and checkpoint. Later
-    // rooms get their own layouts and explicitly set the next grade.
-    return CONTRACT_GRADES.map(grade => ({ ...room, id: grade === 1 ? room.id : `${room.id}-${grade}`, grade }));
+  if (format === 'race') {
+    const layouts = layoutOrder(seed, 'contract:sprint-order', SPRINT_VARIANTS);
+    return CONTRACT_GRADES.map((grade, index) => sprintRoom(grade, layouts[index]));
+  }
+  if (format === 'side-shooter') {
+    const layouts = layoutOrder(seed, 'contract:gallery-order', GALLERY_VARIANTS);
+    return CONTRACT_GRADES.map((grade, index) => galleryRoom(grade, layouts[index]));
   }
 
+  const opener = format === 'mixed' ? [
+    sprintRoom(1, layoutOrder(seed, 'contract:sprint-order', SPRINT_VARIANTS)[0]),
+    galleryRoom(1, layoutOrder(seed, 'contract:gallery-order', GALLERY_VARIANTS)[0]),
+  ] : [];
   const random = randomFor(seed, 'contract');
   // The seed swaps the patrol lead with the enforcer guarding Compounding Error on higher grades.
   const [impound, arbitration] = random() < 0.5 ? ['goose', 'auditor'] as const : ['auditor', 'goose'] as const;
   // Give the crew one aside before a fight, at a different point on some runs.
-  const easterEggAfterIntake = random() < 0.5;
+  const earlyEasterEgg = random() < 0.5;
   return [
     { kind: 'dialogue', beat: 'launch' },
     planIntake(seed),
-    ...(easterEggAfterIntake ? [{ kind: 'dialogue', beat: 'easter-egg', id: 'intake' } as const] : []),
+    // Both modes open before the Math Tunnel's first fight and route decision.
+    ...opener,
+    ...(earlyEasterEgg ? [{ kind: 'dialogue', beat: 'easter-egg', id: 'intake' } as const] : []),
     { kind: 'combat', id: 'inspection', label: wireText('stage.inspection'), enemy: 'auditor' },
     { kind: 'fork', id: 'junction', label: wireText('stage.overflowJunction') },
     { kind: 'combat', id: 'canteen', label: wireText('stage.foodCourt'), enemy: 'warden' },
     { kind: 'dialogue', beat: 'salvage' },
     { kind: 'fork', id: 'salvage-junction', label: wireText('stage.salvageJunction') },
-    ...(!easterEggAfterIntake ? [{ kind: 'dialogue', beat: 'easter-egg', id: 'impound' } as const] : []),
+    ...(!earlyEasterEgg ? [{ kind: 'dialogue', beat: 'easter-egg', id: 'impound' } as const] : []),
     { kind: 'combat', id: 'impound', label: wireText('stage.impound'), enemy: impound, escort: 'printer' },
     { kind: 'fork', id: 'maintenance-junction', label: wireText('stage.maintenanceJunction') },
     { kind: 'combat', id: 'arbitration', label: wireText('stage.arbitration'), enemy: 'compound', escort: arbitration },
     { kind: 'dialogue', beat: 'boss' },
     { kind: 'fork', id: 'property-junction', label: wireText('stage.propertyJunction') },
-    // Both minigames inherit the final choice, so each can reach grade five.
-    ...(format === 'mixed' ? [GALLERY, SPRINT] : []),
     { kind: 'combat', id: 'joint-property', label: wireText('stage.jointProperty'), enemy: 'moon' },
     { kind: 'dialogue', beat: 'exit' },
     { kind: 'travel', id: 'egress', label: wireText('stage.exit'), seconds: 2.45 },

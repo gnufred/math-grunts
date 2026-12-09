@@ -11,17 +11,20 @@ export const MAGNETIC_RADIUS = 7.25;
 export const MAGNETIC_SHIP_RADIUS = 5.94;
 export const MAGNETIC_PLATE_HALF_DEPTH = 1.25;
 export const MAGNETIC_START = 40;
-export const MAGNETIC_FINISH = MAGNETIC_START + 320;
+export const MAGNETIC_FINISH = MAGNETIC_START + 480;
 export const MAGNETIC_LENGTH = MAGNETIC_FINISH + 80;
 export const MAGNETIC_ENTRY_SECONDS = 1.6;
 export const MAGNETIC_RESULTS_SECONDS = 3;
 export const MAGNETIC_SPEED = { brake: 23, cruise: 38, boost: 59 } as const;
 export const MAGNETIC_ACCENT = '#76ecdc';
 
+export type MagneticBend = readonly [start: number, apex: number, end: number, offset: number];
+
 export interface MagneticLayout {
   readonly station: number;
   readonly grade: Difficulty;
   readonly connections?: RoomConnections;
+  readonly bends: readonly MagneticBend[];
   readonly obstacles: readonly MagneticObstacle[];
   readonly mathGates: readonly SprintMathGate[];
   readonly spider?: SprintSpider;
@@ -105,6 +108,14 @@ export function magneticProgress(distance: number): number {
 function smooth(value: number): number {
   const t = clamp(value, 0, 1);
   return t * t * (3 - 2 * t);
+}
+
+export function magneticBendX(bends: readonly MagneticBend[], distance: number): number {
+  const bend = bends.find(([start, , end]) => distance > start && distance < end);
+  if (!bend) return 0;
+  const [start, apex, end, offset] = bend;
+  const progress = distance < apex ? (distance - start) / (apex - start) : (end - distance) / (end - apex);
+  return offset * smooth(progress);
 }
 
 export function magneticRoundness(distance: number, connections?: RoomConnections): number {

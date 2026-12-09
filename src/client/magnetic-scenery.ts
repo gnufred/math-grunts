@@ -3,7 +3,7 @@ import {
 } from 'three';
 import {
   MAGNETIC_ACCENT, MAGNETIC_CENTER_Y, MAGNETIC_FINISH, MAGNETIC_PLATE_HALF_DEPTH, MAGNETIC_RADIUS, MAGNETIC_SHIP_RADIUS,
-  MAGNETIC_START, magneticPlateArcs, magneticPoint,
+  MAGNETIC_START, magneticBendX, magneticPlateArcs, magneticPoint,
 } from '../shared/magnetic-track.ts';
 import type { MagneticLayout, MagneticObstacle } from '../shared/magnetic-track.ts';
 import { MINE_RADIUS } from '../shared/obstacles.ts';
@@ -115,10 +115,15 @@ export class MagneticScenery {
       ...section.obstacles.map(obstacle => ({ group: obstacleMesh(obstacle), distance: obstacle.distance })),
       { group: gate(true), distance: MAGNETIC_FINISH },
     ] : [];
-    for (const fixture of this.fixtures) this.group.add(fixture.group);
+    if (section) {
+      for (const fixture of this.fixtures) {
+        fixture.group.position.x = magneticBendX(section.bends, fixture.distance);
+        this.group.add(fixture.group);
+      }
+    }
     this.spider = section?.spider && new SprintSpiderMesh(section.spider);
     if (this.spider) this.group.add(this.spider);
-    this.math.sync(section?.mathGates ?? []);
+    this.math.sync(section?.mathGates ?? [], section?.bends ?? []);
     if (section) this.group.add(this.math.group);
   }
 

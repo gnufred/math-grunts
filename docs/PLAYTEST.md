@@ -4,12 +4,13 @@ From a checkout with dependencies installed, use the playtest CLI to reach a gam
 
 ```sh
 npm run --silent qa -- normal --until sprint --json
+npm run --silent qa -- normal --seed 9 --until gallery --json
 npm run --silent qa -- math --route pressure --until stage:maintenance-junction-pressure --json
 npm run --silent qa -- race --pilots 2 --until room:5 --json
 npm run --silent qa -- fast-math --until tiles --json
 ```
 
-The default seed is 517. Use `--seed` and share the seed, mode, pilot count, and checkpoint when recording a repro. `--pilots` selects scripted human seats, with autopilots flying the rest of the crew. Use `room:N` to reach a room by its number. Standalone Gallery and Race advance one grade per room. Use `--route pressure` to progress through the harder branches in Normal or Math Challenges. Run `npm run --silent qa -- --help` for marker names and options.
+The default seed is 517. Use `--seed` and share the seed, mode, pilot count, and checkpoint when recording a repro. `--pilots` selects scripted human seats, with autopilots flying the rest of the crew. Use `room:N` to reach a room by its number. In Normal, room 2 is the Sprint and room 3 is the Gallery. Standalone Gallery and Race advance one grade per room. Use `--route pressure` to progress through the harder branches in Normal or Math Challenges. Run `npm run --silent qa -- --help` for marker names and options.
 
 ## Check scoring in each mode
 

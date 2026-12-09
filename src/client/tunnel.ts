@@ -5,7 +5,7 @@ import {
 import type { Material } from 'three';
 import { seededRandom } from '../game/random.ts';
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
-import { MAGNETIC_LENGTH, MAGNETIC_RADIUS, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
+import { MAGNETIC_LENGTH, MAGNETIC_RADIUS, magneticBendX, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
 import type { MagneticLayout } from '../shared/magnetic-track.ts';
 import type { Difficulty } from '../shared/model.ts';
 import { SIDE_SECONDS } from '../shared/side-shooter.ts';
@@ -99,14 +99,19 @@ function overlapsGallery(start: number, end: number, station: number): boolean {
   return start < station + SIDE_SECONDS * FORWARD_SPEED + 27 && end > station - 23;
 }
 
+function magneticSectionAt(station: number, sprints: readonly MagneticLayout[]): MagneticLayout | undefined {
+  return sprints.find(room => station >= room.station && station <= room.station + MAGNETIC_LENGTH);
+}
+
 function roundnessAt(station: number, sprints: readonly MagneticLayout[]): number {
-  const section = sprints.find(room => station >= room.station && station <= room.station + MAGNETIC_LENGTH);
+  const section = magneticSectionAt(station, sprints);
   return section ? magneticRoundness(station - section.station, section.connections) : 0;
 }
 
 function sameMagneticShape(before: MagneticLayout, after: MagneticLayout): boolean {
   return before.station === after.station && before.connections?.fromPrevious === after.connections?.fromPrevious &&
-    before.connections?.toNext === after.connections?.toNext;
+    before.connections?.toNext === after.connections?.toNext && before.bends.length === after.bends.length &&
+    before.bends.every((bend, index) => bend.every((value, field) => value === after.bends[index][field]));
 }
 
 function addFixture(batches: FixtureBatches, material: Material, color: Color, position: Frame, size: Frame, rotation = 0): void {
@@ -233,10 +238,15 @@ function createCell(index: number, marks: Landmarks, offset: number, appearance:
   const fixtures: FixtureBatches = new Map();
   const spans = corridor ? [{ channel: corridor.channel, start: station, end: station + CELL_LENGTH }] : cellSpans(index, marks);
   for (const span of spans) {
-    const profileAt = (at: number) => corridor?.profile ?? ('junction' in span ?
-      passageProfile(span.channel, at, span.junction) : trunkProfile(at, marks));
-    const scenery = sceneryCells(span, offset);
     const round = span.channel === 'trunk' ? sprints.filter(section => overlapsMagnetic(span.start, span.end, section)) : [];
+    const profileAt = (at: number) => {
+      const base = corridor?.profile ?? ('junction' in span ?
+        passageProfile(span.channel, at, span.junction) : trunkProfile(at, marks));
+      const section = magneticSectionAt(at, round);
+      const shift = section ? magneticBendX(section.bends, at - section.station) : 0;
+      return shift === 0 ? base : { ...base, x: base.x + shift };
+    };
+    const scenery = sceneryCells(span, offset);
     const cutaways = span.channel === 'trunk' ? galleries.filter(station => overlapsGallery(span.start, span.end, station)) : [];
     const lightAt = (at: number) => appearance.lightAt(corridor?.station ?? at, span.channel);
     group.add(skin(span, station, offset, profileAt, lightAt, scenery, round, cutaways));

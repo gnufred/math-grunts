@@ -6,7 +6,7 @@ import {
 import { enemyFlightOffset } from '../shared/enemy-flight.ts';
 import { clamp, PILOTS, pilotCanFly } from '../shared/model.ts';
 import type { DebrisImpact, EnemyKind, GameEvent, PickupResult, PickupView, PilotId, ShieldPickup, Snapshot, WeaponFire } from '../shared/model.ts';
-import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_SHIP_RADIUS, MAGNETIC_SPEED, magneticHullRadius, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
+import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_SHIP_RADIUS, MAGNETIC_SPEED, magneticBendX, magneticHullRadius, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
 import type { MagneticRacerView, MagneticSection } from '../shared/magnetic-track.ts';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { BOMB, bombDropPosition } from '../shared/math-bomb.ts';
@@ -327,12 +327,13 @@ export class TunnelScene {
     // Speed cues change the lens only. The camera and craft still use the
     // same stations, collision line, and magnetic orbit.
     const fov = this.baseFov + (this.reduceMotion.matches ? 0 : this.sprintLens + (sprinting ? 0 : 6 * boost)) - 4.8 * cinematic;
-    const center = railX(distance, this.marks);
+    const center = railX(distance, this.marks) + (sprinting ? magneticBendX(sprinting.section.bends, sprinting.follow.distance) : 0);
     const side = state?.sideShooter;
     const sideAge = state?.stage ? flightTime - (state.time - state.stage.age) : 0;
     const sideMix = side ? sideTurnBlend(sideAge, state.track.sideGalleries?.at(-1)?.connections) : 0;
 
-    const ahead = held ? center : railX(distance + 16, this.marks);
+    const ahead = held ? center : railX(distance + 16, this.marks) +
+      (sprinting ? magneticBendX(sprinting.section.bends, sprinting.follow.distance + 16) : 0);
     this.aimCamera(atBay, held, now, dt, center, ahead, fov, follow?.angle ?? 0, sprinting?.contact ?? 0, sideMix, cinematic);
     this.setFog(distance, held, dt, sideMix);
     this.track.group.visible = !held;
@@ -590,13 +591,15 @@ export class TunnelScene {
   private positionMagneticShip(ship: Ship, player: { x: number; y: number }, section: MagneticSection, observer: number,
     { angle, distance }: MagneticRacerView): number {
     const contact = magneticRoundness(distance, section.connections);
-    const rail = railX(section.station + distance, this.marks);
+    const bend = magneticBendX(section.bends, distance);
+    const rail = railX(section.station + distance, this.marks) + bend;
     const point = magneticPoint(angle, MAGNETIC_SHIP_RADIUS);
     const freeY = FLIGHT_CENTER_Y + player.y;
     ship.localX = player.x + (point.x - player.x) * contact;
     const model = ship.group;
     model.position.set(rail + ship.localX, freeY + (point.y - freeY) * contact, observer - distance);
-    model.rotation.set(0, 0, angleBetween(0, angle) * contact);
+    const heading = -Math.atan2(magneticBendX(section.bends, distance + 2) - magneticBendX(section.bends, distance - 2), 4);
+    model.rotation.set(0, heading, angleBetween(0, angle) * contact);
     ship.heading = model.position.x;
     return contact;
   }

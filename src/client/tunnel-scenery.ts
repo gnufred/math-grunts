@@ -146,6 +146,7 @@ const NEXT_SECTOR: Readonly<Record<string, Sector | undefined>> = {
   junction: 'canteen',
   'salvage-junction': 'impound',
   'maintenance-junction': 'arbitration',
+  'property-junction': 'property',
 };
 const NO_LANDMARKS: Landmarks = [];
 const ENTRY: RailCue = { station: -Infinity, ramp: 0, style: tunnelStyle('intake', STARTING_DIFFICULTY) };
@@ -213,10 +214,18 @@ export class TunnelScenery {
     const rail: RailCue[] = [{ station: -Infinity, ramp: 0, style: tunnelStyle(start, grade) }];
     const branches: BranchCues[] = [];
     if (mode !== 'fast-math' && includesMathTunnel(mode)) {
-      rail.push({ station: 6 * FORWARD_SPEED, ramp: 33, style: tunnelStyle('inspection', grade) });
+      const sprint = this.sprints.at(0);
+      let inspectionAt = 6 * FORWARD_SPEED;
+      if (sprint) {
+        const galleryAt = this.galleries[0]?.station ?? sprint.station + MAGNETIC_LENGTH;
+        rail.push({ station: sprint.station - 14, ramp: 42, style: tunnelStyle('sprint', grade) });
+        rail.push({ station: galleryAt - 15, ramp: 38, style: tunnelStyle('gallery', grade) });
+        inspectionAt = galleryAt + SIDE_SECONDS * FORWARD_SPEED - 12;
+      }
+      rail.push({ station: inspectionAt, ramp: 33, style: tunnelStyle('inspection', grade) });
       for (const mark of this.marks) {
         const entry = rail[rail.length - 1].style;
-        const sector = mark.id === 'property-junction' ? (mode === 'mixed' ? 'gallery' : 'property') : NEXT_SECTOR[mark.id];
+        const sector = NEXT_SECTOR[mark.id];
         if (!sector) continue;
         const down = difficultyAfterChoice(grade, 'bypass');
         const up = difficultyAfterChoice(grade, 'pressure');
@@ -240,10 +249,6 @@ export class TunnelScenery {
       if (last && last.grade === CONTRACT_GRADES.at(-1)) {
         rail.push({ station: last.station + length - 24, ramp: 38, style: tunnelStyle('egress', last.grade) });
       }
-    } else if (this.sprints[0]) {
-      const { station } = this.sprints[0];
-      rail.push({ station: station - 14, ramp: 42, style: tunnelStyle('sprint', grade) });
-      rail.push({ station: station + MAGNETIC_LENGTH - 24, ramp: 38, style: tunnelStyle('property', grade) });
     }
     if (this.egressAt !== undefined) rail.push({ station: this.egressAt, ramp: 31, style: tunnelStyle('egress', grade) });
     this.rail = rail;

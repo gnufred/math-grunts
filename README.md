@@ -12,9 +12,10 @@ A sentient toilet is shooting at your salvage ship. Your cannon needs the answer
 
 ## Your first run
 
-1. Choose **Play solo**, pick a pilot, and select **Start run**. **Normal** plays the full contract, including the side-view blaster run and the magnetic race.
-2. Steer with the arrow keys. Type your answer and press **Space** to fire. **Space** also advances crew dialogue.
-3. At a junction, steer left for an easier passage or right for a tougher one. Fly through gear gates to equip a weapon and collect cyan orbs to repair your shield.
+1. Choose **Play solo**, pick a pilot, and select **Start run**. **Normal** sends you from the intake into Magnetic Sprint, then into Seizure Gallery.
+2. Steer with the arrow keys. In the Sprint, hold **W** to boost or **S** to brake. In the Gallery, hold **Space** to fire.
+3. In the Math Tunnel, type your answer and press **Space** to fire. **Space** also advances crew dialogue. Steer left at a junction for an easier passage or right for a tougher one.
+4. Fly through gear gates to equip a weapon. Collect cyan orbs to repair your shield.
 
 Every run launches all four pilots. Play solo with three autopilots, or bring friends to take up to three of those seats. Open **Meet the crew** above the pilot cards to see their full portraits and ships. Click the current comment for the next one, or pause the three-second rotation to read at your own pace.
 
@@ -24,13 +25,15 @@ Use **Mode** in the Crew Bay. The host can switch to or from Fast Math. The squa
 
 | Mode | What you fly |
 |---|---|
-| **Normal · Mixed modes** | A 13-room route through the Math Tunnel, Seizure Gallery, and Magnetic Sprint. |
+| **Normal · Mixed modes** | 13 rooms. Race and fly the Gallery at grade 1 before the first Math Tunnel fight. |
 | **Math Challenges** | 11 rooms with four junctions, weapon pickups, and math bosses, through the Divorced Moon and the salvage exit. |
 | **Race** | Run five Magnetic Sprints through a continuous cylinder. The first finisher locks each room’s standings as the crew glides to the next start. |
 | **Side Shooter** | Survive five 18-second blaster rooms with fresh patrols and equation pickups in each. The camera stays side-on during the firing break between rooms. |
 | **Fast Math** | Clear a personal board of 18 targets for points in a 60-second round. |
 
-Standalone Race and Side Shooter start at grade 1 and raise the difficulty by one after each room. Your shields and squad score carry forward. The debrief opens after room 5, and the Crew Bay remembers your selected format for the next run.
+Magnetic Sprint and Seizure Gallery each have six layouts. The Sprint runs 480 timed flight units through bends, plates, and three memory boosts. The Gallery mixes diving patrols, crossfire, and low sweeps.
+
+Standalone Race and Side Shooter start at grade 1 and raise the difficulty by one after each room. Each picks five distinct layouts for the run. Your shields and squad score carry forward. The debrief opens after room 5, and the Crew Bay remembers your selected format for the next run.
 
 ### Squad scoring
 

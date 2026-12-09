@@ -7,10 +7,11 @@ import type { SideGallery } from '../shared/side-shooter.ts';
 import { routeFromSteering } from '../shared/track-layout.ts';
 import type { ForkStep } from './course.ts';
 import { STARTING_DIFFICULTY } from './difficulty.ts';
-import { magneticObstacles, planSprintSpider } from './magnetic-race.ts';
 import { planJunction } from './navigation-rooms.ts';
 import type { PassagePlan } from './navigation-rooms.ts';
 import { randomFor } from './random.ts';
+import { planSprintLayout } from './sprint-layouts.ts';
+import type { SprintVariant } from './sprint-layouts.ts';
 import { planSprintMath } from './sprint-math.ts';
 import type { SprintMathPlan } from './sprint-math.ts';
 
@@ -71,21 +72,22 @@ export class CourseRoute {
     return { route, passage };
   }
 
-  galleryAt(startAt: number, connections?: RoomConnections, grade = this.difficulty): SideGallery {
+  galleryAt(startAt: number, connections?: RoomConnections, grade = this.difficulty,
+    station = trackDistance(startAt, this.survey)): SideGallery {
     const galleries = this.survey.sideGalleries ?? [];
     const latest = galleries.at(-1);
-    if (latest?.startAt === startAt) return latest;
-    const gallery = { startAt, station: trackDistance(startAt, this.survey), grade, connections };
+    if (latest && Math.abs(latest.startAt - startAt) < 1e-8) return latest;
+    const gallery = { startAt, station, grade, connections };
     this.survey = { ...this.survey, sideGalleries: [...galleries, gallery] };
     return gallery;
   }
 
-  sprintAt(startAt: number, connections?: RoomConnections, grade = this.difficulty): SprintSurvey {
+  sprintAt(startAt: number, variant: SprintVariant, connections?: RoomConnections, grade = this.difficulty): SprintSurvey {
     const sections = this.survey.magneticSections ?? [];
     const latest = sections.at(-1);
     if (latest?.exitAt === null) return { section: latest, math: this.sprintMath };
     const station = trackDistance(startAt, this.survey);
-    const { layout, math } = this.nextSprint ?? this.planSprint(station, grade, sections.length, connections);
+    const { layout, math } = this.nextSprint ?? this.planSprint(station, grade, variant, sections.length, connections);
     const section = { ...layout, startAt, exitAt: null };
     this.sprintMath = math;
     this.nextSprint = undefined;
@@ -93,25 +95,19 @@ export class CourseRoute {
     return { section, math };
   }
 
-  previewSprintAfter(section: MagneticSection, grade: Difficulty, connectsToNext: boolean): void {
+  previewSprintAfter(section: MagneticSection, variant: SprintVariant, grade: Difficulty, connectsToNext: boolean): void {
     // The following room's station is known before its start time. Survey its
     // fixtures now so they can be seen through the join during the recap.
-    this.nextSprint = this.planSprint(section.station + MAGNETIC_LENGTH, grade, this.survey.magneticSections?.length ?? 0, {
+    this.nextSprint = this.planSprint(section.station + MAGNETIC_LENGTH, grade, variant, this.survey.magneticSections?.length ?? 0, {
       fromPrevious: true, toNext: connectsToNext,
     });
     this.survey = { ...this.survey, magneticPreview: this.nextSprint.layout };
   }
 
-  private planSprint(station: number, grade: Difficulty, index: number, connections?: RoomConnections): SprintPlan {
-    const variation = index ? `:${index + 1}` : '';
-    const spider = planSprintSpider(grade, randomFor(this.seed, `sprint-spider${variation}`));
-    const math = planSprintMath(randomFor(this.seed, `sprint-math${variation}`));
-    // The leg rows take the place of ordinary plates. Keep the red mines and
-    // the later roll gates on the authored grade lines.
-    const obstacles = magneticObstacles(grade, randomFor(this.seed, `magnetic-sprint${variation}`))
-      .filter(obstacle => obstacle.kind === 'mine' || obstacle.slotHalfArc !== undefined ||
-        obstacle.distance < spider.distance - 26 || obstacle.distance > spider.cell.distance + 4);
-    return { layout: { station, grade, connections, obstacles, spider, mathGates: math.map(plan => plan.gate) }, math };
+  private planSprint(station: number, grade: Difficulty, variant: SprintVariant, index: number, connections?: RoomConnections): SprintPlan {
+    const race = planSprintLayout(station, grade, variant, this.seed, index);
+    const math = planSprintMath(randomFor(this.seed, `sprint-math:${index}`));
+    return { layout: { ...race, connections, mathGates: math.map(plan => plan.gate) }, math };
   }
 
   joinSprintExit(exitAt: number): void {

@@ -2,8 +2,7 @@ import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import { galleryMathStation, GALLERY_MATH_REACH, GALLERY_MAX_POWER, GALLERY_POWER_DAMAGE, GALLERY_START_POWER } from '../shared/gallery-math.ts';
 import type { GalleryMathPickup, GalleryPower } from '../shared/gallery-math.ts';
 import { clamp, pilotDamageScale } from '../shared/model.ts';
-import type { DebrisPlacement, EnemyKind, Steering, WeaponPlatform } from '../shared/model.ts';
-import type { MathBossKind } from '../shared/boss-encounters.ts';
+import type { DebrisPlacement, Steering, WeaponPlatform } from '../shared/model.ts';
 import { MINE_RADIUS } from '../shared/obstacles.ts';
 import { BLASTER_SPEED, HOSTILE_BOLT_SPEED, SIDE_LEAD_LIMITS, SIDE_PATROL_SPEED, SIDE_SECONDS, SIDE_TURN_SECONDS, sideTurnBlend } from '../shared/side-shooter.ts';
 import type { SideBoltView, SideEnemyView, SidePoint, SideShooterView } from '../shared/side-shooter.ts';
@@ -13,17 +12,16 @@ import type { FlightPoint } from './collision.ts';
 import type { BombHit } from '../shared/math-bomb.ts';
 import type { Difficulty } from './difficulty.ts';
 import { ENEMIES, hitEnemy, startingEnemyShield } from './encounter.ts';
+import { GALLERY_LAYOUTS } from './gallery-layouts.ts';
+import type { GalleryVariant, PatrolKind, PatrolPlan } from './gallery-layouts.ts';
 import { sweepGalleryMath } from './gallery-math.ts';
 import type { GalleryMathPlan } from './gallery-math.ts';
-import { pick } from './random.ts';
 import type { Random } from './random.ts';
 
 const FIRE_INTERVAL = 0.21;
 const PILOT_REACH = { x: 1.36, y: 0.5, distance: 0.98 };
 const SUIT_REACH = { x: SPACESUIT_HULL.x, y: SPACESUIT_HULL.y, distance: SPACESUIT_HULL.z };
 const FIRING_END = SIDE_SECONDS - SIDE_TURN_SECONDS;
-
-type PatrolKind = Exclude<EnemyKind, MathBossKind>;
 
 const PATROL_HULL: Record<PatrolKind, { centerY: number; height: number; depth: number }> = {
   auditor: { centerY: 0.28, height: 0.78, depth: 1.2 },
@@ -32,38 +30,6 @@ const PATROL_HULL: Record<PatrolKind, { centerY: number; height: number; depth: 
   cutlet: { centerY: 0.12, height: 0.7, depth: 1.25 },
   'repo-tug': { centerY: 0.04, height: 1.31, depth: 2.85 },
 };
-
-interface PatrolPlan {
-  at: number;
-  kind: PatrolKind;
-  y: number;
-  spacing?: number;
-  maneuver?: 'climb' | 'dive';
-}
-
-const GALLERY_LAYOUTS: readonly { scrapHigh: boolean; shift: number; patrols: readonly PatrolPlan[] }[] = [
-  { scrapHigh: false, shift: 0, patrols: [
-    { at: 2.85, kind: 'goose', y: 3.25, maneuver: 'dive' },
-    { at: 4.35, kind: 'auditor', y: -1.35 },
-    { at: 6.15, kind: 'printer', y: 0.6 },
-    { at: 8.50, kind: 'goose', y: 3.35 },
-    { at: 9.95, kind: 'auditor', y: 3.15, maneuver: 'dive' },
-  ] },
-  { scrapHigh: true, shift: 0.38, patrols: [
-    { at: 2.95, kind: 'auditor', y: -1.6 },
-    { at: 3.37, kind: 'goose', y: 3.65, maneuver: 'dive', spacing: -2 },
-    { at: 5.85, kind: 'printer', y: 2.35 },
-    { at: 8.02, kind: 'auditor', y: 2.85, maneuver: 'dive' },
-    { at: 9.38, kind: 'goose', y: -1.65, maneuver: 'climb' },
-  ] },
-  { scrapHigh: false, shift: -0.44, patrols: [
-    { at: 2.65, kind: 'auditor', y: 2.95 },
-    { at: 4.06, kind: 'printer', y: -1.45 },
-    { at: 5.70, kind: 'goose', y: 0.35, maneuver: 'climb' },
-    { at: 8.62, kind: 'goose', y: 3.4, maneuver: 'dive' },
-    { at: 9.05, kind: 'auditor', y: -1.1, spacing: -3 },
-  ] },
-];
 
 export interface GalleryPlan {
   readonly patrols: readonly PatrolPlan[];
@@ -124,8 +90,8 @@ interface SideEvents extends GalleryDamageEvents {
   mathPickup?(pilotId: string, pickup: Omit<GalleryMathPickup, 'at'>): void;
 }
 
-export function planGallery(difficulty: Difficulty, crewSize: number, random: Random): GalleryPlan {
-  const { scrapHigh, shift, patrols: base } = pick(random, GALLERY_LAYOUTS);
+export function planGallery(difficulty: Difficulty, crewSize: number, random: Random, variant: GalleryVariant): GalleryPlan {
+  const { scrapHigh, shift, patrols: base } = GALLERY_LAYOUTS[variant];
   // Give every crew the same brief aiming window at the start of a room.
   const patrols: PatrolPlan[] = [{ at: 1.5, kind: 'cutlet', y: 0.2 }, ...base];
   if (difficulty >= 3) patrols.push({ at: 11.2, kind: 'cutlet', y: -1.6, maneuver: 'climb' });
@@ -166,7 +132,8 @@ function patrolPoint(enemy: Patrol, age: number): SidePoint {
       y: enemy.y + 0.72 * Math.sin(elapsed * 1.28) };
   }
   const progress = clamp(elapsed / 1.65, 0, 1);
-  const maneuver = enemy.maneuver === 'climb' ? 1.72 : enemy.maneuver === 'dive' ? -1.72 : 0;
+  const maneuver = enemy.maneuver === 'weave' ? 1.1 * Math.sin(elapsed * 3.1) :
+    enemy.maneuver === 'climb' ? 1.72 : enemy.maneuver === 'dive' ? -1.72 : 0;
   const y = enemy.y + maneuver * progress * progress * (3 - 2 * progress) + 0.26 * Math.sin(elapsed * 2.6);
   return { station: enemy.entryStation + elapsed * SIDE_PATROL_SPEED, y };
 }
