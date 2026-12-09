@@ -8,6 +8,7 @@ import { ENEMIES } from '../src/game/encounter.ts';
 import { planGallery, SideShooter } from '../src/game/side-shooter.ts';
 import { planGalleryMath } from '../src/game/gallery-math.ts';
 import { randomFor } from '../src/game/random.ts';
+import { getEasterEgg } from '../src/game/story/easter-eggs.ts';
 import { SPACESUIT_DAMAGE_SCALE, clamp } from '../src/shared/model.ts';
 import type { ShieldOrb, Snapshot, Steering } from '../src/shared/model.ts';
 import { DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
@@ -391,6 +392,39 @@ void test('one synced conversation holds course time while the crew steers on bo
   assert.ok(flying.players[0].x > talking.players[0].x);
   const different = new Set([11, 42, 289, 561, 5509].map(seed => start(1, seed).snapshot(crew[0]).dialogue?.text));
   assert.ok(different.size >= 3);
+});
+
+void test('both easter egg moments play a seeded bilingual exchange on the shared comms clock', () => {
+  const [host, guest] = crew;
+  const cases = [
+    { seed: 517, moment: 'intake', before: 'intake', after: 'inspection', format: 'mixed' },
+    { seed: 11, moment: 'impound', before: 'salvage-junction-bypass', after: 'impound', format: 'math-challenges' },
+  ] as const;
+  for (const { seed, moment, before, after, format } of cases) {
+    const game = start(2, seed, { format, grade: 1 });
+    const lines = getEasterEgg(randomFor(seed, `easter-egg:${moment}`));
+    const aside = until(game, state => state.dialogue?.text === lines[0].text, { size: 2, x: 0 });
+    assert.equal(aside.phase, 'dialogue');
+    assert.equal(aside.stage?.id, before);
+    assert.equal(aside.enemies.length, 0);
+
+    for (const [index, line] of lines.entries()) {
+      const dialogue = expectPresent(game.snapshot(host).dialogue);
+      assert.deepEqual(game.snapshot(guest).dialogue, dialogue);
+      assert.deepEqual({ speaker: dialogue.speaker, text: dialogue.text, textFr: dialogue.textFr }, line);
+      assert.equal(dialogue.index, index);
+      game.command(host, { type: 'advance', dialogue: dialogue.id });
+      game.tick(0.35);
+      assert.equal(game.snapshot(guest).dialogue?.id, dialogue.id);
+      assert.equal(game.snapshot(guest).time, aside.time);
+      game.command(guest, { type: 'advance', dialogue: dialogue.id });
+    }
+
+    const resumed = game.snapshot(host);
+    assert.equal(resumed.stage?.id, after);
+    assert.equal(resumed.phase, 'flying');
+    assert.equal(resumed.time, aside.time);
+  }
 });
 
 void test('dialogue steering respects the walls and wall damage resumes with the race', () => {
@@ -1497,8 +1531,8 @@ void test('shield loss can wipe the crew, and the five-minute active clock is a 
   assert.deepEqual(wipe, { shipsLost: 1, shieldRestored: 0, waypoints: [{ kind: 'mode', mode: 'math-tunnel', at: 0, grade: 1 }] });
   game.command(crew[0], { type: 'lobby' });
   game.command(crew[0], { type: 'start' });
-  clearDialogue(game, 1);
-  game.tick(300);
+  const inspection = until(game, snap => snap.stage?.id === 'inspection');
+  game.tick(300 - inspection.time);
   const cutoff = game.snapshot(crew[0]);
   assert.equal(cutoff.result?.reason, 'limit');
   assert.equal(cutoff.time, 300);

@@ -16,6 +16,7 @@ export interface TravelStep { kind: 'travel'; id: string; label: string; seconds
 export interface ForkStep { kind: 'fork'; id: string; label: string; bomb?: boolean }
 export type CourseStep = TravelStep | ForkStep
   | { kind: 'dialogue'; beat: StoryBeat }
+  | { kind: 'dialogue'; beat: 'easter-egg'; id: string }
   | { kind: 'combat'; id: string; label: string; enemy: EnemyKind; escort?: EnemyKind }
   | { kind: 'magnetic'; id: string; label: string }
   | { kind: 'side'; id: string; label: string; seconds: number }
@@ -34,16 +35,20 @@ export function planContract(random: Random, format: ContractFormat = 'mixed'): 
 
   // The seed swaps the patrol lead with the enforcer guarding Compounding Error on higher grades.
   const [impound, arbitration] = random() < 0.5 ? ['goose', 'auditor'] as const : ['auditor', 'goose'] as const;
+  // Give the crew one aside before a fight, at a different point on some runs.
+  const easterEggAfterIntake = random() < 0.5;
   return [
     { kind: 'dialogue', beat: 'launch' },
     { kind: 'travel', id: 'intake', label: wireText('stage.intake'), seconds: 8, pickups: [
       { x: -3.8, at: 5.5, item: 1 }, { x: 3.8, at: 5.5, item: 2 },
     ] },
+    ...(easterEggAfterIntake ? [{ kind: 'dialogue', beat: 'easter-egg', id: 'intake' } as const] : []),
     { kind: 'combat', id: 'inspection', label: wireText('stage.inspection'), enemy: 'auditor' },
     { kind: 'fork', id: 'junction', label: wireText('stage.overflowJunction') },
     { kind: 'combat', id: 'canteen', label: wireText('stage.foodCourt'), enemy: 'warden' },
     { kind: 'dialogue', beat: 'salvage' },
     { kind: 'fork', id: 'salvage-junction', label: wireText('stage.salvageJunction'), bomb: true },
+    ...(!easterEggAfterIntake ? [{ kind: 'dialogue', beat: 'easter-egg', id: 'impound' } as const] : []),
     { kind: 'combat', id: 'impound', label: wireText('stage.impound'), enemy: impound, escort: 'printer' },
     { kind: 'fork', id: 'maintenance-junction', label: wireText('stage.maintenanceJunction') },
     { kind: 'combat', id: 'arbitration', label: wireText('stage.arbitration'), enemy: 'compound', escort: arbitration },

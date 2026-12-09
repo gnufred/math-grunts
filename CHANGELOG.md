@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 14.3.0
+
+- Add randomized crew easter eggs in Normal and Math Challenges, with 60 English and 30 independently written French exchanges about sci-fi, games, and computing.
+
 ## 14.2.5
 
 - Request high-performance WebGL in the Crew Bay and Shipyard, matching the flight renderer.

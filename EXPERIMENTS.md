@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Crew easter eggs in 14.3.0
+
+Fan discussions supplied premises such as a docking waltz, an autopilot that aims through a star, and a toaster looking for customers. Programmer boards supplied familiar puzzles and office frustrations, from mismatched counts and debugging ducks to Minitel service bills and the méthode R.A.C.H.E. The crew exchanges use original dialogue. [Elite Dangerous docking discussion](https://www.reddit.com/r/EliteDangerous/comments/kl8ene/) · [Outer Wilds player discussion](https://www.reddit.com/r/outerwilds/comments/1m2wc9o/) · [Red Dwarf fan discussion](https://www.reddit.com/r/RedDwarf/comments/1dpnbcq/) · [AskProgramming jokes](https://www.reddit.com/r/AskProgramming/comments/1nwvzcf/) · [ProgrammerHumor debugging duck](https://www.reddit.com/r/ProgrammerHumor/comments/t6omgv/) · [Minitel recollections](https://www.reddit.com/r/FranceDetendue/comments/19etn05/) · [LinuxFr on the méthode R.A.C.H.E.](https://linuxfr.org/news/le-retour-de-la-methode-r-a-c-h-e) · [Developpez.net developer humor](https://www.developpez.net/forums/i984823/club-professionnels-informatique/actualites/vos-blagues-developpeur-favorites/)
+
+Normal and Math Challenges each schedule one three-card aside, after Intake or before the Impound. The room chooses the speaker order and draws from 60 English and 30 French entries on a stream keyed to the moment. The English and French versions can use different references within that cast, and both advance on the same readiness and clock. [Easter egg catalogue](src/game/story/easter-eggs.ts)
+
+Across 2,048 seeds, every entry appeared and every contract scheduled one aside. The initial test run stopped two clock checks at the new comms pause. Those checks now advance the dialogue before measuring active combat time. Chromium reached the later aside in French solo play and verified the earlier one in an English and French WebSocket room on one machine. Both languages advanced together and the French portrait cards fit at 320 pixels. All 120 tests passed on Node 22.18 and 24, along with strict lint, the package and archive check, and the Pages build.
+
 ## WebGL GPU preference in 14.2.5
 
 The Crew Bay and Shipyard now request high-performance WebGL alongside the flight renderer. The preference guides the browser's GPU selection. [WebGL context options](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/getContext#webgl_context_attributes)

@@ -72,12 +72,13 @@ MATH GRUNTS is a browser speedrun roguelike for one to four salvage pilots. The 
 ## Writing the crew
 
 - Read [CREW.md](CREW.md) before adding dialogue. It records each pilot's backstory, voice, and relationships, plus what each comms beat can know.
-- Keep story text in `src/game/story/`. Draw complete in-flight exchanges on the shared session's story stream so every human hears the same lines. Crew bay commentary has ten authored lines for each speaker and subject pair in `crew-talk.ts`. Shuffle those lines locally through `src/client/crew-talk-deck.ts`.
+- Keep story text in `src/game/story/`. Draw complete in-flight exchanges in the shared session so every player advances through the same portraits. Crew bay commentary has ten authored lines for each speaker and subject pair in `crew-talk.ts`. Shuffle those lines locally through `src/client/crew-talk-deck.ts`.
 - Each ship loss carries one bilingual reaction in its shared event. Choose a different crew member on a separate random stream. Display the portrait as a timed radio card while flight continues, even when the last ship has gone down.
-- Author English and French story lines as pairs, including each route variant and each contract's cargo, fraud, and payoff. Review the French alongside the English for meaning, character voice, and continuity. Dialogue snapshots carry both versions of the selected line so each pilot can read it in their own language.
+- Author English and French contract lines as pairs, including each route variant and each contract's cargo, fraud, and payoff. Review the French alongside the English for meaning, character voice, and continuity. Dialogue snapshots carry both versions of the selected line so each pilot can read it in their own language.
+- Author easter eggs in `src/game/story/easter-eggs.ts`. Use a source or premise as each entry's key and write an original exchange in the crew's voices. English and French have independent entries and can refer to different material. Every entry follows its deck's three speakers so the room shares each portrait and advance. To add a moment, schedule an `easter-egg` dialogue step with a unique ID in `src/game/course.ts`.
 - Give each cockpit, Shipyard, or accessibility message a stable key in both `src/shared/i18n/en.ts` and `src/shared/i18n/fr.ts`. Call `t('section.message')` from the client and pass named arguments such as `{ count }` for placeholders. Add both language entries in the same change.
 - Keep the room protocol’s English strings in `src/shared/i18n/wire-text.ts` for stage labels, route hazards, lesson hints, and room errors. Make English copy edits in the catalog and keep wire values stable. The language picker belongs to the launch bay.
-- Run `npm test` after adding copy. It first type-checks message IDs and interpolation arguments, then checks catalog parity, non-blank translations, and matching parameters. The story and dossier tests cover the paired narrative.
+- Run `npm test` after adding copy. It first type-checks message IDs and interpolation arguments, then checks UI catalog parity, non-blank translations, and matching parameters. Story tests cover the paired narrative and both easter egg collections.
 - Keep route selection in live flight. Use the HUD guide for directions, visible hazards, and time to choose.
 
 ## How we iterate

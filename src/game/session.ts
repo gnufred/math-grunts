@@ -45,8 +45,9 @@ import { planGalleryMath } from './gallery-math.ts';
 import { pick, randomFor, seededRandom } from './random.ts';
 import type { Random } from './random.ts';
 import { getExchange, JOBS } from './story.ts';
-import type { Job, StoryBeat } from './story.ts';
+import type { Job } from './story.ts';
 import { crewLossReaction } from './story/crew-loss.ts';
+import { getEasterEgg } from './story/easter-eggs.ts';
 import { bossArrival, bossVent } from './story/encounter-bosses.ts';
 import { RunJournal } from './run-journal.ts';
 import { Autopilot, AUTOPILOT_UPDATE_SECONDS } from './autopilot.ts';
@@ -784,7 +785,9 @@ export class GameSession {
       return;
     }
     if (next.kind === 'dialogue') {
-      this.beginDialogue(next.beat);
+      const lines = next.beat === 'easter-egg' ? getEasterEgg(randomFor(this.courseSeed, `easter-egg:${next.id}`)) :
+        getExchange(next.beat, this.job, this.route, this.storyRandom);
+      this.beginDialogue(lines);
       return;
     }
     this.stage = next.kind === 'fork' ? { ...next, seconds: JUNCTION_SECONDS } : next;
@@ -959,11 +962,11 @@ export class GameSession {
     if (shattered.size) this.debris = this.debris.filter(obstacle => !shattered.has(obstacle.id));
   }
 
-  private beginDialogue(beat: StoryBeat): void {
+  private beginDialogue(lines: StoryLine[]): void {
     this.phase = 'dialogue';
     this.retireUnfiredShots();
     this.dialogue = {
-      id: ++this.serial, lines: getExchange(beat, this.job, this.route, this.storyRandom),
+      id: ++this.serial, lines,
       index: 0, waited: 0, ready: new Set(),
     };
   }

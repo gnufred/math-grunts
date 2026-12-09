@@ -74,15 +74,19 @@ void test('local and socket-style sessions tick the same four ships and keep rou
   assert.equal(opening.total, 4);
   assert.equal(opening.index, 0);
   assert.equal(remote.session.snapshot(host).dialogue?.index, 0);
-  for (let remaining = opening.length; remaining > 0; remaining--) {
-    for (const { session } of [local, remote]) {
-      const dialogue = expectPresent(session.snapshot(host).dialogue);
-      session.command(host, { type: 'advance', dialogue: dialogue.id });
+  const advanceComms = (cards: number) => {
+    for (let remaining = cards; remaining > 0; remaining--) {
+      for (const { session } of [local, remote]) {
+        const dialogue = expectPresent(session.snapshot(host).dialogue);
+        session.command(host, { type: 'advance', dialogue: dialogue.id });
+      }
+      advance(4);
     }
-    advance(4);
-  }
-
+  };
+  advanceComms(opening.length);
   advance(166);
+  advanceComms(expectPresent(local.session.snapshot(host).dialogue).length);
+  advance(10);
   const combat = local.session.snapshot(host);
   const ids = combat.players.filter(player => player.autopilot).map(player => player.id);
   assert.equal(combat.enemies.length, 4);
