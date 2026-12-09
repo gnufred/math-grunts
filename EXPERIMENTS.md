@@ -1,5 +1,13 @@
 # MATH GRUNTS experiment log
 
+## 9 December 2026 · Tunnel motion under crew dialogue
+
+The glints had their own animation clock while the tunnel used the held race position. The result looked like particles passing a parked ship. The comms view now scrolls a single visual corridor matched to the palette and cross-section the crew is in. Ribs, ceiling lamps, and glints pass at the same slower pace. The upcoming mouths, pickups, and debris stay outside this view.
+
+The live tunnel inherits the cosmetic distance travelled during comms. It places its ribs and lamps at that same offset, so resuming at the held race station preserves the nearby details. Race position, attacks, damage, and dialogue readiness still come from the shared session.
+
+The production build and all 38 tests passed. Chromium measured 10.6 units of visible tunnel motion in opening comms and 23.6 in salvage comms with the stopwatch held. Both junction meshes stayed out of the salvage view, and the same ceiling lamps carried through the transition. A local two-player room kept the shared portrait and race position while the guest steered and both corridors scrolled.
+
 ## 9 December 2026 · Ordered math practice
 
 The old generators jumped from multiplication to remainders or from parentheses to percentages and equations at the same rank. The Moon could add least common multiples mid-fight. The new lesson table takes one step at a time through two-number arithmetic, three numbers, multiplication facts, operation order, and parentheses. The first Auditor gives two chances to fire, so requiring two correct shots lets a pilot see addition and subtraction before the next subject. An early upgrade changes the damage and leaves the pilot on their current skill. The research and the full sequence are in the design notes. [Math progression](MATH-PROGRESSION.md)

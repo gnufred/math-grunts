@@ -37,7 +37,7 @@ Enemies keep attacking while the equation is open and the active answer stays fo
 
 A wrong answer or timeout on a regular weapon spends the shot. The console works out that problem and gives you another from the same skill after rearming. Enemy hits appear by the crew shield bars. The Math Bomb is spent when its three review problems open. Get all three right in 18 seconds to deal 70 damage to every enemy. A wrong or late answer costs each active pilot up to 25 shield.
 
-The active stopwatch counts up to a five-minute cutoff. Crew dialogue holds forward travel, enemies, damage, and the stopwatch while pilots can still steer within the current tunnel section. In a room, each living pilot can ready the next line, with automatic advance after 18 seconds. Finish with one pilot alive to set a local best for that crew size. A wipe starts a fresh run with fresh math and a new draw from the story exchanges.
+The active stopwatch counts up to a five-minute cutoff. During crew dialogue the walls and lights keep passing the cockpit, and upcoming routes come into view after flight resumes. Race position, enemies, damage, and the stopwatch hold while pilots steer within the current section. In a room, each living pilot can ready the next line, with automatic advance after 18 seconds. Finish with one pilot alive to set a local best for that crew size. A wipe starts a fresh run with fresh math and a new draw from the story exchanges.
 
 ## Shipyard
 

@@ -38,6 +38,24 @@ interface Portal {
   station: number;
 }
 
+interface Corridor {
+  channel: Channel;
+  profile: ChannelProfile;
+}
+
+interface SceneryCell {
+  index: number;
+  start: number;
+}
+
+function sceneryCells(span: ChannelSpan, offset: number): SceneryCell[] {
+  const first = Math.floor((span.start + offset) / CELL_LENGTH);
+  const last = Math.floor((span.end + offset) / CELL_LENGTH);
+  const cells: SceneryCell[] = [];
+  for (let index = first; index <= last; index++) cells.push({ index, start: index * CELL_LENGTH - offset });
+  return cells;
+}
+
 function quad(positions: number[], colors: number[], tint: Color, a: Frame, b: Frame, c: Frame, d: Frame): void {
   for (const point of [a, b, c, a, c, d]) {
     positions.push(...point);
@@ -50,15 +68,15 @@ function framePoint(facet: number, fitted: ChannelProfile, z: number, inset: num
   return [profileX(fitted, x * inset), y * inset, z];
 }
 
-function skin(span: ChannelSpan, origin: number, marks: Landmarks): Mesh {
+function skin(span: ChannelSpan, origin: number, profileAt: (station: number) => ChannelProfile, scenery: SceneryCell[]): Mesh {
   const positions: number[] = [];
   const colors: number[] = [];
   const tones = COLORS[span.channel].map(value => new Color(value));
   const trim = new Color(TRIM[span.channel]);
   const rail = new Color(RAIL[span.channel]);
   function sweep(start: number, end: number, inset: number, trimPass: boolean): void {
-    const front = channelProfile(span.channel, start, marks);
-    const back = channelProfile(span.channel, end, marks);
+    const front = profileAt(start);
+    const back = profileAt(end);
     const za = origin - start;
     const zb = origin - end;
     for (let side = 0; side < TUNNEL_POINTS.length; side++) {
@@ -76,10 +94,13 @@ function skin(span: ChannelSpan, origin: number, marks: Landmarks): Mesh {
     }
   }
   for (let station = span.start; station < span.end; station += 4) sweep(station, Math.min(station + 4, span.end), 1, false);
-  for (const offset of span.channel === 'pressure' ? [0.1, 6.4, 12.6] : [0.18, 8.15]) {
-    const start = Math.max(span.start, origin + offset);
-    const end = Math.min(span.end, origin + offset + (offset < 1 ? 1.15 : 0.31));
-    if (end > start) sweep(start, end, offset < 1 ? 0.969 : 0.99, true);
+  const ribs = span.channel === 'pressure' ? [0.1, 6.4, 12.6] : [0.18, 8.15];
+  for (const cell of scenery) {
+    for (const offset of ribs) {
+      const start = Math.max(span.start, cell.start + offset);
+      const end = Math.min(span.end, cell.start + offset + (offset < 1 ? 1.15 : 0.31));
+      if (end > start) sweep(start, end, offset < 1 ? 0.969 : 0.99, true);
+    }
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
@@ -88,17 +109,20 @@ function skin(span: ChannelSpan, origin: number, marks: Landmarks): Mesh {
   return new Mesh(geometry, bodyMaterial);
 }
 
-function createCell(index: number, marks: Landmarks): Cell {
+function createCell(index: number, marks: Landmarks, offset: number, corridor?: Corridor): Cell {
   const station = index * CELL_LENGTH;
   const group = new Group();
-  const spans = cellSpans(index, marks);
+  const spans = corridor ? [{ channel: corridor.channel, start: station, end: station + CELL_LENGTH }] : cellSpans(index, marks);
   for (const span of spans) {
-    group.add(skin(span, station, marks));
+    const profileAt = (at: number) => corridor?.profile ?? channelProfile(span.channel, at, marks);
+    const scenery = sceneryCells(span, offset);
+    group.add(skin(span, station, profileAt, scenery));
     const channelId = span.channel === 'trunk' ? 71 : span.channel === 'bypass' ? 31 : 87;
-    const random = seededRandom(Math.imul(index, 4567) + channelId);
-    const at = station + 2.2 + random() * 11;
-    if (at >= span.start && at < span.end) {
-      const profile = channelProfile(span.channel, at, marks);
+    for (const cell of scenery) {
+      const random = seededRandom(Math.imul(cell.index, 4567) + channelId);
+      const at = cell.start + 2.2 + random() * 11;
+      if (at < span.start || at >= span.end) continue;
+      const profile = profileAt(at);
       for (const sign of [-1, 1]) {
         const lamp = new Mesh(trimBox, tinyLamp);
         lamp.scale.set(0.56, 0.07, 1.28);
@@ -157,6 +181,24 @@ export class TunnelTrack {
   private readonly cells = new Map<number, Cell>();
   private portals: Portal[] = [];
   private marks: Landmarks = { split: null, merge: null };
+  private corridor?: Corridor;
+  private sceneryOffset = 0;
+
+  setCorridor(channel: Channel, profile: ChannelProfile): void {
+    this.clearCells();
+    this.corridor = { channel, profile };
+  }
+
+  setSceneryOffset(offset: number): void {
+    if (this.sceneryOffset === offset) return;
+    this.sceneryOffset = offset;
+    this.clearCells();
+  }
+
+  clearCells(): void {
+    for (const cell of this.cells.values()) freeCell(cell);
+    this.cells.clear();
+  }
 
   setTrack(track?: TrackView): void {
     const next = trackLandmarks(track);
@@ -196,7 +238,7 @@ export class TunnelTrack {
     }
     for (let index = first; index <= last; index++) {
       if (!this.cells.has(index)) {
-        const cell = createCell(index, this.marks);
+        const cell = createCell(index, this.marks, this.sceneryOffset, this.corridor);
         this.cells.set(index, cell);
         this.group.add(cell.group);
       }

@@ -73,10 +73,14 @@ export function railX(route: Route | null, distance: number, marks: Landmarks): 
   return channelProfile(route, distance, marks).x;
 }
 
-export function flightSection(route: Route | null, distance: number, marks: Landmarks): ChannelProfile {
+export function flightChannel(route: Route | null, distance: number, marks: Landmarks): Channel {
   const separated = route && marks.split !== null && distance >= marks.split &&
     (marks.merge === null || distance < marks.merge);
-  const profile = channelProfile(separated ? route : 'trunk', distance, marks);
+  return separated ? route : 'trunk';
+}
+
+export function flightSection(route: Route | null, distance: number, marks: Landmarks): ChannelProfile {
+  const profile = channelProfile(flightChannel(route, distance, marks), distance, marks);
   return { ...profile, x: profile.x - railX(route, distance, marks) };
 }
 

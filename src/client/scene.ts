@@ -12,7 +12,7 @@ import { releaseModel } from './release-model.ts';
 import { shipMesh } from './ships/models.ts';
 import { escortDodge } from './escort.ts';
 import { FORWARD_SPEED, PORTAL_AFTER_DECISION, trackDistance, trackSpeed } from '../shared/flight-path.ts';
-import { FLIGHT_CENTER_Y, railX, trackLandmarks } from '../shared/track-layout.ts';
+import { channelProfile, flightChannel, FLIGHT_CENTER_Y, railX, trackLandmarks } from '../shared/track-layout.ts';
 import { TunnelTrack } from './tunnel.ts';
 import { WingmateLayer } from './wingmate-layer.ts';
 import { PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
@@ -22,6 +22,9 @@ const PREVIEW_X = 3.8;
 const DUST_COUNT = 34;
 const FEED_DELAY = 0.055;
 const PICKUP_HEIGHT = FLIGHT_CENTER_Y + 0.22;
+const COMMS_SPEED = 7.5;
+const COMMS_VISIBILITY = 68;
+const FLIGHT_VISIBILITY = 128;
 const FORMATION = [
   { x: -3.55, y: -0.48, z: -4.4 },
   { x: 3.8, y: 0.19, z: -6.3 },
@@ -60,6 +63,8 @@ export class TunnelScene {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(65, 1, 0.12, 170);
   private readonly track = new TunnelTrack();
+  private readonly commsTrack = new TunnelTrack();
+  private readonly courseObjects = new Group();
   private readonly ships = new Map<string, Ship>();
   private readonly enemies = new Map<number, Hostile>();
   private readonly pickups = new Map<string, Pickup>();
@@ -68,6 +73,7 @@ export class TunnelScene {
   private readonly wingmates: WingmateLayer;
   private readonly hangar = new Group();
   private readonly fogColor = new Color('#392930');
+  private readonly fog = new Fog(this.fogColor, 14, FLIGHT_VISIBILITY);
   private readonly desiredFog = new Color('#392930');
   private readonly gaze = new Vector3(0, 0.7, -24);
   private readonly streaks = new Float32BufferAttribute(new Float32Array(DUST_COUNT * 6), 3).setUsage(DynamicDrawUsage);
@@ -83,6 +89,7 @@ export class TunnelScene {
   private selection = 0;
   private baseFov = 65;
   private dustDistance = 0;
+  private sceneryOffset = 0;
   private readonly reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(canvas: HTMLCanvasElement) {
@@ -91,7 +98,7 @@ export class TunnelScene {
     canvas.dataset.renderer = 'webgl2';
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.scene.background = this.fogColor;
-    this.scene.fog = new Fog(this.fogColor, 14, 128);
+    this.scene.fog = this.fog;
     this.camera.position.set(0, 3.7, 11.6);
     this.camera.lookAt(this.gaze);
     const light = new DirectionalLight('#f1b689', 2.25);
@@ -100,7 +107,7 @@ export class TunnelScene {
     this.scene.add(...lights);
     this.wingmates = new WingmateLayer(this.scene.fog, lights);
     this.hangar.add(shipMesh('vesper'));
-    this.scene.add(this.hangar, this.track.group, this.effects.group);
+    this.scene.add(this.hangar, this.track.group, this.commsTrack.group, this.courseObjects, this.effects.group);
     this.makeDust();
     this.resize(canvas);
     new ResizeObserver(() => this.resize(canvas)).observe(canvas);
@@ -113,12 +120,29 @@ export class TunnelScene {
   update(state: Snapshot | null): void {
     const now = performance.now() / 1000;
     const run = state?.runId ?? null;
-    if (run !== this.lastRun) {
+    const newRun = run !== this.lastRun;
+    if (newRun) {
       this.lastRun = run;
       this.lastEvent = 0;
       this.renderedTime = state?.time ?? 0;
+      this.sceneryOffset = 0;
+      this.track.setSceneryOffset(0);
       this.effects.clear();
       this.clearPickups();
+    }
+    const wasComms = this.state?.phase === 'dialogue';
+    if (state?.phase === 'dialogue' && (!wasComms || newRun)) {
+      const station = trackDistance(state.time, state.track);
+      const marks = trackLandmarks(state.track);
+      const channel = flightChannel(state.route, station, marks);
+      // Scroll one cross-section from the held route. The real course keeps
+      // its branches and hazards ready behind this view.
+      this.commsTrack.setCorridor(channel, channelProfile(channel, station, marks));
+    } else if (wasComms && state?.phase !== 'dialogue') {
+      // Keep every nearby rib and light at its last visual position when the
+      // scan of the real track resumes at the same race station.
+      this.track.setSceneryOffset(this.sceneryOffset);
+      this.commsTrack.clearCells();
     }
     if (this.state?.time !== state?.time || this.state?.phase !== state?.phase) this.receivedAt = now;
     this.state = state;
@@ -153,23 +177,35 @@ export class TunnelScene {
     const flightTime = this.flightTime(now, dt);
     const distance = atBay ? 2.2 : trackDistance(flightTime, state?.track);
     const speed = state?.phase === 'flying' ? trackSpeed(flightTime, state.track) : FORWARD_SPEED;
+    const scenerySpeed = comms ? COMMS_SPEED * (this.reduceMotion.matches ? 0.5 : 1) : speed;
     const boost = clamp((speed / FORWARD_SPEED - 1) / 2.8, 0, 1);
     const marks = trackLandmarks(state?.track);
     const center = railX(state?.route ?? null, distance, marks);
 
-    this.aimCamera(atBay, comms, now, dt, center, railX(state?.route ?? null, distance + 16, marks), boost);
+    const ahead = comms ? center : railX(state?.route ?? null, distance + 16, marks);
+    this.aimCamera(atBay, comms, now, dt, center, ahead, boost);
     this.setFog(distance, state, dt);
-    this.track.draw(distance);
-    this.dustDistance += speed * dt;
-    this.drawDust(center, atBay ? 0.035 : comms ? 0.38 : 0.32, boost);
+    this.track.group.visible = !comms;
+    this.commsTrack.group.visible = comms;
+    this.courseObjects.visible = !atBay && !comms;
+    if (comms) {
+      this.sceneryOffset += scenerySpeed * dt;
+      this.commsTrack.draw(distance + this.sceneryOffset);
+    } else {
+      this.track.draw(distance);
+    }
+    this.dustDistance += scenerySpeed * dt;
+    this.drawDust(center, atBay ? 0.035 : comms ? 0.25 : 0.32, boost);
     this.hangar.visible = atBay;
     if (atBay) this.drawHangar(now, dt);
     else if (state) {
       this.drawShips(state, distance, center, speed, now, dt);
-      this.drawEnemies(state, distance, flightTime);
-      this.drawPickups(state, distance, now);
-      this.drawDebris(state, distance, flightTime);
-      this.escortFire(state, flightTime, now);
+      if (!comms) {
+        this.drawEnemies(state, distance, flightTime);
+        this.drawPickups(state, distance, now);
+        this.drawDebris(state, distance, flightTime);
+        this.escortFire(state, flightTime, now);
+      }
     }
     this.effects.draw(now);
     this.renderer.render(this.scene, this.camera);
@@ -205,14 +241,15 @@ export class TunnelScene {
   }
 
   private setFog(distance: number, state: Snapshot | null, dt: number): void {
-    const { split, merge } = trackLandmarks(state?.track);
-    const inBranch = split !== null && distance > split && (merge === null || distance < merge);
+    const channel = flightChannel(state?.route ?? null, distance, trackLandmarks(state?.track));
     let accent = '#392930';
-    if (inBranch && state?.route === 'bypass') accent = '#293c43';
-    if (inBranch && state?.route === 'pressure') accent = '#4c302c';
+    if (channel === 'bypass') accent = '#293c43';
+    if (channel === 'pressure') accent = '#4c302c';
     if (state?.stage?.id === 'joint-property') accent = '#3b2b4a';
     this.fogColor.lerp(this.desiredFog.set(accent), 1 - Math.exp(-2.2 * dt));
-    this.scene.fog?.color.copy(this.fogColor);
+    this.fog.color.copy(this.fogColor);
+    const range = state?.phase === 'dialogue' ? COMMS_VISIBILITY : FLIGHT_VISIBILITY;
+    this.fog.far += (range - this.fog.far) * (1 - Math.exp(-3.2 * dt));
   }
 
   private drawHangar(now: number, dt: number): void {
@@ -326,7 +363,7 @@ export class TunnelScene {
       group.position.set(center + enemy.x, 0.45, -enemy.depth - 10);
       group.scale.setScalar(0.35);
       this.enemies.set(enemy.id, { group, kind: enemy.kind, arrived: time });
-      this.scene.add(group);
+      this.courseObjects.add(group);
     }
   }
 
@@ -358,7 +395,7 @@ export class TunnelScene {
       if (this.pickups.has(gate) || pickup.at <= stage.age) continue;
       const group = pickupMesh(pickup.item);
       this.pickups.set(gate, { group, x: pickup.x, at: state.time - stage.age + pickup.at, spottedAt: now });
-      this.scene.add(group);
+      this.courseObjects.add(group);
     }
   }
 
@@ -390,7 +427,7 @@ export class TunnelScene {
       if (this.obstacles.has(obstacle.id)) continue;
       const group = debrisMesh(obstacle);
       this.obstacles.set(obstacle.id, group);
-      this.scene.add(group);
+      this.courseObjects.add(group);
     }
     for (const [id, group] of this.obstacles) {
       if (!active.some(obstacle => obstacle.id === id)) {
@@ -440,8 +477,7 @@ export class TunnelScene {
   }
 
   private drawDust(center: number, opacity: number, boost: number): void {
-    // The cockpit idles and glints keep flowing under dialogue. Course
-    // geometry, hazards, and enemy animation still use the frozen race clock.
+    // Glints travel at the same rate as the tunnel shown in the cockpit.
     this.dustMaterial.opacity = opacity;
     for (let index = 0; index < DUST_COUNT; index++) {
       const x = center + Math.sin(index * 17.73) * 8.3;

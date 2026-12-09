@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 0.6.1 · 9 December 2026
+
+- Tunnel walls and lights scroll during crew dialogue while the race holds. The actual course and upcoming routes return when flight resumes, with the nearby tunnel lights keeping their positions.
+
 ## 0.6.0 · 9 December 2026
 
 - Math now progresses from two numbers to three, then multiplication, multiplication before addition or subtraction, and parentheses. Correct shots advance the pilot as far as their weapon allows.

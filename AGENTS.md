@@ -8,7 +8,7 @@ These are the current gameplay rules to preserve as the game evolves.
 
 - The squad shares forward progress. Each human pilot steers independently on two axes, including while typing an answer. Vesper picks the physical route for the whole squad, independent of who hosts.
 - Render co-op ships on the shared rail at their steering coordinates. The local ship is opaque, and the other crew ships blend at 50% per hull.
-- Math runs during combat. Story dialogue holds the track, enemies, attacks, and race clock. Pilots can steer within the held tunnel section, and the whole room gets the same dialogue.
+- Math runs during combat. Story dialogue holds race position, enemies, attacks, and the clock. The cockpit scrolls a single visual corridor during comms. Pilots can steer within the held course section, and the whole room gets the same dialogue.
 - Human collision damage follows the visible tunnel walls and authored debris. The opening is clear, and a continuous wall scrape charges once per contact. Solo wingmates dodge and shoot as cosmetic parts of the formation.
 - The race starts fresh after a wipe. Best times are stored locally by crew size, and the five-minute cutoff counts active play.
 
