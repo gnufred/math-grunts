@@ -2,6 +2,13 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 28.0.0
+
+- Ship the room scoring, Math Bomb, and six accumulating math weapon families introduced since the 19.0.0 public release.
+- Fly both minigames early in Normal, run five escalating rooms in standalone Race or Side Shooter, and fly Fast Math with the full crew.
+- Browse the four pilot ships, enemies, and bosses in the Junk Yard and play the revised MIDI score in Music Garage.
+- Self-hosted rooms use protocol 34. Update the server and browser together. Normal best times use course record 23.
+
 ## 27.0.2
 
 - Rearrange Off the Clock with a steadier half-time pulse, softer chord voicings, and a quiet D-minor finish.
