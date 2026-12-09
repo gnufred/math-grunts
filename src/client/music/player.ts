@@ -1,28 +1,14 @@
 import { clamp } from '../../shared/model.ts';
+import { soundVolume } from '../sound-preferences.ts';
 import { MUSIC } from './catalog.ts';
 import type { RenderedCue } from './render-score.ts';
 import { nextMusicBar } from './score-cues.ts';
 import type { MusicId } from './score-cues.ts';
 
-const PREF = 'math-grunts:music-volume';
-const DEFAULT_VOLUME = 0.70;
 const CACHE_CUES = 4;
 const HANDOFF_SECONDS = .22;
 const DOWNBEAT_RELEASE = .055;
 const DOWNBEAT_ATTACK = .010;
-
-export function musicVolume(): number {
-  try {
-    const saved = localStorage.getItem(PREF);
-    if (saved !== null && Number.isFinite(Number(saved))) return clamp(Number(saved), 0, 1);
-  } catch { /* The controls still work in browsers with storage disabled. */ }
-  return DEFAULT_VOLUME;
-}
-
-export function saveMusicVolume(volume: number): void {
-  try { localStorage.setItem(PREF, String(volume)); }
-  catch { /* Apply the volume for this page either way. */ }
-}
 
 interface Voice {
   readonly id: MusicId;
@@ -42,15 +28,14 @@ export class MusicPlayer {
   private requested: MusicId | null = null;
   private generation = 0;
   private exchange: Promise<boolean> = Promise.resolve(true);
-  private volume = musicVolume();
+  private volume = soundVolume('music');
   private duck = 1;
-  private muted = false;
 
   attach(context: AudioContext): void {
     if (this.context) return;
     this.context = context;
     this.output = context.createGain();
-    this.output.gain.value = this.volume * this.duck * Number(!this.muted);
+    this.output.gain.value = this.volume * this.duck;
     this.output.connect(context.destination);
     this.exchange = this.change(true);
   }
@@ -62,12 +47,6 @@ export class MusicPlayer {
     this.requested = id;
     this.exchange = this.change(onBar);
     return this.exchange;
-  }
-
-  setMuted(muted: boolean): void {
-    if (muted === this.muted) return;
-    this.muted = muted;
-    this.updateLevel();
   }
 
   setVolume(volume: number): void {
@@ -91,7 +70,7 @@ export class MusicPlayer {
 
   private updateLevel(): void {
     if (!this.output || !this.context) return;
-    this.output.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.duck, this.context.currentTime, .036);
+    this.output.gain.setTargetAtTime(this.volume * this.duck, this.context.currentTime, .036);
   }
 
   private load(id: MusicId): Promise<RenderedCue> {

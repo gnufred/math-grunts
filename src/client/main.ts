@@ -68,6 +68,10 @@ const ui = new CockpitUI(root, {
   answer: (question, values) => send({ type: 'answer', question, values }),
   continueMathReview: question => send({ type: 'continue-math-review', question }),
   lane: index => scene?.setLane(index),
+  soundVolume: (channel, level) => {
+    if (channel === 'music') music.setVolume(level);
+    else audio.setVolume(level);
+  },
 }, verticalControls);
 const damageTint = ui.get('damage-tint');
 let lastTint = 0;
@@ -283,11 +287,15 @@ function action(name: string, value?: string): void {
       if (!ui.resultVisible || state?.hostId !== state?.selfId) return;
       send({ type: 'lobby' });
       break;
-    case 'sound':
-      audio.muted = !audio.muted;
-      music.setMuted(audio.muted);
-      ui.setMuted(audio.muted);
+    case 'open-sound-settings':
+      ui.showSoundSettings();
+      clearFlightInput();
+      updateDirection();
+      updateBlaster();
       unlockAudio();
+      break;
+    case 'close-sound-settings':
+      ui.hideSoundSettings();
       break;
   }
 }
@@ -313,7 +321,8 @@ function controlRoll(mode: SteeringMode): RollDirection {
 }
 
 function steeringActive(): boolean {
-  if (!document.hasFocus() || !state || state.fastMath || state.paused || !ui.canOpenGameMenu || ui.gameMenuVisible || ui.controlsVisible) return false;
+  if (!document.hasFocus() || !state || state.fastMath || state.paused || !ui.canOpenGameMenu ||
+    ui.gameMenuVisible || ui.controlsVisible || ui.soundSettingsVisible) return false;
   const { selfId, players } = state;
   return players.some(pilot => pilot.id === selfId && pilot.connected && pilotCanFly(pilot));
 }
@@ -366,7 +375,7 @@ function updateBlaster(now = performance.now()): void {
 }
 
 function confirm(): void {
-  if (ui.gameMenuVisible || ui.controlsVisible || ui.crewDossierVisible || state?.paused) return;
+  if (ui.gameMenuVisible || ui.controlsVisible || ui.soundSettingsVisible || ui.crewDossierVisible || state?.paused) return;
   if (state?.bombChallenge && state.bombChallenge.pilotId !== state.selfId) return;
   if (state?.phase === 'flying' && state.flightMode === 'side-shooter' && !state.bombChallenge && !ui.mathReviewVisible) return;
   if (ui.bayVisible) ui.chooseLane();
@@ -460,7 +469,7 @@ function sampleController(): void {
     x: pad.buttons.at(14)?.pressed || x < -0.33 ? -1 : pad.buttons.at(15)?.pressed || x > 0.33 ? 1 : 0,
     y: pad.buttons.at(13)?.pressed || y > 0.33 ? -1 : pad.buttons.at(12)?.pressed || y < -0.33 ? 1 : 0,
   };
-  if (ui.bayVisible && !ui.controlsVisible && next.x && next.x !== gamepadDirection.x) ui.shiftLane(next.x);
+  if (ui.bayVisible && !ui.controlsVisible && !ui.soundSettingsVisible && next.x && next.x !== gamepadDirection.x) ui.shiftLane(next.x);
   gamepadDirection = next;
   const rollLeft = pad.buttons.at(4)?.pressed ?? false;
   const rollRight = pad.buttons.at(5)?.pressed ?? false;

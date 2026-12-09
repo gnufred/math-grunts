@@ -1,14 +1,28 @@
+import { clamp } from '../shared/model.ts';
 import type { GameEvent } from '../shared/model.ts';
+import { soundVolume } from './sound-preferences.ts';
 
 export class CueAudio {
   private context: AudioContext | null = null;
-  muted = false;
+  private effects?: GainNode;
+  private volume = soundVolume('effects');
 
   unlock(): AudioContext | null {
-    if (this.muted || typeof AudioContext !== 'function') return null;
-    this.context ??= new AudioContext();
+    if (typeof AudioContext !== 'function') return null;
+    if (!this.context) {
+      this.context = new AudioContext();
+      this.effects = this.context.createGain();
+      this.effects.gain.value = this.volume;
+      this.effects.connect(this.context.destination);
+    }
     if (this.context.state !== 'running') void this.context.resume().catch(() => undefined);
     return this.context;
+  }
+
+  setVolume(volume: number): void {
+    this.volume = clamp(volume, 0, 1);
+    const effects = this.effects;
+    effects?.gain.setTargetAtTime(this.volume, effects.context.currentTime, .036);
   }
 
   cue(event: GameEvent, self: string): void {
@@ -57,8 +71,8 @@ export class CueAudio {
   }
 
   private tone(from: number, to: number, length: number, type: OscillatorType, amount: number): void {
-    const context = this.context;
-    if (this.muted || context?.state !== 'running') return;
+    const { context, effects } = this;
+    if (!effects || this.volume === 0 || context?.state !== 'running') return;
     const now = context.currentTime;
     const oscillator = context.createOscillator();
     const volume = context.createGain();
@@ -69,7 +83,7 @@ export class CueAudio {
     volume.gain.linearRampToValueAtTime(amount, now + 0.016);
     volume.gain.exponentialRampToValueAtTime(0.001, now + length);
     oscillator.connect(volume);
-    volume.connect(context.destination);
+    volume.connect(effects);
     oscillator.start(now);
     oscillator.stop(now + length + 0.02);
   }

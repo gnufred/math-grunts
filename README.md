@@ -155,6 +155,8 @@ Open **Junk Yard** from the launch bay to browse the crew’s ships and spacesui
 
 ## Music Garage
 
+Open **Sound** in the top bar to adjust **Music** and **Sound effects**. Set either to 0% to mute it. Both levels are saved in your browser.
+
 Open **Music Garage** beside **Junk Yard** to play the soundtrack, set your music volume, or download a MIDI. Each mode has an original cue. The game switches tracks on a downbeat, and the notes are editable in a DAW. [MIDI files and score notes](music/README.md)
 
 ## Develop and verify

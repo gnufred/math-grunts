@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 22.1.0
+
+- Open **Sound** in the top bar to adjust music and sound effects independently. The browser remembers both settings, and the music level carries into the Music Garage.
+
 ## 22.0.0
 
 - Slow the Gallery’s floating equations by 25% so pilots have more time to read and choose a lane.

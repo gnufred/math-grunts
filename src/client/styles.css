@@ -76,8 +76,6 @@ p, h1, h2 { margin: 0; }
   background: #2a252fea; color: var(--paper); font-size: .88rem; font-weight: 700;
   text-align: center; text-decoration: none; pointer-events: auto;
 }
-.icon-button b { color: var(--lime); }
-.icon-button[aria-pressed="true"] b { color: var(--muted); }
 .icon-button:hover:not(:disabled), .text-button:hover:not(:disabled) { background: #433948; border-color: #b7a5ab83; }
 .primary { color: #25251e; background: var(--lime); border-color: var(--lime); font-weight: 800; }
 .primary:hover:not(:disabled) { background: #e7faaf; }
@@ -565,11 +563,29 @@ kbd {
   width: min(calc(100% - 32px), 350px); padding: 22px; color: var(--paper); border-top: 2px solid var(--lime);
 }
 .game-menu[open] { display: grid; gap: 9px; }
-.game-menu::backdrop, .controls-dialog::backdrop { background: #18131db8; backdrop-filter: blur(3px); }
+.game-menu::backdrop, .controls-dialog::backdrop, .sound-settings::backdrop {
+  background: #18131db8; backdrop-filter: blur(3px);
+}
 .game-menu h2 { font-size: 1.65rem; letter-spacing: -0.045em; }
 .game-menu p { font-size: 0.8rem; color: var(--muted); line-height: 1.35; margin-bottom: 4px; }
 .game-menu button { justify-content: space-between; min-height: 44px; }
 .game-menu .menu-exit { margin-top: 6px; color: #ffd0c7; }
+
+.sound-settings {
+  width: min(360px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: clamp(14px, 4vw, 22px);
+  color: var(--paper); border-top: 2px solid var(--lime);
+}
+.sound-settings[open] { display: grid; gap: 12px; }
+.sound-settings-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sound-settings-header h2 { font-size: 1.4rem; letter-spacing: -0.035em; }
+.sound-slider {
+  display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: baseline; gap: 4px 8px;
+  padding-top: 12px; border-top: 1px solid var(--line); font-size: 0.9rem; font-weight: 720;
+}
+.sound-level { color: var(--lime); font: 700 0.85rem/1.3 var(--mono); }
+.sound-slider input {
+  grid-column: 1 / -1; width: 100%; min-width: 0; min-height: 36px; margin: 0; accent-color: var(--lime);
+}
 
 .controls-dialog {
   color: var(--paper); width: min(660px, calc(100% - 24px)); max-height: min(700px, calc(100dvh - 24px));

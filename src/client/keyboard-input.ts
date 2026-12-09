@@ -27,7 +27,8 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
     if (!key) return;
     const state = input.state();
     if (matchesBinding(key, 'back')) {
-      if (ui.controlsVisible) consume(event, () => { ui.hideControls(); });
+      if (ui.soundSettingsVisible) consume(event, () => { ui.hideSoundSettings(); });
+      else if (ui.controlsVisible) consume(event, () => { ui.hideControls(); });
       else if (ui.crewDossierVisible) consume(event, () => { ui.closeCrewDossier(); });
       else if (ui.joinVisible) consume(event, () => { input.action('cancel-join'); });
       else if (ui.gameMenuVisible || ui.canOpenGameMenu) {
@@ -35,7 +36,7 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
       } else if (state?.phase === 'lobby') consume(event, () => { input.action('leave'); });
       return;
     }
-    if (ui.controlsVisible || ui.crewDossierVisible || ui.gameMenuVisible || state?.paused) return;
+    if (ui.soundSettingsVisible || ui.controlsVisible || ui.crewDossierVisible || ui.gameMenuVisible || state?.paused) return;
 
     if (state?.question?.numberTarget && matchesBinding(key, 'numberTile') && !event.isComposing) {
       consume(event, () => { ui.chooseNumberTile(Number(KEYBOARD_KEYS[key].key)); });

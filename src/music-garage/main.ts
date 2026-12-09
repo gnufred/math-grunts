@@ -3,7 +3,8 @@ import { CueAudio } from '../client/audio.ts';
 import { requireElement } from '../client/dom.ts';
 import { language, languageQuery, t } from '../client/locale.ts';
 import { MUSIC } from '../client/music/catalog.ts';
-import { musicVolume, MusicPlayer, saveMusicVolume } from '../client/music/player.ts';
+import { MusicPlayer } from '../client/music/player.ts';
+import { bindSoundVolume } from '../client/sound-preferences.ts';
 import { MUSIC_IDS } from '../client/music/score-cues.ts';
 import type { MusicId } from '../client/music/score-cues.ts';
 import { SITE_BASE } from '../client/site.ts';
@@ -81,12 +82,7 @@ try {
   requireElement(root, '#garage-video-status').hidden = false;
 }
 
-volume.value = String(Math.round(musicVolume() * 100));
-volume.addEventListener('input', () => {
-  const level = Number(volume.value) / 100;
-  music.setVolume(level);
-  saveMusicVolume(level);
-});
+bindSoundVolume('music', volume, level => { music.setVolume(level); });
 
 function renderSelection(): void {
   title.textContent = t(MUSIC[selected].title);

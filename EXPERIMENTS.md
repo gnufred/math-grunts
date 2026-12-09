@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Independent sound levels in 22.1.0
+
+The cockpit uses separate music and effects gains. A music change in the Garage updates the same saved level. Chromium restored the previous range input position after returning from the Garage with Back, so both pages reapply their saved levels on the next animation frame.
+
+Chromium verified both mute directions, the Web Audio gain levels, and the values after reload and Back. The two sliders fit the English and French touch layouts at 320 pixels. In a live Math Tunnel question, adjusting Sound left the run clock active. Escape restored the typed answer and the next press fired it.
+
 ## Gallery equation speed in 22.0.0
 
 A cruising pilot now closes on equation rows at 8.25 flight units per second, down from 11. The row’s planned crossing station anchors the motion. The renderer, HUD, autopilot, and collision sweep use the same drifting position. Rows near debris are timed to keep their clearance at both ends of a pilot’s lead range.

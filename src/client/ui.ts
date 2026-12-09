@@ -30,6 +30,8 @@ import { CrewBay, crewBayMarkup } from './crew-bay.ts';
 import { MagneticHud, magneticHudMarkup } from './magnetic-hud.ts';
 import { SideShooterHud, sideShooterHudMarkup } from './side-shooter-hud.ts';
 import { ControlGuide, controlsMarkup, flightKeyHints, keyShortcuts, primaryKey } from './control-guide.ts';
+import { bindSoundSettings, soundSettingsMarkup } from './sound-settings.ts';
+import type { SoundChannel } from './sound-preferences.ts';
 import { flightKeyboard } from './keyboard.ts';
 import type { VerticalControls } from './vertical-controls.ts';
 import { CREW_ROOMS_AVAILABLE, portraitUrl, SITE_BASE } from './site.ts';
@@ -44,6 +46,7 @@ export interface UiActions {
   answer: (question: number, values: string[]) => boolean;
   continueMathReview: (question: number) => void;
   lane: (index: number) => void;
+  soundVolume: (channel: SoundChannel, level: number) => void;
 }
 
 const modes = [
@@ -89,7 +92,8 @@ function uiTemplate(): string {
       <div class="masthead-tools">
         <button type="button" class="icon-button" id="game-menu-trigger" data-action="open-game-menu"
           aria-haspopup="dialog" aria-keyshortcuts="${keyShortcuts('back')}" hidden>${t('app.menu')} ${primaryKey('back')}</button>
-        <button data-action="sound" id="sound" class="icon-button" aria-pressed="false" aria-label="${t('audio.mute')}">${t('audio.label')} <b>${t('audio.on')}</b></button>
+        <button type="button" class="icon-button" id="sound" data-action="open-sound-settings"
+          aria-haspopup="dialog" aria-controls="sound-settings">${t('audio.label')}</button>
       </div>
     </header>
 
@@ -240,6 +244,7 @@ function uiTemplate(): string {
       <button type="button" class="text-button menu-exit" data-action="leave">${t('pause.returnToMenu')}</button>
     </dialog>
     ${controlsMarkup}
+    ${soundSettingsMarkup}
 
     <p id="breakup-status" class="visually-hidden" role="status"></p>
     ${runDebriefMarkup}
@@ -306,6 +311,12 @@ export class CockpitUI {
     this.sideHud = new SideShooterHud(this.get('side-hud'));
     this.controls = new ControlGuide(this.get('controls-dialog', HTMLDialogElement), verticalControls,
       () => { this.renderVerticalTouchControls(this.state?.flightMode ?? 'math-tunnel'); });
+    const soundSettings = this.get('sound-settings', HTMLDialogElement);
+    bindSoundSettings(soundSettings, actions.soundVolume);
+    soundSettings.addEventListener('cancel', event => {
+      event.preventDefault();
+      this.hideSoundSettings();
+    });
     this.get('game-menu', HTMLDialogElement).addEventListener('cancel', event => {
       event.preventDefault();
       this.actions.action('close-game-menu');
@@ -375,6 +386,7 @@ export class CockpitUI {
   get canOpenGameMenu(): boolean { return this.state?.phase === 'flying' || this.state?.phase === 'dialogue'; }
   get gameMenuVisible(): boolean { return this.get('game-menu', HTMLDialogElement).open; }
   get controlsVisible(): boolean { return this.controls.open; }
+  get soundSettingsVisible(): boolean { return this.get('sound-settings', HTMLDialogElement).open; }
   get crewDossierVisible(): boolean { return this.crewBay.dossierOpen; }
   get mathReviewVisible(): boolean { return this.mathReview.visible; }
   get resultVisible(): boolean { return !this.get('result').hidden || this.fastMathHud.resultVisible; }
@@ -387,6 +399,16 @@ export class CockpitUI {
   }
 
   hideControls(): void { this.controls.close(); }
+
+  showSoundSettings(): void {
+    if (!this.soundSettingsVisible) this.get('sound-settings', HTMLDialogElement).showModal();
+  }
+
+  hideSoundSettings(): void {
+    if (!this.soundSettingsVisible) return;
+    this.get('sound-settings', HTMLDialogElement).close();
+    this.restoreFlightFocus();
+  }
 
   cycleAnswerFocus(step: -1 | 1): boolean { return this.math.cycleFocus(step); }
 
@@ -457,13 +479,6 @@ export class CockpitUI {
     notice.textContent = message;
     notice.dataset.error = String(error);
     if (error) this.noticeTimer = window.setTimeout(() => { notice.hidden = true; }, 5000);
-  }
-
-  setMuted(muted: boolean): void {
-    const button = this.get('sound');
-    button.setAttribute('aria-pressed', String(muted));
-    button.setAttribute('aria-label', muted ? t('audio.unmute') : t('audio.mute'));
-    button.innerHTML = `${t('audio.label')} <b>${t(muted ? 'audio.off' : 'audio.on')}</b>`;
   }
 
   render(state: Snapshot | null, showingBreakup = false): void {
@@ -740,7 +755,8 @@ export class CockpitUI {
 
   private flightFocusBlocked(): boolean {
     const bomb = this.state?.bombChallenge;
-    return this.gameMenuVisible || this.controlsVisible || Boolean(this.state?.paused) || Boolean(bomb && bomb.pilotId !== this.state?.selfId);
+    return this.gameMenuVisible || this.controlsVisible || this.soundSettingsVisible || Boolean(this.state?.paused) ||
+      Boolean(bomb && bomb.pilotId !== this.state?.selfId);
   }
 
   private restoreFlightFocus(): void {
