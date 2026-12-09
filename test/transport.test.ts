@@ -4,7 +4,7 @@ import type { TestContext } from 'node:test';
 import { onlineConnection, readSeat, soloConnection } from '../src/client/transport.ts';
 import type { Snapshot } from '../src/shared/model.ts';
 import type { GameInput } from '../src/shared/protocol.ts';
-import { ROOM_LEAVE_CODE } from '../src/shared/protocol.ts';
+import { ROOM_LEAVE_CODE, SEAT_REPLACED_CODE } from '../src/shared/protocol.ts';
 import { PROTOCOL_VERSION } from '../src/shared/version.ts';
 import { expectPresent } from './expect-present.ts';
 
@@ -42,7 +42,10 @@ void test('solo stays in the crew bay until the selected pilot launches', t => {
   }
 });
 
-void test('an interrupted shot can be retried after the room acknowledges the resumed seat', t => {
+const seat = { code: 'ABC234', token: 'a'.repeat(48) };
+const joined = { type: 'joined', ...seat, playerId: 'pilot', protocol: PROTOCOL_VERSION };
+
+function roomFixture(t: TestContext) {
   const sockets: RoomSocket[] = [];
   const pending: (() => void)[] = [];
   class RoomSocket extends EventTarget {
@@ -86,10 +89,13 @@ void test('an interrupted shot can be retried after the room acknowledges the re
     clearTimeout() { pending.length = 0; },
   });
   replaceGlobal(t, 'WebSocket', RoomSocket);
+  return { sockets, pending };
+}
+
+void test('an interrupted shot can be retried after the room acknowledges the resumed seat', t => {
+  const { sockets, pending } = roomFixture(t);
   assert.equal(readSeat(), null);
 
-  const seat = { code: 'ABC234', token: 'a'.repeat(48) };
-  const joined = { type: 'joined', ...seat, playerId: 'pilot', protocol: PROTOCOL_VERSION };
   const shot = { type: 'answer', question: 17, values: ['5'] } satisfies GameInput;
   let acknowledgments = 0;
   const connection = onlineConnection({ type: 'create' }, {
@@ -122,4 +128,29 @@ void test('an interrupted shot can be retried after the room acknowledges the re
   }
   assert.equal(sockets[1].closeCode, ROOM_LEAVE_CODE);
   assert.equal(readSeat(), null);
+});
+
+void test('a replaced tab clears its seat instead of reclaiming it on refresh', t => {
+  const { sockets, pending } = roomFixture(t);
+  let replaced = 0;
+  const errors: string[] = [];
+  const connection = onlineConnection({ type: 'create' }, {
+    state: () => undefined,
+    status: () => undefined,
+    error: message => { errors.push(message); },
+    seatReplaced: () => { replaced++; },
+  });
+  t.after(() => { connection.close(); });
+  sockets[0].open();
+  sockets[0].receive(joined);
+  assert.deepEqual(readSeat(), seat);
+
+  sockets[0].close(SEAT_REPLACED_CODE);
+  assert.equal(readSeat(), null);
+  assert.equal(replaced, 1);
+  assert.equal(errors.length, 1);
+  assert.deepEqual(pending, []);
+  assert.equal(connection.command({ type: 'start' }), false);
+  connection.close();
+  assert.equal(sockets[0].closeCode, SEAT_REPLACED_CODE);
 });

@@ -11,6 +11,7 @@ export interface ConnectionCallbacks {
   status: (text: string) => void;
   error: (text: string) => void;
   joined?: () => void;
+  seatReplaced?: () => void;
 }
 
 export interface GameConnection {
@@ -118,7 +119,7 @@ export function onlineConnection(request: RoomRequest, callbacks: ConnectionCall
       } else if (message.type === 'state') {
         callbacks.state(message.state);
       } else {
-        if (joining && (identity || request.type === 'resume')) {
+        if (joining && identity) {
           identity = null;
           storeSeat(null);
           closed = true;
@@ -133,6 +134,12 @@ export function onlineConnection(request: RoomRequest, callbacks: ConnectionCall
     current.addEventListener('close', event => {
       if (closed || current !== socket) return;
       if (event.code === SEAT_REPLACED_CODE) {
+        // A refresh in this tab must leave the new owner's connection alone.
+        closed = true;
+        socket = null;
+        storeSeat(null);
+        callbacks.seatReplaced?.();
+        callbacks.status('');
         callbacks.error(t('room.seatInOtherTab'));
         return;
       }
@@ -155,6 +162,7 @@ export function onlineConnection(request: RoomRequest, callbacks: ConnectionCall
       return true;
     },
     close() {
+      if (closed) return;
       closed = true;
       window.clearTimeout(retryTimer);
       socket?.close(ROOM_LEAVE_CODE);

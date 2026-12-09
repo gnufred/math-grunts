@@ -54,6 +54,7 @@ let sentFire = false;
 let lastFireTransmission = 0;
 let buttonHeld = false;
 let armHeld = false;
+let controllerNeedsRelease = false;
 let controllersAvailable = true;
 
 const ui = new CockpitUI(root, {
@@ -133,6 +134,7 @@ const callbacks = {
   status: (text: string) => { ui.status(text); },
   error: (text: string) => { ui.status(text, true); },
   joined: () => { ui.allowAnswerRetry(); },
+  seatReplaced: leave,
 };
 
 function send(input: GameInput): boolean {
@@ -272,7 +274,7 @@ function controlRoll(mode: SteeringMode): RollDirection {
 }
 
 function steeringActive(): boolean {
-  if (!state || state.fastMath || state.paused || !ui.canOpenGameMenu || ui.gameMenuVisible || ui.controlsVisible) return false;
+  if (!document.hasFocus() || !state || state.fastMath || state.paused || !ui.canOpenGameMenu || ui.gameMenuVisible || ui.controlsVisible) return false;
   const { selfId, players } = state;
   return players.some(pilot => pilot.id === selfId && pilot.connected && pilotCanFly(pilot));
 }
@@ -282,6 +284,9 @@ function clearFlightInput(): void {
   touches.clear();
   rollTouches.clear();
   firingPointers.clear();
+  gamepadDirection = still;
+  gamepadRoll = 0;
+  controllerNeedsRelease = true;
 }
 
 function updateDirection(now = performance.now()): void {
@@ -313,7 +318,8 @@ function updateBlaster(now = performance.now()): void {
     sentFire = false;
     return;
   }
-  const firing = steeringActive() && document.hasFocus() && (bindingHeld(held, 'blaster') || firingPointers.size > 0 || buttonHeld);
+  const controllerFire = buttonHeld && !controllerNeedsRelease;
+  const firing = steeringActive() && (bindingHeld(held, 'blaster') || firingPointers.size > 0 || controllerFire);
   if (firing === sentFire && (!firing || now - lastFireTransmission < 450)) return;
   sentFire = firing;
   lastFireTransmission = now;
@@ -391,7 +397,7 @@ bindFlightPointer(ui.get('touch-fire', HTMLButtonElement), id => {
 });
 
 function sampleController(): void {
-  if (!controllersAvailable) return;
+  if (!controllersAvailable || !document.hasFocus()) return;
   let pad: Gamepad | null | undefined;
   try {
     pad = navigator.getGamepads().find(candidate => candidate !== null);
@@ -399,16 +405,13 @@ function sampleController(): void {
     // An embedded preview can deny Gamepad access. That optional input should
     // never stop the keyboard controls or the render loop.
     controllersAvailable = false;
-    gamepadDirection = still;
-    gamepadRoll = 0;
-    buttonHeld = false;
-    return;
   }
   if (!pad) {
     gamepadDirection = still;
     gamepadRoll = 0;
     buttonHeld = false;
     armHeld = false;
+    controllerNeedsRelease = false;
     return;
   }
   const x = pad.axes.at(0) ?? 0;
@@ -424,8 +427,12 @@ function sampleController(): void {
   gamepadRoll = rollLeft === rollRight ? 0 : rollLeft ? -1 : 1;
   const pressed = pad.buttons.at(0)?.pressed ?? false;
   const armed = pad.buttons.at(2)?.pressed ?? false;
-  if (pressed && !buttonHeld) confirm();
-  if (armed && !armHeld) action('arm');
+  // Regaining focus can reveal a press that happened in another tab.
+  if (controllerNeedsRelease) controllerNeedsRelease = pressed || armed;
+  else {
+    if (pressed && !buttonHeld) confirm();
+    if (armed && !armHeld) action('arm');
+  }
   buttonHeld = pressed;
   armHeld = armed;
 }

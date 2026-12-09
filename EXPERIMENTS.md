@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Maintenance for 9.0.0
+
+Two Chromium tabs reproduced a seat moving back when the old tab refreshed. The room already closed the old socket, but that tab kept saving the token as its own. The old tab now clears its saved seat and returns to the launch bay. Refreshing it leaves the new cockpit in the room. The reconnect regression still verifies that an ordinary interruption preserves a pending answer.
+
+A simulated controller and window blur in Chromium showed a held stick continuing to steer and a button press advancing dialogue on return. The cockpit now releases device input on blur, then waits for a new controller action press. Launch bay selection now updates only the launch cards, keeping it independent of the mode recap.
+
+The salvage simulation cleared 432 runs across 144 course seeds and crews of one, two, and four at varied tick intervals. The section totals matched the full debrief. All 102 tests passed on Node 22.18 and 24. Strict lint, workflow and shell checks, the npm audit, and the package and Pages builds passed.
+
 ## In-flight recaps in 8.1.0
 
 The cockpit’s combat feed rolls over before a section ends. The session now records kills, math attempts, actual shield repairs, and ship losses in the same journal as the debrief. Each mode entry marks the baseline for the next recap. The Math Tunnel and Gallery coast on the held corridor used by comms, with steering active and combat and contract time held. The Sprint card fits into the first two seconds of the existing regroup glide. Fast Math holds the settled score board for two seconds before opening its results and worked-answer review.

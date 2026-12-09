@@ -26,7 +26,7 @@ To make Up dive and Down climb, enable **Invert vertical controls** on the **Mat
 | Magnetic Sprint | Stick or D-pad to orbit horizontally and boost or brake vertically. Bumpers roll. | Orbit arrows and Boost, Brake, and Roll buttons. |
 | Fast Math | South button submits the typed answer. | Use your device’s number input and the Fire button. |
 
-Use the same mode controls after ejecting into a spacesuit. Type math answers using the keyboard or your device's text input.
+Use the same mode controls after ejecting into a spacesuit. Type math answers using the keyboard or your device's text input. Switching away from the game releases flight inputs. Release held controller action buttons before resuming with a fresh press.
 
 ## Maintaining the controls
 

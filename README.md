@@ -16,7 +16,7 @@ For online crews, run the game server with Node.js 22.18 or newer. Download the 
 npm exec --yes --package='./gnufred-math-grunts-VERSION.tgz' -- math-grunts
 ```
 
-Open the launch bay and choose **Create crew**. Share the six-character room code or use **Copy invite**. Each connected guest selects **Ready up** before the host launches. A crew of two or more needs a pilot flying Vesper. [Local launch bay](http://127.0.0.1:5173)
+Open the launch bay and choose **Create crew**. Share the six-character room code or use **Copy invite**. Each connected guest selects **Ready up** before the host launches. A Salvage Run crew of two or more needs a pilot flying Vesper. [Local launch bay](http://127.0.0.1:5173)
 
 The server binds to `127.0.0.1:5173` by default. Set `MG_HOST` and `MG_PORT` to choose another address or port. Friends need a server address they can reach. The browser build and WebSocket endpoint share one origin. For an HTTPS reverse proxy, enable WebSocket upgrades and preserve the original `Host` header. The package is also available as `@gnufred/math-grunts` to accounts with access. [GitHub Packages npm registry guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry)
 
@@ -32,7 +32,7 @@ Defeat the Divorced Moon and reach the salvage exit with at least one piloted sh
 
 Open **Controls** from the launch bay or in-flight menu to see the shortcuts and set **Invert vertical controls** separately for the Math Tunnel and Seizure Gallery. The in-flight menu can return you to the launch bay. The current squad leader can pause or resume for everyone. In co-op, a pilot can leave while the others keep flying. [Keyboard, controller, and touch behavior](KEYBOARD.md)
 
-Refreshing or reconnecting in the same tab reclaims your pilot seat while the room still has it reserved. Returning to the launch bay releases your seat when the crew is in its lobby.
+Refreshing or reconnecting in the same tab reclaims your pilot seat while the room still has it reserved. If the seat moves to another tab, the old tab returns to the launch bay and refreshes there. Returning to the launch bay releases your seat when the crew is in its lobby.
 
 ### Fast Math
 

@@ -102,7 +102,7 @@ function uiTemplate(): string {
       </div>
       <div class="bay-controls">
         <div class="mode-deck">
-          ${modes.map(({ action, name, detail, icon }, index) => `<button type="button" class="mode-card" data-action="${action}" data-mode="${index}">
+          ${modes.map(({ action, name, detail, icon }) => `<button type="button" class="mode-card" data-action="${action}">
             <span class="mode-icon" aria-hidden="true">${icon}</span><strong>${name}</strong><small>${detail}</small>
           </button>`).join('')}
         </div>
@@ -256,6 +256,7 @@ export class CockpitUI {
   private readonly actions: UiActions;
   private readonly verticalControls: VerticalControls;
   private readonly elements = new Map<string, HTMLElement>();
+  private readonly launchCards: HTMLButtonElement[];
   private readonly mathReview: MathReviewPanel;
   private readonly flightGuide: FlightGuide;
   private readonly fastMathHud: FastMathHud;
@@ -289,6 +290,7 @@ export class CockpitUI {
     root.className = 'cockpit';
     root.innerHTML = uiTemplate();
     root.querySelectorAll<HTMLElement>('[id]').forEach(element => this.elements.set(element.id, element));
+    this.launchCards = [...this.get('bay').querySelectorAll<HTMLButtonElement>('.mode-card')];
     const languagePicker = this.get('game-language', HTMLSelectElement);
     languagePicker.addEventListener('change', () => {
       if (this.bayVisible) chooseLanguage(languagePicker.value);
@@ -328,8 +330,8 @@ export class CockpitUI {
       }
       this.keepAnswerFocus();
     });
-    root.querySelectorAll<HTMLElement>('[data-mode]').forEach(element => {
-      element.addEventListener('pointerenter', () => { this.setLane(Number(element.dataset.mode)); });
+    this.launchCards.forEach((card, index) => {
+      card.addEventListener('pointerenter', () => { this.setLane(index); });
     });
     const code = this.get('crew-code', HTMLInputElement);
     code.addEventListener('input', () => { code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
@@ -424,9 +426,7 @@ export class CockpitUI {
 
   setLane(index: number): void {
     this.selected = clamp(index, 0, modes.length - 1);
-    for (const element of this.root.querySelectorAll<HTMLElement>('[data-mode]')) {
-      element.dataset.selected = String(Number(element.dataset.mode) === this.selected);
-    }
+    this.launchCards.forEach((card, index) => { card.dataset.selected = String(index === this.selected); });
     this.actions.lane(this.selected);
   }
 
@@ -443,7 +443,7 @@ export class CockpitUI {
   hideJoin(): void {
     this.get('join-box').hidden = true;
     this.get('bay').inert = false;
-    this.root.querySelector<HTMLElement>('[data-mode="2"]')?.focus({ preventScroll: true });
+    this.launchCards.find(card => card.dataset.action === 'join')?.focus({ preventScroll: true });
   }
 
   status(message: string, error = false): void {

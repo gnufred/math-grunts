@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 9.0.0
+
+- Refreshing a tab after its multiplayer seat moves leaves the other tab flying. The old tab returns to the launch bay.
+- Leaving the game window releases flight inputs. A controller button held when you return waits for a new press before continuing, arming, or firing.
+- The public release brings together bilingual play, spacesuits, new bosses, the route debrief, Fast Math, and the in-flight recaps. Self-hosted rooms use protocol 18.
+
 ## 8.1.0
 
 - See a two-second recap when a mode ends. Math Tunnel and Seizure Gallery show crew stats for the section just flown while the ships coast and can still steer. Magnetic Sprint standings appear during the existing regroup glide, and Fast Math previews the settled scores before the full results.
