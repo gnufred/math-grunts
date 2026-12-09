@@ -1039,12 +1039,10 @@ export class GameSession {
   }
 
   private collectShieldOrbs(player: Player, from: FlightPoint, to: FlightPoint, previousTime: number, marks: Landmarks): void {
+    const recoveryAt = this.stage?.kind === 'recovery' ? this.stageStarted : null;
     for (const orb of this.shieldOrbs) {
       if (player.collectedOrbs.size >= ORBS_PER_PILOT) return;
       if (player.collectedOrbs.has(orb.id)) continue;
-      // Regular kill drops wait at the head of the recovery stretch.
-      // Anchored cells from a boss or Gallery wreck are live immediately.
-      const recoveryAt = this.stage?.kind === 'recovery' ? this.stageStarted : null;
       if (orb.anchor === undefined && recoveryAt === null) continue;
       const contact = shieldOrbContact(orb, from, to, previousTime, this.time, recoveryAt, this.track, marks);
       if (contact === null) continue;
@@ -1208,7 +1206,8 @@ export class GameSession {
     if (!hitEnemy(enemy, amount)) return;
     if (enemy.shield === 0) {
       this.recordKill(enemy, actorId);
-      this.shieldOrbs.push(...scatterShieldOrbs(enemy, this.time, this.wavePilots, this.dropRandom, () => ++this.serial));
+      const anchor = trackDistance(this.time, this.track);
+      this.shieldOrbs.push(...scatterShieldOrbs(enemy, this.time, anchor, this.wavePilots, this.dropRandom, () => ++this.serial));
       return;
     }
     if (!isMathBoss(enemy.kind)) return;

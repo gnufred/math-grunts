@@ -1353,45 +1353,55 @@ void test('a pilot can downgrade through the outside gate and finish the safer r
   assert.equal(done.result?.route, 'bypass');
 });
 
-void test('enemy wrecks scatter their own drops and the squad only sweeps past them after the wave clears', () => {
+void test('shield orbs from an enemy wreck approach and can be collected while the wave is active', () => {
   const game = start(2);
+  const [pilot, wing] = crew;
+  until(game, snap => snap.players.every(member => member.shield < 100), { size: 2, answer: false });
   for (let shot = 0; shot < 2; shot++) {
     const state = until(game, snap => snap.question !== null, { size: 2, answer: false });
     const question = expectPresent(state.question);
-    game.command(crew[0], { type: 'answer', question: question.id, values: question.expressions.map(solve) });
+    game.command(pilot, { type: 'answer', question: question.id, values: question.expressions.map(solve) });
   }
-  const fighting = game.snapshot(crew[0]);
-  const wreck = fighting.events.find(event => event.type === 'destroy');
-  assert.ok(wreck);
+  const fighting = game.snapshot(pilot);
+  const wreck = expectPresent(fighting.events.find(event => event.type === 'destroy'));
   assert.equal(fighting.enemies.length, 1);
   assert.equal(fighting.stage?.kind, 'combat');
   assert.equal(fighting.shieldOrbs.length, 2);
-  assert.ok(fighting.shieldOrbs.every(orb => orb.enemyId === wreck.enemyId));
-  game.tick(1.5);
-  assert.ok(!game.snapshot(crew[0]).events.some(event => event.shieldPickup));
+  assert.ok(fighting.shieldOrbs.every(orb =>
+    orb.enemyId === wreck.enemyId && orb.anchor === trackDistance(orb.releasedAt, fighting.track)));
+  const orb = expectPresent([...fighting.shieldOrbs].sort((a, b) => a.landing.depth - b.landing.depth).at(0));
+  const gap = (time: number) => shieldOrbPosition(orb, time, fighting.track, null).station - trackDistance(time, fighting.track);
+  assert.ok(gap(fighting.time + 0.8) < gap(fighting.time + 0.6));
 
-  const recovery = until(game, snap => snap.stage?.kind === 'recovery', { size: 2 });
+  const caught = approachOrb(game, orb, [pilot]);
+  assert.equal(caught.stage?.kind, 'combat');
+  assert.equal(caught.enemies.length, 1);
+  const pick = expectPresent(caught.events.find(event => event.shieldPickup?.orbId === orb.id));
+  assert.equal(pick.actorId, pilot);
+  assert.ok(pick.shieldPickup && pick.shieldPickup.restored > 0);
+  assert.ok(!caught.shieldOrbs.some(candidate => candidate.id === orb.id));
+  assert.ok(game.snapshot(wing).shieldOrbs.some(candidate => candidate.id === orb.id));
+
+  const recovery = until(game, snap => snap.stage?.kind === 'recovery', { size: 2, pose: () => ({ x: 0, y: 0 }) });
   const began = recovery.time - expectPresent(recovery.stage).age;
   assert.equal(recovery.enemies.length, 0);
-  assert.equal(recovery.shieldOrbs.length, 4);
   assert.equal(recovery.question, null);
-  assert.deepEqual(recovery.shieldOrbs, game.snapshot(crew[1]).shieldOrbs);
-  const orb = fighting.shieldOrbs[0];
+  assert.equal(recovery.stage?.kind === 'recovery' && recovery.stage.orbsCollected, 1);
+  assert.equal(game.snapshot(wing).shieldOrbs.length, 4);
   assert.deepEqual(shieldOrbPosition(orb, began, recovery.track, null), shieldOrbPosition(orb, began, recovery.track, began));
-  const later = shieldOrbPosition(orb, began + 0.7, recovery.track, began);
-  assert.equal(later.station, shieldOrbPosition(orb, began, recovery.track, began).station);
 });
 
 function approachOrb(game: GameSession, orb: ShieldOrb, pilots: string[]): Snapshot {
+  const stage = game.snapshot(pilots[0]).stage?.id;
   for (let tick = 0; tick < 140; tick++) {
     const state = game.snapshot(pilots[0]);
     const collected = state.events.filter(event => event.shieldPickup?.orbId === orb.id).map(event => event.actorId);
     if (pilots.every(pilot => collected.includes(pilot))) return state;
-    if (state.stage?.kind !== 'recovery') break;
+    if (state.stage?.id !== stage) break;
     for (const pilot of pilots) steer(game, pilot, orb.landing.x, orb.landing.y);
     game.tick(0.025);
   }
-  assert.fail('The pilots passed the recovery window without gathering this orb.');
+  assert.fail('The pilots passed the orb without gathering it in this stage.');
 }
 
 void test('co-op pilots can gather the same orb independently and an altitude miss leaves shield as-is', () => {

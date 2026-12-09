@@ -13,8 +13,8 @@ export function shieldOrbPosition(orb: ShieldOrb, time: number, track: TrackView
   const age = clamp((time - orb.releasedAt) / SCATTER_SECONDS, 0, 1);
   const scatter = age ** 2 * (3 - 2 * age);
   const { origin, landing } = orb;
-  // Hold drops ahead of the squad while there are still enemies. Once the
-  // wave clears, the squad advances past the same positions without a jump.
+  // Anchored drops approach as the squad advances. Older tunnel drops
+  // without a station follow the squad until recovery begins.
   const railAt = orb.anchor ?? trackDistance(Math.min(time, recoveryAt ?? time), track);
   return {
     x: origin.x + (landing.x - origin.x) * scatter,

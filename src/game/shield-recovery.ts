@@ -20,7 +20,8 @@ const LANDINGS = [
 // leaves each drop outside the path of a ship cruising at its default height.
 const ORB_REACH = { x: 1.55, y: 1.05, distance: 1.9 };
 
-export function scatterShieldOrbs(enemy: Enemy, time: number, pilots: number, random: Random, nextId: () => number): ShieldOrb[] {
+export function scatterShieldOrbs(enemy: Enemy, time: number, anchor: number, pilots: number,
+  random: Random, nextId: () => number): ShieldOrb[] {
   const { x, y, depth } = enemyFlightOffset(enemy, time);
   const side = Math.sign(enemy.x) || (random() < 0.5 ? 1 : -1);
   const count = isMathBoss(enemy.kind) ? ORBS_PER_PILOT : enemy.kind === 'cutlet' ? 1 : Math.ceil(ORBS_PER_PILOT / pilots);
@@ -29,7 +30,7 @@ export function scatterShieldOrbs(enemy: Enemy, time: number, pilots: number, ra
   return Array.from({ length: count }, (_, index) => {
     const landing = LANDINGS[(first + index) % LANDINGS.length];
     return {
-      id: nextId(), enemyId: enemy.id, releasedAt: time, origin: { x, y, depth },
+      id: nextId(), enemyId: enemy.id, releasedAt: time, anchor, origin: { x, y, depth },
       landing: { x: clamp(enemy.x * 0.63 + side * landing.x, -5.7, 5.7), y: landing.y, depth: landing.depth + stagger },
     };
   });

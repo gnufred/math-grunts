@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Live wreck pickups in 14.2.2
+
+Regular Math Tunnel drops used to match the squad's forward speed until recovery. Each wreck now scatters its orbs from a fixed rail station, so the squad can fly through them as the fight continues. Collision and WebGL use the same position calculation. The regression test checks a live repair, independent collection per pilot, and the shared pickup allowance across combat and recovery.
+
+In local Chromium, a solo pilot with three autopilots collected an orb while three enemies were active and saw the full-shield message. In a two-client room on the same machine, the host recovered five shield during combat and the orb stayed available to the guest. All 117 tests passed on Node 22.18 and 24, along with strict lint, the package and archive check, and the Pages build.
+
 ## README gameplay preview
 
 The preview uses two shots from the WebGL build. A correct answer destroys the Write-Off Warden, followed by Vesper boosting around the Magnetic Sprint tunnel. The first 800 × 500 GIF took 10.1 MiB. The animated WebP keeps all 108 frames in 1.91 MiB and uses a relative image path in the README. Chromium played the 6.75-second animation at desktop and mobile widths, and the public Play link returned the game. [GitHub README image guidance](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax#images)

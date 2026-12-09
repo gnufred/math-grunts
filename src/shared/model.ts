@@ -149,7 +149,7 @@ export interface ShieldOrb {
   id: number;
   enemyId: number;
   releasedAt: number;
-  /** Fixed wreck station in the side shooter. Math recovery follows the rail until the wave clears. */
+  /** Fixed rail station at release. Older rooms may omit it for tunnel wrecks. */
   anchor?: number;
   origin: Steering & { depth: number };
   landing: Steering & { depth: number };

@@ -66,9 +66,10 @@ export function tunnelAutopilot(state: Snapshot, pilot: PlayerView): FlightContr
   const pickup = stage?.pickups.find(gate => typeof gate.item === 'number' && gate.item > pilot.weapon &&
     gate.at > stage.age && gate.at - stage.age <= 1.45);
   if (pickup) aim = { x: pickup.x, y: 0 };
-  if (stage?.kind === 'recovery' && pilot.shield > 0 && pilot.shield < MAX_SHIELD - 8) {
-    const recoveryAt = time - stage.age;
-    const nearby = state.shieldOrbs.map(orb => shieldOrbPosition(orb, time + 0.5, track, recoveryAt))
+  if ((stage?.kind === 'combat' || stage?.kind === 'recovery') && pilot.shield > 0 && pilot.shield < MAX_SHIELD - 8) {
+    const recoveryAt = stage.kind === 'recovery' ? time - stage.age : null;
+    const nearby = state.shieldOrbs.filter(orb => orb.anchor !== undefined || recoveryAt !== null)
+      .map(orb => shieldOrbPosition(orb, time + 0.5, track, recoveryAt))
       .filter(orb => orb.station >= station && orb.station - station < 32)
       .sort((a, b) => a.station - b.station).at(0);
     if (nearby) aim = nearby;

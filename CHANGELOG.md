@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 14.2.2
+
+- Shield orbs from Math Tunnel wrecks now approach the squad and can be collected during combat. Damaged autopilots can steer toward passing drops.
+
 ## 14.2.1
 
 - Add a Star on GitHub link to the launch bay in English and French.
