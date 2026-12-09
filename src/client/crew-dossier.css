@@ -5,7 +5,7 @@
   justify-content: flex-end;
   gap: 9px;
 }
-.dossier-open { border-color: #bacd8478; color: var(--lime); min-height: 42px; }
+.dossier-open { border-color: #bacd8478; color: var(--lime); }
 
 .crew-dossier {
   --dossier-color: var(--lime);
@@ -36,7 +36,7 @@
 }
 .dossier-tabs { display: flex; flex-wrap: wrap; gap: 5px; }
 .dossier-tab {
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 12px;
   border: 1px solid var(--line);
   background: #302834;
@@ -48,7 +48,7 @@
   color: var(--crew-color);
   background: color-mix(in srgb, var(--crew-color) 12%, #302834);
 }
-#dossier-close { white-space: nowrap; min-height: 36px; }
+#dossier-close { white-space: nowrap; }
 
 .dossier-layout {
   display: grid;

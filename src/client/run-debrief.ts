@@ -29,15 +29,22 @@ const MODE_NAMES = {
 
 export const runDebriefMarkup = `
   <section id="result" class="result heavy-panel" aria-labelledby="result-heading" tabindex="-1" hidden>
-    <div id="result-overview" class="debrief-overview"></div>
-    <section class="debrief-route" aria-labelledby="result-route-title">
-      <h3 id="result-route-title">${t('debrief.routeMap')}</h3>
-      <div id="result-route"></div>
-    </section>
-    <section class="debrief-totals" aria-labelledby="result-totals-title">
-      <h3 id="result-totals-title">${t('debrief.crewTotals')}</h3>
-      <dl id="result-stats" class="result-stats"></dl>
-    </section>
+    <div class="result-scroll" id="result-scroll" tabindex="0" aria-label="${t('debrief.details')}">
+      <div id="result-overview" class="debrief-overview"></div>
+      <section class="debrief-totals" aria-labelledby="result-totals-title">
+        <div class="debrief-totals-head">
+          <h3 id="result-totals-title">${t('debrief.crewTotals')}</h3>
+          <button type="button" id="debrief-show-route" class="text-button" aria-controls="result-route">
+            ${t('debrief.routeMap')} <span aria-hidden="true">↓</span>
+          </button>
+        </div>
+        <dl id="result-stats" class="result-stats"></dl>
+      </section>
+      <section class="debrief-route" aria-labelledby="result-route-title">
+        <h3 id="result-route-title" tabindex="-1">${t('debrief.routeMap')}</h3>
+        <div id="result-route"></div>
+      </section>
+    </div>
     <div class="result-actions">
       <button type="button" class="text-button result-review" id="result-review" hidden>${t('debrief.reviewAnswer')}</button>
       <div class="debrief-navigation">
@@ -111,9 +118,8 @@ function overviewMarkup(result: RunResult, heading: string, modeLabel?: string):
   const { bombFailure } = result;
   const contract = language === 'fr' ? JOBS.find(job => job.label === result.job)?.fr.label ?? result.job : result.job;
   return `
-    <p id="result-kicker" class="eyebrow">${modeLabel ?? t(result.reason === 'complete' ? 'debrief.salvageSecured' : 'debrief.contractFailed')}</p>
     <h2 id="result-heading">${heading}</h2>
-    ${modeLabel ? '' : `<p class="debrief-contract">${t('debrief.contract')} · ${escapeHtml(contract)}</p>`}
+    ${modeLabel ? '' : `<p class="debrief-contract">${escapeHtml(contract)}</p>`}
     ${bombFailure ? `<p id="result-cause" class="result-cause">${t('review.bombBackblast')} · ${MATH_FAILURE_LABELS[bombFailure]}</p>` : ''}
     <p class="debrief-clock"><span>${t('debrief.flightTime')}</span>
       <time id="result-time" class="result-time" datetime="PT${result.time.toFixed(3)}S">${timecode(result.time)}</time></p>`;
@@ -143,5 +149,5 @@ export function renderRunDebrief(panel: HTMLElement, result: RunResult, format: 
     standalone && t(standalone.title));
   requireElement(panel, '#result-route').innerHTML = routeMarkup(result, t(completed ?? outcome.waypoint));
   requireElement(panel, '#result-stats').innerHTML = statsMarkup(result, format);
-  panel.scrollTop = 0;
+  requireElement(panel, '#result-scroll').scrollTop = 0;
 }

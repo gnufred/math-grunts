@@ -1,4 +1,4 @@
-import { pilotCanFly, pilotDamageScale } from '../shared/model.ts';
+import { MAX_SHIELD, pilotCanFly, pilotDamageScale } from '../shared/model.ts';
 import type { Snapshot } from '../shared/model.ts';
 import { trackDistance } from '../shared/flight-path.ts';
 import { GALLERY_MATH_COLOR, GALLERY_MAX_POWER, GALLERY_POWER_DAMAGE, GALLERY_POWER_DOWN_COLOR, GALLERY_POWER_UP_COLOR } from '../shared/gallery-math.ts';
@@ -81,7 +81,7 @@ export class SideShooterHud {
     const { age } = state.stage;
     const self = state.players.find(pilot => pilot.id === state.selfId);
     const alive = Boolean(self && pilotCanFly(self));
-    this.repair.hidden = !self || self.shield <= 0;
+    this.repair.hidden = !self || self.shield <= 0 || self.shield >= MAX_SHIELD || !state.shieldOrbs.length;
     const closing = age >= SIDE_SECONDS - SIDE_TURN_SECONDS;
     const exitCue = state.contract.format === 'side-shooter' ? 'gallery.finalApproach' : 'gallery.returning';
     const status = !alive ? t('gallery.spectating') : closing ? t(exitCue) :

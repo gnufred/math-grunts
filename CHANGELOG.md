@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 14.1.0
+
+- Simplify the launch bay and combine the five ways to play into one Crew Bay picker. Pin launch and ready actions on small screens and show room-code errors in the join dialog.
+- Group the crew shields, current objective, and threat in one cockpit strip. Refocus the lower panel on solving, racing, shooting, or choosing a route.
+- Keep debrief actions visible while scrolling, add a direct route-map shortcut on small screens, and shorten interface copy in English and French.
+
 ## 14.0.0
 
 - Fill vacant crew seats on launch with autopilots that steer, solve, fire, race, and take damage through the regular gameplay rules. Solo Salvage Run starts with this option enabled.

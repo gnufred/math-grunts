@@ -1,7 +1,8 @@
 import './crew-dossier.css';
-import { PILOTS } from '../shared/model.ts';
-import { CONTRACT_FORMATS, CONTRACT_GRADES, includesMathTunnel } from '../shared/contract-format.ts';
-import type { ContractFormat } from '../shared/contract-format.ts';
+import { PILOTS, RUN_LIMIT } from '../shared/model.ts';
+import { CONTRACT_GRADES, includesMathTunnel } from '../shared/contract-format.ts';
+import { CREW_MODES, crewModeInputs, currentCrewMode } from './crew-mode.ts';
+import type { CrewMode } from './crew-mode.ts';
 import type { PilotId, Snapshot } from '../shared/model.ts';
 import { CrewDossier, crewDossierMarkup } from './crew-dossier.ts';
 import { requireElement } from './dom.ts';
@@ -15,9 +16,17 @@ import type { FastMathTier } from '../shared/fast-math.ts';
 import { fastMathTierName } from './fast-math-hud.ts';
 
 const PILOT_IDS = Object.keys(PILOTS) as PilotId[];
-const FORMAT_LABELS = {
-  mixed: 'contract.mixed', 'math-challenges': 'contract.mathChallenges', race: 'contract.race', 'side-shooter': 'contract.sideShooter',
-} as const satisfies Record<ContractFormat, string>;
+const MODE_LABELS = {
+  mixed: 'contract.mixed', 'math-challenges': 'contract.mathChallenges', race: 'contract.race',
+  'side-shooter': 'contract.sideShooter', 'fast-math': 'mode.fastMath',
+} as const satisfies Record<CrewMode, string>;
+
+const MODE_GOALS = {
+  mixed: t('contract.mixedGoal', { minutes: RUN_LIMIT / 60 }),
+  'math-challenges': t('contract.mathGoal', { minutes: RUN_LIMIT / 60 }),
+  race: t('contract.raceGoal'),
+  'side-shooter': t('contract.sideGoal'),
+} as const;
 const TIER_DETAILS = {
   basic: 'fastMath.tierBasicDetail', standard: 'fastMath.tierStandardDetail', expert: 'fastMath.tierExpertDetail',
 } as const satisfies Record<FastMathTier, string>;
@@ -27,14 +36,12 @@ function pilotCard(id: PilotId): string {
   return `<button class="pilot-card" style="--pilot:${pilot.color}" type="button" data-action="pilot" data-value="${id}" aria-pressed="false">
     <span class="pilot-portrait">
       <img src="${portraitUrl(id)}" alt="" loading="lazy" decoding="async">
-      <span class="pilot-state" hidden></span>
     </span>
     <span class="pilot-ship-view" aria-hidden="true"></span>
     <span class="pilot-info">
       <span class="pilot-name"><strong>${pilot.name}</strong><span class="pilot-ship-name">${SHIP_DESIGNS[id].name}</span></span>
-      <span class="pilot-role">${t(pilot.roleKey)} / ${t(pilot.speciesKey)}</span>
-      ${id === 'vesper' ? `<span class="pilot-leader">${t('bay.squadLeader')}</span>` : ''}
-      <span class="pilot-description">${t(pilot.descriptionKey)}</span>
+      <span class="pilot-role">${t(pilot.speciesKey)}${id === 'vesper' ? ` · ${t('bay.squadLeader')}` : ''}</span>
+      <span class="pilot-state" hidden></span>
     </span>
   </button>`;
 }
@@ -42,54 +49,48 @@ function pilotCard(id: PilotId): string {
 export const crewBayMarkup = `
   <section id="lobby" class="lobby" aria-labelledby="lobby-heading" hidden>
     <div class="lobby-heading">
-      <div><p class="eyebrow"><span class="short-rule"></span><span id="lobby-mode"></span></p><h2 id="lobby-heading">${t('bay.title')}</h2></div>
+      <h2 id="lobby-heading">${t('bay.title')}</h2>
       <div class="lobby-tools">
         <div id="room-identity" class="room-identity heavy-panel" hidden>
-          <div><span class="eyebrow">${t('room.codeHeading')}</span><strong id="room-code"></strong></div>
+          <div><span>${t('room.code')}</span><strong id="room-code"></strong></div>
           <button type="button" data-action="copy" class="text-button">${t('bay.copyInvite')}</button>
         </div>
         <button id="dossier-open" class="text-button dossier-open" type="button" aria-haspopup="dialog">${t('bay.meetCrew')}</button>
       </div>
     </div>
-    <div class="lobby-match-options">
-      <label>${t('fastMath.gameMode')}
-        <select id="lobby-match-mode">
-          <option value="salvage">${t('mode.salvage')}</option>
-          <option value="fast-math">${t('mode.fastMath')}</option>
-        </select>
-      </label>
-      <label id="lobby-contract-option">${t('contract.format')}
-        <select id="lobby-contract-format" aria-describedby="lobby-contract-owner">
-          ${CONTRACT_FORMATS.map(format => `<option value="${format}">${t(FORMAT_LABELS[format])}</option>`).join('')}
-        </select>
-      </label>
-      <label id="lobby-contract-grade-option" hidden>${t('contract.practiceGrade')}
-        <select id="lobby-contract-grade" aria-describedby="lobby-contract-owner">
-          ${CONTRACT_GRADES.map(grade => `<option value="${grade}">${t('debrief.difficultyGrade', { grade })}</option>`).join('')}
-        </select>
-      </label>
-      <p id="lobby-contract-owner" hidden>${t('contract.leaderSelects')}</p>
-      <label id="lobby-tier-option" hidden>${t('fastMath.difficulty')}
-        <select id="lobby-fast-math-tier" aria-describedby="lobby-tier-detail">
-          ${(Object.keys(FAST_MATH_TIERS) as FastMathTier[]).map(tier =>
-            `<option value="${tier}">${t('fastMath.tierOption', { tier: fastMathTierName(tier), points: FAST_MATH_TIERS[tier].points })}</option>`).join('')}
-        </select>
-      </label>
-      <div id="lobby-fast-math-rules" hidden>
-        <p id="lobby-tier-detail"></p>
-        <p>${t('fastMath.roundRules', { seconds: FAST_MATH_SECONDS, targets: FAST_MATH_TARGETS, damage: FAST_MATH_MISS_DAMAGE })}</p>
-        <p>${t('fastMath.oneHit')}</p>
-        <p>${t('fastMath.tileWave')}</p>
-        <p>${t('fastMath.tieBreak')}</p>
+    <div class="lobby-setup heavy-panel">
+      <div class="lobby-match-options">
+        <label>${t('fastMath.gameMode')}
+          <select id="lobby-match-mode" aria-describedby="lobby-mode-goal lobby-contract-owner">
+            ${CREW_MODES.map(mode => `<option value="${mode}">${t(MODE_LABELS[mode])}</option>`).join('')}
+          </select>
+        </label>
+        <label id="lobby-contract-grade-option" hidden>${t('contract.practiceGrade')}
+          <select id="lobby-contract-grade" aria-describedby="lobby-contract-owner">
+            ${CONTRACT_GRADES.map(grade => `<option value="${grade}">${t('debrief.difficultyGrade', { grade })}</option>`).join('')}
+          </select>
+        </label>
+        <label id="lobby-tier-option" hidden>${t('fastMath.difficulty')}
+          <select id="lobby-fast-math-tier" aria-describedby="lobby-tier-detail">
+            ${(Object.keys(FAST_MATH_TIERS) as FastMathTier[]).map(tier =>
+              `<option value="${tier}">${t('fastMath.tierOption', { tier: fastMathTierName(tier), points: FAST_MATH_TIERS[tier].points })}</option>`).join('')}
+          </select>
+        </label>
+        <label class="crew-autopilot-option">
+          <input id="lobby-autopilot-crew" type="checkbox">
+          <span>${t('bay.autopilotCrew')}</span>
+        </label>
       </div>
+      <p id="lobby-mode-goal"></p>
+      <p id="lobby-tier-detail" hidden></p>
+      <p id="lobby-contract-owner" hidden></p>
     </div>
-    <label class="crew-autopilot-option">
-      <input id="lobby-autopilot-crew" type="checkbox">
-      <span>${t('bay.autopilotCrew')}</span>
-    </label>
-    <div class="pilot-picker">
-      <div id="pilot-list" class="pilot-list" role="group" aria-label="${t('bay.pickPilot')}">${PILOT_IDS.map(pilotCard).join('')}</div>
-      <canvas class="pilot-previews" aria-hidden="true"></canvas>
+    <div class="pilot-section">
+      <h3 id="pilot-list-heading">${t('bay.pickPilot')}</h3>
+      <div class="pilot-picker">
+        <div id="pilot-list" class="pilot-list" role="group" aria-labelledby="pilot-list-heading">${PILOT_IDS.map(pilotCard).join('')}</div>
+        <canvas class="pilot-previews" aria-hidden="true"></canvas>
+      </div>
     </div>
     <div class="lobby-footer">
       <button type="button" class="text-button" id="lobby-leave" data-action="leave">${t('bay.backToMenu')}</button>
@@ -104,7 +105,6 @@ export class CrewBay {
   private readonly picker: HTMLElement;
   private readonly previewCanvas: HTMLCanvasElement;
   private readonly mode: HTMLSelectElement;
-  private readonly format: HTMLSelectElement;
   private readonly grade: HTMLSelectElement;
   private readonly tier: HTMLSelectElement;
   private readonly autopilotCrew: HTMLInputElement;
@@ -121,13 +121,11 @@ export class CrewBay {
     this.picker = requireElement(root, '.pilot-picker');
     this.previewCanvas = requireElement(root, '.pilot-previews', HTMLCanvasElement);
     this.mode = requireElement(root, '#lobby-match-mode', HTMLSelectElement);
-    this.format = requireElement(root, '#lobby-contract-format', HTMLSelectElement);
     this.grade = requireElement(root, '#lobby-contract-grade', HTMLSelectElement);
     this.tier = requireElement(root, '#lobby-fast-math-tier', HTMLSelectElement);
     this.autopilotCrew = requireElement(root, '#lobby-autopilot-crew', HTMLInputElement);
     this.autopilotCrew.addEventListener('change', () => { onOption('set-autopilot-crew', String(this.autopilotCrew.checked)); });
-    this.mode.addEventListener('change', () => { onOption('match-mode', this.mode.value); });
-    this.format.addEventListener('change', () => { onOption('contract-format', this.format.value); });
+    this.mode.addEventListener('change', () => { onOption('crew-mode', this.mode.value); });
     this.grade.addEventListener('change', () => { onOption('contract-grade', this.grade.value); });
     this.tier.addEventListener('change', () => { onOption('fast-math-tier', this.tier.value); });
     this.cards = PILOT_IDS.map(pilot => {
@@ -147,27 +145,35 @@ export class CrewBay {
     const self = state.players.find(player => player.id === state.selfId);
     const host = state.hostId === state.selfId;
     this.selected = self?.pilot;
-    this.get('lobby-mode').textContent = state.online ? t('bay.privateBanner') : t('bay.soloBanner');
     this.get('room-identity').hidden = !state.online;
     this.get('room-code').textContent = state.code ?? '';
     this.get('lobby-leave').textContent = state.online ? t('bay.leaveCrew') : t('bay.backToMenu');
     const fastMath = state.matchMode === 'fast-math';
-    this.mode.disabled = !host;
     this.autopilotCrew.disabled = !host;
     this.autopilotCrew.checked = state.autopilotCrew;
-    this.mode.value = state.matchMode;
+    const choice = currentCrewMode(state);
+    let canChangeMode = false;
+    for (const option of this.mode.options) {
+      const editable = crewModeInputs(state, option.value).length > 0;
+      option.disabled = option.value !== choice && !editable;
+      canChangeMode ||= editable;
+    }
+    this.mode.disabled = !canChangeMode;
+    this.mode.value = choice;
     const leader = state.leaderId === state.selfId;
     const mathTunnel = includesMathTunnel(state.contract.format);
-    this.format.disabled = !leader;
-    this.format.value = state.contract.format;
     this.grade.disabled = !leader;
     this.grade.value = String(state.contract.grade);
-    this.get('lobby-contract-option').hidden = fastMath;
     this.get('lobby-contract-grade-option').hidden = fastMath || mathTunnel;
-    this.get('lobby-contract-owner').hidden = fastMath || leader;
+    const owner = this.get('lobby-contract-owner');
+    owner.hidden = (fastMath && host) || (!fastMath && leader);
+    owner.textContent = t(fastMath ? 'bay.hostChoosesMode' : 'contract.leaderSelects');
+    this.get('lobby-mode-goal').textContent = fastMath ?
+      t('fastMath.roundRules', { seconds: FAST_MATH_SECONDS, targets: FAST_MATH_TARGETS, damage: FAST_MATH_MISS_DAMAGE }) :
+      MODE_GOALS[state.contract.format];
     this.tier.value = state.fastMathTier;
     this.get('lobby-tier-option').hidden = !fastMath;
-    this.get('lobby-fast-math-rules').hidden = !fastMath;
+    this.get('lobby-tier-detail').hidden = !fastMath;
     this.get('lobby-tier-detail').textContent = t(TIER_DETAILS[state.fastMathTier]);
 
     for (const { pilot, button, status } of this.cards) {
@@ -187,6 +193,8 @@ export class CrewBay {
     const needsLeader = !fastMath && mathTunnel && active.length > 1 && !active.some(player => player.pilot === 'vesper');
     const launch = requireElement(this.root, '#lobby-action', HTMLButtonElement);
     launch.dataset.action = host ? 'start' : 'ready';
+    if (host) launch.removeAttribute('aria-pressed');
+    else launch.setAttribute('aria-pressed', String(Boolean(self?.ready)));
     launch.textContent = state.online ? (host ? t('bay.launchCrew') : self?.ready ? t('bay.ready') : t('bay.readyUp')) : t('bay.launchSolo');
     launch.disabled = host && (waiting || needsLeader);
     const status = this.get('lobby-status');

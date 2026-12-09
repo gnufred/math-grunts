@@ -28,7 +28,7 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
     if (matchesBinding(key, 'back')) {
       if (ui.controlsVisible) consume(event, () => { ui.hideControls(); });
       else if (ui.crewDossierVisible) consume(event, () => { ui.closeCrewDossier(); });
-      else if (ui.joinVisible) consume(event, () => { ui.hideJoin(); });
+      else if (ui.joinVisible) consume(event, () => { input.action('cancel-join'); });
       else if (ui.gameMenuVisible || ui.canOpenGameMenu) {
         consume(event, () => { input.action(ui.gameMenuVisible ? 'close-game-menu' : 'open-game-menu'); });
       } else if (state?.phase === 'lobby' && !state.online) consume(event, () => { input.action('leave'); });

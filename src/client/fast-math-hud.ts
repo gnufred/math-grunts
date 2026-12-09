@@ -45,16 +45,20 @@ export const fastMathLiveMarkup = `
 
 export const fastMathResultMarkup = `
   <section id="fast-math-result" class="result heavy-panel fast-math-result" aria-labelledby="fast-math-title" tabindex="-1" hidden>
-    <header>
-      <p id="fast-math-result-kicker" class="eyebrow"></p>
-      <h2 id="fast-math-title"></h2>
-      <p class="fast-math-round-time">${t('fastMath.roundTime')} <strong id="fast-math-result-time"></strong></p>
-    </header>
-    <ol id="fast-math-final-scores" class="fast-math-scores" aria-label="${t('fastMath.scoreboard')}"></ol>
-    <button id="fast-math-review" type="button" class="text-button result-review" hidden>${t('debrief.reviewAnswer')}</button>
-    <div class="debrief-navigation">
-      <button type="button" data-action="leave" class="text-button">${t('debrief.exitToBay')}</button>
-      <button id="fast-math-again" type="button" data-action="repeat" class="primary" aria-keyshortcuts="${keyShortcuts('confirm')}"></button>
+    <div class="result-scroll" tabindex="0">
+      <header>
+        <p id="fast-math-result-kicker" class="eyebrow"></p>
+        <h2 id="fast-math-title"></h2>
+        <p class="fast-math-round-time">${t('fastMath.roundTime')} <strong id="fast-math-result-time"></strong></p>
+      </header>
+      <ol id="fast-math-final-scores" class="fast-math-scores" aria-label="${t('fastMath.scoreboard')}"></ol>
+    </div>
+    <div class="result-actions">
+      <button id="fast-math-review" type="button" class="text-button result-review" hidden>${t('debrief.reviewAnswer')}</button>
+      <div class="debrief-navigation">
+        <button type="button" data-action="leave" class="text-button">${t('debrief.exitToBay')}</button>
+        <button id="fast-math-again" type="button" data-action="repeat" class="primary" aria-keyshortcuts="${keyShortcuts('confirm')}"></button>
+      </div>
     </div>
   </section>`;
 

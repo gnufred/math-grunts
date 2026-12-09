@@ -4,6 +4,7 @@ import { ENEMIES } from '../game/encounter.ts';
 import { COURSE_RECORD_VERSION, ROUTE_NAME_KEYS } from '../game/course.ts';
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import { includesMathTunnel } from '../shared/contract-format.ts';
+import { CODE_PATTERN } from '../shared/protocol.ts';
 import { FAST_MATH_TIERS } from '../shared/fast-math.ts';
 import type { FastMathTier } from '../shared/fast-math.ts';
 import { SPACESUIT_DAMAGE_SCALE, clamp, MAX_PILOTS, PILOTS, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
@@ -27,8 +28,8 @@ import { ModeRecapHud, modeRecapMarkup } from './mode-recap-hud.ts';
 import { CrewBay, crewBayMarkup } from './crew-bay.ts';
 import { MagneticHud, magneticHudMarkup } from './magnetic-hud.ts';
 import { SideShooterHud, sideShooterHudMarkup } from './side-shooter-hud.ts';
-import { ControlGuide, controlsMarkup, flightKeyHints, keycaps, keyShortcuts, primaryKey } from './control-guide.ts';
-import { flightKeyboard, launchNavigation } from './keyboard.ts';
+import { ControlGuide, controlsMarkup, flightKeyHints, keyShortcuts, primaryKey } from './control-guide.ts';
+import { flightKeyboard } from './keyboard.ts';
 import type { VerticalControls } from './vertical-controls.ts';
 import { CREW_ROOMS_AVAILABLE, portraitUrl, SITE_BASE } from './site.ts';
 import {
@@ -45,10 +46,10 @@ export interface UiActions {
 }
 
 const modes = [
-  { action: 'solo', name: t('launch.solo'), detail: t('launch.soloDetail'), icon: '◈' },
+  { action: 'solo', name: t('launch.solo') },
   ...(CREW_ROOMS_AVAILABLE ? [
-    { action: 'create', name: t('launch.createCrew'), detail: t('launch.createCrewDetail'), icon: '▦' },
-    { action: 'join', name: t('launch.joinCrew'), detail: t('launch.joinCrewDetail'), icon: '⌁' },
+    { action: 'create', name: t('launch.createCrew') },
+    { action: 'join', name: t('launch.joinCrew') },
   ] : []),
 ];
 function previousBest(size: number, autopilots = 0): number | null {
@@ -88,8 +89,6 @@ function uiTemplate(): string {
     <header class="masthead">
       <div class="brand"><span class="brand-mark" aria-hidden="true">M<span>G</span></span><span>MATH GRUNTS</span></div>
       <div class="masthead-tools">
-        <span id="channel" class="channel"><i></i><span>${t('launch.channel')}</span></span>
-        <a class="icon-button shipyard-link" href="${SITE_BASE}shipyard/${languageQuery}">${t('app.shipyard')}</a>
         <button type="button" class="icon-button" id="game-menu-trigger" data-action="open-game-menu"
           aria-haspopup="dialog" aria-keyshortcuts="${keyShortcuts('back')}" hidden>${t('app.menu')} ${primaryKey('back')}</button>
         <button data-action="sound" id="sound" class="icon-button" aria-pressed="false" aria-label="${t('audio.mute')}">${t('audio.label')} <b>${t('audio.on')}</b></button>
@@ -97,83 +96,86 @@ function uiTemplate(): string {
     </header>
 
     <section id="bay" class="bay" aria-label="${t('launch.title')}">
-      <div class="bay-title">
-        <p class="eyebrow"><span class="short-rule"></span> ${t('launch.contractBanner')}</p>
-        <h1>MATH<br><em>GRUNTS</em></h1>
-        <p class="tagline">${t('launch.tagline')}</p>
-        ${contentWarning}
-      </div>
-      <div class="bay-controls">
-        <div class="mode-deck">
-          ${modes.map(({ action, name, detail, icon }) => `<button type="button" class="mode-card" data-action="${action}">
-            <span class="mode-icon" aria-hidden="true">${icon}</span><strong>${name}</strong><small>${detail}</small>
+      <div class="bay-main">
+        <div class="bay-title">
+          <h1>MATH<br><em>GRUNTS</em></h1>
+          <p class="tagline">${t('launch.tagline')}</p>
+        </div>
+        <div class="mode-deck" role="group" aria-label="${t('launch.title')}">
+          ${modes.map(({ action, name }) => `<button type="button" class="mode-card" data-action="${action}">
+            <span>${name}</span>${primaryKey('confirm')}
           </button>`).join('')}
         </div>
-        <div class="dock-footer">
-          <div class="keys">${CREW_ROOMS_AVAILABLE ? `${keycaps(launchNavigation)} ${t('common.select')} ${primaryKey('confirm')} ${t('common.confirm')}` :
-            `${primaryKey('confirm')} ${t('bay.choosePilot')}`}</div>
-          <div class="dock-best"><span id="bay-best-label">${t('launch.soloBest')}</span> <strong id="bay-best">—</strong>${version}</div>
-        </div>
+        ${contentWarning}
+      </div>
+      <footer class="bay-footer">
         <div class="bay-options">
           <button type="button" class="text-button" id="bay-controls-help" data-action="show-controls"
             aria-haspopup="dialog" aria-controls="controls-dialog">${t('controls.title')}</button>
-          <label class="language-picker" for="game-language">${t('language.label')}
+          <a class="text-button shipyard-link" href="${SITE_BASE}shipyard/${languageQuery}">${t('app.shipyard')}</a>
+          <label class="language-picker" for="game-language"><span class="visually-hidden">${t('language.label')}</span>
             <select id="game-language">
               ${LANGUAGES.map(locale => `<option value="${locale}" lang="${locale}"${locale === language ? ' selected' : ''}>${createTranslator(catalogs[locale])('language.name')}</option>`).join('')}
             </select>
           </label>
         </div>
-      </div>
+        <div class="dock-best"><span id="bay-record" hidden><span id="bay-best-label">${t('launch.soloBest')}</span>
+          <strong id="bay-best"></strong></span>${version}</div>
+      </footer>
     </section>
 
-    <section id="join-box" class="join-dimmer" role="dialog" aria-modal="true" aria-labelledby="join-heading" hidden>
-      <form class="join-box heavy-panel" id="join-form">
-        <div class="panel-top"><span>${t('room.privateCrew')}</span><button type="button" class="text-button" data-action="cancel-join"
-          aria-keyshortcuts="${keyShortcuts('back')}">${t('common.back')} ${primaryKey('back')}</button></div>
+    <dialog id="join-box" class="join-box heavy-panel" aria-labelledby="join-heading">
+      <form id="join-form" novalidate>
         <h2 id="join-heading">${t('launch.joinCrew')}</h2>
-        ${contentWarning}
-        <label for="crew-code" class="eyebrow">${t('room.code')}</label>
-        <input id="crew-code" name="crew-code" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" required placeholder="${t('room.codeLength')}">
-        <button class="primary" type="submit">${t('launch.joinCrew')} ${primaryKey('confirm')}</button>
+        <div id="join-warning" hidden>${contentWarning}</div>
+        <label for="crew-code">${t('room.code')}</label>
+        <input id="crew-code" name="crew-code" type="text" maxlength="6" autofocus autocomplete="off"
+          autocapitalize="characters" spellcheck="false" required placeholder="ABC123" aria-describedby="join-status">
+        <p id="join-status" class="join-status" role="status"></p>
+        <div class="menu-actions">
+          <button type="button" class="text-button" data-action="cancel-join" aria-keyshortcuts="${keyShortcuts('back')}">${t('common.cancel')}</button>
+          <button id="join-submit" class="primary" type="submit">${t('launch.joinCrew')}</button>
+        </div>
       </form>
-    </section>
+    </dialog>
 
     ${crewBayMarkup}
 
     <div id="flight" class="flight" hidden>
       ${fastMathLiveMarkup}
       ${modeRecapMarkup}
-      <div class="race-panel heavy-panel">
-        <p id="stage-label" class="eyebrow">${t('stage.intake')}</p>
-        <strong id="race-time" class="race-time">00:00.00</strong>
-        <span id="race-route" class="race-route">${t('flight.cutoff')}</span>
-        <p id="incoming" class="incoming" role="status" hidden></p>
-      </div>
-
-      <aside class="left-stack">
+      <div class="flight-instruments">
+        <div class="race-panel heavy-panel">
+          <strong id="stage-label">${t('stage.intake')}</strong>
+          <span class="race-clock" id="race-clock"><span class="visually-hidden">${t('debrief.flightTime')}</span>
+            <time id="race-time" class="race-time">00:00.00</time></span>
+          <span id="race-route" class="race-route" hidden></span>
+        </div>
         <section id="crew-panel" class="crew-panel heavy-panel" style="--repair:${SHIELD_ORB_COLOR}" aria-label="${t('roster.title')}">
-          <div class="crew-heading"><span>${t('flight.crew')}</span><span>${t('flight.shield')}</span></div>
           <div id="crew-shields" class="crew-shields"></div>
           <p id="shield-feedback" class="shield-feedback" role="status"></p>
         </section>
-        <div id="loadout" class="loadout heavy-panel" aria-label="${t('weapon.yourWeapon')}">
-          <div id="weapon-label" class="weapon-label"></div>
-          <p id="weapon-stats" class="weapon-stats"></p>
-          <p id="pickup-feedback" class="pickup-feedback" role="status"></p>
-          <button id="bomb-control" class="bomb-control" type="button" data-action="arm" aria-describedby="bomb-risk"
-            aria-keyshortcuts="${keyShortcuts('bomb')}" hidden>${t('weapon.armBomb')} ${primaryKey('bomb')}</button>
-          <p id="bomb-risk" class="bomb-risk" hidden></p>
+        <aside id="target-card" class="target-card heavy-panel" aria-label="${t('flight.autoTarget')}" hidden>
+          <div class="target-head"><strong id="target-name"></strong><span id="target-status"></span></div>
+          <div class="target-track"><span id="target-fill"></span></div>
+        </aside>
+        <p id="incoming" class="incoming" role="status" hidden></p>
+        <div class="flight-reports" id="flight-reports">
+          <aside class="left-stack">
+            <div id="loadout" class="loadout heavy-panel" aria-label="${t('weapon.yourWeapon')}">
+              <div id="weapon-label" class="weapon-label"></div>
+              <p id="weapon-stats" class="weapon-stats"></p>
+              <p id="pickup-feedback" class="pickup-feedback" role="status"></p>
+              <button id="bomb-control" class="bomb-control" type="button" data-action="arm" aria-describedby="bomb-risk"
+                aria-keyshortcuts="${keyShortcuts('bomb')}" hidden>${t('weapon.armBomb')} ${primaryKey('bomb')}</button>
+              <p id="bomb-risk" class="bomb-risk" hidden></p>
+            </div>
+            <p id="flight-feedback" class="flight-feedback" aria-live="polite"></p>
+            <p id="bomb-backblast" class="flight-feedback" data-bad="true" role="status" hidden></p>
+          </aside>
         </div>
-        <p id="flight-feedback" class="flight-feedback" aria-live="polite"></p>
-        <p id="bomb-backblast" class="flight-feedback" data-bad="true" role="status" hidden></p>
-      </aside>
+      </div>
 
-      <aside id="target-card" class="target-card heavy-panel" hidden>
-        <span id="target-label" class="eyebrow">${t('flight.autoTarget')}</span>
-        <strong id="target-name"></strong>
-        <div class="target-track"><span id="target-fill"></span></div>
-        <span id="target-status"></span>
-      </aside>
       <div id="stage-guide" class="stage-guide" hidden></div>
       ${magneticHudMarkup}
       ${sideShooterHudMarkup}
@@ -196,19 +198,22 @@ function uiTemplate(): string {
 
     <section id="math" class="math heavy-panel" aria-label="${t('math.console')}" hidden>
       <div id="math-prompt">
-        <div class="math-header"><span id="math-weapon"></span><strong id="math-time" class="math-time"></strong></div>
-        <div class="math-timer-track"><div id="math-fill" class="math-timer"></div></div>
-        <div class="math-details">
-          <div class="math-shot"><strong id="math-skill"></strong><span id="math-damage"></span></div>
-          <div id="math-example" class="math-example" hidden><span>${t('math.example')}</span><strong id="example-expression"></strong></div>
+        <div class="math-header">
+          <span id="math-weapon"></span>
+          <div class="math-readout"><span id="math-damage"></span><strong id="math-time" class="math-time"></strong></div>
         </div>
+        <div class="math-timer-track"><div id="math-fill" class="math-timer"></div></div>
         <form id="math-form" autocomplete="off">
           <div id="equations" class="equations"></div>
           <button id="math-submit" class="primary" type="submit" aria-keyshortcuts="${keyShortcuts('submitMath')}">
             <span id="math-submit-label">${t('controls.fire')}</span> ${primaryKey('submitMath')}
           </button>
-          <div class="math-guidance"><p id="hint"></p><p id="math-next" hidden></p></div>
         </form>
+        <div class="math-details">
+          <strong id="math-skill"></strong>
+          <div id="math-example" class="math-example" hidden><span>${t('math.example')}</span><strong id="example-expression"></strong></div>
+        </div>
+        <div class="math-guidance"><p id="hint"></p><p id="math-next" hidden></p></div>
       </div>
     </section>
     <section id="math-review" class="math-review heavy-panel" role="dialog" aria-labelledby="math-review-title" aria-describedby="math-review-outcome" hidden></section>
@@ -216,7 +221,7 @@ function uiTemplate(): string {
     <section id="dialogue" class="dialogue heavy-panel" aria-label="${t('comms.ariaLabel')}" hidden>
       <img id="talk-portrait" alt="">
       <div class="talk-content">
-        <div class="talk-header"><strong id="talk-speaker"></strong><span>${t('comms.title')}</span></div>
+        <div class="talk-header"><strong id="talk-speaker"></strong></div>
         <p id="talk-line" aria-live="polite"></p>
         <button id="talk-advance" data-action="advance" class="text-button" type="button"
           aria-keyshortcuts="${keyShortcuts('continue')}">${t('common.continue')} ${primaryKey('continue')}</button>
@@ -238,12 +243,12 @@ function uiTemplate(): string {
     <dialog id="game-menu" class="game-menu heavy-panel" aria-labelledby="game-menu-title" aria-describedby="game-menu-status">
       <h2 id="game-menu-title">${t('pause.menu')}</h2>
       <p id="game-menu-status" role="status" hidden></p>
-      <button type="button" class="text-button" data-action="close-game-menu"
+      <button type="button" class="primary" id="game-menu-resume" data-action="close-game-menu" autofocus
         aria-keyshortcuts="${keyShortcuts('back')}"><span id="game-menu-back">${t('pause.backToGame')}</span> ${primaryKey('back')}</button>
-      <button type="button" class="primary" id="game-menu-pause" data-action="toggle-pause" hidden>${t('pause.pauseGame')}</button>
+      <button type="button" class="text-button" id="game-menu-pause" data-action="toggle-pause" hidden>${t('pause.pauseGame')}</button>
       <button type="button" class="text-button" id="game-controls-help" data-action="show-controls"
         aria-haspopup="dialog" aria-controls="controls-dialog">${t('controls.title')}</button>
-      <button type="button" class="text-button" data-action="leave">${t('pause.returnToMenu')}</button>
+      <button type="button" class="text-button menu-exit" data-action="leave">${t('pause.returnToMenu')}</button>
     </dialog>
     ${controlsMarkup}
 
@@ -337,11 +342,30 @@ export class CockpitUI {
     });
     this.launchCards.forEach((card, index) => {
       card.addEventListener('pointerenter', () => { this.setLane(index); });
+      card.addEventListener('focus', () => { this.setLane(index); });
     });
     const code = this.get('crew-code', HTMLInputElement);
-    code.addEventListener('input', () => { code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+    const join = this.get('join-box', HTMLDialogElement);
+    join.addEventListener('cancel', event => {
+      event.preventDefault();
+      this.actions.action('cancel-join');
+    });
+    code.addEventListener('input', () => {
+      code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      code.removeAttribute('aria-invalid');
+      if (this.get('join-status').dataset.error === 'true') this.status('');
+    });
     this.get('join-form', HTMLFormElement).addEventListener('submit', event => {
       event.preventDefault();
+      const submit = this.get('join-submit', HTMLButtonElement);
+      if (submit.disabled) return;
+      if (!CODE_PATTERN.test(code.value)) {
+        code.setAttribute('aria-invalid', 'true');
+        this.status(t('room.codeRequired'), true);
+        code.focus();
+        return;
+      }
+      submit.disabled = true;
       this.actions.action('submit-join', code.value);
     });
     this.get('math-form', HTMLFormElement).addEventListener('submit', event => {
@@ -362,6 +386,11 @@ export class CockpitUI {
     this.get('equations').addEventListener('focusin', event => {
       if (event.target instanceof HTMLInputElement) this.lastAnswer = event.target;
     });
+    this.get('debrief-show-route').addEventListener('click', () => {
+      const heading = this.get('result-route-title');
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'start' });
+    });
     // Clicks on the scene can blur an input without focusing another element.
     // Restore after the click, and recover focus from other controls or a tab
     // switch. Bomb fields keep their selection until the player tabs or clicks one.
@@ -381,8 +410,8 @@ export class CockpitUI {
     return element;
   }
 
-  get bayVisible(): boolean { return !this.get('bay').hidden && this.get('join-box').hidden; }
-  get joinVisible(): boolean { return !this.get('join-box').hidden; }
+  get bayVisible(): boolean { return !this.get('bay').hidden && !this.joinVisible; }
+  get joinVisible(): boolean { return this.get('join-box', HTMLDialogElement).open; }
   get canOpenGameMenu(): boolean { return this.state?.phase === 'flying' || this.state?.phase === 'dialogue'; }
   get gameMenuVisible(): boolean { return this.get('game-menu', HTMLDialogElement).open; }
   get controlsVisible(): boolean { return this.controls.open; }
@@ -451,23 +480,36 @@ export class CockpitUI {
     this.actions.lane(this.selected);
   }
 
-  shiftLane(direction: number): void { this.setLane(this.selected + direction); }
+  shiftLane(direction: number): void {
+    this.setLane(this.selected + direction);
+    this.launchCards[this.selected].focus({ preventScroll: true });
+  }
   chooseLane(): void { this.actions.action(modes[this.selected].action); }
 
   showJoin(code = ''): void {
-    this.get('join-box').hidden = false;
-    this.get('bay').inert = true;
-    if (code) this.get('crew-code', HTMLInputElement).value = code;
-    this.get('crew-code').focus();
+    if (this.joinVisible) return;
+    this.get('join-warning').hidden = !code;
+    const field = this.get('crew-code', HTMLInputElement);
+    if (code) field.value = code;
+    field.removeAttribute('aria-invalid');
+    this.get('join-submit', HTMLButtonElement).disabled = false;
+    this.get('join-box', HTMLDialogElement).showModal();
+    this.status('');
+    field.focus();
   }
 
   hideJoin(): void {
-    this.get('join-box').hidden = true;
-    this.get('bay').inert = false;
-    this.launchCards.find(card => card.dataset.action === 'join')?.focus({ preventScroll: true });
+    this.get('join-box', HTMLDialogElement).close();
+    if (this.bayVisible) this.launchCards.find(card => card.dataset.action === 'join')?.focus({ preventScroll: true });
   }
 
   status(message: string, error = false): void {
+    if (this.joinVisible) {
+      this.setText('join-status', message);
+      this.get('join-status').dataset.error = String(error);
+      if (error || !message) this.get('join-submit', HTMLButtonElement).disabled = false;
+      return;
+    }
     const notice = this.get('notice');
     window.clearTimeout(this.noticeTimer);
     notice.hidden = !message;
@@ -518,20 +560,19 @@ export class CockpitUI {
     if (view !== 'lobby') this.crewBay.closeDossier();
     this.get('lobby').hidden = view !== 'lobby';
     this.get('flight').hidden = view !== 'flight';
-    if (view !== 'bay') {
-      this.get('join-box').hidden = true;
-      this.get('bay').inert = false;
-    }
-    const channel = this.get('channel').lastElementChild;
-    const soloRun = view === 'lobby' || view === 'flight' || view === 'wreck';
-    if (channel) channel.textContent = state?.online ? (state.code ? t('room.channel', { code: state.code }) : t('flight.crew')) :
-      (soloRun ? t('launch.soloChannel') : t('launch.channel'));
+    const comms = this.get('crew-reaction');
+    const reports = this.get('flight-reports');
+    if (view === 'flight' && !state?.fastMath) {
+      if (comms.parentElement !== reports) reports.append(comms);
+    } else if (comms.parentElement !== this.root) this.get('pause-indicator').before(comms);
+    if (view !== 'bay' && this.joinVisible) this.hideJoin();
 
     if (view === 'bay') {
       const crewBest = previousBest(MAX_PILOTS, MAX_PILOTS - 1);
       const best = crewBest ?? previousBest(1);
       this.setText('bay-best-label', t(crewBest === null ? 'launch.soloBest' : 'launch.autopilotBest'));
-      this.setText('bay-best', best === null ? '—' : timecode(best));
+      this.get('bay-record').hidden = best === null;
+      this.setText('bay-best', best === null ? '' : timecode(best));
     }
     if (state && view === 'lobby') {
       this.crewBay.render(state);
@@ -588,7 +629,14 @@ export class CockpitUI {
 
     const leader = state?.players.find(player => player.id === state.leaderId && player.connected && pilotCanFly(player));
     const canPause = active && !state?.fastMath && Boolean(leader && leader.id === state?.selfId);
-    this.get('game-menu-pause').hidden = !canPause;
+    const pause = this.get('game-menu-pause');
+    const resume = this.get('game-menu-resume');
+    pause.hidden = !canPause;
+    const pauseIsPrimary = paused && canPause;
+    pause.classList.toggle('primary', pauseIsPrimary);
+    pause.classList.toggle('text-button', !pauseIsPrimary);
+    resume.classList.toggle('primary', !pauseIsPrimary);
+    resume.classList.toggle('text-button', pauseIsPrimary);
     this.setText('game-menu-pause', paused ? t('pause.resumeGame') : t('pause.pauseGame'));
     this.setText('game-menu-back', paused ? t('pause.closeMenu') : t('pause.backToGame'));
     const note = leader ? t('pause.leaderCanResume', { name: PILOTS[leader.pilot].name }) : t('pause.waitingForLeader');
@@ -637,19 +685,20 @@ export class CockpitUI {
     const self = state.players.find(player => player.id === state.selfId);
     if (!self) return;
     const stage = state.stage ? wireLabel(state.stage.label) : t('stage.intake');
-    const route = state.route ? t(ROUTE_NAME_KEYS[state.route]) : '';
     const canFly = pilotCanFly(self);
     const side = state.flightMode === 'side-shooter';
     this.setText('stage-label', stage);
-    const cutoff = includesMathTunnel(state.contract.format) ? t('flight.cutoff') : '';
-    let routeInfo = route && route !== stage ? `${route} · ${cutoff}` : cutoff;
+    const contractTimer = includesMathTunnel(state.contract.format);
+    this.get('race-clock').hidden = !contractTimer && state.flightMode !== 'math-tunnel';
+    let routeInfo = contractTimer && state.time >= RUN_LIMIT - 15 && !state.modeRecap ?
+      t('flight.cutoffSoon', { seconds: Math.max(0, Math.ceil(RUN_LIMIT - state.time)) }) : '';
     if (!canFly) routeInfo = t('flight.spectating');
     else if (state.phase === 'dialogue') routeInfo = t('flight.commsClockHeld');
     else if (self.inSpacesuit) {
       const percent = percentLabel(SPACESUIT_DAMAGE_SCALE);
       routeInfo = state.flightMode === 'math-tunnel' ? t('roster.mathSuit', { percent }) :
         side ? t('roster.gallerySuit', { percent }) : t('roster.sprintSuit');
-    }
+    } else if (state.stage?.id === 'intake') routeInfo = t('flight.firstObjective');
     this.setText('race-route', routeInfo);
     this.get('race-route').hidden = !routeInfo;
     this.get('race-route').dataset.spacesuit = String(self.inSpacesuit);
@@ -667,7 +716,7 @@ export class CockpitUI {
     }
     const scale = pilotDamageScale(self.inSpacesuit);
     const damage = t('weapon.hitDamage', { damage: numberLabel(weapon.damage * scale) });
-    this.setText('weapon-stats', `${damage} · ${t(weapon.skillKey)}`);
+    this.setText('weapon-stats', damage);
     const bomb = this.get('bomb-control', HTMLButtonElement);
     bomb.hidden = !self.bomb;
     bomb.disabled = !canFly || state.phase !== 'flying' || Boolean(state.mathReview);
@@ -703,13 +752,10 @@ export class CockpitUI {
     root.hidden = !enemy || state.phase !== 'flying' || Boolean(state.bossIntro);
     if (enemy) {
       const boss = isMathBoss(enemy.kind);
-      this.setText('target-label', boss ? t('boss.sectorBoss') : pilotCanFly(self) ? t('flight.autoTarget') : t('flight.crewTarget'));
       this.setText('target-name', t(ENEMIES[enemy.kind].nameKey));
       this.get('target-fill').style.setProperty('--shield', String(enemy.shield / enemy.maxShield));
       const shields = t('flight.shieldAmount', { shield: numberLabel(enemy.shield), max: numberLabel(enemy.maxShield) });
-      const detail = boss ? t('boss.armorPhase', { phase: enemy.phase }) :
-        state.enemies.length > 1 ? t('flight.contactCount', { count: state.enemies.length }) : '';
-      this.setText('target-status', detail ? `${shields} · ${detail}` : shields);
+      this.setText('target-status', boss ? t('boss.armorPhase', { phase: enemy.phase }) : shields);
     }
     const warning = state.enemies.some(target => target.targetIds.includes(self.id) && target.attackingIn <= 1.4);
     // The gallery's arrows move a pilot along the rail. Use that pilot's
@@ -758,7 +804,8 @@ export class CockpitUI {
     this.setText('math-damage', tier ? fastMathPoints(FAST_MATH_TIERS[tier].points) :
       t(isBomb ? 'weapon.bombDamage' : 'weapon.hitDamage', { damage: numberLabel(weapon.damage * scale) }));
     this.setText('hint', question.numberTarget ? t('fastMath.targetHint') :
-      isBomb ? t('math.bombHint', { points: numberLabel(BOMB.backblast * scale) }) : wireLabel(question.hint));
+      isBomb ? t('math.bombHint', { points: numberLabel(BOMB.backblast * scale) }) :
+        question.lesson?.example && question.lesson.skill !== 'two-numbers' ? wireLabel(question.hint) : '');
     // Keep an open answer and its focus through mid-question ejection.
     if (this.questionId === question.id) return;
     this.questionId = question.id;
@@ -769,7 +816,8 @@ export class CockpitUI {
       isBomb ? t('math.bombArmed') : t('weapon.rankName', { rank: question.weapon, name: t(weapon.nameKey) });
     this.get('math-weapon').innerHTML = `${tier ? '' : pickupIconMarkup(question.weapon)}<span>${title}</span>`;
     this.get('math-skill').textContent = question.numberTarget ? t('fastMath.makeTarget') :
-      question.lesson ? wireLabel(question.lesson.label) : t('math.reviewAnswerCount');
+      question.lesson ? wireLabel(question.lesson.label) : '';
+    this.get('math-skill').hidden = !question.lesson && !question.numberTarget;
     const example = question.lesson?.example;
     this.get('math-example').hidden = !example;
     this.get('example-expression').textContent = example ?? '';
@@ -785,7 +833,7 @@ export class CockpitUI {
     else equations.innerHTML = question.expressions.map((expression, index) => {
       const label = isBomb ? t('math.numberedAnswer', { number: index + 1 }) : t('math.answer');
       return `<label class="equation"><span id="expression-${index}" class="expression">${escapeHtml(expression)}</span>
-        <input aria-label="${label}" aria-describedby="expression-${index} hint" type="text" inputmode="numeric" maxlength="10" autocomplete="off" spellcheck="false" required placeholder="?"></label>`;
+        <span class="equals" aria-hidden="true">=</span><input aria-label="${label}" aria-describedby="expression-${index} hint" type="text" inputmode="numeric" maxlength="10" autocomplete="off" spellcheck="false" required placeholder="?"></label>`;
     }).join('');
     this.lastAnswer = equations.querySelector('input');
     this.updateMathSubmit();

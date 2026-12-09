@@ -6,8 +6,9 @@ import { CODE_PATTERN } from '../shared/protocol.ts';
 import type { GameInput, RoomRequest } from '../shared/protocol.ts';
 import { clamp, isPilot, pilotCanFly } from '../shared/model.ts';
 import type { Snapshot, Steering, SteeringMode } from '../shared/model.ts';
-import { isFastMathTier, isMatchMode } from '../shared/fast-math.ts';
-import { isContractFormat, isContractGrade } from '../shared/contract-format.ts';
+import { isFastMathTier } from '../shared/fast-math.ts';
+import { isContractGrade } from '../shared/contract-format.ts';
+import { crewModeInputs } from './crew-mode.ts';
 import type { RollDirection } from '../shared/ship-roll.ts';
 import { CueAudio } from './audio.ts';
 import { DamageFeedback } from './damage-feedback.ts';
@@ -194,7 +195,10 @@ function action(name: string, value?: string): void {
       ui.showJoin();
       break;
     case 'cancel-join':
-      ui.hideJoin();
+      if (ui.joinVisible) {
+        leave();
+        ui.hideJoin();
+      }
       break;
     case 'submit-join':
       if (value && CODE_PATTERN.test(value)) openOnline({ type: 'join', code: value });
@@ -206,11 +210,8 @@ function action(name: string, value?: string): void {
     case 'pilot':
       if (isPilot(value)) send({ type: 'pilot', pilot: value });
       break;
-    case 'match-mode':
-      if (isMatchMode(value)) send({ type: 'match-mode', mode: value });
-      break;
-    case 'contract-format':
-      if (isContractFormat(value)) send({ type: 'contract-format', format: value });
+    case 'crew-mode':
+      if (state?.phase === 'lobby') for (const input of crewModeInputs(state, value)) send(input);
       break;
     case 'contract-grade': {
       const grade = Number(value);

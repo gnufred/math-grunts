@@ -6,7 +6,7 @@ A browser speedrun roguelike for one to four salvage pilots. Do arithmetic while
 
 Choose **English** or **Français** from **Language** in the launch bay before joining or starting a run. The game remembers your choice in the browser. Each pilot can read the same crew conversations in their own language.
 
-The public browser build includes solo play and Shipyard. Open the crew bay, choose one of the four pilots, and select **Launch solo**. [Play MATH GRUNTS](https://gnufred.dev/math-grunts/)
+The public browser build includes solo play and Shipyard. Select **Play solo**, choose a mode and pilot in the Crew Bay, then select **Start run**. [Play MATH GRUNTS](https://gnufred.dev/math-grunts/)
 
 **Fill empty seats with autopilots** is on by default for solo Salvage Run. Uncheck it to fly alone, or turn it on as the host of a crew room to fill open seats when you launch. You can also enable it in Fast Math to practice against timed opponents. Seats held for reconnecting pilots stay reserved.
 
@@ -20,20 +20,21 @@ For online crews, run the game server with Node.js 22.18 or newer. Download the 
 npm exec --yes --package='./gnufred-math-grunts-VERSION.tgz' -- math-grunts
 ```
 
-Open the launch bay and choose **Create crew**. Share the six-character room code or use **Copy invite**. Each connected guest selects **Ready up** before the host launches. In Normal and Math Challenges, two or more human pilots need one of them flying Vesper to pick the routes. [Local launch bay](http://127.0.0.1:5173)
+Choose **Host a room** from the launch bay. Share a link with **Copy invite**, or tell your crew the six-character code for **Join a room**. Each guest selects **Ready up** before the host selects **Start run**. In Normal and Math Challenges, a human pilot must fly Vesper when the crew has more than one human. [Local launch bay](http://127.0.0.1:5173)
 
 The server binds to `127.0.0.1:5173` by default. Set `MG_HOST` and `MG_PORT` to choose another address or port. Friends need a server address they can reach. The browser build and WebSocket endpoint share one origin. For an HTTPS reverse proxy, enable WebSocket upgrades and preserve the original `Host` header. The package is also available as `@gnufred/math-grunts` to accounts with access. [GitHub Packages npm registry guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry)
 
 ## Fly the contract
 
-In the Crew Bay, choose **Salvage Run** and set **Contract format**. The squad leader sets the format for the room. A human flying Vesper leads when available, and the host leads the bay otherwise.
+Use **Mode** in the Crew Bay. The host can switch to or from Fast Math. The squad leader can choose which salvage route to fly. A human flying Vesper leads when available, and the host leads the bay otherwise.
 
-| Contract format | What you fly |
+| Mode | What you fly |
 |---|---|
-| **Normal (mixed modes)** | The full route through the Math Tunnel, Seizure Gallery, and Magnetic Sprint. |
+| **Normal · Mixed modes** | The full route through the Math Tunnel, Seizure Gallery, and Magnetic Sprint. |
 | **Math Challenges** | The four Math Tunnel junctions, weapon pickups, and math bosses, through the Divorced Moon and the salvage exit. |
 | **Race** | Start at magnetic lock and race through the Magnetic Sprint. The first finisher locks standings, then a short regroup leads to the debrief. |
 | **Side Shooter** | Start at the Seizure Gallery entrance and survive the 18-second blaster run. The recap shows your crew’s kills and repairs. |
+| **Fast Math** | Clear a personal board of 18 targets for points in a 60-second round. |
 
 Race and Side Shooter offer all five difficulty grades in the Crew Bay. Each uses the same hazards, bosses, controls, and math bonuses as its section of Normal. The selected format and practice difficulty stay in the Crew Bay between runs.
 
@@ -108,7 +109,7 @@ A wrong answer or timeout spends the shot and opens a worked answer. Select **Co
 
 A two-second card at each Math Tunnel and Seizure Gallery exit shows the section time and crew stats. You can steer while the tunnel scrolls, with the contract clock, combat, and hazards held. Magnetic Sprint shows standings during the regroup glide. Fast Math shows the final points briefly in flight before opening its results screen.
 
-The end-of-run debrief shows the route you flew across five difficulty lanes. Each waypoint marks the flight time of a mode change, chosen passage, or named boss encounter. The crew totals cover solved math shots, enemies destroyed, shield points recovered, and ships lost. Flight time follows the contract clock, which holds during shared pauses, cinematics, and the tunnel and gallery recaps.
+The debrief shows flight time and crew stats. The route map traces mode changes, passages, and bosses across five difficulty lanes. Select **Route map** on a small screen to jump to it. Flight time follows the contract clock, which holds during shared pauses, cinematics, and the tunnel and gallery recaps.
 
 Use **Review last answer** to open a pending worked solution from the debrief. Cleared Normal runs record a local best for their crew size and course version.
 

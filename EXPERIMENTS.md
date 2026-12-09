@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Interface review in 14.1.0
+
+The launch bay gives solo and room play clear entry points. One Crew Bay picker names the five ways to play and reveals difficulty for Race and Side Shooter or scoring tiers for Fast Math. In flight, the crew shields stay together, and the active panel carries the task, timer, and relevant feedback. These changes apply clear-language, objective, and disclosure guidance to each screen. [Game Accessibility Guidelines](https://gameaccessibilityguidelines.com/use-simple-clear-language/) · [Xbox objective clarity](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/109) · [Nielsen Norman Group on progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/)
+
+The first Chromium comparison used English at 1200 × 800 and French at 320 × 568. The old Crew Bay hid Start below the fold on desktop and crowded the narrow layout. Compact cards and a sticky footer put Start and Ready within reach. The first debrief revision buried the route map under the stats on mobile. A shortcut now focuses the map while the exit and replay actions stay visible. The cockpit also keeps Flight reports and crew reactions side by side when both arrive together. Main controls use 44-pixel targets where space permits. [W3C guidance on target size](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
+
+Local Chromium playthroughs covered launch, crew setup, radio, worked answers, route prompts, Gallery, Sprint, and debrief. An English host and a French touch client shared one packaged WebSocket server on a single machine to check code entry, separate host and route permissions, readiness resets, shared pause, race results, and Fast Math. The static preview opened the Gallery at `/math-grunts/` without a WebSocket. All 116 tests passed on Node 22.18 and 24, along with strict lint, the package and archive check, and the Pages build.
+
 ## Autopilot crews in 14.0.0
 
 Solo used to render the other hulls as cosmetic escorts. The same hull renderer now reads four actual seats when fill is enabled. Each autopilot reads its own snapshot and sends the existing commands for flight, weapons, and comms. Its first policies keep a formation, react to nearby hazards, aim the blaster, and submit paced answers with occasional misses. The engine scales waves, runs contacts, and awards damage and shield repairs for those seats through the normal systems.
