@@ -2,6 +2,16 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## MIDI score and Music Garage in 14.5.0
+
+The score uses one D Dorian motif and a shared 144 BPM grid. The Math Tunnel leaves space between phrases, the Gallery runs on syncopation, the Sprint presents its lead in the first bar, and the boss cue moves the motif into brass. Seven editable Standard MIDI files and the DAW handoff live in [music/](music/README.md).
+
+The player renders each cue into a stereo Web Audio buffer on demand. It wraps release tails across the loop boundary and schedules mode changes on the audio clock with a short crossfade. The first render of After Hours was too quiet at the default mix. The revised gain makes the quiet cues audible and leaves headroom for the cockpit's effects. Chrome measured peak levels between 0.39 and 0.72 across the rendered cues, with a left-channel step of less than 0.006 at each loop seam. [Web Audio loop endpoints](https://developer.mozilla.org/en-US/docs/Web/API/AudioBufferSourceNode/loopEnd)
+
+The Music Garage uses the same player and stored volume as the cockpit. Its record and speakers move with playback. Visual review found the clock wrapping on both desktop and narrow French screens, so the control now reserves width for the clock and lets the progress bar shrink.
+
+Chrome checked the cue handoffs from launch through the Math Tunnel, mid-boss, Gallery, Sprint, final boss, and debrief. It also checked Fast Math, a two-client WebSocket race on one machine, master mute, and MIDI downloads in the packaged game and the French Pages build. Strict lint, type checking, 124 tests on Node 22 and 24, and both builds passed. The package archive contains all seven MIDI files.
+
 ## Magnetic Sprint field in 14.4.1
 
 The old cyan bars ended at a ring that floated above the wall. The new arcs start inside the hull, carry a pulse into the cylinder, and spread it across the wall as a ripple. The hull ends follow the rolling model, while the wall ends follow the orbit. Strength blends in before the start and out through the turnout. Spacesuits use a smaller footprint, and reduced motion holds the pulse steady.

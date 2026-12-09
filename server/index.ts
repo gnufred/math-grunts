@@ -16,6 +16,7 @@ const port = Number(process.env.MG_PORT ?? process.env.PORT ?? 5173);
 const mime: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png',
+  '.mid': 'audio/midi',
   '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
 };
 
@@ -26,8 +27,9 @@ async function serveBuild(request: IncomingMessage, response: ServerResponse): P
   }
   try {
     const path = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
-    const entry = path === '/' ? 'index.html' :
-      path === '/shipyard' || path === '/shipyard/' ? 'shipyard/index.html' : `.${path}`;
+    const page = path.replace(/\/$/u, '');
+    const entry = page === '' || page === '/shipyard' || page === '/music-garage' ?
+      `.${page}/index.html` : `.${path}`;
     const filename = resolve(webRoot, entry);
     if (!filename.startsWith(webRoot + sep)) {
       response.writeHead(404).end();

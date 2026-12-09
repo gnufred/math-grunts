@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { writeMidi } from 'midi-file';
+import { readMidiScore } from '../src/client/music/midi-score.ts';
+import { MUSIC_IDS, nextMusicBar, scoreCue } from '../src/client/music/score-cues.ts';
+
+void test('the seven flight cues share a downbeat grid and contain melodic and drum parts', async () => {
+  for (const id of MUSIC_IDS) {
+    const bytes = await readFile(new URL(`../music/tracks/${id}.mid`, import.meta.url));
+    const cue = readMidiScore(bytes);
+    assert.ok(cue.barSeconds);
+    const bars = cue.duration / cue.barSeconds;
+    assert.ok(Math.abs(bars - Math.round(bars)) < 1e-8, id);
+    assert.ok(Math.abs(cue.barSeconds - 4 * 60 / 144) < 1e-5, id);
+    assert.ok(cue.notes.some(note => note.percussion) && cue.notes.some(note => !note.percussion), id);
+    assert.ok(cue.notes.every(note => note.at >= 0 && note.at + note.duration <= cue.duration + 1e-8), id);
+  }
+});
+
+void test('MIDI edits preserve channel instruments and velocity across a tempo change and use the explicit loop end', () => {
+  const bytes = writeMidi({
+    header: { format: 1, numTracks: 2, ticksPerBeat: 480 },
+    tracks: [[
+      { type: 'setTempo', microsecondsPerBeat: 500000, deltaTime: 0 },
+      { type: 'setTempo', microsecondsPerBeat: 250000, deltaTime: 480 },
+      { type: 'marker', text: 'LOOP_END', deltaTime: 480 },
+      { type: 'endOfTrack', deltaTime: 480 },
+    ], [
+      { type: 'programChange', channel: 0, programNumber: 48, deltaTime: 0 },
+      { type: 'controller', channel: 0, controllerType: 10, value: 127, deltaTime: 0 },
+      { type: 'noteOn', channel: 0, noteNumber: 64, velocity: 127, deltaTime: 240 },
+      { type: 'noteOff', channel: 0, noteNumber: 64, velocity: 0, deltaTime: 480 },
+      { type: 'endOfTrack', deltaTime: 0 },
+    ]],
+  });
+  const cue = readMidiScore(Uint8Array.from(bytes));
+  assert.equal(cue.barSeconds, null);
+  assert.equal(cue.duration, .75);
+  assert.deepEqual(cue.notes, [{ at: .25, duration: .375, pitch: 64, program: 48, percussion: false, velocity: 1, pan: 1 }]);
+});
+
+void test('short racing and Gallery stages get their own cue and compatible bars schedule one downbeat ahead', () => {
+  const race = { phase: 'flying', flightMode: 'magnetic-sprint', enemies: [] } as const;
+  assert.equal(scoreCue(null), 'bay');
+  assert.equal(scoreCue({ ...race, enemies: [] }), 'sprint');
+  assert.equal(scoreCue({ ...race, flightMode: 'side-shooter', enemies: [] }), 'gallery');
+  assert.equal(scoreCue({ ...race, flightMode: 'fast-math', enemies: [] }), 'fast');
+  assert.equal(scoreCue({ ...race, phase: 'won', enemies: [] }), 'debrief');
+  assert.equal(nextMusicBar(3.1, 1, 2), 5);
+  assert.equal(nextMusicBar(3, 1, 2), 3);
+  assert.equal(nextMusicBar(3.1, 1, null), 3.1);
+});

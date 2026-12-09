@@ -108,6 +108,11 @@ MATH GRUNTS is a browser speedrun roguelike for one to four salvage pilots. The 
 - Use the cockpit portrait as the identity reference for full-body art. Match the face, palette, and outfit, and give each pilot a pose that fits their personality. Check both hands at full resolution for normal joints, visible digits, and natural grips or occlusion. Regenerate the illustration if the likeness or anatomy fails.
 - Review the resulting WebP at cockpit and crew-bay sizes. Include the WebP in Git when the game references it. The converter comes from DH Rebirth and carries its [MIT notice](scripts/convert-art.LICENSE).
 
+## Music
+
+- Keep the editable MIDI files and score notes under [music/](music/README.md). Use the repository's [game MIDI composition skill](.agents/skills/compose-game-midi/SKILL.md) when writing or revising cues.
+- Keep cue selection local to the client in `src/client/music/score-cues.ts`. Both the cockpit and Music Garage use the same MIDI renderer and player. Preserve the tempo and loop markers when replacing a cue, and audition the handoff in-game after making an arrangement change.
+
 ## Ship design reviews
 
 - Model crew ships in `src/client/ships/models.ts` and keep their names and palette references in `src/client/ships/designs.ts`. Flight and the [Shipyard](README.md#shipyard) consume the same hulls.

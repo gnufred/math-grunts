@@ -141,6 +141,10 @@ Press **Enter**, **Space**, or **Fire** to submit a typed answer or a complete t
 
 Open **Shipyard** from the launch bay to inspect the four playable hulls. Drag to orbit, scroll to zoom, or use a named camera view. Use **Download PNG** to save an image or **Copy preset link** to share the current camera, paint, and proportions. A review link can open a specific hull, for example `/shipyard/?pilot=molt&view=quarter`.
 
+## Music Garage
+
+Open **Music Garage** beside **Shipyard** to play the soundtrack, set your music volume, or download a MIDI. Each mode has an original cue. The game switches tracks on a downbeat, and the notes are editable in a DAW. [MIDI files and score notes](music/README.md)
+
 ## Develop and verify
 
 Use Node.js 24 or Node.js 22.18 and newer in the 22.x line.

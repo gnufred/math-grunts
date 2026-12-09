@@ -4,10 +4,11 @@ export class CueAudio {
   private context: AudioContext | null = null;
   muted = false;
 
-  unlock(): void {
-    if (this.muted || typeof AudioContext !== 'function') return;
+  unlock(): AudioContext | null {
+    if (this.muted || typeof AudioContext !== 'function') return null;
     this.context ??= new AudioContext();
-    if (this.context.state === 'suspended') void this.context.resume().catch(() => undefined);
+    if (this.context.state !== 'running') void this.context.resume().catch(() => undefined);
+    return this.context;
   }
 
   cue(event: GameEvent, self: string): void {

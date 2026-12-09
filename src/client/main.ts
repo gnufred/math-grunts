@@ -11,6 +11,8 @@ import { isContractGrade } from '../shared/contract-format.ts';
 import { crewModeInputs } from './crew-mode.ts';
 import type { RollDirection } from '../shared/ship-roll.ts';
 import { CueAudio } from './audio.ts';
+import { MusicPlayer } from './music/player.ts';
+import { scoreCue } from './music/score-cues.ts';
 import { DamageFeedback } from './damage-feedback.ts';
 import { FlightClock } from './flight-clock.ts';
 import { TunnelScene } from './scene.ts';
@@ -37,6 +39,8 @@ let scene: TunnelScene | null = null;
 let lastCueEvent = 0;
 let breakupUntil = 0;
 const audio = new CueAudio();
+const music = new MusicPlayer();
+let currentCue: ReturnType<typeof scoreCue> | undefined;
 const damage = new DamageFeedback();
 const flightClock = new FlightClock();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -68,6 +72,24 @@ const ui = new CockpitUI(root, {
 const damageTint = ui.get('damage-tint');
 let lastTint = 0;
 reduceMotion.addEventListener('change', () => { damage.clear(); });
+
+function score(snapshot: Snapshot | null): void {
+  const cue = scoreCue(snapshot);
+  if (cue !== currentCue) {
+    currentCue = cue;
+    void music.select(cue);
+  }
+  // Keep the beat underneath the text and worked answers without masking the cue sounds.
+  const focus = snapshot?.paused ? .28 : snapshot?.dialogue ? .43 : snapshot?.question || snapshot?.mathReview ? .71 : 1;
+  music.setDuck(.48 * focus);
+}
+
+function unlockAudio(): void {
+  const context = audio.unlock();
+  if (context) music.attach(context);
+}
+
+score(null);
 
 try {
   scene = new TunnelScene(ui.get('world', HTMLCanvasElement));
@@ -118,6 +140,7 @@ function update(snapshot: Snapshot): void {
   const previousRacer = state?.magneticRace?.racers.find(racer => racer.id === snapshot.selfId);
   if (samePilot && racer && previousRacer && racer.mathBoosts > previousRacer.mathBoosts) audio.mathBoost();
   state = snapshot;
+  score(snapshot);
   scene?.update(snapshot, losses, focus?.id, now);
   ui.render(snapshot, now < breakupUntil);
   for (const event of snapshot.events) {
@@ -155,6 +178,7 @@ function leave(): void {
   connection?.close();
   connection = null;
   state = null;
+  score(null);
   clearFlightInput();
   breakupUntil = 0;
   damage.clear();
@@ -182,7 +206,7 @@ async function copyInvite(code: string): Promise<void> {
 }
 
 function action(name: string, value?: string): void {
-  audio.unlock();
+  unlockAudio();
   switch (name) {
     case 'solo':
       leave();
@@ -263,8 +287,9 @@ function action(name: string, value?: string): void {
       break;
     case 'sound':
       audio.muted = !audio.muted;
+      music.setMuted(audio.muted);
       ui.setMuted(audio.muted);
-      audio.unlock();
+      unlockAudio();
       break;
   }
 }
@@ -360,14 +385,14 @@ bindKeyboard(ui, held, {
   directionChanged: updateDirection,
   firingChanged: updateBlaster,
   confirm,
-  unlockAudio: () => { audio.unlock(); },
+  unlockAudio,
 });
 window.addEventListener('blur', () => {
   clearFlightInput();
   updateDirection();
   updateBlaster();
 });
-window.addEventListener('pointerdown', () => { audio.unlock(); });
+window.addEventListener('pointerdown', unlockAudio);
 
 function bindFlightPointer(button: HTMLButtonElement, press: (id: number) => void, release: (id: number) => void): void {
   button.addEventListener('pointerdown', event => {

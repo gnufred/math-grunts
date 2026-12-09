@@ -2,14 +2,17 @@ import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
+  assetsInclude: ['**/*.mid'],
   build: {
+    assetsInlineLimit: file => file.endsWith('.mid') ? false : undefined,
     rollupOptions: {
       input: {
         game: fileURLToPath(new URL('./index.html', import.meta.url)),
         shipyard: fileURLToPath(new URL('./shipyard/index.html', import.meta.url)),
+        musicGarage: fileURLToPath(new URL('./music-garage/index.html', import.meta.url)),
       },
       output: {
-        // Both entry points can reuse Three.js core independently of the renderer.
+        // All three entry points can reuse Three.js core independently of the renderer.
         manualChunks(id) {
           if (id.endsWith('/node_modules/three/build/three.core.js')) return 'three-core';
         },

@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 14.5.0
+
+- Add seven original MIDI cues for the launch bay, four flight modes, boss fights, and the debrief. The score crossfades at a bar boundary as the run changes modes.
+- Open the Music Garage from the launch bay to play and download the soundtrack. The jukebox and speakers react to the music, and the volume setting carries back into the game.
+
 ## 14.4.1
 
 - Give Magnetic Sprint a pulsing field that arcs from each ship or spacesuit into the curved tunnel wall.
