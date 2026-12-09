@@ -15,6 +15,7 @@ import { MAGNETIC_SHIP_RADIUS, magneticPoint } from '../shared/magnetic-track.ts
 import { SPIDER_CELL_ID } from '../shared/sprint-spider.ts';
 import { targetRoll } from '../shared/ship-roll.ts';
 import { JUNCTION_SECONDS, trackDistance } from '../shared/flight-path.ts';
+import type { RoomConnections } from '../shared/flight-path.ts';
 import { FLIGHT_CENTER_Y, trackLandmarks } from '../shared/track-layout.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
 import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../shared/shield-orbs.ts';
@@ -91,6 +92,13 @@ function courseMode(kind: ActiveStage['kind']): SteeringMode {
   if (kind === 'side') return 'side-shooter';
   if (kind === 'magnetic') return 'magnetic-sprint';
   return 'math-tunnel';
+}
+
+function roomConnections(kind: 'side' | 'magnetic', previous: ActiveStage['kind'] | undefined,
+  next: CourseStep['kind'] | undefined): RoomConnections | undefined {
+  const fromPrevious = previous === kind;
+  const toNext = next === kind;
+  return fromPrevious || toNext ? { fromPrevious, toNext } : undefined;
 }
 
 // The same rules run in the browser for solo and on the server for co-op. The
@@ -665,12 +673,14 @@ export class GameSession {
     const previousMode = this.journal.mode;
     const roomGrade = next.kind === 'side' || next.kind === 'magnetic' ? next.grade : undefined;
     if (roomGrade !== undefined) this.course.setRoomGrade(roomGrade);
-    const startsSection = previousMode !== mode || roomGrade !== undefined;
+    const startsSection = previousMode !== mode || next.kind === 'side' || next.kind === 'magnetic';
     // Capture the completed section before the journal starts counting the next one.
     // Flight reaches the next mode at this same station and time.
     if (startsSection && (previousMode === 'math-tunnel' || previousMode === 'side-shooter')) {
       this.modeRecap = { mode: previousMode, endedAt: this.time, stats: this.journal.sectionStats(this.time) };
     }
+    const previousRoom = this.phase === 'flying' ? this.stage?.kind : undefined;
+    const followingRoom = this.remaining.at(0)?.kind;
     this.stage = next.kind === 'fork' ? { ...next, seconds: JUNCTION_SECONDS } : next;
     this.stageStarted = this.time;
     this.phase = 'flying';
@@ -680,15 +690,19 @@ export class GameSession {
     }
     switch (next.kind) {
       case 'fork': this.course.openFork(next, this.time); break;
-      case 'side': this.beginSideShooter(next.id); break;
-      case 'magnetic': this.beginSprint(); break;
+      case 'side': this.beginSideShooter(next.id, roomConnections(next.kind, previousRoom, followingRoom)); break;
+      case 'magnetic': this.beginSprint(roomConnections(next.kind, previousRoom, followingRoom)); break;
       case 'combat': this.beginMathCombat(next); break;
       case 'travel': this.beginTravel(next); break;
     }
   }
 
-  private beginSprint(): void {
-    const { section, math } = this.course.sprintAt(this.time);
+  private beginSprint(connections?: RoomConnections): void {
+    const { section, math } = this.course.sprintAt(this.time, connections);
+    const next = this.remaining.at(0);
+    if (next?.kind === 'magnetic') {
+      this.course.previewSprintAfter(section, next.grade ?? section.grade, this.remaining.at(1)?.kind === 'magnetic');
+    }
     this.retireUnfiredShots();
     this.debris = [];
     const pilots = this.crew.flight;
@@ -696,7 +710,7 @@ export class GameSession {
       const time = section.startAt + age;
       if (progress === 'reached') this.journal.reachBoss('spider', time, this.course.grade);
       else this.journal.resolveBoss('spider', 'passed', time);
-    }, math);
+    }, math, section.connections?.toNext);
     for (const pilot of pilots) {
       releasePilotInput(pilot);
       pilot.controller?.resetIntent();
@@ -738,18 +752,23 @@ export class GameSession {
     if (upcoming?.kind === 'side') {
       // Survey both camera turnouts before the last branch rejoins the trunk.
       const start = this.time + next.seconds;
-      this.course.galleryAt(start);
-      if (this.remaining.at(1)?.kind === 'magnetic') this.course.sprintAt(start + upcoming.seconds);
+      const afterGallery = this.remaining.at(1);
+      const grade = upcoming.grade ?? this.course.grade;
+      this.course.galleryAt(start, roomConnections('side', 'travel', afterGallery?.kind), grade);
+      if (afterGallery?.kind === 'magnetic') {
+        this.course.sprintAt(start + upcoming.seconds, roomConnections('magnetic', 'side', this.remaining.at(2)?.kind),
+          afterGallery.grade ?? grade);
+      }
     }
     this.placeDebris(next.debris ?? []);
   }
 
-  private beginSideShooter(stageId: string): void {
+  private beginSideShooter(stageId: string, connections?: RoomConnections): void {
     this.dropRandom = randomFor(this.course.seed, `drops:${stageId}`);
     this.retireUnfiredShots();
     this.debris = [];
     this.shieldOrbs = [];
-    const gallery = this.course.galleryAt(this.time);
+    const gallery = this.course.galleryAt(this.time, connections);
     const pilots = this.crew.flying();
     const layout = planGallery(this.course.grade, pilots.filter(pilot => pilot.shield > 0).length,
       randomFor(this.course.seed, stageId));

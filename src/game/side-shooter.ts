@@ -126,7 +126,7 @@ interface SideEvents extends GalleryDamageEvents {
 
 export function planGallery(difficulty: Difficulty, crewSize: number, random: Random): GalleryPlan {
   const { scrapHigh, shift, patrols: base } = pick(random, GALLERY_LAYOUTS);
-  // Give every crew the same brief aiming lesson while the camera settles.
+  // Give every crew the same brief aiming window at the start of a room.
   const patrols: PatrolPlan[] = [{ at: 1.5, kind: 'cutlet', y: 0.2 }, ...base];
   if (difficulty >= 3) patrols.push({ at: 11.2, kind: 'cutlet', y: -1.6, maneuver: 'climb' });
   if (difficulty >= 5) patrols.push({ at: 11.65, kind: 'printer', y: 2.8 });
@@ -235,6 +235,7 @@ export class SideShooter {
     const pilot = this.pilots.get(id);
     if (!pilot) throw new Error(`Missing gallery pilot ${id}`);
     const activeSeconds = Math.max(0, Math.min(age, FIRING_END) - Math.max(age - delta, SIDE_TURN_SECONDS));
+    // Keep the existing lead and steering window when connected rooms share a side view.
     const turn = sideTurnBlend(age);
     const previousLead = pilot.lead;
     pilot.offset = clamp(pilot.offset + axes.x * activeSeconds * 8.5, SIDE_LEAD_LIMITS.min, SIDE_LEAD_LIMITS.max);

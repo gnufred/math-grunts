@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 24.0.2
+
+- Keep the Gallery camera side-on between consecutive rooms and keep consecutive Sprints connected on one round wall. The recap stays at the bottom of the cockpit.
+
 ## 24.0.1
 
 - Give Side Shooter enemy projectiles a light-blue core and trail to distinguish them from crew fire.

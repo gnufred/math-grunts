@@ -5,7 +5,7 @@ import {
   MAGNETIC_ACCENT, MAGNETIC_CENTER_Y, MAGNETIC_FINISH, MAGNETIC_PLATE_HALF_DEPTH, MAGNETIC_RADIUS, MAGNETIC_SHIP_RADIUS,
   MAGNETIC_START, magneticPlateArcs, magneticPoint,
 } from '../shared/magnetic-track.ts';
-import type { MagneticObstacle, MagneticSection } from '../shared/magnetic-track.ts';
+import type { MagneticLayout, MagneticObstacle } from '../shared/magnetic-track.ts';
 import { MINE_RADIUS } from '../shared/obstacles.ts';
 import { profileX, TUNNEL_POINTS } from '../shared/track-layout.ts';
 import type { ChannelProfile } from '../shared/track-layout.ts';
@@ -101,7 +101,7 @@ export class MagneticScenery {
   private fixtures: { group: Group; distance: number }[] = [];
   private spider?: SprintSpiderMesh;
 
-  sync(section: MagneticSection | undefined): void {
+  sync(section: MagneticLayout | undefined): void {
     if (section?.station === this.station) return;
     this.station = section?.station;
     for (const fixture of this.fixtures) {

@@ -177,6 +177,7 @@ void test('a standalone Gallery banks each room, advances to grade five, and res
   let done = encounter;
   for (const grade of [1, 2, 3, 4, 5]) {
     const opening = expectPresent(done.score);
+    assert.deepEqual(done.track.sideGalleries?.at(-1)?.connections, { fromPrevious: grade > 1, toNext: grade < 5 });
     assert.equal(opening.current?.number, grade);
     assert.equal(opening.current.grade, grade);
     assert.equal(opening.completed, grade - 1);
@@ -187,6 +188,8 @@ void test('a standalone Gallery banks each room, advances to grade five, and res
       assert.equal(done.phase, 'flying');
       assert.equal(done.result, null);
       assert.equal(done.sideShooter?.kills, 0);
+      assert.deepEqual(done.sideShooter.enemies, []);
+      assert.deepEqual(done.sideShooter.bolts, []);
       assert.equal(done.modeRecap?.mode, 'side-shooter');
       assert.equal(done.modeRecap.stats.seconds, SIDE_SECONDS);
       assert.equal(done.modeRecap.stats.points, expectPresent(done.score).total - opening.total + opening.current.points);
@@ -253,6 +256,10 @@ void test('Race regroups through five connected rooms with a shared score for ea
     assert.equal(entry.magneticRace?.phase, 'entry');
     const section = expectPresent(entry.track.magneticSections?.at(-1));
     assert.equal(section.grade, grade);
+    assert.deepEqual(section.connections, { fromPrevious: grade > 1, toNext: grade < 5 });
+    const preview = entry.track.magneticPreview;
+    assert.equal(preview?.station, grade < 5 ? section.station + MAGNETIC_LENGTH : undefined);
+    assert.equal(preview?.grade, grade < 5 ? grade + 1 : undefined);
     assert.equal(entry.score?.current?.number, grade);
     assert.equal(entry.score.current.grade, grade);
     assert.equal(entry.result, null);
@@ -275,6 +282,12 @@ void test('Race regroups through five connected rooms with a shared score for ea
     game.tick(MAGNETIC_RESULTS_SECONDS / 2);
     assert.deepEqual(game.snapshot(host).score, liveScore);
     entry = until(game, state => state.phase === 'won' || (state.score?.completed ?? 0) >= grade, { size: 2 });
+    if (preview) {
+      const { startAt, exitAt, ...layout } = expectPresent(entry.track.magneticSections?.at(-1));
+      assert.deepEqual(layout, preview);
+      assert.equal(exitAt, null);
+      assert.equal(startAt, entry.track.magneticSections?.at(-2)?.exitAt);
+    }
   }
   const result = expectPresent(entry.result);
   assert.equal(result.reason, 'complete');

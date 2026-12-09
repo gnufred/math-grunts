@@ -4,9 +4,41 @@ import { Color, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Vector3 } from 
 import { DIFFICULTIES } from '../src/game/difficulty.ts';
 import { fixtureStyle, lightColor, TunnelScenery } from '../src/client/tunnel-scenery.ts';
 import { TunnelTrack } from '../src/client/tunnel.ts';
+import { MagneticMotion } from '../src/client/magnetic-motion.ts';
 import { BRANCH_SECONDS, PORTAL_AFTER_DECISION } from '../src/shared/flight-path.ts';
+import { angleBetween, MAGNETIC_LENGTH, magneticRoundness } from '../src/shared/magnetic-track.ts';
+import type { MagneticRaceView } from '../src/shared/magnetic-track.ts';
 import type { Route, TrackView } from '../src/shared/model.ts';
 import { trackLandmarks, trunkProfile } from '../src/shared/track-layout.ts';
+import { expectPresent } from './expect-present.ts';
+
+void test('a Sprint camera crosses the room seam on the round wall even when the local race clock restarts', () => {
+  const motion = new MagneticMotion();
+  const first = { station: 0, connections: { fromPrevious: false, toNext: true } };
+  const second = { station: MAGNETIC_LENGTH, connections: { fromPrevious: true, toNext: false } };
+  const racer = { id: 'one', distance: MAGNETIC_LENGTH - 2, angle: 2 * Math.PI - 0.04, speed: 11, roll: 0,
+    penalty: 0, mathBoost: 0, mathBoosts: 0 };
+  const regroup: MagneticRaceView = {
+    phase: 'regroup', age: 11, phaseAge: 2.95, elapsed: 6.45, racers: [racer], standings: [], mathCue: null,
+  };
+  const entry: MagneticRaceView = {
+    ...regroup, phase: 'entry', age: 0.02, phaseAge: 0.02, elapsed: 0,
+    racers: [{ ...racer, distance: 0.5, angle: 0 }],
+  };
+  motion.sync({ race: regroup, section: first, time: 11 }, 12);
+  motion.sync({ race: entry, section: second, time: 11.05 }, 12.05);
+
+  const before = expectPresent(motion.sample(12.05).at(0));
+  const across = expectPresent(motion.sample(12.075).at(0));
+  const after = expectPresent(motion.sample(12.1).at(0));
+  assert.equal(first.station + racer.distance, second.station + before.distance);
+  assert.ok(Math.abs(across.distance + 0.75) < 1e-8);
+  assert.ok(Math.abs(angleBetween(0, across.angle) + 0.02) < 1e-8);
+  assert.ok(Math.abs(after.distance - 0.5) < 1e-8);
+  assert.equal(magneticRoundness(racer.distance, first.connections), 1);
+  assert.equal(magneticRoundness(across.distance, second.connections), 1);
+  assert.equal(magneticRoundness(MAGNETIC_LENGTH), 0);
+});
 
 function nearbyLights(track: TunnelTrack): number[][] {
   const lights: number[][] = [];

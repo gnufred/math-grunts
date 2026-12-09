@@ -1,5 +1,6 @@
 import { clamp } from './model.ts';
 import type { Difficulty } from './model.ts';
+import type { RoomConnections } from './flight-path.ts';
 import { hullRadius, pilotHull, ROLL_GATE_HULL } from './ship-roll.ts';
 import type { RollDirection } from './ship-roll.ts';
 import type { SprintMathCue, SprintMathGate } from './sprint-math.ts';
@@ -17,14 +18,18 @@ export const MAGNETIC_RESULTS_SECONDS = 3;
 export const MAGNETIC_SPEED = { brake: 23, cruise: 38, boost: 59 } as const;
 export const MAGNETIC_ACCENT = '#76ecdc';
 
-export interface MagneticSection {
-  readonly startAt: number;
+export interface MagneticLayout {
   readonly station: number;
-  readonly exitAt: number | null;
   readonly grade: Difficulty;
+  readonly connections?: RoomConnections;
   readonly obstacles: readonly MagneticObstacle[];
   readonly mathGates: readonly SprintMathGate[];
   readonly spider?: SprintSpider;
+}
+
+export interface MagneticSection extends MagneticLayout {
+  readonly startAt: number;
+  readonly exitAt: number | null;
 }
 
 export interface MagneticControls {
@@ -102,11 +107,12 @@ function smooth(value: number): number {
   return t * t * (3 - 2 * t);
 }
 
-export function magneticRoundness(distance: number): number {
-  // Give the branch merge room to finish widening before the trunk bends
-  // inward. The last stretch is flat again before controls return.
-  return smooth((distance - 14) / (MAGNETIC_START - 14)) *
-    smooth((MAGNETIC_LENGTH - 12 - distance) / 48);
+export function magneticRoundness(distance: number, connections?: RoomConnections): number {
+  // Blend the cylinder into the main rail where the flight mode changes.
+  // Adjacent Sprint rooms keep their common wall fully round.
+  const entry = connections?.fromPrevious ? 1 : smooth((distance - 14) / (MAGNETIC_START - 14));
+  const exit = connections?.toNext ? 1 : smooth((MAGNETIC_LENGTH - 12 - distance) / 48);
+  return entry * exit;
 }
 
 export function magneticPoint(angle: number, radius: number): { x: number; y: number } {

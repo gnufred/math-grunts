@@ -8,6 +8,11 @@ export const PORTAL_AFTER_DECISION = 0.95;
 export const BRANCH_SECONDS = 11.4;
 export const MERGE_EXIT_SECONDS = 0.85;
 
+export interface RoomConnections {
+  readonly fromPrevious: boolean;
+  readonly toNext: boolean;
+}
+
 const JUNCTION = { seconds: JUNCTION_SECONDS + PORTAL_AFTER_DECISION, speed: 42 };
 const MERGE = { seconds: 2.25, speed: 29 };
 const RAMP = 1;

@@ -1,4 +1,4 @@
-import type { MagneticRaceView, MagneticSection } from './magnetic-track.ts';
+import type { MagneticLayout, MagneticRaceView, MagneticSection } from './magnetic-track.ts';
 import type { GalleryMathPickup, GalleryPower } from './gallery-math.ts';
 import type { SideGallery, SideShooterView } from './side-shooter.ts';
 import type { BossId, BossIntro, BossPhase, MathBossKind } from './boss-encounters.ts';
@@ -90,6 +90,7 @@ export interface JunctionView {
 export interface TrackView {
   readonly junctions: readonly JunctionView[];
   readonly magneticSections?: readonly MagneticSection[];
+  readonly magneticPreview?: MagneticLayout;
   readonly sideGalleries?: readonly SideGallery[];
 }
 

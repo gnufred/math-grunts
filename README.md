@@ -26,8 +26,8 @@ Use **Mode** in the Crew Bay. The host can switch to or from Fast Math. The squa
 |---|---|
 | **Normal · Mixed modes** | A 13-room route through the Math Tunnel, Seizure Gallery, and Magnetic Sprint. |
 | **Math Challenges** | 11 rooms with four junctions, weapon pickups, and math bosses, through the Divorced Moon and the salvage exit. |
-| **Race** | Run five Magnetic Sprints. The first finisher locks each room’s standings, and the crew regroups between races. |
-| **Side Shooter** | Survive five 18-second blaster rooms in the Seizure Gallery, with fresh patrols and equation pickups in each. |
+| **Race** | Run five Magnetic Sprints through a continuous cylinder. The first finisher locks each room’s standings as the crew glides to the next start. |
+| **Side Shooter** | Survive five 18-second blaster rooms with fresh patrols and equation pickups in each. The camera stays side-on during the firing break between rooms. |
 | **Fast Math** | Clear a personal board of 18 targets for points in a 60-second round. |
 
 Standalone Race and Side Shooter start at grade 1 and raise the difficulty by one after each room. Your shields and squad score carry forward. The debrief opens after room 5, and the Crew Bay remembers your selected format for the next run.
@@ -69,7 +69,7 @@ In Normal and Math Challenges, defeat the Divorced Moon and reach the salvage ex
 | Flight mode | How to play |
 |---|---|
 | **Math Tunnel** | Steer and roll through the tunnel. Submit a correct answer to fire at the selected enemy. At four junctions, the leader can steer left for an easier passage or right for a harder one. |
-| **Seizure Gallery** | After the final junction, the camera swings to the side for 18 seconds. Steer and hold fire to clear the patrol. Dodge orange shots and collect cyan shield orbs from wrecks. |
+| **Seizure Gallery** | After the final junction, the camera swings to the side for 18 seconds. Steer and hold fire to clear the patrol. Dodge light-blue shots and collect cyan shield orbs from wrecks. |
 | **Magnetic Sprint** | The rail curves into the sprint after the Gallery. Orbit the circular wall, boost on the straights, and brake or roll past obstacles. Bumping another pilot slows both ships. The first finisher locks the standings, then the squad reforms for the boss. |
 
 The Seizure Gallery has two optional pairs of equation cells. Each pair shows one small sum with two possible results. Fly into the true equality to gain one blaster level, fly into the false one to lose a level, or slip between the cells. Power starts at level 3 and ranges from 1 to 5. Each pilot makes their own choices, and Gallery power expires at the exit.

@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Connected Race and Side Shooter rooms in 24.0.2
+
+Each Gallery room used to turn the camera forward during its firing break. Each Sprint also flattened the cylinder while the crew regrouped. Adjacent rooms now share the side camera or magnetic wall through that interval. The next Sprint's fixtures are visible ahead of the join, and the renderer keeps those meshes when the new race starts. The recap timing and room rules stay the same.
+
+All 48 paired seeded debriefs matched 24.0.1 across Gallery, Race, Normal, and Math Challenges. In Chromium, each of two four-seat localhost rooms cleared all five grades. The Gallery held the side view across all four firing breaks with the French recap visible at 320 pixels. The Sprints stayed on the round wall through all four handoffs, and a pilot reconnected during room 3. A custom mixed schedule joined consecutive Gallery and Sprint rooms at the same grade.
+
 ## Side Shooter projectile colors in 24.0.1
 
 Patrol bolts use a light-blue core and trail. The same palette carries through the shot's muzzle flash and impact. A Chromium gameplay capture showed the blue bolt crossing the Gallery alongside lime crew fire. The spacesuit laser uses cyan.

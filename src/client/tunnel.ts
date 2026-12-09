@@ -6,6 +6,7 @@ import type { Material } from 'three';
 import { seededRandom } from '../game/random.ts';
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import { MAGNETIC_LENGTH, MAGNETIC_RADIUS, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
+import type { MagneticLayout } from '../shared/magnetic-track.ts';
 import type { Difficulty } from '../shared/model.ts';
 import { SIDE_SECONDS } from '../shared/side-shooter.ts';
 import {
@@ -90,17 +91,22 @@ function magneticRail(profile: ChannelProfile, side: number, z: number, edge: nu
   return [flatX + (round.x + profile.x - flatX) * blend, -2.927 + (round.y + 2.927) * blend, z];
 }
 
-function overlapsMagnetic(start: number, end: number, station: number): boolean {
-  return start < station + MAGNETIC_LENGTH && end > station;
+function overlapsMagnetic(start: number, end: number, section: MagneticLayout): boolean {
+  return start < section.station + MAGNETIC_LENGTH && end > section.station;
 }
 
 function overlapsGallery(start: number, end: number, station: number): boolean {
   return start < station + SIDE_SECONDS * FORWARD_SPEED + 27 && end > station - 23;
 }
 
-function roundnessAt(station: number, sprints: readonly number[]): number {
-  const start = sprints.find(start => overlapsMagnetic(station, station, start));
-  return start === undefined ? 0 : magneticRoundness(station - start);
+function roundnessAt(station: number, sprints: readonly MagneticLayout[]): number {
+  const section = sprints.find(room => station >= room.station && station <= room.station + MAGNETIC_LENGTH);
+  return section ? magneticRoundness(station - section.station, section.connections) : 0;
+}
+
+function sameMagneticShape(before: MagneticLayout, after: MagneticLayout): boolean {
+  return before.station === after.station && before.connections?.fromPrevious === after.connections?.fromPrevious &&
+    before.connections?.toNext === after.connections?.toNext;
 }
 
 function addFixture(batches: FixtureBatches, material: Material, color: Color, position: Frame, size: Frame, rotation = 0): void {
@@ -155,7 +161,7 @@ function litPanel(tint: Color, sample: TunnelLight, lamp: Color, wall: number, w
 
 function skin(span: Pick<ChannelSpan, 'start' | 'end'>, origin: number, offset: number,
   profileAt: (station: number) => ChannelProfile, lightAt: LightAt, scenery: SceneryCell[],
-  sprints: readonly number[], galleries: readonly number[]): Mesh {
+  sprints: readonly MagneticLayout[], galleries: readonly number[]): Mesh {
   const positions: number[] = [];
   const colors: number[] = [];
   const facets = sprints.length ? ROUND_FACETS : TUNNEL_POINTS.length;
@@ -221,7 +227,7 @@ function skin(span: Pick<ChannelSpan, 'start' | 'end'>, origin: number, offset: 
 }
 
 function createCell(index: number, marks: Landmarks, offset: number, appearance: TunnelScenery,
-  sprints: readonly number[], galleries: readonly number[], corridor?: Corridor): Cell {
+  sprints: readonly MagneticLayout[], galleries: readonly number[], corridor?: Corridor): Cell {
   const station = index * CELL_LENGTH;
   const group = new Group();
   const fixtures: FixtureBatches = new Map();
@@ -230,7 +236,7 @@ function createCell(index: number, marks: Landmarks, offset: number, appearance:
     const profileAt = (at: number) => corridor?.profile ?? ('junction' in span ?
       passageProfile(span.channel, at, span.junction) : trunkProfile(at, marks));
     const scenery = sceneryCells(span, offset);
-    const round = span.channel === 'trunk' ? sprints.filter(station => overlapsMagnetic(span.start, span.end, station)) : [];
+    const round = span.channel === 'trunk' ? sprints.filter(section => overlapsMagnetic(span.start, span.end, section)) : [];
     const cutaways = span.channel === 'trunk' ? galleries.filter(station => overlapsGallery(span.start, span.end, station)) : [];
     const lightAt = (at: number) => appearance.lightAt(corridor?.station ?? at, span.channel);
     group.add(skin(span, station, offset, profileAt, lightAt, scenery, round, cutaways));
@@ -325,7 +331,7 @@ export class TunnelTrack {
   private geometryKeys: string[] = [];
   private corridor?: Corridor;
   private sceneryOffset = 0;
-  private sprintStations: readonly number[] = [];
+  private sprints: readonly MagneticLayout[] = [];
   private galleryStations: readonly number[] = [];
 
   constructor(appearance = new TunnelScenery()) {
@@ -357,23 +363,26 @@ export class TunnelTrack {
     }
   }
 
-  setMagneticSections(stations: readonly number[]): void {
-    this.sprintStations = this.updateSections(this.sprintStations, stations, overlapsMagnetic);
+  setMagneticSections(sections: readonly MagneticLayout[]): void {
+    this.sprints = this.updateSections(this.sprints, sections, overlapsMagnetic, sameMagneticShape);
   }
 
   setSideGalleries(stations: readonly number[]): void {
     this.galleryStations = this.updateSections(this.galleryStations, stations, overlapsGallery);
   }
 
-  private updateSections(before: readonly number[], next: readonly number[],
-    overlaps: (start: number, end: number, station: number) => boolean): readonly number[] {
-    if (before.length === next.length && before.every((station, index) => station === next[index])) return before;
+  private updateSections<T>(before: readonly T[], next: readonly T[],
+    overlaps: (start: number, end: number, section: T) => boolean, same: (a: T, b: T) => boolean = Object.is): readonly T[] {
+    if (before.length === next.length && before.every((section, index) => same(section, next[index]))) return before;
     // Keep cells behind the latest room intact as the camera travels across
     // the boundary. Only changed entrances and exits need new geometry.
-    const changed = [...before.filter(station => !next.includes(station)), ...next.filter(station => !before.includes(station))];
+    const changed = [
+      ...before.filter(section => !next.some(candidate => same(section, candidate))),
+      ...next.filter(section => !before.some(candidate => same(section, candidate))),
+    ];
     for (const [index, cell] of this.cells) {
       const end = cell.station + CELL_LENGTH;
-      if (!changed.some(station => overlaps(cell.station, end, station))) continue;
+      if (!changed.some(section => overlaps(cell.station, end, section))) continue;
       freeCell(cell);
       this.cells.delete(index);
     }
@@ -412,7 +421,7 @@ export class TunnelTrack {
     for (let index = first; index <= last; index++) {
       let cell = this.cells.get(index);
       if (!cell) {
-        cell = createCell(index, this.marks, this.sceneryOffset, this.appearance, this.sprintStations, this.galleryStations, this.corridor);
+        cell = createCell(index, this.marks, this.sceneryOffset, this.appearance, this.sprints, this.galleryStations, this.corridor);
         this.cells.set(index, cell);
         this.group.add(cell.group);
       }

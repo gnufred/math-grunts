@@ -166,7 +166,9 @@ export class TunnelScenery {
   sync(state: SceneryState | null, marks: Landmarks): number {
     const active = state && state.phase !== 'lobby' ? state : null;
     const mode = active?.matchMode === 'fast-math' ? 'fast-math' : active?.contract.format ?? 'mixed';
-    const sprints = active?.track.magneticSections ?? [];
+    const activeSprints = active?.track.magneticSections ?? [];
+    const preview = active?.track.magneticPreview;
+    const sprints = preview ? [...activeSprints, preview] : activeSprints;
     const galleries = active?.track.sideGalleries ?? [];
     const egressAt = active?.stage?.id === 'egress' ?
       // The stage age and clock come from the same tick. Round away floating

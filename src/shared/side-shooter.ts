@@ -1,4 +1,5 @@
 import { FORWARD_SPEED } from './flight-path.ts';
+import type { RoomConnections } from './flight-path.ts';
 import { clamp } from './model.ts';
 import type { Difficulty, EnemyKind, WeaponPlatform } from './model.ts';
 import type { GalleryMathRow, GalleryPower } from './gallery-math.ts';
@@ -15,6 +16,7 @@ export interface SideGallery {
   readonly startAt: number;
   readonly station: number;
   readonly grade: Difficulty;
+  readonly connections?: RoomConnections;
 }
 
 export interface SidePoint {
@@ -45,7 +47,9 @@ export interface SideShooterView {
   kills: number;
 }
 
-export function sideTurnBlend(age: number): number {
-  const amount = clamp(Math.min(age, SIDE_SECONDS - age) / SIDE_TURN_SECONDS, 0, 1);
+export function sideTurnBlend(age: number, connections?: RoomConnections): number {
+  const entry = connections?.fromPrevious ? SIDE_TURN_SECONDS : age;
+  const exit = connections?.toNext ? SIDE_TURN_SECONDS : SIDE_SECONDS - age;
+  const amount = clamp(Math.min(entry, exit) / SIDE_TURN_SECONDS, 0, 1);
   return amount * amount * (3 - 2 * amount);
 }

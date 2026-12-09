@@ -7,7 +7,7 @@ import { enemyFlightOffset } from '../shared/enemy-flight.ts';
 import { clamp, PILOTS, pilotCanFly } from '../shared/model.ts';
 import type { DebrisImpact, EnemyKind, GameEvent, PickupResult, PickupView, PilotId, ShieldPickup, Snapshot, WeaponFire } from '../shared/model.ts';
 import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_SHIP_RADIUS, MAGNETIC_SPEED, magneticHullRadius, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
-import type { MagneticRacerView } from '../shared/magnetic-track.ts';
+import type { MagneticRacerView, MagneticSection } from '../shared/magnetic-track.ts';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { BOMB, bombDropPosition } from '../shared/math-bomb.ts';
 import type { BombBlast, BombPickup } from '../shared/math-bomb.ts';
@@ -123,7 +123,8 @@ export class TunnelScene {
   private readonly appearance = new TunnelScenery();
   private readonly track = new TunnelTrack(this.appearance);
   private readonly coastingTrack = new TunnelTrack(this.appearance);
-  private readonly magneticScenery = new MagneticScenery();
+  private magneticScenery = new MagneticScenery();
+  private magneticPreview = new MagneticScenery();
   private readonly magneticMotion = new MagneticMotion();
   private readonly sideScene = new SideShooterScene();
   private readonly courseObjects = new Group();
@@ -180,7 +181,8 @@ export class TunnelScene {
     this.fastMathTarget.visible = false;
     this.bombPod.visible = this.bombCharge.visible = false;
     this.courseObjects.add(this.shieldOrbs.group, this.sideScene.group, this.fastMathTarget, this.bombPod, this.bombCharge);
-    this.scene.add(this.hangar, this.track.group, this.coastingTrack.group, this.courseObjects, this.magneticScenery.group, this.effects.group);
+    this.scene.add(this.hangar, this.track.group, this.coastingTrack.group, this.courseObjects,
+      this.magneticScenery.group, this.magneticPreview.group, this.effects.group);
     this.makeDust();
     this.resize(canvas);
     new ResizeObserver(() => { this.resize(canvas); }).observe(canvas);
@@ -207,6 +209,7 @@ export class TunnelScene {
       this.sceneryOffset = 0;
       this.track.setSceneryOffset(0);
       this.magneticScenery.sync(undefined);
+      this.magneticPreview.sync(undefined);
       this.magneticMotion.sync(null, now);
       this.effects.clear();
       this.clearPickups();
@@ -221,16 +224,22 @@ export class TunnelScene {
     }
     const sprints = state?.track.magneticSections ?? [];
     const section = sprints.at(-1);
-    this.track.setMagneticSections(sprints.map(sprint => sprint.station));
+    const preview = state?.track.magneticPreview;
+    this.track.setMagneticSections(preview ? [...sprints, preview] : sprints);
     this.track.setSideGalleries(state?.track.sideGalleries?.map(gallery => gallery.station) ?? []);
     this.track.refreshScenery(this.appearance.sync(state, this.marks));
     this.sideScene.sync(state?.sideShooter ?? null);
+    if (section && this.state?.track.magneticPreview?.station === section.station) {
+      // The visible next room becomes active with its existing meshes.
+      [this.magneticScenery, this.magneticPreview] = [this.magneticPreview, this.magneticScenery];
+    }
     this.magneticScenery.sync(section);
-    if (state?.magneticRace && section && section.station !== this.state?.track.magneticSections?.at(-1)?.station) {
-      this.magneticMotion.sync(null, now);
+    this.magneticPreview.sync(preview);
+    if (state?.magneticRace && section && !section.connections?.fromPrevious &&
+        section.station !== this.state?.track.magneticSections?.at(-1)?.station) {
       this.renderedTime = section.startAt;
     }
-    this.magneticMotion.sync(state?.magneticRace ?? null, now);
+    this.magneticMotion.sync(state?.magneticRace && section ? { race: state.magneticRace, section, time: state.time } : null, now);
     const wasHeld = holdsCourseRail(this.state);
     const held = holdsCourseRail(state);
     if (state && held && (!wasHeld || newRun)) {
@@ -294,7 +303,7 @@ export class TunnelScene {
     const localRacer = me && (pilotCanFly(me) || holdWreck) ? racers.find(racer => racer.id === me.id) : undefined;
     const follow = localRacer ?? racers.find(racer => racer.id === state?.leaderId) ?? racers.at(0);
     const section = state?.track.magneticSections?.at(-1);
-    const sprinting = follow && section ? { follow, station: section.station, contact: magneticRoundness(follow.distance) } : null;
+    const sprinting = follow && section ? { follow, section, contact: magneticRoundness(follow.distance, section.connections) } : null;
     const intro = state?.bossIntro;
     const heldIntro = bossIntroHoldsRail(intro?.kind);
     // Sample a moving reveal on the same interpolated clock as its tunnel and boss model.
@@ -302,7 +311,7 @@ export class TunnelScene {
       Math.max(0, flightTime - (state.time - intro.age)) : 0;
     const reel = intro ? clamp(introAge / intro.duration, 0, 1) : 1;
     const cinematic = intro && !this.reduceMotion.matches ? Math.sin(Math.PI * reel) ** 2 : 0;
-    const distance = sprinting ? sprinting.station + sprinting.follow.distance :
+    const distance = sprinting ? sprinting.section.station + sprinting.follow.distance :
       atBay ? 2.2 : trackDistance(flightTime, state.track);
     const speed = state?.phase === 'flying' ? (follow?.speed ?? trackSpeed(flightTime, state.track)) : FORWARD_SPEED;
     const scenerySpeed = held || state?.bombChallenge ? COMMS_SPEED * (this.reduceMotion.matches ? 0.5 : 1) : heldIntro ? 2 : speed;
@@ -321,7 +330,7 @@ export class TunnelScene {
     const center = railX(distance, this.marks);
     const side = state?.sideShooter;
     const sideAge = state?.stage ? flightTime - (state.time - state.stage.age) : 0;
-    const sideMix = side ? sideTurnBlend(sideAge) : 0;
+    const sideMix = side ? sideTurnBlend(sideAge, state.track.sideGalleries?.at(-1)?.connections) : 0;
 
     const ahead = held ? center : railX(distance + 16, this.marks);
     this.aimCamera(atBay, held, now, dt, center, ahead, fov, follow?.angle ?? 0, sprinting?.contact ?? 0, sideMix, cinematic);
@@ -329,7 +338,7 @@ export class TunnelScene {
     this.track.group.visible = !held;
     this.coastingTrack.group.visible = held;
     this.courseObjects.visible = !atBay && !held && !sprinting;
-    this.magneticScenery.group.visible = !atBay && !held;
+    this.magneticScenery.group.visible = this.magneticPreview.group.visible = !atBay && !held;
     if (held) {
       this.sceneryOffset += scenerySpeed * dt;
       this.coastingTrack.draw(distance + this.sceneryOffset);
@@ -339,13 +348,14 @@ export class TunnelScene {
         elapsed: Math.min(magneticRace.elapsed, Math.max(0, flightTime - section.startAt - MAGNETIC_ENTRY_SECONDS)),
         mathCue: magneticRace.mathCue, angle: follow?.angle,
       } : undefined);
+      this.magneticPreview.draw(distance, flightTime, this.reduceMotion.matches);
     }
     this.dustDistance += scenerySpeed * dt;
     this.drawDust(center, (atBay ? 0.035 : held ? 0.25 : 0.32) * (1 - 0.7 * sideMix), boost);
     this.hangar.visible = atBay;
     if (atBay) this.drawHangar(now, dt);
     else if (sprinting) {
-      this.drawMagneticShips(state, racers, sprinting.follow, sprinting.station, now, state.paused ? 0 : dt, shake, sprintThrottle);
+      this.drawMagneticShips(state, racers, sprinting.follow, sprinting.section, now, state.paused ? 0 : dt, shake, sprintThrottle);
     } else {
       this.drawShips(state, distance, speed, now, dt, shake, sideMix);
       if (cinematic > 0) this.poseSquad(cinematic);
@@ -537,7 +547,7 @@ export class TunnelScene {
   }
 
   private drawMagneticShips(state: Snapshot, racers: readonly MagneticRacerView[], follow: MagneticRacerView,
-    entry: number, now: number, dt: number, shake: number, localThrottle: number): void {
+    section: MagneticSection, now: number, dt: number, shake: number, localThrottle: number): void {
     const racing = state.phase === 'flying' && state.magneticRace?.phase === 'racing';
     for (const player of state.players) {
       const ship = this.ships.get(player.id);
@@ -547,7 +557,7 @@ export class TunnelScene {
         if (ship.field) ship.field.visible = false;
         continue;
       }
-      const contact = this.positionMagneticShip(ship, player, entry, follow.distance, racer);
+      const contact = this.positionMagneticShip(ship, player, section, follow.distance, racer);
       ship.roll = racer.roll;
       // The wall contact and camera follow the orbit. Only the hull rolls and lifts
       // inward to leave room for the wing nearest the curved wall.
@@ -571,10 +581,10 @@ export class TunnelScene {
     }
   }
 
-  private positionMagneticShip(ship: Ship, player: { x: number; y: number }, entry: number, observer: number,
+  private positionMagneticShip(ship: Ship, player: { x: number; y: number }, section: MagneticSection, observer: number,
     { angle, distance }: MagneticRacerView): number {
-    const contact = magneticRoundness(distance);
-    const rail = railX(entry + distance, this.marks);
+    const contact = magneticRoundness(distance, section.connections);
+    const rail = railX(section.station + distance, this.marks);
     const point = magneticPoint(angle, MAGNETIC_SHIP_RADIUS);
     const freeY = FLIGHT_CENTER_Y + player.y;
     ship.localX = player.x + (point.x - player.x) * contact;

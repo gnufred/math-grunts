@@ -225,6 +225,7 @@ export class MagneticRace {
   private readonly reportSpider?: ReportSpider;
   private readonly spiderGates: { distance: number; progress: SpiderProgress }[];
   private readonly mathGates: readonly SprintMathPlan[];
+  private readonly connectsToNextRoom: boolean;
   private readonly mineLosses = new Set<string>();
   private touching = new Set<number>();
   private age = 0;
@@ -234,12 +235,13 @@ export class MagneticRace {
   phase: MagneticRaceView['phase'] = 'entry';
 
   constructor(pilots: readonly Pick<PlayerView, 'id' | 'roll' | 'inSpacesuit'>[], obstacles: readonly MagneticObstacle[],
-    spider?: SprintSpider, reportSpider?: ReportSpider, mathGates: readonly SprintMathPlan[] = []) {
+    spider?: SprintSpider, reportSpider?: ReportSpider, mathGates: readonly SprintMathPlan[] = [], connectsToNextRoom = false) {
     this.plates = obstacles.filter(obstacle => obstacle.kind !== 'mine');
     this.mines = obstacles.filter(obstacle => obstacle.kind === 'mine');
     this.spider = spider;
     this.reportSpider = reportSpider;
     this.mathGates = mathGates;
+    this.connectsToNextRoom = connectsToNextRoom;
     const legs = spider?.legs.map(leg => leg.distance) ?? [];
     this.spiderGates = reportSpider && legs.length ? [
       { distance: Math.min(...legs) - SPIDER_LEG_HALF_DEPTH, progress: 'reached' },
@@ -521,9 +523,10 @@ export class MagneticRace {
       return { id: racer.id, place, distance: racer.distance };
     });
     for (const racer of this.racers) {
+      const lineup = GRID_ANGLES[racer.slot] * (this.connectsToNextRoom ? 1 : 0.31);
       racer.turnout = {
         distance: racer.distance, speed: racer.speed, angle: racer.angle, roll: racer.roll,
-        turn: angleBetween(racer.angle, GRID_ANGLES[racer.slot] * 0.31),
+        turn: angleBetween(racer.angle, lineup),
       };
     }
   }
