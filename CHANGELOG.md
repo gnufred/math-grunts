@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 2.1.0
+
+- Fly through the **Seizure Gallery** between Impound Patrol and Maintenance Junction. Steer against enemy fire in a side view and hold Space, the controller's south button, or the touch Fire button to shoot.
+- Blaster kills drop shield orbs during flight. Each pilot can fly through a drop to repair their own ship. Co-op adds patrols, and harder routes add debris and tougher enemies.
+- Room clients and hosts use wire revision 12 for the gallery and blaster controls.
+
 ## 2.0.0
 
 - The public solo campaign opens in the crew bay. Choose one of four pilots, inspect their ship below the portrait, and launch the contract.

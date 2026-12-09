@@ -15,6 +15,7 @@ import { MathReviewPanel } from './math-review.ts';
 import { FlightGuide } from './flight-guide.ts';
 import { CrewBay, crewBayMarkup } from './crew-bay.ts';
 import { MagneticHud, magneticHudMarkup } from './magnetic-hud.ts';
+import { SideShooterHud, sideShooterHudMarkup } from './side-shooter-hud.ts';
 import { CREW_ROOMS_AVAILABLE, portraitUrl, SITE_BASE } from './site.ts';
 
 export interface UiActions {
@@ -147,12 +148,14 @@ function uiTemplate(): string {
       <div id="incoming" class="incoming" role="status" hidden>Incoming fire</div>
       <div id="stage-guide" class="stage-guide" hidden></div>
       ${magneticHudMarkup}
+      ${sideShooterHudMarkup}
       <div class="flight-keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> Steer</div>
       <div class="touch-control" aria-label="Steering">
         <button type="button" data-steer-x="-1" aria-label="Steer left">◀</button>
         <button type="button" id="touch-down" data-steer-y="-1" aria-label="Steer down"><span class="touch-flight">▼</span><span class="touch-race">Brake</span></button>
         <button type="button" id="touch-up" data-steer-y="1" aria-label="Steer up"><span class="touch-flight">▲</span><span class="touch-race">Boost</span></button>
         <button type="button" data-steer-x="1" aria-label="Steer right">▶</button>
+        <button type="button" id="touch-fire" class="touch-fire" aria-label="Hold to fire blaster" aria-keyshortcuts="Space" hidden>Fire</button>
       </div>
     </div>
 
@@ -219,6 +222,7 @@ export class CockpitUI {
   private readonly flightGuide: FlightGuide;
   private readonly crewBay: CrewBay;
   private readonly magneticHud: MagneticHud;
+  private readonly sideHud: SideShooterHud;
   private state: Snapshot | null = null;
   private updatedAt = 0;
   private selected = 0;
@@ -244,6 +248,7 @@ export class CockpitUI {
     this.flightGuide = new FlightGuide(this.get('stage-guide'));
     this.crewBay = new CrewBay(this.get('lobby'));
     this.magneticHud = new MagneticHud(this.get('magnetic-hud'));
+    this.sideHud = new SideShooterHud(this.get('side-hud'));
     this.get<HTMLDialogElement>('game-menu').addEventListener('cancel', event => {
       event.preventDefault();
       this.actions.action('close-game-menu');
@@ -397,6 +402,7 @@ export class CockpitUI {
     this.root.dataset.phase = phase;
     this.root.dataset.stage = state?.stage?.id ?? '';
     this.root.dataset.stageKind = state?.stage?.kind ?? '';
+    this.root.dataset.flightMode = state?.flightMode ?? '';
     this.root.dataset.run = state?.runId ?? '';
     this.root.dataset.time = String(state?.time ?? 0);
     this.renderGameMenu(state);
@@ -429,8 +435,9 @@ export class CockpitUI {
     else this.flightGuide.hide();
     this.setText('breakup-status', showingBreakup ? 'Ship destroyed' : '');
     this.magneticHud.render(view === 'flight' ? state : null);
+    this.sideHud.render(view === 'flight' ? state : null);
     this.renderEvents(state);
-    this.renderMath(view === 'flight' && phase === 'flying' ? state?.question ?? null : null);
+    this.renderMath(view === 'flight' && phase === 'flying' && state?.flightMode === 'math-tunnel' ? state.question : null);
     this.renderDialogue(view === 'flight' ? state : null);
     this.renderMathReview(showingBreakup ? null : state);
     this.get('result').hidden = view !== 'result' || this.mathReviewVisible;
@@ -494,6 +501,10 @@ export class CockpitUI {
     this.setText('race-route', state.phase === 'dialogue' ? 'Clock held · Crew comms' :
       route && route !== stage ? `${route} · 5:00 cutoff` : '5:00 cutoff');
     this.root.dataset.shield = String(self.shield);
+    const side = state.flightMode === 'side-shooter';
+    const fire = this.get<HTMLButtonElement>('touch-fire');
+    fire.hidden = !side;
+    fire.disabled = self.shield <= 0 || state.paused;
     const weapon = WEAPONS[self.weapon];
     const weaponLabel = this.get('weapon-label');
     const weaponText = `LV ${self.weapon} · ${weapon.name}`;
@@ -519,7 +530,7 @@ export class CockpitUI {
       crew.innerHTML = slots.map(slot => this.crewShield(slot)).join('');
     }
     this.renderTarget(state, self);
-    if (state.magneticRace) this.flightGuide.hide();
+    if (state.flightMode !== 'math-tunnel') this.flightGuide.hide();
     else this.flightGuide.render(state, self);
   }
 
@@ -627,7 +638,7 @@ export class CockpitUI {
     if (state?.phase === 'won' || state?.phase === 'lost') {
       const context = state.result?.reason === 'wipe' && !this.resultReviewOpen ? 'hidden' : 'results';
       this.mathReview.render(review, context);
-    } else if (state?.phase === 'flying' && !state.magneticRace && review) {
+    } else if (state?.phase === 'flying' && state.flightMode === 'math-tunnel' && review) {
       const alive = state.players.some(player => player.id === state.selfId && player.shield > 0);
       const context = state.enemies.length ? 'combat' : 'flight';
       this.mathReview.render(review, alive ? context : 'spectating');

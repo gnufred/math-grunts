@@ -1,5 +1,15 @@
 # MATH GRUNTS experiment log
 
+## Seizure Gallery
+
+The second minigame follows Impound Patrol. The fixed 18-second exit keeps the contract moving when patrols survive. The first two junctions can bring the gallery into grades 1–3. The simulation also defines cumulative hazards for grades 4 and 5 if a later course places it farther along. Grade 1 leaves the center clear of debris so a pilot can still finish by focusing on the math encounters.
+
+The camera swings outside the tunnel, so the gallery removes the camera-facing panels while keeping the collision planes, floor, and ceiling. The camera follows the same rail through both turns. Patrol wrecks and their shield orbs share a fixed station so the orange burst and the cyan drop travel through the view together. Ordinary math drops keep their existing post-wave collection stretch.
+
+Running the first shared rules pass with Node's native TypeScript loader caught constructor parameter properties in the new mode. Explicit fields work in both the room server and the browser build. The regression checks cover a press and release between ticks, discarding a queued shot on pause, a shared wreck with separate shield pickups, a hostile bolt hit, and a higher-grade debris shatter.
+
+The desktop Chromium run repaired a ship with a blaster drop, paused and resumed, and cleared the boss after both minigames. Frame samples at the gallery entry and exit advanced about 0.36 world units over 33 ms. A reduced-motion touch run held Fire and picked up the drop with the ship and controls in view. Two local Chromium clients received the same wreck, repaired separately from its drop, and returned to the next junction after a leader-controlled pause. Four local WebSocket clients exercised the installable package's server, and all four picked up the same drop independently before the gallery returned them to the shared tunnel.
+
 ## Shared crew bay
 
 Solo previously sent the launch command when its local session opened. It now waits in the same crew bay as a room, with the selected pilot carried in the existing session state. Returning for a solo replay keeps the last pilot selected.

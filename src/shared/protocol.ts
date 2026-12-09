@@ -9,6 +9,7 @@ export type GameInput =
   | { type: 'set-paused'; paused: boolean }
   | ({ type: 'drive' } & Steering)
   | ({ type: 'race-drive' } & MagneticControls)
+  | { type: 'blaster'; firing: boolean }
   | { type: 'advance'; dialogue: number }
   | { type: 'answer'; question: number; values: string[] }
   | { type: 'continue-math-review'; question: number }
@@ -52,6 +53,9 @@ export function parseClientMessage(json: string): ClientMessage | null {
       return { type: message.type };
     case 'set-paused':
       if (typeof message.paused === 'boolean') return { type: 'set-paused', paused: message.paused };
+      break;
+    case 'blaster':
+      if (typeof message.firing === 'boolean') return { type: 'blaster', firing: message.firing };
       break;
     case 'join':
       if (typeof message.code === 'string' && CODE_PATTERN.test(message.code)) {

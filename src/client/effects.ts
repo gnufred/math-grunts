@@ -29,6 +29,7 @@ interface Spark {
   color: Color;
   at: number;
   life: number;
+  railAt?: number;
 }
 
 interface Pulse {
@@ -39,6 +40,7 @@ interface Pulse {
   size: number;
   intensity: number;
   mount?: Vector3;
+  anchor?: { railAt: number; z: number };
 }
 
 interface GearTransfer {
@@ -80,7 +82,7 @@ export class FlightEffects {
     this.pulses.push({ mesh: line, material, at: time, life: faint ? 0.17 : 0.24, size: 0, intensity: faint ? 0.44 : 0.95 });
   }
 
-  burst(position: Vector3, size: number, color: BurstColor | readonly string[], time: number, seed: number): void {
+  burst(position: Vector3, size: number, color: BurstColor | readonly string[], time: number, seed: number, railAt?: number): void {
     const palette = typeof color === 'string' ? PALETTE[color] : color;
     const random = seededRandom(seed);
     const count = Math.min(93, Math.round(14 + size * 9));
@@ -89,12 +91,12 @@ export class FlightEffects {
       this.sparks.push({
         origin: position.clone(), velocity: direction.multiplyScalar((2.1 + random() * 7.8) * (0.62 + size * 0.18)),
         color: new Color(palette[Math.floor(random() * palette.length)]), at: time + random() * 0.07,
-        life: 0.33 + random() * 0.66 + size * 0.025,
+        life: 0.33 + random() * 0.66 + size * 0.025, railAt,
       });
     }
     if (this.sparks.length > MAX_SPARKS) this.sparks.splice(0, this.sparks.length - MAX_SPARKS);
-    this.pulse(position, size, palette[1], time, 0.53, 0.77, false);
-    this.pulse(position, size * 0.66, palette[0], time, 0.28, 0.76, true);
+    this.pulse(position, size, palette[1], time, 0.53, 0.77, false, undefined, railAt);
+    this.pulse(position, size * 0.66, palette[0], time, 0.28, 0.76, true, undefined, railAt);
   }
 
   pickupBurst(position: Vector3, color: string, time: number, seed: number): void {
@@ -147,10 +149,11 @@ export class FlightEffects {
       this.sparks[retained++] = spark;
       if (elapsed < 0) continue;
       const a = 1 - elapsed / spark.life;
+      const scroll = spark.railAt === undefined ? 0 : distance - spark.railAt;
       this.positions.setXYZ(active,
         spark.origin.x + spark.velocity.x * elapsed,
         spark.origin.y + spark.velocity.y * elapsed - 1.8 * elapsed * elapsed,
-        spark.origin.z + spark.velocity.z * elapsed);
+        spark.origin.z + spark.velocity.z * elapsed + scroll);
       this.colors.setXYZ(active, spark.color.r * a, spark.color.g * a, spark.color.b * a);
       active++;
     }
@@ -173,6 +176,7 @@ export class FlightEffects {
         pulse.mesh.scale.setScalar(pulse.size * (1.25 - elapsed * 0.88));
       } else if (pulse.size) {
         pulse.mesh.scale.setScalar(pulse.size * (0.28 + elapsed * 0.92));
+        if (pulse.anchor) pulse.mesh.position.z = pulse.anchor.z + distance - pulse.anchor.railAt;
       }
     }
   }
@@ -231,14 +235,17 @@ export class FlightEffects {
     trail.material.dispose();
   }
 
-  private pulse(position: Vector3, size: number, color: string, time: number, life: number, intensity: number, solid: boolean, mount?: Vector3): void {
+  private pulse(position: Vector3, size: number, color: string, time: number, life: number, intensity: number, solid: boolean,
+    mount?: Vector3, railAt?: number): void {
     const material = new MeshBasicMaterial({ color, transparent: true, blending: AdditiveBlending, depthWrite: false });
     const mesh = new Mesh(solid ? FLARE : RING, material);
     mesh.position.copy(position);
     mesh.visible = false;
     mesh.rotation.z = 0.3;
+    const anchor = railAt === undefined ? undefined : { railAt, z: position.z };
+    if (anchor) mesh.rotation.y = Math.PI / 2;
     this.group.add(mesh);
-    this.pulses.push({ mesh, material, at: time, life, size, intensity, mount });
+    this.pulses.push({ mesh, material, at: time, life, size, intensity, mount, anchor });
   }
 
   private disposePulse(pulse: Pulse): void {

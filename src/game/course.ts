@@ -1,5 +1,6 @@
 import { BRANCH_SECONDS, MERGE_EXIT_SECONDS, PORTAL_AFTER_DECISION } from '../shared/flight-path.ts';
 import type { DebrisPlacement, EnemyKind, PassageView, PickupView, Route } from '../shared/model.ts';
+import { SIDE_SECONDS } from '../shared/side-shooter.ts';
 import { TUNNEL_HALF_WIDTH } from '../shared/track-layout.ts';
 import { DIFFICULTIES, difficultyAfterChoice } from './difficulty.ts';
 import type { Difficulty, Hazard } from './difficulty.ts';
@@ -12,6 +13,7 @@ export type CourseStep = TravelStep | ForkStep
   | { kind: 'dialogue'; beat: StoryBeat }
   | { kind: 'combat'; id: string; label: string; enemy: EnemyKind; escort?: EnemyKind }
   | { kind: 'magnetic'; id: string; label: string }
+  | { kind: 'side'; id: string; label: string; seconds: number }
   | { kind: 'finish' };
 
 // The contract keeps its story beats and enemies. Junctions build the actual
@@ -27,6 +29,7 @@ export const CONTRACT: CourseStep[] = [
   { kind: 'dialogue', beat: 'salvage' },
   { kind: 'fork', id: 'salvage-junction', label: 'Salvage Junction', bomb: true },
   { kind: 'combat', id: 'impound', label: 'Impound Patrol', enemy: 'goose', escort: 'auditor' },
+  { kind: 'side', id: 'seizure-gallery', label: 'Seizure Gallery', seconds: SIDE_SECONDS },
   { kind: 'fork', id: 'maintenance-junction', label: 'Maintenance Junction' },
   { kind: 'combat', id: 'arbitration', label: 'Arbitration Detail', enemy: 'auditor', escort: 'goose' },
   { kind: 'dialogue', beat: 'boss' },

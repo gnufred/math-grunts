@@ -1,4 +1,5 @@
 import type { MagneticRaceView, MagneticSection } from './magnetic-track.ts';
+import type { SideGallery, SideShooterView } from './side-shooter.ts';
 
 export const MAX_PILOTS = 4;
 export const MAX_SHIELD = 100;
@@ -19,6 +20,7 @@ export type ArithmeticOperator = '+' | '−' | '×';
 export type Route = 'bypass' | 'pressure';
 export type EnemyKind = 'auditor' | 'printer' | 'goose' | 'cutlet' | 'moon';
 export type Phase = 'lobby' | 'flying' | 'dialogue' | 'won' | 'lost';
+export type FlightMode = 'math-tunnel' | 'magnetic-sprint' | 'side-shooter';
 
 export interface PlayerView {
   id: string;
@@ -56,6 +58,7 @@ export interface JunctionView {
 export interface TrackView {
   readonly junctions: readonly JunctionView[];
   readonly magnetic?: MagneticSection;
+  readonly sideGallery?: SideGallery;
 }
 
 export interface EnemyView {
@@ -120,6 +123,8 @@ export interface ShieldOrb {
   id: number;
   enemyId: number;
   releasedAt: number;
+  /** Fixed wreck station in the side shooter. Math recovery follows the rail until the wave clears. */
+  anchor?: number;
   origin: Steering & { depth: number };
   landing: Steering & { depth: number };
 }
@@ -194,11 +199,11 @@ export type StageView = {
   age: number;
   duration: number;
   pickups: PickupView[];
-} & ({ kind: 'travel' | 'fork' | 'combat' | 'magnetic' } | { kind: 'recovery'; orbsCollected: number });
+} & ({ kind: 'travel' | 'fork' | 'combat' | 'magnetic' | 'side' } | { kind: 'recovery'; orbsCollected: number });
 
 export interface GameEvent {
   id: number;
-  type: 'shot' | 'impact' | 'destroy' | 'bomb' | 'misfire' | 'pickup' | 'shield-pickup' | 'route' | 'timeout' | 'down' | 'race-bump';
+  type: 'shot' | 'blaster' | 'blaster-hit' | 'impact' | 'destroy' | 'bomb' | 'misfire' | 'pickup' | 'shield-pickup' | 'route' | 'timeout' | 'down' | 'race-bump';
   actorId?: string;
   targetId?: string;
   enemyId?: number;
@@ -207,6 +212,8 @@ export interface GameEvent {
   failure?: { reason: MathFailureReason; at: number };
   pickup?: PickupResult;
   shieldPickup?: ShieldPickup;
+  hitPosition?: ShieldOrbPosition;
+  wreckPosition?: ShieldOrbPosition;
   debrisImpact?: DebrisImpact;
   text?: string;
 }
@@ -238,7 +245,9 @@ export interface Snapshot {
   route: Route | null;
   stage: StageView | null;
   track: TrackView;
+  flightMode: FlightMode;
   magneticRace: MagneticRaceView | null;
+  sideShooter: SideShooterView | null;
   debris: DebrisView[];
   enemies: EnemyView[];
   shieldOrbs: ShieldOrb[];

@@ -33,13 +33,13 @@ For the production build, run `npm run build` and `npm start`. The built client 
 
 | Input | Action |
 |---|---|
-| Arrow keys | Steer left, right, up, and down in regular flight, including during crew dialogue and while typing an answer. Left and right orbit the wall in the sprint and select an option in the launch bay. |
+| Arrow keys | Steer during Math Tunnel flight, dialogue, and the side-view blaster run. Left and right orbit the wall in the sprint and select an option in the launch bay. |
 | Esc | Open or close the in-game menu. Use it to pause or return to the main menu. |
 | W / S | Boost or brake in the Magnetic Sprint. Brake to turn more tightly. |
-| Space | Continue crew dialogue. In a room each pilot readies the current line. |
+| Space | Continue crew dialogue or a worked answer. Hold to fire in the Seizure Gallery. |
 | Number keys / Enter | Enter an answer and fire. Tab and Shift+Tab move between Math Bomb fields. |
 | B | Arm the Math Bomb. A wrong answer or timeout costs each active pilot up to 25 shield. |
-| Gamepad stick or D-pad / south button | Steer and confirm in a hybrid keyboard setup. Use the keyboard to enter answers. The west button arms a bomb. |
+| Gamepad stick or D-pad / south button | Steer and confirm, or hold the south button to fire in the gallery. Use the keyboard to enter answers. The west button arms a bomb. |
 
 The [keyboard guide](KEYBOARD.md) lists the controls for every screen.
 
@@ -48,6 +48,8 @@ Press **Esc** or select **Menu** to access **Return to main menu** during a run.
 The contract has four live junctions before the boss. At each one, the Flood Bypass on the left eases the route and the Pressure Line on the right makes it tougher. Vesper has 3.25 seconds to steer toward a passage before it locks for the crew. Stay centered to take the left passage. The squad reaches the selected mouth 4.5 seconds after the choice opens, with a speed boost through the split and merge.
 
 Each choice carries forward to the next junction. Keep taking the easier route and you can stay centered and focus on math through the entire run. Harder choices tighten the entrance, add debris, pillars, and barriers to fly around, and toughen the next fight. Look at the mouth and the cockpit's hazard preview before committing.
+
+After Impound Patrol, the camera swings to the side for the **Seizure Gallery**, an 18-second blaster run. Use the arrows to line up and hold **Space** to shoot. Dodge orange return fire and fly through the cyan shield orbs that drop as patrols explode. The route sets the hazards, and co-op adds more patrol ships. The squad flies back into the Math Tunnel when it clears the gallery.
 
 After the final junction, the ships latch onto a round tunnel for the **Magnetic Sprint**. Orbit with **← / →**, boost with **W**, and brake with **S**. The chosen route determines how many obstacle plates jut out from the wall and how much space they leave. Hitting a plate slows your ship. The first pilot across closes the sprint and ranks the others by distance. The standings stay up for three seconds as the squad flies out together toward the boss.
 
@@ -82,9 +84,11 @@ Agents can open a reproducible view directly, such as `/shipyard/?pilot=molt&vie
 | Area | Source |
 |---|---|
 | Room entry, reconnects, and authoritative snapshots | `server/rooms.ts`, `src/shared/protocol.ts` |
-| Shared flight, combat, and run clock | `src/game/session.ts` |
+| Shared course state, collision handling, and run clock | `src/game/session.ts` |
 | Contract beats, route difficulty, generated hazards, and pickup gates | `src/game/course.ts`, `src/game/difficulty.ts`, `src/game/pickups.ts` |
+| Math Tunnel steering and weapon cycle | `src/game/math-tunnel.ts`, `src/game/math.ts` |
 | Magnetic Sprint, obstacle plates, and standings | `src/game/magnetic-race.ts`, `src/shared/magnetic-track.ts`, `src/client/magnetic-scenery.ts`, `src/client/magnetic-hud.ts` |
+| Seizure Gallery patrols, blaster, and side view | `src/game/side-shooter.ts`, `src/shared/side-shooter.ts`, `src/client/side-shooter-scene.ts`, `src/client/side-shooter-hud.ts` |
 | Shield-orb scatter, collection, and rendering | `src/game/shield-recovery.ts`, `src/shared/shield-orbs.ts`, `src/client/shield-orb-layer.ts` |
 | Forward speed and distance along the course | `src/shared/flight-path.ts` |
 | Physical track profile, obstacle bounds, and collision rules | `src/shared/track-layout.ts`, `src/shared/obstacles.ts`, `src/game/collision.ts` |

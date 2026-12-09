@@ -1,6 +1,6 @@
 import { enemyFlightOffset } from '../shared/enemy-flight.ts';
 import { clamp } from '../shared/model.ts';
-import type { ShieldOrb, TrackView } from '../shared/model.ts';
+import type { EnemyKind, ShieldOrb, ShieldOrbPosition, TrackView } from '../shared/model.ts';
 import { ORBS_PER_PILOT, shieldOrbPosition } from '../shared/shield-orbs.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
 import { closestContact, flightPoint } from './collision.ts';
@@ -30,6 +30,15 @@ export function scatterShieldOrbs(enemy: Enemy, time: number, pilots: number, ne
       landing: { x: clamp(enemy.x * 0.63 + side * landing.x, -5.7, 5.7), y: landing.y, depth: landing.depth + stagger },
     };
   });
+}
+
+export function scatterSideShieldOrb(enemy: { id: number; kind: EnemyKind }, wreck: ShieldOrbPosition, time: number, id: number): ShieldOrb {
+  const scatter = enemy.id % 2 ? 0.6 : -0.5;
+  return {
+    id, enemyId: enemy.id, releasedAt: time, anchor: wreck.station,
+    origin: { x: 0, y: wreck.y, depth: 0 },
+    landing: { x: 0, y: clamp(wreck.y + scatter, -1.6, 4), depth: 1.8 },
+  };
 }
 
 export function shieldOrbContact(orb: ShieldOrb, from: FlightPoint, to: FlightPoint, previousTime: number, time: number,

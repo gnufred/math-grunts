@@ -2,7 +2,7 @@ import './styles.css';
 import { CODE_PATTERN } from '../shared/protocol.ts';
 import type { GameInput, RoomRequest } from '../shared/protocol.ts';
 import { clamp, isPilot } from '../shared/model.ts';
-import type { Snapshot, Steering } from '../shared/model.ts';
+import type { FlightMode, Snapshot, Steering } from '../shared/model.ts';
 import { CueAudio } from './audio.ts';
 import { DamageFeedback } from './damage-feedback.ts';
 import { FlightClock } from './flight-clock.ts';
@@ -28,11 +28,14 @@ const flightClock = new FlightClock();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const held = new Set<string>();
 const touches = new Map<number, Steering>();
+const firingPointers = new Set<number>();
 const still: Steering = { x: 0, y: 0 };
 let gamepadDirection = still;
 let direction = still;
-let lastControlMode: 'flight' | 'magnetic' | 'idle' = 'idle';
+let lastControlMode: FlightMode | 'idle' = 'idle';
 let lastTransmission = 0;
+let sentFire = false;
+let lastFireTransmission = 0;
 let buttonHeld = false;
 let armHeld = false;
 let controllersAvailable = Boolean(navigator.getGamepads);
@@ -64,6 +67,14 @@ function update(snapshot: Snapshot): void {
   const focus = localLoss ?? (snapshot.result?.reason === 'wipe' ? losses[0] : undefined);
   const samePilot = state?.runId === snapshot.runId && state?.selfId === snapshot.selfId;
   if (state?.phase !== snapshot.phase && snapshot.phase === 'flying') lastTransmission = 0;
+  if (state?.flightMode !== snapshot.flightMode) {
+    sentFire = false;
+    lastFireTransmission = 0;
+    if (snapshot.flightMode !== 'side-shooter') {
+      held.delete(' ');
+      firingPointers.clear();
+    }
+  }
   if (snapshot.paused && !state?.paused) {
     clearFlightInput();
     lastControlMode = 'idle';
@@ -178,6 +189,7 @@ function action(name: string, value?: string): void {
       ui.showGameMenu();
       clearFlightInput();
       updateDirection();
+      updateBlaster();
       break;
     case 'close-game-menu':
       ui.hideGameMenu();
@@ -192,7 +204,7 @@ function action(name: string, value?: string): void {
       if (state?.dialogue) send({ type: 'advance', dialogue: state.dialogue.id });
       break;
     case 'arm':
-      if (steeringActive()) send({ type: 'arm' });
+      if (steeringActive() && state?.flightMode === 'math-tunnel') send({ type: 'arm' });
       break;
     case 'repeat':
       if (!ui.resultVisible || state?.hostId !== state?.selfId) return;
@@ -229,12 +241,13 @@ function steeringActive(): boolean {
 function clearFlightInput(): void {
   held.clear();
   touches.clear();
+  firingPointers.clear();
 }
 
 function updateDirection(now = performance.now()): void {
   const magnetic = state?.phase === 'flying' ? state.magneticRace : null;
-  const mode = !steeringActive() || magnetic?.phase === 'regroup' ? 'idle' : magnetic ? 'magnetic' : 'flight';
-  const desired = mode === 'idle' ? still : controlDirection(mode === 'magnetic');
+  const mode = !steeringActive() || magnetic?.phase === 'regroup' ? 'idle' : state?.flightMode ?? 'math-tunnel';
+  const desired = mode === 'idle' ? still : controlDirection(mode === 'magnetic-sprint');
   // Repeat only a held input. This also repairs a lost first steering message
   // after a tab reconnects, while key release is sent immediately.
   if (mode !== lastControlMode || desired.x !== direction.x || desired.y !== direction.y ||
@@ -246,14 +259,28 @@ function updateDirection(now = performance.now()): void {
     // A personal menu closes only its pilot's inputs, so explicitly release
     // the previous axes while the rest of the room is still flying.
     if (ui.canOpenGameMenu && !state?.paused) {
-      if (axisMode === 'magnetic') send({ type: 'race-drive', turn: direction.x, throttle: direction.y });
-      else if (axisMode === 'flight') send({ type: 'drive', ...direction });
+      if (axisMode === 'magnetic-sprint') send({ type: 'race-drive', turn: direction.x, throttle: direction.y });
+      else if (axisMode !== 'idle') send({ type: 'drive', ...direction });
     }
   }
 }
 
+function updateBlaster(now = performance.now()): void {
+  if (state?.phase !== 'flying' || state.flightMode !== 'side-shooter' || state.paused) {
+    sentFire = false;
+    return;
+  }
+  const alive = state.players.some(pilot => pilot.id === state?.selfId && pilot.shield > 0);
+  const firing = alive && steeringActive() && document.hasFocus() && (held.has(' ') || firingPointers.size > 0 || buttonHeld);
+  if (firing === sentFire && (!firing || now - lastFireTransmission < 450)) return;
+  sentFire = firing;
+  lastFireTransmission = now;
+  send({ type: 'blaster', firing });
+}
+
 function confirm(): void {
   if (ui.gameMenuVisible || state?.paused) return;
+  if (state?.phase === 'flying' && state.flightMode === 'side-shooter') return;
   if (ui.bayVisible) ui.chooseLane();
   else if (state?.phase === 'lobby') ui.get<HTMLButtonElement>('lobby-action').click();
   else if (ui.mathReviewVisible) ui.continueMathReview();
@@ -297,7 +324,13 @@ window.addEventListener('keydown', event => {
     updateDirection();
     return;
   }
-  if (key === 'b' && state?.phase === 'flying' && !magnetic && !event.repeat) {
+  if (key === ' ' && state?.phase === 'flying' && state.flightMode === 'side-shooter') {
+    event.preventDefault();
+    held.add(key);
+    updateBlaster();
+    return;
+  }
+  if (key === 'b' && state?.phase === 'flying' && state.flightMode === 'math-tunnel' && !event.repeat) {
     event.preventDefault();
     action('arm');
     return;
@@ -322,10 +355,12 @@ window.addEventListener('keydown', event => {
 window.addEventListener('keyup', event => {
   held.delete(event.key.length === 1 ? event.key.toLowerCase() : event.key);
   updateDirection();
+  updateBlaster();
 });
 window.addEventListener('blur', () => {
   clearFlightInput();
   updateDirection();
+  updateBlaster();
 });
 window.addEventListener('pointerdown', () => audio.unlock());
 
@@ -342,6 +377,21 @@ for (const button of root.querySelectorAll<HTMLButtonElement>('[data-steer-x], [
   button.addEventListener('lostpointercapture', release);
 }
 
+const touchFire = ui.get<HTMLButtonElement>('touch-fire');
+touchFire.addEventListener('pointerdown', event => {
+  event.preventDefault();
+  firingPointers.add(event.pointerId);
+  touchFire.setPointerCapture(event.pointerId);
+  updateBlaster();
+});
+const releaseTouchFire = (event: PointerEvent) => {
+  firingPointers.delete(event.pointerId);
+  updateBlaster();
+};
+touchFire.addEventListener('pointerup', releaseTouchFire);
+touchFire.addEventListener('pointercancel', releaseTouchFire);
+touchFire.addEventListener('lostpointercapture', releaseTouchFire);
+
 function sampleController(): void {
   if (!controllersAvailable) return;
   let pad: Gamepad | null | undefined;
@@ -352,6 +402,7 @@ function sampleController(): void {
     // never stop the keyboard controls or the render loop.
     controllersAvailable = false;
     gamepadDirection = still;
+    buttonHeld = false;
     return;
   }
   if (!pad) {
@@ -386,6 +437,7 @@ if (CREW_ROOMS_AVAILABLE) {
 function draw(now: number): void {
   sampleController();
   updateDirection(now);
+  updateBlaster(now);
   ui.frame(now);
   const animationTime = flightClock.time(now);
   const { tint, shake } = damage.sample(animationTime);

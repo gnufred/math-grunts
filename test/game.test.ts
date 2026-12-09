@@ -9,6 +9,7 @@ import { DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
 import { FORWARD_SPEED, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
 import { MAGNETIC_FINISH, MAGNETIC_LENGTH, MAGNETIC_RESULTS_SECONDS } from '../src/shared/magnetic-track.ts';
 import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../src/shared/shield-orbs.ts';
+import { SIDE_SECONDS } from '../src/shared/side-shooter.ts';
 import { bombBackblastFor } from '../src/client/weapon-feedback.ts';
 import { newShipLosses } from '../src/client/ship-loss.ts';
 import { solve } from './solve.ts';
@@ -679,6 +680,72 @@ test('the crew sprints independently, locks the same standings, and rolls out at
   game.command(crew[0], { type: 'drive', x: 0, y: 1 });
   game.tick(0.1);
   assert.ok(game.snapshot(crew[0]).players[0].y > ready.players[0].y);
+});
+
+test('a short blaster tap shared over the gallery clears a patrol and both pilots can collect its drop', () => {
+  const game = start(2);
+  const [host, guest] = crew;
+  until(game, state => state.stage?.id === 'inspection' && state.stage.age >= 6.35,
+    { size: 2, x: 0, answer: false });
+  const entry = until(game, state => state.flightMode === 'side-shooter', { size: 2, x: 0 });
+  assert.ok(entry.players.every(player => player.shield < 100));
+  assert.equal(entry.question, null);
+  assert.equal(entry.stage?.duration, SIDE_SECONDS);
+  const entryTime = entry.time - entry.stage!.age;
+
+  until(game, state => Boolean(state.sideShooter?.enemies.length), { size: 2 });
+  const tap = () => {
+    game.command(host, { type: 'blaster', firing: true });
+    game.command(host, { type: 'blaster', firing: false });
+  };
+  tap();
+  game.command(host, { type: 'set-paused', paused: true });
+  const paused = game.snapshot(host);
+  game.tick(0.9);
+  assert.deepEqual(game.snapshot(host).sideShooter, paused.sideShooter);
+  assert.equal(game.snapshot(guest).time, paused.time);
+  game.command(host, { type: 'set-paused', paused: false });
+  game.tick(0.13);
+  assert.equal(game.snapshot(host).events.some(event => event.type === 'blaster'), false);
+
+  tap();
+  const hit = until(game, state => state.sideShooter?.kills === 1, { size: 2 });
+  assert.equal(hit.events.filter(event => event.type === 'blaster').length, 1);
+  const wreck = hit.events.find(event => event.wreckPosition)!;
+  assert.equal(wreck.actorId, host);
+  assert.equal(hit.shieldOrbs[0].anchor, wreck.wreckPosition?.station);
+  assert.deepEqual(game.snapshot(guest).shieldOrbs, hit.shieldOrbs);
+  const orbs = until(game, state => state.events.some(event => event.type === 'shield-pickup' &&
+    event.actorId === guest && event.id > wreck.id), { size: 2 });
+  for (const id of [host, guest]) {
+    const pickups = orbs.events.filter(event => event.actorId === id && event.id > wreck.id && event.shieldPickup);
+    assert.equal(pickups.length, 1);
+    assert.ok(pickups[0].shieldPickup!.restored > 0);
+    assert.equal(pickups[0].shieldPickup!.orbId, hit.shieldOrbs[0].id);
+  }
+  const next = until(game, state => state.stage?.id === 'maintenance-junction', { size: 2 });
+  assert.ok(Math.abs((next.time - next.stage!.age) - (entryTime + SIDE_SECONDS)) < 1e-8);
+  assert.equal(next.flightMode, 'math-tunnel');
+  assert.equal(next.sideShooter, null);
+  assert.deepEqual(next.shieldOrbs, []);
+});
+
+test('gallery bolts damage a pilot in their lane and higher-grade debris uses the shared shatter', () => {
+  const game = start(1);
+  const [pilot] = crew;
+  const entry = until(game, state => state.flightMode === 'side-shooter', { pose: flyHardRoutes });
+  const scrap = entry.debris.find(obstacle => obstacle.kind === 'scrap')!;
+  assert.ok(scrap);
+  const underFire = until(game, state => state.stage!.age >= 4.18);
+  const hit = underFire.events.find(event => event.type === 'impact' && event.source === 'enemy' &&
+    event.id > (entry.events.at(-1)?.id ?? 0));
+  assert.ok(hit && hit.targetId === pilot && hit.amount! > 0);
+
+  const debrisHit = until(game, state => state.events.some(event => event.debrisImpact?.obstacle.id === scrap.id),
+    { pose: () => ({ x: 0, y: scrap.y }) });
+  assert.equal(debrisHit.events.find(event => event.debrisImpact?.obstacle.id === scrap.id)?.amount, DEBRIS_DAMAGE);
+  assert.equal(debrisHit.events.find(event => event.debrisImpact?.obstacle.id === scrap.id)?.debrisImpact?.shatters, true);
+  assert.ok(!debrisHit.debris.some(obstacle => obstacle.id === scrap.id));
 });
 
 test('a centered pilot can clear every easier passage by answering math alone', () => {

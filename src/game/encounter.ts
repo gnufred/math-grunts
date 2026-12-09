@@ -75,7 +75,7 @@ export function viewEnemy(enemy: Enemy, living: string[], time: number): EnemyVi
   };
 }
 
-export function hitEnemy(enemy: Enemy, damage: number): number {
+export function hitEnemy(enemy: Pick<Enemy, 'shield'>, damage: number): number {
   const actual = Math.min(damage, enemy.shield);
   enemy.shield -= actual;
   return actual;

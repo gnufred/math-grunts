@@ -326,6 +326,24 @@ kbd {
 #magnetic-ranks b { color: var(--pilot); }
 .magnetic-rejoin { color: var(--muted); font-size: 0.69rem; }
 
+.cockpit[data-flight-mode="side-shooter"] .loadout,
+.cockpit[data-flight-mode="side-shooter"] .flight-keys { display: none; }
+.side-hud {
+  --blaster: #dbff80;
+  position: absolute; bottom: var(--flight-bottom); left: 50%; transform: translateX(-50%);
+  width: min(390px, calc(100% - 28px)); padding: 8px 11px 9px;
+  border-top: 2px solid var(--blaster); background: #222c30ed; font: 0.75rem/1.35 var(--mono);
+}
+.side-head, .side-controls { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 10px; }
+.side-head strong { margin-inline-end: auto; color: var(--blaster); font-size: 0.85rem; }
+.side-head span { font-variant-numeric: tabular-nums; }
+.side-hud progress { display: block; width: 100%; height: 4px; margin: 7px 0; appearance: none; border: 0; background: #78866c38; color: var(--blaster); }
+.side-hud progress::-webkit-progress-bar { background: #78866c38; }
+.side-hud progress::-webkit-progress-value { background: var(--blaster); }
+.side-hud progress::-moz-progress-bar { background: var(--blaster); }
+.side-controls { justify-content: space-between; font-size: 0.68rem; }
+.side-controls kbd { margin-inline-end: 2px; }
+
 @media (min-width: 800px) {
   .cockpit[data-magnetic="regroup"] .magnetic-hud {
     left: auto; right: var(--edge); transform: none; width: min(335px, 36vw);
@@ -564,6 +582,11 @@ kbd {
   #math-submit kbd { display: none; }
   .touch-control { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; position: absolute; left: 13px; right: 13px; bottom: 13px; }
   .touch-control button { border: 1px solid var(--line); background: #302734e8; padding: 10px 18px; pointer-events: auto; touch-action: none; }
+  .cockpit[data-flight-mode="side-shooter"] .touch-control { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(62px, 1.65fr); }
+  .cockpit[data-flight-mode="side-shooter"] .touch-control button { padding-inline: 5px; }
+  .touch-control .touch-fire { color: #24281d; background: #dbff80; font: 750 0.83rem/1 var(--mono); }
+  .touch-control .touch-fire:active { background: #b6d367; }
+  .side-key-label { display: none; }
   .magnetic-controls { justify-content: flex-end; }
   .magnetic-controls > span { display: none; }
 }

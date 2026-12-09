@@ -19,6 +19,7 @@ import { FORWARD_SPEED, trackDistance, trackSpeed } from '../shared/flight-path.
 import { flightSection, FLIGHT_CENTER_Y, railX, trackLandmarks } from '../shared/track-layout.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
+import { BLASTER_COLOR, sideTurnBlend } from '../shared/side-shooter.ts';
 import { TunnelTrack } from './tunnel.ts';
 import { WingmateLayer } from './wingmate-layer.ts';
 import { PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
@@ -26,6 +27,7 @@ import { pickupIconTexture } from './pickup-icons.ts';
 import { placeShieldOrb, ShieldOrbLayer } from './shield-orb-layer.ts';
 import { MagneticMotion } from './magnetic-motion.ts';
 import { MagneticField, MagneticScenery } from './magnetic-scenery.ts';
+import { SideShooterScene, turnSideCamera } from './side-shooter-scene.ts';
 import { shipBreakupSeconds } from './ship-loss.ts';
 import type { ShipLoss } from './ship-loss.ts';
 
@@ -48,6 +50,7 @@ interface Ship {
   hull: Group;
   pilot: PilotId;
   localX: number;
+  lead: number;
   heading: number;
   escortSlot?: number;
   lastShot?: number;
@@ -79,6 +82,7 @@ export class TunnelScene {
   private readonly commsTrack = new TunnelTrack();
   private readonly magneticScenery = new MagneticScenery();
   private readonly magneticMotion = new MagneticMotion();
+  private readonly sideScene = new SideShooterScene();
   private readonly courseObjects = new Group();
   private readonly ships = new Map<string, Ship>();
   private readonly enemies = new Map<number, Hostile>();
@@ -125,7 +129,7 @@ export class TunnelScene {
     this.scene.add(...lights);
     this.wingmates = new WingmateLayer(this.scene.fog, lights);
     this.hangar.add(shipMesh('vesper'));
-    this.courseObjects.add(this.shieldOrbs.group);
+    this.courseObjects.add(this.shieldOrbs.group, this.sideScene.group);
     this.scene.add(this.hangar, this.track.group, this.commsTrack.group, this.courseObjects, this.magneticScenery.group, this.effects.group);
     this.makeDust();
     this.resize(canvas);
@@ -161,6 +165,8 @@ export class TunnelScene {
       this.track.setTrack(this.marks);
     }
     this.track.setMagneticSection(state?.track.magnetic?.station);
+    this.track.setSideGallery(state?.track.sideGallery?.station);
+    this.sideScene.sync(state?.sideShooter ?? null);
     this.magneticScenery.sync(state?.track.magnetic);
     this.magneticMotion.sync(state?.magneticRace ?? null, now);
     const wasComms = this.state?.phase === 'dialogue';
@@ -223,10 +229,13 @@ export class TunnelScene {
     const boost = follow ? clamp((speed - MAGNETIC_SPEED.cruise) / (MAGNETIC_SPEED.boost - MAGNETIC_SPEED.cruise), 0, 1) :
       clamp((speed / FORWARD_SPEED - 1) / 2.8, 0, 1);
     const center = railX(distance, this.marks);
+    const side = state?.sideShooter;
+    const sideAge = state?.stage ? flightTime - (state.time - state.stage.age) : 0;
+    const sideMix = side ? sideTurnBlend(sideAge) : 0;
 
     const ahead = comms ? center : railX(distance + 16, this.marks);
-    this.aimCamera(atBay, comms, now, dt, center, ahead, boost, follow?.angle ?? 0, sprinting?.contact ?? 0);
-    this.setFog(distance, state, dt, sprinting?.contact ?? 0);
+    this.aimCamera(atBay, comms, now, dt, center, ahead, boost, follow?.angle ?? 0, sprinting?.contact ?? 0, sideMix);
+    this.setFog(distance, state, dt, sprinting?.contact ?? 0, sideMix);
     this.track.group.visible = !comms;
     this.commsTrack.group.visible = comms;
     this.courseObjects.visible = !atBay && !comms && !sprinting;
@@ -239,19 +248,20 @@ export class TunnelScene {
       this.magneticScenery.draw(distance);
     }
     this.dustDistance += scenerySpeed * dt;
-    this.drawDust(center, atBay ? 0.035 : comms ? 0.25 : 0.32, boost);
+    this.drawDust(center, (atBay ? 0.035 : comms ? 0.25 : 0.32) * (1 - 0.7 * sideMix), boost);
     this.hangar.visible = atBay;
     if (atBay) this.drawHangar(now, dt);
     else if (state && sprinting) {
       this.drawMagneticShips(state, racers, sprinting.follow, sprinting.station, now, shake);
     } else if (state) {
-      this.drawShips(state, distance, center, speed, now, dt, shake);
+      this.drawShips(state, distance, speed, now, dt, shake, sideMix);
       if (!comms) {
         this.drawEnemies(state, distance, flightTime);
         this.drawPickups(state, distance, now);
         this.shieldOrbs.draw(state, flightTime, distance, this.marks);
         this.drawDebris(state, distance, flightTime);
-        if (!state.paused) this.escortFire(state, flightTime, now);
+        if (side) this.sideScene.draw(side, distance, center, flightTime, state.time);
+        else if (!state.paused) this.escortFire(state, flightTime, now);
       }
     }
     this.effects.draw(now, distance);
@@ -281,7 +291,7 @@ export class TunnelScene {
   }
 
   private aimCamera(atBay: boolean, comms: boolean, now: number, dt: number, center: number, ahead: number,
-    boost: number, angle: number, contact: number): void {
+    boost: number, angle: number, contact: number, sideMix: number): void {
     const y = 3.52 + Math.sin(now * 1.45) * (comms ? 0.085 : 0.032);
     const orbit = magneticPoint(angle, 2.45);
     // Frame the wall contact below the hull, with room for the sprint HUD.
@@ -289,6 +299,8 @@ export class TunnelScene {
     this.camera.position.set(center + orbit.x * contact, y + (orbit.y - y) * contact, 11.6);
     const target = new Vector3(atBay ? 0 : center + (ahead - center) * 0.69 + aim.x * contact,
       0.68 + (aim.y - 0.68) * contact, -24);
+    const fov = this.baseFov + (this.reduceMotion.matches ? 0 : 6 * boost);
+    if (sideMix > 0) turnSideCamera(this.camera, target, center, sideMix, fov);
     if (this.wreckFocus && now >= this.wreckFocus.until) this.wreckFocus = null;
     if (this.wreckFocus) {
       target.copy(this.wreckFocus.point);
@@ -299,23 +311,24 @@ export class TunnelScene {
     const roll = this.reduceMotion.matches ? 0 : angleBetween(0, angle) * contact;
     this.camera.up.set(-Math.sin(roll), Math.cos(roll), 0);
     this.camera.lookAt(this.gaze);
-    const fov = this.baseFov + (this.reduceMotion.matches ? 0 : 6 * boost);
     if (Math.abs(this.camera.fov - fov) > 0.005) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
   }
 
-  private setFog(distance: number, state: Snapshot | null, dt: number, contact: number): void {
+  private setFog(distance: number, state: Snapshot | null, dt: number, contact: number, sideMix: number): void {
     const { channel } = flightSection(distance, this.marks);
     let accent = '#392930';
     if (channel === 'bypass') accent = '#293c43';
     if (channel === 'pressure') accent = '#4c302c';
     if (contact > 0.5) accent = '#23333e';
+    if (sideMix > 0.45) accent = '#263039';
     if (state?.stage?.id === 'joint-property' || state?.stage?.id === 'recovery-joint-property') accent = '#3b2b4a';
     this.fogColor.lerp(this.desiredFog.set(accent), 1 - Math.exp(-2.2 * dt));
     this.fog.color.copy(this.fogColor);
     const range = state?.phase === 'dialogue' ? COMMS_VISIBILITY : FLIGHT_VISIBILITY;
+    this.fog.near = 14 + sideMix * 13;
     this.fog.far += (range - this.fog.far) * (1 - Math.exp(-3.2 * dt));
   }
 
@@ -388,25 +401,27 @@ export class TunnelScene {
     const hull = shipMesh(pilot);
     const group = new Group().add(hull);
     group.position.set(rail + x, y, escortSlot === undefined ? 0 : FORMATION[escortSlot].z);
-    this.ships.set(id, { group, hull, pilot, localX: x, heading: rail + x, escortSlot });
+    this.ships.set(id, { group, hull, pilot, localX: x, lead: 0, heading: rail + x, escortSlot });
     parent.add(group);
   }
 
-  private drawShips(state: Snapshot, distance: number, center: number, speed: number, now: number, dt: number, shake: number): void {
+  private drawShips(state: Snapshot, distance: number, speed: number, now: number, dt: number, shake: number, sideMix: number): void {
     for (const ship of this.ships.values()) if (ship.field) ship.field.group.visible = false;
-    const ease = 1 - Math.exp(-13 * dt);
+    const ease = 1 - Math.exp(-(state.sideShooter ? 29 : 13) * dt);
     const soloDrift = state.phase === 'dialogue' ? 0.21 : 0.078;
-    const drift = state.online ? 0 : soloDrift;
+    const drift = state.online ? 0 : soloDrift * (1 - sideMix);
     for (const [index, player] of state.players.entries()) {
       const ship = this.ships.get(player.id);
       if (!ship) continue;
-      // Human pilots share the rail cross-section used by the simulation.
+      // The gallery lets every pilot slide forward or back on that rail.
       const x = player.x + Math.sin(now * 2.65 + index) * drift;
       const y = FLIGHT_CENTER_Y + player.y + Math.cos(now * 2.9 + index) * drift;
-      this.positionShip(ship, center, x, y, 0, dt, ease);
+      const lead = state.sideShooter?.pilots.find(pose => pose.id === player.id)?.lead ?? 0;
+      ship.lead = state.sideShooter ? ship.lead + (lead - ship.lead) * ease : 0;
+      this.positionShip(ship, railX(distance + ship.lead, this.marks), x, y, -ship.lead, dt, ease);
       if (player.id === state.selfId) {
         // The hull can jolt without moving the rail position, aim, or camera.
-        ship.hull.position.set(shake * 0.34, Math.abs(shake) * 0.10, 0);
+        ship.hull.position.set(shake * 0.34 * (1 - sideMix), Math.abs(shake) * 0.10, shake * 0.24 * sideMix);
         ship.hull.rotation.z = shake * -0.13;
       }
     }
@@ -415,9 +430,10 @@ export class TunnelScene {
       if (ship.escortSlot === undefined) continue;
       const index = ship.escortSlot;
       const slot = FORMATION[index];
-      const z = slot.z + Math.sin(now * 1.7 + index * 3.5) * 0.6;
+      const sideZ = 2.6 + index * 1.9;
+      const z = slot.z + (sideZ - slot.z) * sideMix + Math.sin(now * 1.7 + index * 3.5) * 0.6;
       const base = {
-        x: slot.x + Math.sin(now * 1.13 + index * 2.3) * 0.72,
+        x: (slot.x + Math.sin(now * 1.13 + index * 2.3) * 0.72) * (1 - sideMix),
         y: slot.y + Math.cos(now * 1.65 + index * 2.1) * 0.49 - FLIGHT_CENTER_Y,
       };
       const station = distance - z;
@@ -628,6 +644,15 @@ export class TunnelScene {
       this.effects.beam(ship, enemy, '#dbf38f', time);
       this.effects.burst(enemy, 0.64, 'fire', time, event.id);
     }
+    if (event.type === 'blaster' && ship) {
+      const muzzle = ship.clone().add(new Vector3(0, 0, -0.98));
+      this.effects.burst(muzzle, 0.23, ['#ffffde', BLASTER_COLOR], time, event.id);
+    }
+    if (event.hitPosition && this.state) {
+      const railAt = trackDistance(this.renderedTime, this.state.track);
+      const hit = placeShieldOrb(new Vector3(), event.hitPosition, railAt, this.marks);
+      this.effects.burst(hit, 0.6, 'fire', time, event.id, railAt);
+    }
     if (event.type === 'impact' && target && !event.debrisImpact) {
       if (enemy) this.effects.beam(enemy, target, '#f18882', time);
       if (event.targetId !== this.state?.selfId && this.state?.players.some(player => player.id === event.targetId && player.shield > 0)) {
@@ -635,17 +660,15 @@ export class TunnelScene {
         this.effects.burst(target, strength, event.source === 'bomb' ? 'backblast' : 'fire', time, event.id);
       }
     }
-    if (event.type === 'destroy' && enemy) {
-      if (hostile.kind === 'moon') {
-        this.effects.burst(enemy, 6.5, 'fire', time, event.id);
-        this.effects.burst(enemy.clone().add(new Vector3(-2.7, 1.3, 0.8)), 4.65, 'fire', time + 0.12, event.id + 7);
-        this.effects.burst(enemy.clone().add(new Vector3(2.4, -0.3, 0.3)), 4.3, 'math', time + 0.29, event.id + 13);
-        this.effects.burst(enemy.clone().add(new Vector3(0, 0.58, 1.4)), 7.1, 'fire', time + 0.47, event.id + 23);
-      } else {
-        this.effects.burst(enemy, 2.2, 'fire', time, event.id);
-        this.effects.burst(enemy.clone().add(new Vector3(0.36, 0.34, 0.9)), 1.3, 'fire', time + 0.16, event.id + 1);
+    if (event.type === 'destroy') {
+      const wreck = event.wreckPosition;
+      if (wreck && this.state) {
+        const railAt = trackDistance(this.renderedTime, this.state.track);
+        const destroyAt = placeShieldOrb(new Vector3(), wreck, railAt, this.marks);
+        this.explodeEnemy(destroyAt, undefined, time, event.id, railAt);
+      } else if (enemy) {
+        this.explodeEnemy(enemy, hostile?.kind, time, event.id);
       }
-      this.effects.burst(enemy, 0.95, ['#ebffff', SHIELD_ORB_COLOR, '#2799ad'], time + 0.05, event.id + 3);
     }
     if (event.type === 'bomb' && ship) {
       const success = !event.failure;
@@ -657,6 +680,19 @@ export class TunnelScene {
         }
       }
     }
+  }
+
+  private explodeEnemy(enemy: Vector3, kind: EnemyKind | undefined, time: number, seed: number, railAt?: number): void {
+    if (kind === 'moon') {
+      this.effects.burst(enemy, 6.5, 'fire', time, seed);
+      this.effects.burst(enemy.clone().add(new Vector3(-2.7, 1.3, 0.8)), 4.65, 'fire', time + 0.12, seed + 7);
+      this.effects.burst(enemy.clone().add(new Vector3(2.4, -0.3, 0.3)), 4.3, 'math', time + 0.29, seed + 13);
+      this.effects.burst(enemy.clone().add(new Vector3(0, 0.58, 1.4)), 7.1, 'fire', time + 0.47, seed + 23);
+    } else {
+      this.effects.burst(enemy, 2.2, 'fire', time, seed, railAt);
+      this.effects.burst(enemy.clone().add(new Vector3(0.36, 0.34, 0.9)), 1.3, 'fire', time + 0.16, seed + 1, railAt);
+    }
+    this.effects.burst(enemy, 0.95, ['#ebffff', SHIELD_ORB_COLOR, '#2799ad'], time + 0.05, seed + 3, railAt);
   }
 
   private playDebrisImpact(impact: DebrisImpact, time: number, seed: number): void {

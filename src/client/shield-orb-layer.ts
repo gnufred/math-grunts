@@ -42,11 +42,12 @@ export class ShieldOrbLayer {
       const age = time - orb.releasedAt;
       const position = shieldOrbPosition(orb, time, state.track, recoveryAt);
       const behind = distance - position.station;
-      model.visible = age >= 0 && behind < 3.2;
+      const fadeAt = orb.anchor === undefined ? 1.4 : 7.2;
+      model.visible = age >= 0 && behind < fadeAt + 1.8;
       if (!model.visible) continue;
       placeShieldOrb(model.position, position, distance, marks);
       const emerge = clamp(age / 0.23, 0.2, 1);
-      const fade = 1 - clamp((behind - 1.4) / 1.8, 0, 1);
+      const fade = 1 - clamp((behind - fadeAt) / 1.8, 0, 1);
       model.scale.setScalar(emerge * fade * (0.95 + 0.07 * Math.sin(age * 5 + orb.id)));
       model.rotation.set(age * 0.84, age * 1.42, 0);
     }

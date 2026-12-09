@@ -15,7 +15,7 @@ export function shieldOrbPosition(orb: ShieldOrb, time: number, track: TrackView
   const { origin, landing } = orb;
   // Hold drops ahead of the squad while there are still enemies. Once the
   // wave clears, the squad advances past the same positions without a jump.
-  const railAt = trackDistance(Math.min(time, recoveryAt ?? time), track);
+  const railAt = orb.anchor ?? trackDistance(Math.min(time, recoveryAt ?? time), track);
   return {
     x: origin.x + (landing.x - origin.x) * scatter,
     y: origin.y + (landing.y - origin.y) * scatter + 0.6 * Math.sin(Math.PI * age),

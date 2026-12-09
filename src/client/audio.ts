@@ -12,6 +12,7 @@ export class CueAudio {
 
   cue(event: GameEvent, self: string): void {
     if (event.type === 'shot' && event.actorId === self) this.tone(470, 160, 0.13, 'triangle', 0.13);
+    if (event.type === 'blaster' && event.actorId === self) this.tone(420, 230, 0.085, 'triangle', 0.075);
     if (event.type === 'impact' && event.targetId === self) {
       this.tone(118, 49, 0.22, 'triangle', 0.18);
       if (event.source === 'debris') this.tone(780, 225, 0.09, 'sawtooth', 0.055);
