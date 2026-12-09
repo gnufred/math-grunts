@@ -8,6 +8,7 @@ import type { ModeRecapView } from './mode-recap.ts';
 import type { FastMathTier, FastMathView, MatchMode } from './fast-math.ts';
 import type { NumberTarget } from './number-target.ts';
 import type { ContractSelection } from './contract-format.ts';
+import type { BombBlast, BombChallengeView, BombDrop, BombPickup } from './math-bomb.ts';
 
 export const MAX_PILOTS = 4;
 export const MAX_SHIELD = 100;
@@ -47,7 +48,6 @@ export interface PlayerView {
   inSpacesuit: boolean;
   weapon: WeaponRank;
   bomb: boolean;
-  armed: boolean;
   connected: boolean;
   ready: boolean;
 }
@@ -119,7 +119,7 @@ export interface QuestionView {
     next?: { label: string; correctNeeded: number };
   } | null;
   weapon: WeaponRank | 'bomb';
-  targetId: number;
+  targetId: number | null;
   openedAt: number;
   deadline: number;
 }
@@ -144,7 +144,7 @@ export interface PickupView {
   x: number;
   /** Seconds into the course step. */
   at: number;
-  item: PickupItem;
+  item: WeaponRank;
 }
 
 export interface PickupResult {
@@ -155,19 +155,24 @@ export interface PickupResult {
   equipped: boolean;
 }
 
-export interface ShieldOrb {
+export interface FlightDrop {
   id: number;
-  enemyId: number;
   releasedAt: number;
-  /** Fixed rail station at release. Older rooms may omit it for tunnel wrecks. */
-  anchor?: number;
   origin: Steering & { depth: number };
   landing: Steering & { depth: number };
 }
 
-export interface ShieldOrbPosition extends Steering {
+export interface ShieldOrb extends FlightDrop {
+  enemyId: number;
+  /** Fixed rail station at release. Older rooms may omit it for tunnel wrecks. */
+  anchor?: number;
+}
+
+export interface RailPoint extends Steering {
   station: number;
 }
+
+export type ShieldOrbPosition = RailPoint;
 
 export interface ShieldPickup {
   orbId: number;
@@ -255,7 +260,7 @@ export type StageView = {
 
 export interface GameEvent {
   id: number;
-  type: 'shot' | 'blaster' | 'patrol-fire' | 'blaster-hit' | 'impact' | 'destroy' | 'bomb' | 'misfire' | 'pickup' | 'shield-pickup' | 'route' | 'timeout' |
+  type: 'shot' | 'blaster' | 'patrol-fire' | 'blaster-hit' | 'impact' | 'destroy' | 'bomb' | 'bomb-pickup' | 'misfire' | 'pickup' | 'shield-pickup' | 'route' | 'timeout' |
     'down' | 'spacesuit-down' | 'race-bump' | 'boss-cue' | 'boss-phase' | 'gallery-power';
   actorId?: string;
   targetId?: string;
@@ -267,6 +272,8 @@ export interface GameEvent {
   fire?: WeaponFire;
   failure?: { reason: MathFailureReason; at: number };
   pickup?: PickupResult;
+  bombPickup?: BombPickup;
+  bombBlast?: BombBlast;
   shieldPickup?: ShieldPickup;
   galleryPickup?: GalleryMathPickup;
   hitPosition?: ShieldOrbPosition;
@@ -317,6 +324,8 @@ export interface Snapshot {
   debris: DebrisView[];
   enemies: EnemyView[];
   shieldOrbs: ShieldOrb[];
+  bombDrop: BombDrop | null;
+  bombChallenge: BombChallengeView | null;
   question: QuestionView | null;
   mathReview: MathReview | null;
   dialogue: DialogueView | null;

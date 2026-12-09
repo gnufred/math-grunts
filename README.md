@@ -108,7 +108,7 @@ The crew wipes when its last piloted ship is lost. With one ship, its breakup le
 - Dodge floating scrap from the intake. The junction branches fly through longer rooms with curves, short constrictions, and staggered hazards. A harder route adds spinning saws and canisters before pillars, roll gaps, and barriers appear. A flying cat can pounce across a lane in any navigation room.
 - Take all four Pressure Lines to reach the route with red spiky mines. They destroy any ship that touches them, even at full shield. The rest of the crew can keep flying, and each mine stays armed for the next pilot.
 - Each run changes the tunnel layouts, gear rows, enemy formations, gallery patrol routes, and sprint plate placement. The room shares one layout for each section, and the next junction offers two layouts different from the one you just flew.
-- Gear gates show their lane, damage, and math skills. Fly through the lane to equip a weapon or stow a Math Bomb. Use the countdown and alignment cue to line up before the crossing.
+- Gear gates show their lane, damage, and math skills. Fly through the lane to equip its weapon. On rows with three guns, the middle lane has extra room and you can use the countdown and highlight to line up.
 - Wrecks and broken boss armor scatter cyan shield orbs into your flight path during combat. Fly through one to repair up to 10 shield. The three-orb allowance per pilot covers the fight and recovery together. The Gallery has its own three-orb allowance, and the spider releases one cell per pilot. Every pilot can use the same orb once.
 - A wall scrape costs 8 shield. Debris hits cost 7 on the easiest tunnel grade and 14 on harder grades. A continuous wall scrape registers once until you pull away. Loose debris shatters when struck. Your ship jolts on impact and the screen edges tint briefly. System reduced motion disables the jolt and edge tint.
 - On the hardest routes, hold a roll to take a cyan gap edge-on, then release to level out. You can climb over the math tunnel gate or orbit around the sprint plates if you miss the line for the gap.
@@ -118,7 +118,9 @@ The crew wipes when its last piloted ship is lost. With one ship, its breakup le
 
 Enemies keep attacking while you type, and their muzzles glow before a shot. Practice starts with basic addition and subtraction, then progresses through three numbers, multiplication, operation order, and parentheses as your weapon allows.
 
-A wrong answer or timeout spends the shot and opens a worked answer. Select **Continue** to return to the weapon. Arm a collected Math Bomb from the cockpit. It deals 70 damage to every enemy from a ship when all three answers are correct within 18 seconds. A wrong or late answer can cost each ship up to 25 shield. [Math progression](MATH-PROGRESSION.md)
+A wrong answer or timeout spends the shot and opens a worked answer. Select **Continue** to return to the weapon. [Math progression](MATH-PROGRESSION.md)
+
+One wreck per compatible run can drop a Math Bomb pod. Fly through it to collect the bomb. The first human pilot to reach it gets it. Press **B** in the Math Tunnel or Seizure Gallery to hold the fight and start the three-answer fuse. The course resumes after your answer or the 18-second fuse. From a ship, a correct answer set deals 70 damage to every live enemy, including bosses. A miss or timeout costs each ship up to 25 shield.
 
 A two-second scoreboard at the bottom of the cockpit shows each pilot’s stats as the next mode begins. Flight, controls, and the clock keep running through the handoff. Magnetic Sprint shows standings during the regroup glide. Fast Math and completed contracts open their results screens as soon as the round or run ends.
 

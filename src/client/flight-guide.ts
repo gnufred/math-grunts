@@ -1,8 +1,8 @@
 import { constrainToTunnel } from '../game/collision.ts';
 import { difficultyAfterChoice, STARTING_DIFFICULTY } from '../game/difficulty.ts';
 import { ROUTE_NAME_KEYS } from '../game/navigation-rooms.ts';
-import { BOMB, WEAPONS } from '../game/math.ts';
-import { isInPickupLane, PICKUP_DETAILS } from '../game/pickups.ts';
+import { WEAPONS } from '../game/math.ts';
+import { weaponGateFor } from '../game/pickups.ts';
 import { trackDistance } from '../shared/flight-path.ts';
 import { MAX_SHIELD, PILOTS, pilotDamageScale } from '../shared/model.ts';
 import type { Difficulty, JunctionView, PickupView, PlayerView, Route, Snapshot, StageView } from '../shared/model.ts';
@@ -124,12 +124,12 @@ export class FlightGuide {
       <span class="route-deadline" role="timer">${t('shield.recoveryCountdown')} <strong data-countdown></strong></span></div>
       <div class="guide-grid">${gates.map(gate => this.gateCard(gate, self)).join('')}</div>`);
     const obstaclesAhead = state.debris.some(obstacle => obstacle.at > state.time && obstacle.at < state.time + remaining);
-    const alignedGate = gates.find(gate => isInPickupLane(gate.x, self.x));
+    const alignedGate = weaponGateFor(gates, self.x);
     const hint = obstaclesAhead ? t('pickup.gatesAfterObstacles') :
-      alignedGate ? t('pickup.aligned', { gear: t(PICKUP_DETAILS[alignedGate.item].nameKey) }) : t('pickup.lineUp');
+      alignedGate ? t('pickup.aligned', { gear: t(WEAPONS[alignedGate.item].nameKey) }) : t('pickup.lineUp');
     setLabel(requireElement(this.root, '[data-gate-hint]'), hint);
     for (const card of this.root.querySelectorAll<HTMLElement>('[data-gate-x]')) {
-      const aligned = String(isInPickupLane(Number(card.dataset.gateX), self.x));
+      const aligned = String(alignedGate?.x === Number(card.dataset.gateX));
       if (card.dataset.aligned !== aligned) card.dataset.aligned = aligned;
     }
     this.countdown(remaining);
@@ -137,14 +137,12 @@ export class FlightGuide {
 
   private gateCard({ x, item }: PickupView, self: PlayerView): string {
     const lane = x < -1 ? t('pickup.left') : x > 1 ? t('pickup.right') : t('pickup.center');
-    const gear = PICKUP_DETAILS[item];
-    const title = item === 'bomb' ? lane : t('pickup.laneRank', { lane, rank: item });
-    const damage = (item === 'bomb' ? BOMB.damage : WEAPONS[item].damage) * pilotDamageScale(self.inSpacesuit);
-    const damageLabel = t(item === 'bomb' ? 'weapon.damageAll' : 'weapon.hitDamage', { damage: numberLabel(damage) });
-    const own = item === 'bomb' ? self.bomb : self.weapon === item;
-    const skill = item === 'bomb' ? t('pickup.bombReviewCount') : t(WEAPONS[item].skillKey);
+    const gear = WEAPONS[item];
+    const title = t('pickup.laneRank', { lane, rank: item });
+    const damage = gear.damage * pilotDamageScale(self.inSpacesuit);
+    const damageLabel = t('weapon.hitDamage', { damage: numberLabel(damage) });
     return `<div class="guide-item" data-gate-x="${x}" style="--rank:${gear.color}"><i>${title}</i>
       <b>${pickupIconMarkup(item)}<span>${t(gear.nameKey)}</span></b><span class="guide-stat">${damageLabel}</span>
-      <span>${own ? (item === 'bomb' ? t('pickup.alreadyCarried') : t('pickup.alreadyEquipped')) : skill}</span></div>`;
+      <span>${self.weapon === item ? t('pickup.alreadyEquipped') : t(gear.skillKey)}</span></div>`;
   }
 }

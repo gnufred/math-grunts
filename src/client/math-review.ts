@@ -116,6 +116,7 @@ export class MathReviewPanel {
   }
 
   get visible(): boolean { return !this.element.hidden; }
+  get reactionDock(): HTMLElement { return this.content; }
 
   continue(): void {
     if (this.visible && this.review) this.onContinue(this.review.questionId);

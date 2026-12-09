@@ -1,4 +1,5 @@
-import { BOMB, WEAPONS } from '../game/math.ts';
+import { WEAPONS } from '../game/math.ts';
+import { BOMB } from '../shared/math-bomb.ts';
 import { FAST_MATH_TIERS } from '../shared/fast-math.ts';
 import type { FastMathTier } from '../shared/fast-math.ts';
 import { clamp, pilotDamageScale } from '../shared/model.ts';
@@ -105,7 +106,7 @@ export class MathConsole {
   }
 
   cycleFocus(step: -1 | 1): boolean {
-    if (!this.question) return false;
+    if (!this.question || this.blocked()) return false;
     const inputs = this.inputs();
     if (!inputs.length) return false;
     const index = inputs.indexOf(this.lastAnswer ?? inputs[0]);
@@ -139,11 +140,12 @@ export class MathConsole {
     this.fire.disabled = this.pending || Boolean(this.numberTarget && !this.numberTarget.values);
   }
 
-  render(question: QuestionView | null, inSpacesuit: boolean, tier?: FastMathTier): void {
+  render(question: QuestionView | null, inSpacesuit: boolean, tier?: FastMathTier, heldByCrew = false): void {
     const box = this.root;
+    const wasHidden = box.hidden;
     const previous = this.question;
     this.question = question;
-    box.hidden = !question;
+    box.hidden = !question || heldByCrew;
     this.element('math-prompt').hidden = !question;
     if (!question) {
       this.pending = false;
@@ -160,12 +162,15 @@ export class MathConsole {
       isBomb ? t('math.bombHint', { points: numberLabel(BOMB.backblast * scale) }) :
         question.lesson?.example && question.lesson.skill !== 'two-numbers' ? wireLabel(question.hint) : '');
     // Keep an open answer and its focus through mid-question ejection.
-    if (previous?.id === question.id) return;
+    if (previous?.id === question.id) {
+      if (wasHidden && !box.hidden) this.restoreFocus();
+      return;
+    }
     this.pending = false;
     box.style.setProperty('--rank', weapon.color);
     box.dataset.bomb = String(isBomb);
     const title = tier ? fastMathTierName(tier) :
-      isBomb ? t('math.bombArmed') : t('weapon.rankName', { rank: question.weapon, name: t(weapon.nameKey) });
+      isBomb ? t('math.bombActive') : t('weapon.rankName', { rank: question.weapon, name: t(weapon.nameKey) });
     this.element('math-weapon').innerHTML = `${tier ? '' : pickupIconMarkup(question.weapon)}<span>${title}</span>`;
     this.element('math-skill').textContent = question.numberTarget ? t('fastMath.makeTarget') :
       question.lesson ? wireLabel(question.lesson.label) : '';

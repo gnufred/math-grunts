@@ -59,7 +59,7 @@ let lastTransmission = 0;
 let sentFire = false;
 let lastFireTransmission = 0;
 let buttonHeld = false;
-let armHeld = false;
+let bombHeld = false;
 let controllerNeedsRelease = false;
 let controllersAvailable = true;
 
@@ -146,8 +146,9 @@ function update(snapshot: Snapshot): void {
   for (const event of snapshot.events) {
     if (event.id > lastCueEvent) {
       lastCueEvent = event.id;
-      const pickupAt = event.pickup?.at ?? event.shieldPickup?.at ?? event.galleryPickup?.at;
+      const pickupAt = event.pickup?.at ?? event.bombPickup?.at ?? event.shieldPickup?.at ?? event.galleryPickup?.at;
       if (pickupAt !== undefined && (snapshot.phase !== 'flying' || snapshot.time - pickupAt > PICKUP_CUE_MAX_AGE)) continue;
+      if (event.bombBlast && snapshot.time - event.bombBlast.at > 0.8) continue;
       if (samePilot && !localLoss && !reduceMotion.matches && event.type === 'impact' && event.targetId === snapshot.selfId && (event.amount ?? 0) > 0) {
         damage.hit(now);
       }
@@ -275,8 +276,8 @@ function action(name: string, value?: string): void {
     case 'advance':
       if (state?.dialogue) send({ type: 'advance', dialogue: state.dialogue.id });
       break;
-    case 'arm':
-      if (steeringActive() && state?.flightMode === 'math-tunnel') send({ type: 'arm' });
+    case 'deploy-bomb':
+      if (steeringActive() && state?.phase === 'flying') send({ type: 'deploy-bomb' });
       break;
     case 'repeat':
       if (!ui.resultVisible || state?.hostId !== state?.selfId) return;
@@ -352,7 +353,7 @@ function updateDirection(now = performance.now()): void {
 }
 
 function updateBlaster(now = performance.now()): void {
-  if (state?.phase !== 'flying' || state.flightMode !== 'side-shooter' || state.paused) {
+  if (state?.phase !== 'flying' || state.flightMode !== 'side-shooter' || state.paused || state.bombChallenge || ui.mathReviewVisible) {
     sentFire = false;
     return;
   }
@@ -366,7 +367,8 @@ function updateBlaster(now = performance.now()): void {
 
 function confirm(): void {
   if (ui.gameMenuVisible || ui.controlsVisible || ui.crewDossierVisible || state?.paused) return;
-  if (state?.phase === 'flying' && state.flightMode === 'side-shooter') return;
+  if (state?.bombChallenge && state.bombChallenge.pilotId !== state.selfId) return;
+  if (state?.phase === 'flying' && state.flightMode === 'side-shooter' && !state.bombChallenge && !ui.mathReviewVisible) return;
   if (ui.bayVisible) ui.chooseLane();
   else if (state?.phase === 'lobby') ui.get('lobby-action', HTMLButtonElement).click();
   else if (ui.mathReviewVisible) ui.continueMathReview();
@@ -448,7 +450,7 @@ function sampleController(): void {
     gamepadDirection = still;
     gamepadRoll = 0;
     buttonHeld = false;
-    armHeld = false;
+    bombHeld = false;
     controllerNeedsRelease = false;
     return;
   }
@@ -464,15 +466,15 @@ function sampleController(): void {
   const rollRight = pad.buttons.at(5)?.pressed ?? false;
   gamepadRoll = rollLeft === rollRight ? 0 : rollLeft ? -1 : 1;
   const pressed = pad.buttons.at(0)?.pressed ?? false;
-  const armed = pad.buttons.at(2)?.pressed ?? false;
+  const bomb = pad.buttons.at(2)?.pressed ?? false;
   // Regaining focus can reveal a press that happened in another tab.
-  if (controllerNeedsRelease) controllerNeedsRelease = pressed || armed;
+  if (controllerNeedsRelease) controllerNeedsRelease = pressed || bomb;
   else {
     if (pressed && !buttonHeld) confirm();
-    if (armed && !armHeld) action('arm');
+    if (bomb && !bombHeld) action('deploy-bomb');
   }
   buttonHeld = pressed;
-  armHeld = armed;
+  bombHeld = bomb;
 }
 
 if (CREW_ROOMS_AVAILABLE) {

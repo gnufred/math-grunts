@@ -9,6 +9,7 @@ import { BossHull } from './boss-meshes.ts';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
 import type { PickupItem } from '../shared/model.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
+import { BOMB } from '../shared/math-bomb.ts';
 import { rollGatePanels } from '../shared/obstacles.ts';
 import { pickupIconTexture } from './pickup-icons.ts';
 import { MINE_RED, MineMesh } from './mine-mesh.ts';
@@ -90,15 +91,16 @@ export function enemyMesh(kind: EnemyKind): Group {
   return model;
 }
 
-export function pickupMesh(item: PickupItem): Group {
+export function pickupMesh(item: PickupItem, showMarkerThroughWingmates = false): Group {
   const wire = glow(PICKUP_DETAILS[item].color);
   const frame = new Group();
   const outline = part(PICKUP_RINGS[item], wire, 0, 0, 0, 1.43, 1.47, 0.31);
   if (item === 1) outline.rotation.z = Math.PI / 4;
   const icon = new Sprite(new SpriteMaterial({
-    map: pickupIconTexture(item), transparent: true, depthWrite: false, toneMapped: false,
+    map: pickupIconTexture(item), transparent: true, depthWrite: false, toneMapped: false, depthTest: !showMarkerThroughWingmates,
   }));
   icon.scale.set(2.18, 2.18, 1);
+  if (showMarkerThroughWingmates) icon.renderOrder = 2;
   frame.add(outline, icon);
   return frame;
 }
@@ -109,6 +111,19 @@ const PICKUP_RINGS = {
   3: new TorusGeometry(1, 0.035, 4, 3),
   bomb: new TorusGeometry(1, 0.037, 4, 14),
 };
+
+export function bombPodMesh(): Group {
+  const pod = new Group();
+  const casing = part(pipe, matte('#523137'), 0, 0, 0, 0.57, 0.98, 0.57);
+  const collar = part(pipe, glow(BOMB.color), 0, 0, 0, 0.61, 0.14, 0.61);
+  const beacon = part(jewel, glow('#ffcf95'), 0, 0.57, 0, 0.27, 0.26, 0.27);
+  const markerStem = part(pipe, glow('#ffaf91'), 0, 0.96, 0, 0.055, 0.56, 0.055);
+  const marker = pickupMesh('bomb', true);
+  marker.position.y = 1.44;
+  marker.scale.setScalar(0.82);
+  pod.add(casing, collar, beacon, markerStem, marker);
+  return pod;
+}
 
 export function shieldOrbMesh(): Group {
   const orb = new Group();

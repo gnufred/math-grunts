@@ -1,4 +1,5 @@
 import type { Snapshot } from '../shared/model.ts';
+import { supportsMathBomb } from '../shared/math-bomb.ts';
 import { isSteeringKey, KEYBOARD_KEYS, launchNavigation, matchesBinding, readKeyboardKey } from './keyboard.ts';
 import type { KeyboardKey } from './keyboard.ts';
 import type { CockpitUI } from './ui.ts';
@@ -69,14 +70,15 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
       return;
     }
     const blasterFocus = !control || control.id === 'touch-fire' || held.has(key);
-    if (matchesBinding(key, 'blaster') && state?.phase === 'flying' && mode === 'side-shooter' && blasterFocus) {
+    if (matchesBinding(key, 'blaster') && state?.phase === 'flying' && mode === 'side-shooter' &&
+      !state.bombChallenge && !ui.mathReviewVisible && blasterFocus) {
       event.preventDefault();
       held.add(key);
       input.firingChanged();
       return;
     }
-    if (matchesBinding(key, 'bomb') && state?.phase === 'flying' && mode === 'math-tunnel') {
-      consume(event, () => { input.action('arm'); });
+    if (matchesBinding(key, 'bomb') && state?.phase === 'flying' && supportsMathBomb(mode)) {
+      consume(event, () => { input.action('deploy-bomb'); });
       return;
     }
     if (matchesBinding(key, 'continue')) {

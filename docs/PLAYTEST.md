@@ -32,6 +32,7 @@ printf '%s\n' 'go shot' 'answer -999' 'events' 'go shot' 'answer correct' 'quit'
 ```
 
 - `go NAME` advances the clock and scripts steering, comms, and correct answers up to that marker. Use `stage:ID` for an exact route or combat stage.
+- Use `go bomb-drop` to stop at the bomb wreck. Read the pod’s landing lane in `status`, steer into it, and `send {"type":"deploy-bomb"}` once your pilot carries it. Use `answer correct`, wrong values, or `step 18` to exercise all three outcomes.
 - `step 0.5` advances the clock with the current controls and the normal in-game autopilots. To reproduce a timeout, launch with `--pilots 4`, enter `go shot`, then use `step 17.1` on the first Math Tunnel prompt. The four human seats stay idle during the step.
 - `answer 9` submits a value through the normal answer command. Separate multiple answers or tile choices with spaces. `answer correct` solves the displayed prompt.
 - `send {"type":"set-paused","paused":true}` or `send {"type":"drive","x":0.5,"y":0}` sends a validated game command for the first seat. `status` shows the current cockpit, and `events` lists the last six events.

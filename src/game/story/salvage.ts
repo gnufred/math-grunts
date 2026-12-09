@@ -1,14 +1,14 @@
 import { line } from './exchange.ts';
 import type { Exchange } from './exchange.ts';
 
-// Every version uncovers the same job fact. Route reactions describe the leg
-// we just flew, while the bomb is still an optional pickup farther ahead.
+// Every version uncovers the same job fact. The crew may have missed or used
+// the bomb pod, so the exchange can refer to the hardware without assuming it is aboard.
 export const salvage: readonly Exchange[] = [
   (job, route) => [
     line('molt', `I found paperwork for the ${job.cargo}. ${job.fraud}`,
       `J’ai trouvé la paperasse qui va avec ${job.fr.cargo}. ${job.fr.fraud}`),
-    line('vesper', route === 'pressure' ? 'We nearly died skipping a toll booth. I’m really starting to respect these people.' : 'It puts our little tax problems in perspective. Get the bomb out of the bin.',
-      route === 'pressure' ? 'On a failli crever pour griller un péage. Je commence sérieusement à respecter ces enfoirés.' : 'Ça relativise nos petits soucis avec le fisc. Sors la bombe de la benne.'),
+    line('vesper', route === 'pressure' ? 'We nearly died skipping a toll booth. I’m really starting to respect these people.' : 'Puts our little tax problems in perspective. Ours only come with one armed escort.',
+      route === 'pressure' ? 'On a failli crever pour griller un péage. Je commence sérieusement à respecter ces enfoirés.' : 'Ça relativise nos petits soucis avec le fisc. Nous, on n’a droit qu’à une seule escorte armée.'),
   ],
   job => [
     line('general', `Cargo irregularity detected. ${job.fraud}`,
@@ -19,14 +19,14 @@ export const salvage: readonly Exchange[] = [
   job => [
     line('tali', `I found out what’s special about the ${job.cargo}. ${job.fraud}`,
       `Je sais ce que ${job.fr.cargo} a de spécial. ${job.fr.fraud}`),
-    line('molt', 'Know what’s special about that bomb? The safety is a little sticker with a thumbs-up.',
-      'Tu sais ce que la bombe a de spécial ? La sécurité, c’est un petit autocollant avec un pouce levé.'),
+    line('molt', 'Know what’s special about those bombs? The safety is a little sticker with a thumbs-up.',
+      'Tu sais ce qu’elles ont de spécial, ces bombes ? La sécurité, c’est un petit autocollant avec un pouce levé.'),
   ],
   job => [
-    line('molt', `Before you touch the bomb, read this. ${job.fraud}`,
-      `Avant de toucher à la bombe, lis ça. ${job.fr.fraud}`),
-    line('vesper', 'Those are the cargo notes. What does the bomb say?',
-      'Ça, c’est le dossier de la cargaison. Elle dit quoi, la bombe ?'),
+    line('molt', `I put the bomb manual down next to this shit. ${job.fraud}`,
+      `J’ai posé la notice de la bombe à côté de cette merde. ${job.fr.fraud}`),
+    line('vesper', 'Those are the cargo notes. What does the manual say?',
+      'Ça, c’est le dossier de la cargaison. Elle dit quoi, la notice ?'),
     line('molt', 'Understanding Is Assumed.',
       '« Compréhension présumée. »'),
   ],
@@ -133,8 +133,8 @@ export const salvage: readonly Exchange[] = [
       'Je peux conserver l’erreur.'),
   ],
   job => [
-    line('molt', 'There’s a bomb on the conveyor. The label says to show your work.',
-      'Y a une bombe sur le tapis. L’étiquette dit de détailler les calculs.'),
+    line('molt', 'The label on those bomb pods says to show your work. I scraped it off one to see if that counted.',
+      'L’étiquette de ces capsules dit de détailler les calculs. J’en ai gratté une pour voir si ça comptait.'),
     line('general', job.fraud,
       job.fr.fraud),
     line('molt', 'I meant on the bomb. You can’t just show me this shit every time I read a warning label.',

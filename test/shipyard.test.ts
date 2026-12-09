@@ -15,7 +15,7 @@ const pilots = Object.keys(PILOTS) as PilotId[];
 
 function player(pilot: PilotId, facts: Partial<PlayerView> = {}): PlayerView {
   return {
-    id: pilot, pilot, x: 0, y: 0, roll: 0, shield: 100, inSpacesuit: false, weapon: 1, bomb: false, armed: false,
+    id: pilot, pilot, x: 0, y: 0, roll: 0, shield: 100, inSpacesuit: false, weapon: 1, bomb: false,
     connected: true, ready: true, ...facts,
   };
 }

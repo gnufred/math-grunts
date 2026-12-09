@@ -2,6 +2,13 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 21.0.0
+
+- Give three-weapon gates a wider middle lane and the same alignment rule in the HUD and flight simulation.
+- Recover a single Math Bomb from an enemy wreck. The first human pilot to reach it can deploy it in the Math Tunnel or Seizure Gallery.
+- Press **B** to hold the fight and start the three-answer fuse. A hit damages every live enemy, including bosses. A backfire costs the squad shields. Both outcomes have new blast effects and bilingual crew reactions.
+- Rooms use protocol 28 and Normal starts a new best-time record.
+
 ## 20.0.1
 
 - Give the crew’s last words a full-width card above the wipe debrief, with a larger portrait and dialogue.

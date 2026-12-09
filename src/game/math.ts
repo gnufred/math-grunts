@@ -5,6 +5,7 @@ import type { Random } from './random.ts';
 import type { MathBossKind } from '../shared/boss-encounters.ts';
 import { en } from '../shared/i18n/en.ts';
 import { createTranslator } from '../shared/i18n/translate.ts';
+import { BOMB } from '../shared/math-bomb.ts';
 
 export const WEAPONS = {
   1: { nameKey: 'weapon.name.stapleGun', color: '#caeb77', skillKey: 'lesson.title.twoNumbers', damage: 18 },
@@ -12,7 +13,6 @@ export const WEAPONS = {
   3: { nameKey: 'weapon.name.compoundInterest', color: '#c8a9ff', skillKey: 'weapon.skill.compoundInterest', damage: 54 },
 } as const;
 
-export const BOMB = { nameKey: 'weapon.name.bomb', color: '#ff7584', time: 18, damage: 70, backblast: 25 } as const;
 const EXAMPLE_SECONDS = 5;
 const english = createTranslator(en);
 
@@ -32,22 +32,9 @@ export function makeQuestion(
   time: number,
   random: Random,
   practice: MathPractice,
-  useBomb = false,
   previous: readonly string[] = [],
   boss?: MathBossKind,
 ): Question {
-  if (useBomb) {
-    const solutions = reviewProblems(rank, practice, random, previous).map(problem => problem.solution);
-    return {
-      prompt: {
-        id, targetId, weapon: 'bomb', openedAt: time, deadline: time + BOMB.time, lesson: null,
-        expressions: solutions.map(solution => solution.expression),
-        hint: english('math.bombHint', { points: BOMB.backblast }),
-      },
-      solutions,
-    };
-  }
-
   const { lesson, next } = currentLesson(rank, practice, boss);
   const correct = practice[lesson.skill] ?? 0;
   const learning = correct < lesson.correctToAdvance;
@@ -65,6 +52,19 @@ export function makeQuestion(
       },
     },
     solutions: [problem.solution],
+  };
+}
+
+export function makeBombQuestion(id: number, rank: WeaponRank, time: number, random: Random, practice: MathPractice,
+  previous: readonly string[]): Question {
+  const solutions = reviewProblems(rank, practice, random, previous).map(problem => problem.solution);
+  return {
+    prompt: {
+      id, targetId: null, weapon: 'bomb', openedAt: time, deadline: time + BOMB.time, lesson: null,
+      expressions: solutions.map(solution => solution.expression),
+      hint: english('math.bombHint', { points: BOMB.backblast }),
+    },
+    solutions,
   };
 }
 

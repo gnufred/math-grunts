@@ -25,6 +25,7 @@ const FLARE = new OctahedronGeometry(1);
 const PICKUP_TRAVEL = 0.48;
 const PICKUP_MOUNT = new Vector3(0, 0.44, 1.02);
 const WRECK_FIRE = ['#ffc482', '#ee874b', '#a94b32', '#b87854'];
+const BOMB_WAVE_RING = new TorusGeometry(1, 0.055, 4, 22);
 
 interface Spark {
   origin: Vector3;
@@ -55,11 +56,23 @@ interface GearTransfer {
   at: number;
 }
 
+interface Shockwave {
+  ring: Group;
+  material: MeshBasicMaterial;
+  origin: Vector3;
+  end: Vector3;
+  railAt: number;
+  at: number;
+  life: number;
+  size: number;
+}
+
 export class FlightEffects {
   readonly group = new Group();
   readonly weapons = new WeaponEffects();
   private readonly sparks: Spark[] = [];
   private readonly pulses: Pulse[] = [];
+  private readonly shockwaves: Shockwave[] = [];
   private readonly transfers: GearTransfer[] = [];
   private readonly debrisShards = new DebrisShards();
   private readonly shipBreakups = new ShipBreakups();
@@ -115,6 +128,24 @@ export class FlightEffects {
     this.burst(position, 2.10, ['#fff6dc', color, color, '#a79183'], time, seed);
   }
 
+  bombShockwave(origin: Vector3, end: Vector3, time: number, railAt: number, backfire: boolean): void {
+    const color = backfire ? '#ff8b79' : '#cda3ff';
+    const echo = backfire ? '#f65b71' : '#f5b2ff';
+    this.addShockwave(origin, end, railAt, time, 0.46, backfire ? 5.2 : 7.6, color);
+    this.addShockwave(origin, end, railAt, time + 0.09, 0.59, backfire ? 6.4 : 9.2, echo);
+  }
+
+  private addShockwave(origin: Vector3, end: Vector3, railAt: number, at: number, life: number, size: number, color: string): void {
+    const material = new MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0 });
+    const ring = new Group();
+    const broadside = new Mesh(BOMB_WAVE_RING, material);
+    broadside.rotation.y = Math.PI / 2;
+    ring.add(new Mesh(BOMB_WAVE_RING, material), broadside);
+    ring.position.copy(origin);
+    this.group.add(ring);
+    this.shockwaves.push({ ring, material, origin, end, railAt, at, life, size });
+  }
+
   hitDebris(impact: DebrisImpact, centerX: number, contact: Vector3, time: number, seed: number): void {
     if (!impact.shatters && isLooseDebris(impact.obstacle)) return;
     if (impact.obstacle.kind !== 'cat') this.debrisShards.scatter(impact, centerX, time, seed);
@@ -149,11 +180,21 @@ export class FlightEffects {
     this.transfers.push({ icon, trail, origin, ship, color, at: time });
   }
 
+  cancelPickupTransfer(texture: Texture): void {
+    for (let index = this.transfers.length - 1; index >= 0; index--) {
+      const transfer = this.transfers[index];
+      if (transfer.icon.material.map !== texture) continue;
+      this.disposeTransfer(transfer);
+      this.transfers.splice(index, 1);
+    }
+  }
+
   draw(time: number, distance: number): void {
     this.weapons.draw(time, distance);
     this.debrisShards.draw(time, distance);
     this.shipBreakups.draw(time);
     this.drawTransfers(time);
+    this.drawShockwaves(time, distance);
     let active = 0;
     let retained = 0;
     for (const spark of this.sparks) {
@@ -202,8 +243,31 @@ export class FlightEffects {
     this.points.setDrawRange(0, 0);
     this.pulses.forEach(pulse => { this.disposePulse(pulse); });
     this.pulses.length = 0;
+    this.shockwaves.forEach(wave => {
+      wave.ring.removeFromParent();
+      wave.material.dispose();
+    });
+    this.shockwaves.length = 0;
     this.transfers.forEach(transfer => { this.disposeTransfer(transfer); });
     this.transfers.length = 0;
+  }
+
+  private drawShockwaves(time: number, distance: number): void {
+    for (let index = this.shockwaves.length - 1; index >= 0; index--) {
+      const { ring, material, origin, end, railAt, at, life, size } = this.shockwaves[index];
+      const progress = (time - at) / life;
+      if (progress < 0) continue;
+      if (progress >= 1) {
+        ring.removeFromParent();
+        material.dispose();
+        this.shockwaves.splice(index, 1);
+        continue;
+      }
+      ring.position.lerpVectors(origin, end, progress);
+      ring.position.z += distance - railAt;
+      ring.scale.setScalar(0.9 + size * Math.sin(progress * Math.PI / 2));
+      material.opacity = 0.62 * (1 - progress);
+    }
   }
 
   private drawTransfers(time: number): void {

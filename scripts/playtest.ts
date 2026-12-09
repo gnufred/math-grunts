@@ -56,6 +56,7 @@ function cockpit(state: Snapshot) {
   const review = state.mathReview;
   const result = state.result;
   const score = state.score;
+  const bomb = state.bombChallenge;
   return {
     phase: state.phase,
     mode: state.flightMode,
@@ -64,17 +65,20 @@ function cockpit(state: Snapshot) {
     paused: state.paused || undefined,
     route: state.route ?? undefined,
     recap: state.modeRecap?.mode,
+    bombDrop: state.bombDrop ?? undefined,
+    bombChallenge: bomb ?? undefined,
     score: score ? {
       total: score.total, cleared: score.completed, rooms: score.roomCount, current: score.current,
     } : undefined,
     crew: state.players.map(pilot => ({
-      pilot: pilot.pilot, shield: pilot.shield, weapon: pilot.weapon,
+      pilot: pilot.pilot, shield: pilot.shield, weapon: pilot.weapon, bomb: pilot.bomb || undefined,
       suit: pilot.inSpacesuit || undefined, autopilot: pilot.autopilot,
       points: state.fastMath?.scores.find(score => score.id === pilot.id)?.points,
     })),
     dialogue: state.dialogue ? { id: state.dialogue.id, speaker: state.dialogue.speaker } : undefined,
     prompt: prompt ? { id: prompt.id, expressions: prompt.expressions.length ? prompt.expressions : undefined,
-      target: prompt.numberTarget, secondsLeft: rounded(Math.max(0, prompt.deadline - state.time)) } : undefined,
+      target: prompt.numberTarget, secondsLeft: rounded(prompt.weapon === 'bomb' && bomb ? bomb.remaining :
+        Math.max(0, prompt.deadline - state.time)) } : undefined,
     review: review ? { question: review.questionId, reason: review.reason, answers: review.problems.map(problem => ({
       expression: problem.solution.expression, answer: problem.solution.answer,
     })) } : undefined,
@@ -89,6 +93,7 @@ function recentEvents(state: Snapshot) {
   return state.events.slice(-6).map(event => ({
     id: event.id, type: event.type, pilot: event.actorId ?? event.targetId, amount: event.amount,
     source: event.source, obstacle: event.debrisImpact?.obstacle.kind, boss: event.boss,
+    bombHits: event.bombBlast?.hits, failure: event.failure?.reason,
   }));
 }
 
@@ -123,7 +128,7 @@ async function interact(game: SessionPlaytest, json: boolean): Promise<void> {
           case 'answer': game.answer(argument.split(/\s+/u)); write(cockpit(game.status()), json); break;
           case 'send': {
             const command = parseClientMessage(argument);
-            if (!command || 'protocol' in command) throw new Error('Send a JSON game input, such as {"type":"arm"}.');
+            if (!command || 'protocol' in command) throw new Error('Send a JSON game input, such as {"type":"deploy-bomb"}.');
             game.send(command);
             write(cockpit(game.status()), json);
             break;

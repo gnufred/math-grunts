@@ -27,7 +27,7 @@ Flying through a weapon gate sets the damage immediately. The rank sets how far 
 | Compound Interest | 54 to one enemy | Multiplication before adding or subtracting, then parentheses |
 | Math Bomb | 70 to every enemy | Three review answers in 18 seconds, with a backblast of up to 25 shield per active pilot |
 
-The bomb draws from completed skills available to the current weapon, with basic addition and subtraction filling any extra slots. Regular shots advance the sequence. Enemy fire stays live during questions and review. Shield repairs come from flying through orbs dropped by wrecks.
+The bomb draws from completed skills available to the current weapon, with basic addition and subtraction filling any extra slots. Regular shots advance the sequence. Activating a Math Bomb with **B** holds the fight and its ordinary questions while the separate fuse runs. Enemy fire stays live during regular questions and worked answers. Shield repairs come from flying through orbs dropped by wrecks.
 
 ## Boss lessons
 
@@ -50,6 +50,6 @@ The last enemy of each six-target Fast Math wave asks for a target total. Basic 
 ## Where to tune it
 
 - The ordered lesson table owns each skill's minimum weapon rank, correct-shot threshold, routine timer, and generator. Use it to tune how quickly the sequence moves. Keep factors, terms, and operator combinations easy enough to practice the current skill. [math-curriculum.ts](src/game/math-curriculum.ts)
-- Weapon damage, the worked-example time bonus, and the bomb timer are defined alongside question construction. The introductory prompts use a worked example for a different expression. After a miss, the session sends the pilot their own worked steps and the submitted integer when available. [math.ts](src/game/math.ts) · [session.ts](src/game/session.ts)
+- Weapon damage and the worked-example time bonus are defined alongside question construction. The bomb fuse, damage, and backblast are shared by both combat modes. After a miss, the session sends the pilot their own worked steps and the submitted integer when available. [Questions](src/game/math.ts) · [Bomb rules](src/shared/math-bomb.ts) · [Session](src/game/session.ts)
 - The graded value and visual steps come from the same arithmetic expression. Add another operation there and give it a visual model in the review panel. [math-solution.ts](src/game/math-solution.ts) · [math-review.ts](src/client/math-review.ts)
 - Change the order or number ranges with the intended prerequisite in mind. The two-shot threshold and timers are starting points for playtesting this contract. The tests cover the full sequence with early upgrades, the lower-tier limits, retry and room behavior, and the correctness of the worked examples. [curriculum.test.ts](test/curriculum.test.ts) · [game.test.ts](test/game.test.ts)

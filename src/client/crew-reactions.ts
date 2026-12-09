@@ -36,6 +36,11 @@ export class CrewReactions {
     this.queue.push({ line, report });
   }
 
+  interject(line: StoryLine, report: string): void {
+    this.queue.unshift({ line, report });
+    this.until = 0;
+  }
+
   frame(now: number, keepLast: boolean): void {
     if (now < this.until || (this.queue.length === 0 && (this.root.hidden || keepLast))) return;
     const next = this.queue.shift();

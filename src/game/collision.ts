@@ -167,6 +167,16 @@ function boxContact(from: FlightPoint, to: FlightPoint, center: FlightPoint, rea
   return enter;
 }
 
+export function movingBoxContact(from: FlightPoint, to: FlightPoint, targetFrom: FlightPoint, targetTo: FlightPoint,
+  reach: FlightPoint): number | null {
+  const relativeTo = {
+    x: to.x - (targetTo.x - targetFrom.x),
+    y: to.y - (targetTo.y - targetFrom.y),
+    distance: to.distance - (targetTo.distance - targetFrom.distance),
+  };
+  return boxContact(from, relativeTo, targetFrom, reach);
+}
+
 export function closestContact(from: FlightPoint, to: FlightPoint, targetFrom: FlightPoint, targetTo: FlightPoint, reach: FlightPoint): number | null {
   const x = (from.x - targetFrom.x) / reach.x;
   const y = (from.y - targetFrom.y) / reach.y;

@@ -142,7 +142,7 @@ function planPassage(fork: ForkStep, grade: Difficulty, route: Route, room: (typ
   // Give gear its own row. At the two tightest grades, it waits beyond the barriers.
   const at = grade >= 4 ? mergeAt + 0.36 : PORTAL_AFTER_DECISION + 10.37 + placement() * 0.35;
   const pickups: PickupView[] = [{ x: -room.gearLane, at, item: 1 }, { x: room.gearLane, at, item: grade >= 2 ? 3 : 2 }];
-  if (fork.bomb) pickups.push({ x: 0, at, item: 'bomb' });
+  if (grade >= 2) pickups.push({ x: 0, at, item: 2 });
   return {
     difficulty: grade, layout: room.id, view: { mouthWidth, width, hazardLabel, shape: room.shape },
     travel: { kind: 'travel', id: `${fork.id}-${route}`, label: wireText(ROUTE_NAME_KEYS[route]),

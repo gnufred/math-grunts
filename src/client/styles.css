@@ -289,11 +289,12 @@ kbd {
 }
 .bomb-control kbd { margin-left: 4px; }
 .bomb-risk { margin-top: 4px; color: #ffd1d5; font-size: .8rem; }
+.bomb-drop-cue { color: #ffb6bf; font-size: .83rem; font-weight: 720; line-height: 1.25; }
 .cockpit:has(#math:not([hidden]), #math-review:not([hidden])) :is(#weapon-label, #weapon-stats) { display: none; }
-.cockpit:has(#math:not([hidden]), #math-review:not([hidden])) .loadout:has(#bomb-control[hidden], #bomb-control:disabled):has(#pickup-feedback:empty) {
-  display: none;
-}
-.cockpit:is([data-flight-mode="side-shooter"], [data-flight-mode="magnetic-sprint"]) .loadout { display: none; }
+.cockpit[data-flight-mode="magnetic-sprint"] .loadout,
+.cockpit:is([data-flight-mode="side-shooter"], :has(#math:not([hidden]), #math-review:not([hidden])))
+  .loadout:has(#bomb-control[hidden], #bomb-control:disabled):has(#pickup-feedback:empty):has(#bomb-drop-cue[hidden]) { display: none; }
+.cockpit[data-flight-mode="side-shooter"] .loadout :is(#weapon-label, #weapon-stats) { display: none; }
 .flight-feedback { padding: 5px 7px; border-left: 2px solid currentColor; background: var(--panel); color: var(--lime); font-size: .84rem; }
 .flight-feedback:empty { display: none; }
 .flight-feedback[data-bad="true"] { color: #ffbead; }
@@ -414,6 +415,13 @@ kbd {
   border-top: 3px solid var(--rank, var(--lime)); padding: 8px 12px 10px; z-index: 5;
 }
 .math[data-bomb="true"] { width: min(510px, 65vw); }
+.bomb-hold {
+  position: absolute; left: 50%; bottom: var(--flight-bottom); transform: translateX(-50%);
+  width: min(91%, 410px); padding: 10px 12px; z-index: 5;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  border-top: 2px solid #ff7584; color: var(--paper); font-size: .9rem;
+}
+.bomb-hold strong { color: #ffb6bf; font: 730 .88rem/1.2 var(--mono); white-space: nowrap; }
 .math-header {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px;
   font-size: .87rem; font-weight: 740; line-height: 1.2; color: var(--rank, var(--lime));
@@ -488,6 +496,10 @@ kbd {
 .review-header h2:focus { outline: none; }
 .review-header p { color: #ffd3bd; font-size: 0.75rem; }
 .review-content { overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px; }
+.review-content > .crew-reaction {
+  position: static; width: 100%; margin-bottom: 8px; grid-template-columns: 35px minmax(0, 1fr);
+}
+.review-content > .crew-reaction img { width: 35px; }
 .review-content:focus-visible { outline: 1px solid var(--review-accent); outline-offset: -2px; }
 .review-answer-label { font: 720 0.68rem/1.3 var(--mono); color: var(--lime); }
 .review-equation { margin: 3px 0; font: 790 clamp(1.13rem, 3.2vw, 1.72rem)/1.2 var(--mono); }
@@ -680,6 +692,7 @@ kbd {
   #math-damage { font-size: .75rem; }
   .math[data-bomb="true"] #math-form { grid-template-areas: "equations equations" ". fire"; }
   .math-review { --review-top: min(43%, 272px); }
+  .math-review:has(.review-content > .crew-reaction:not([hidden])) { --review-top: min(33%, 210px); }
   .review-header, .review-content, .review-footer { padding: 7px 10px; }
   .review-steps { gap: 5px; margin-top: 7px; }
   .review-steps li { gap: 3px; padding-block: 6px; }

@@ -20,13 +20,17 @@ export class CueAudio {
     }
     if (event.type === 'spacesuit-down' && event.targetId === self) this.tone(185, 51, 0.25, 'triangle', 0.11);
     if (event.pickup?.equipped && event.actorId === self) this.tone(300, 640, 0.28, 'sine', 0.14);
+    if (event.bombPickup && event.actorId === self) this.tone(240, 680, 0.38, 'triangle', 0.16);
     if (event.shieldPickup && event.actorId === self) this.tone(440, 780, 0.21, 'sine', 0.13);
     if (event.galleryPickup && event.actorId === self) {
       if (event.galleryPickup.upgrade) this.tone(400, 900, 0.22, 'triangle', 0.14);
       else this.tone(390, 175, 0.22, 'triangle', 0.13);
     }
-    if (event.type === 'destroy' && event.actorId === self) this.tone(132, 43, 0.27, 'sawtooth', 0.06);
-    if (event.type === 'bomb') this.tone(event.failure ? 108 : 195, 40, 0.42, 'sawtooth', 0.1);
+    if (event.type === 'destroy' && event.actorId === self && event.source !== 'bomb') this.tone(132, 43, 0.27, 'sawtooth', 0.06);
+    if (event.type === 'bomb') {
+      this.tone(event.failure ? 105 : 164, 37, 0.52, 'triangle', 0.15);
+      this.tone(event.failure ? 247 : 394, 65, 0.22, 'sawtooth', 0.055);
+    }
     if (event.type === 'misfire' && event.actorId === self) this.tone(170, 95, 0.14, 'square', 0.065);
     if (event.type === 'timeout' && event.actorId === self) this.tone(245, 100, 0.22, 'triangle', 0.11);
     if (event.type === 'boss-phase') this.tone(625, 197, 0.36, 'triangle', 0.095);

@@ -1,13 +1,12 @@
 import { bossIntroHoldsRail } from '../shared/boss-encounters.ts';
 import { trackDistance } from '../shared/flight-path.ts';
 import { pilotCanFly } from '../shared/model.ts';
-import type { AutopilotCompetency, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
+import type { AutopilotCompetency, QuestionView, Snapshot } from '../shared/model.ts';
 import type { GameInput } from '../shared/protocol.ts';
 import { galleryAutopilot, sprintAutopilot, tunnelAutopilot } from './autopilot-flight.ts';
 import { chooseNumberTiles, trySolve } from './autopilot-math.ts';
 import { autopilotProfile } from './autopilot-profile.ts';
 import type { FlightProfile } from './autopilot-profile.ts';
-import { BOMB } from './math.ts';
 import type { Random } from './random.ts';
 
 export const AUTOPILOT_UPDATE_SECONDS = 0.15;
@@ -52,6 +51,7 @@ export class Autopilot {
       return [{ type: 'drive', ...tunnelAutopilot(state, pilot, this.profile) }];
     }
     if (state.phase !== 'flying' || bossIntroHoldsRail(state.bossIntro?.kind)) return [];
+    if (state.bombChallenge) return [{ type: 'drive', x: 0, y: 0 }];
     if (state.flightMode === 'magnetic-sprint') {
       return [{ type: 'race-drive', ...sprintAutopilot(state, pilot, this.profile, this.sprintLane(state)) }];
     }
@@ -64,21 +64,11 @@ export class Autopilot {
     const inputs: GameInput[] = fastMath ? [] : [{ type: 'drive', ...tunnelAutopilot(state, pilot, this.profile) }];
     if (state.bossIntro) return inputs;
     if (state.mathReview) inputs.push({ type: 'continue-math-review', question: state.mathReview.questionId });
-    if (state.question && this.wantsBomb(state, pilot)) {
-      inputs.push({ type: 'arm' });
-      return inputs;
-    }
     if (state.question) {
       const shot = this.planAnswer(state.question, state.time, fastMath);
       if (shot.values && state.time >= shot.readyAt) inputs.push({ type: 'answer', question: shot.questionId, values: shot.values });
     }
     return inputs;
-  }
-
-  private wantsBomb(state: Snapshot, pilot: PlayerView): boolean {
-    return state.flightMode === 'math-tunnel' && this.rating >= 4 && pilot.bomb && !pilot.armed && !pilot.inSpacesuit &&
-      state.enemies.length >= 2 && state.players.every(member => !member.armed &&
-        (member.shield === 0 || member.shield >= BOMB.backblast + 18));
   }
 
   private planAnswer(question: QuestionView, time: number, fastMath: boolean): PlannedAnswer {

@@ -26,7 +26,7 @@ export type GameInput =
   | { type: 'advance'; dialogue: number }
   | { type: 'answer'; question: number; values: string[] }
   | { type: 'continue-math-review'; question: number }
-  | { type: 'arm' }
+  | { type: 'deploy-bomb' }
   | { type: 'lobby' };
 
 export type RoomRequest =
@@ -103,7 +103,7 @@ export function parseClientMessage(json: string): ClientMessage | null {
       return { type: 'create', protocol };
     case 'ready':
     case 'start':
-    case 'arm':
+    case 'deploy-bomb':
     case 'lobby':
       return { type: message.type };
     case 'set-paused':

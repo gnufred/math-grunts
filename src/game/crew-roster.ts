@@ -43,7 +43,6 @@ function resetLoadout(pilot: CrewPilot): void {
   pilot.inSpacesuit = false;
   pilot.spacesuitSafeUntil = 0;
   pilot.bomb = false;
-  pilot.armed = false;
   pilot.practice = {};
   pilot.weaponCycle = { mode: 'rearming', readyAt: 0 };
   pilot.collectedOrbs.clear();
@@ -147,7 +146,7 @@ export class CrewRoster {
   private addSeat(id: string, pilot: PilotId, ready: boolean, reserved: boolean): CrewPilot {
     const seat: CrewPilot = {
       id, pilot, reserved, x: 0, y: 0, roll: 0, shield: MAX_SHIELD, inSpacesuit: false, spacesuitSafeUntil: 0, weapon: 1, bomb: false,
-      armed: false, connected: reserved, ready, fastMathTier: 'basic', steering: NEUTRAL, raceControls: NEUTRAL_RACE,
+      connected: reserved, ready, fastMathTier: 'basic', steering: NEUTRAL, raceControls: NEUTRAL_RACE,
       weaponCycle: { mode: 'rearming', readyAt: 0 },
       practice: {}, questions: { random: seededRandom(0), previous: [] },
       touchingWall: false, wallReadyAt: 0, debrisHits: new Set(), collectedOrbs: new Set(),

@@ -3,7 +3,11 @@ import { test } from 'node:test';
 import { GameSession } from '../src/game/session.ts';
 import { countRooms, planContract } from '../src/game/course.ts';
 import type { ContractSelection } from '../src/shared/contract-format.ts';
-import { BOMB, WEAPONS } from '../src/game/math.ts';
+import { WEAPONS } from '../src/game/math.ts';
+import { BOMB } from '../src/shared/math-bomb.ts';
+import { bombPodContact } from '../src/game/math-bomb.ts';
+import { flightPoint } from '../src/game/collision.ts';
+import { trackLandmarks } from '../src/shared/track-layout.ts';
 import { DIFFICULTIES } from '../src/game/difficulty.ts';
 import { ENEMIES } from '../src/game/encounter.ts';
 import { planGallery, SideShooter } from '../src/game/side-shooter.ts';
@@ -898,38 +902,77 @@ void test('gate eligibility uses the lane at crossing rather than the end of the
     .map(event => event.actorId), [crew[0]]);
 });
 
-void test('weapon gates equip by lane, and a failed bomb deals one shared backblast', () => {
+void test('a pressure passage awards the middle weapon across the widened gate', () => {
+  const game = start(1);
+  const passage = until(game, state => state.stage?.id === 'junction-pressure', { pose: flyHardRoutes });
+  const gates = expectPresent(passage.stage).pickups;
+  assert.deepEqual(gates.map(gate => gate.item).sort(), [1, 2, 3]);
+  const equipped = until(game, state => state.events.some(event =>
+    event.pickup?.stageId === 'junction-pressure' && event.pickup.gate.item === 2 && event.actorId === crew[0]), {
+    pose: state => gates[0].at - (state.stage?.age ?? 0) <= 1 ? { x: 1.5, y: 0.6 } : flyHardRoutes(state),
+  });
+  assert.equal(equipped.players[0].weapon, 2);
+  assert.ok(equipped.players[0].x > 1.28);
+  assert.equal(equipped.events.filter(event => event.pickup?.stageId === 'junction-pressure' && event.actorId === crew[0]).length, 1);
+});
+
+function recoverBomb(game: GameSession, size: number, stocked = (state: Snapshot) => state.players[0].bomb): Snapshot {
+  const drop = expectPresent(until(game, state => state.bombDrop !== null, { size }).bombDrop);
+  return until(game, state => {
+    if (stocked(state)) return true;
+    steer(game, crew[0], drop.landing.x, drop.landing.y);
+    return false;
+  }, { size });
+}
+
+void test('the shared bomb interrupts regular math and a wrong answer backfires once', () => {
   const game = start(4);
-  const upgraded = until(game, snap => snap.players.every(player => player.weapon === 2), { size: 4, x: 3.8 });
-  assert.equal(upgraded.stage?.id, 'intake');
-  const upgrades = upgraded.events.filter(event => event.pickup?.gate.item === 2);
-  assert.deepEqual(upgrades.map(event => event.actorId), crew);
-  assert.ok(upgrades.every(event => event.pickup?.equipped && event.pickup.at === upgrades[0].pickup?.at));
-  const bomb = until(game, snap => snap.players.every(player => player.bomb), { size: 4, x: 0 });
-  assert.equal(bomb.stage?.id, 'salvage-junction-bypass');
-  const stocked = bomb.events.filter(event => event.pickup?.gate.item === 'bomb');
-  assert.deepEqual(stocked.map(event => event.actorId), crew);
-  assert.ok(stocked.every(event => event.pickup?.equipped));
-  game.command(crew[0], { type: 'arm' });
-  const armed = until(game, snap => snap.question?.weapon === 'bomb', { size: 4, answer: false });
-  assert.equal(armed.question?.expressions.length, 3);
-  const id = armed.question.id;
-  const solves = armed.question.expressions.map(solve);
+  const stocked = recoverBomb(game, 4);
+  assert.equal(stocked.bombDrop, null);
+  assert.equal(stocked.events.filter(event => event.bombPickup).length, 1);
+  assert.deepEqual(stocked.players.filter(player => player.bomb).map(player => player.id), [crew[0]]);
+  const fight = until(game, state => state.stage?.id === 'canteen' && state.question !== null, { size: 4, pose: () => ({ x: 0, y: 0 }) });
+  const original = expectPresent(fight.question);
+  const guest = expectPresent(game.snapshot(crew[2]).question);
+  game.command(crew[0], { type: 'deploy-bomb' });
+  const opened = game.snapshot(crew[0]);
+  const armed = expectPresent(opened.question);
+  assert.equal(armed.weapon, 'bomb');
+  assert.equal(armed.expressions.length, 3);
+  assert.notEqual(armed.id, original.id);
+  assert.equal(opened.players[0].bomb, false);
+  assert.deepEqual(game.snapshot(crew[2]).bombChallenge, opened.bombChallenge);
+  game.command(crew[2], { type: 'answer', question: guest.id, values: guest.expressions.map(solve) });
+  game.command(crew[0], { type: 'answer', question: original.id, values: original.expressions.map(solve) });
+  game.command(crew[0], { type: 'drive', x: -0.75, y: 0 });
+  game.tick(1);
+  const held = game.snapshot(crew[0]);
+  assert.equal(held.time, opened.time);
+  assert.deepEqual(held.enemies, opened.enemies);
+  assert.deepEqual(held.score, opened.score);
+  assert.ok(held.players[0].x < opened.players[0].x);
+  assert.deepEqual(game.snapshot(crew[2]).question, guest);
+  assert.ok(Math.abs(expectPresent(held.bombChallenge).remaining - (BOMB.time - 1)) < 1e-8);
+
+  const solves = armed.expressions.map(solve);
   const submissions = [solves[0], '-999', solves[2]];
-  game.command(crew[0], { type: 'answer', question: id, values: submissions });
-  // A retried network packet cannot resolve the same bomb a second time.
-  game.command(crew[0], { type: 'answer', question: id, values: ['-999', '-999', '-999'] });
+  const answer = { type: 'answer', question: armed.id, values: submissions } as const;
+  game.command(crew[0], answer);
+  game.command(crew[0], answer);
   const after = game.snapshot(crew[2]);
   const blasts = after.events.filter(event => event.type === 'bomb');
   assert.equal(blasts.length, 1);
   assert.equal(blasts[0].failure?.reason, 'wrong-answer');
-  for (const [index, player] of after.players.entries()) assert.equal(player.shield, armed.players[index].shield - BOMB.backblast);
+  assert.deepEqual(blasts[0].bombBlast?.hits, []);
+  assert.notEqual(expectPresent(blasts[0].reaction).line.speaker, 'vesper');
+  assert.equal(after.bombChallenge, null);
+  for (const [index, player] of after.players.entries()) assert.equal(player.shield, opened.players[index].shield - BOMB.backblast);
   assert.deepEqual(bombBackblastFor(after, after.events.indexOf(blasts[0])), {
     title: 'Math Bomb backblast', detail: 'Vesper’s bomb · Wrong answer',
     shieldLoss: BOMB.backblast,
   });
   assert.equal(after.mathReview, null);
-  assert.ok(after.question);
+  assert.deepEqual(after.question, guest);
   const review = expectPresent(game.snapshot(crew[0]).mathReview);
   assert.equal(review.weapon, 'bomb');
   assert.equal(review.shieldLost, BOMB.backblast);
@@ -937,69 +980,135 @@ void test('weapon gates equip by lane, and a failed bomb deals one shared backbl
   assert.deepEqual(review.problems.map(problem => problem.solution.answer), solves.map(Number));
 });
 
-void test('an expired bomb still spends the pickup and records the reason for the backblast', () => {
+void test('the bomb fuse expires on its own clock and reconnect reuses its private prompt', () => {
   const game = start(4);
-  // Keep the ship above the center debris so it reaches the bomb's timeout
-  // with enough shield for the backblast to register.
-  game.command(crew[0], { type: 'drive', x: 0, y: 1 });
-  game.tick(0.45);
-  until(game, snap => snap.players[0].bomb, { size: 4, x: 0 });
-  game.command(crew[0], { type: 'arm' });
-  const armed = until(game, snap => snap.question?.weapon === 'bomb', { size: 4, answer: false });
-  const expired = until(game, snap => snap.events.some(event => event.type === 'bomb' && event.actorId === crew[0]), { size: 4, answer: false });
-  const index = expired.events.findIndex(event => event.type === 'bomb' && event.actorId === crew[0]);
+  recoverBomb(game, 4);
+  game.command(crew[0], { type: 'deploy-bomb' });
+  const opened = game.snapshot(crew[0]);
+  const question = expectPresent(opened.question);
+  assert.equal(question.weapon, 'bomb');
+  assert.equal(game.snapshot(crew[1]).question, null);
+  game.setConnected(crew[0], false);
+  game.tick(BOMB.time - 0.5);
+  game.setConnected(crew[0], true);
+  const resumed = game.snapshot(crew[0]);
+  assert.deepEqual(resumed.question, question);
+  assert.equal(resumed.time, opened.time);
+  assert.ok(expectPresent(resumed.bombChallenge).remaining < 0.501);
+  game.command(crew[0], { type: 'set-paused', paused: true });
+  const paused = game.snapshot(crew[0]);
+  game.tick(1);
+  assert.deepEqual(game.snapshot(crew[0]), paused);
+  game.command(crew[0], { type: 'set-paused', paused: false });
+  game.tick(0.5);
+  const expired = game.snapshot(crew[0]);
+  const index = expired.events.findIndex(event => event.type === 'bomb');
   assert.equal(expired.players[0].bomb, false);
   assert.equal(expired.question, null);
-  const question = expectPresent(armed.question);
-  const failure = expectPresent(expired.events[index].failure, 'Expected a bomb failure event');
-  assert.ok(failure.at >= question.deadline);
-  const fireWhileArmed = expired.events.slice(0, index).filter(event => event.id > (armed.events.at(-1)?.id ?? 0) &&
-    event.source === 'enemy' && event.targetId === crew[0]).reduce((loss, event) => loss + (event.amount ?? 0), 0);
-  const shieldAtBackblast = armed.players[0].shield - fireWhileArmed;
+  assert.equal(expired.bombChallenge, null);
+  assert.ok(Math.abs(expired.time - opened.time) < 1e-8);
+  assert.deepEqual(expired.events[index].failure, { reason: 'timeout', at: opened.time });
   assert.deepEqual(bombBackblastFor(expired, index), {
     title: 'Math Bomb backblast', detail: 'Your bomb · Time expired',
-    shieldLoss: Math.min(BOMB.backblast, shieldAtBackblast),
+    shieldLoss: Math.min(BOMB.backblast, opened.players[0].shield),
   });
   const review = expectPresent(expired.mathReview);
-  assert.equal(review.reason, 'timeout');
   assert.deepEqual(review.problems.map(problem => problem.solution.expression), question.expressions);
   assert.ok(review.problems.every(problem => problem.submitted === null));
 });
 
-void test('a successful Math Bomb hits every target and leaves the pilot shield as it was', () => {
+void test('a successful Math Bomb damages a tunnel boss and scores the damage once', () => {
   const game = start(1);
-  until(game, snap => snap.players[0].bomb, { x: 0 });
-  const fight = until(game, snap => snap.stage?.id === 'impound' && snap.question !== null && snap.players[0].shield < 100,
-    { answer: false });
-  game.command(crew[0], { type: 'arm' });
-  const armed = expectPresent(game.snapshot(crew[0]).question);
-  assert.equal(armed.weapon, 'bomb');
-  const before = expectPresent(game.snapshot(crew[0]).score?.current);
-  game.command(crew[0], { type: 'answer', question: armed.id, values: armed.expressions.map(solve) });
+  recoverBomb(game, 1);
+  const fight = until(game, state => state.stage?.id === 'canteen' && state.question !== null,
+    { pose: () => ({ x: 0, y: 0 }) });
+  const boss = expectPresent(fight.enemies.find(enemy => enemy.kind === 'warden'));
+  const before = expectPresent(fight.score?.current);
+  game.command(crew[0], { type: 'deploy-bomb' });
+  const prompt = expectPresent(game.snapshot(crew[0]).question);
+  game.command(crew[0], { type: 'answer', question: prompt.id, values: prompt.expressions.map(solve) });
   const after = game.snapshot(crew[0]);
-  const blast = after.events.findIndex(event => event.type === 'bomb');
-  assert.ok(blast >= 0);
-  assert.equal(bombBackblastFor(after, blast), null);
+  const blast = expectPresent(after.events.find(event => event.type === 'bomb'));
+  const hit = expectPresent(blast.bombBlast?.hits[0]);
+  assert.equal(hit.id, boss.id);
+  assert.equal(hit.damage, BOMB.damage);
+  assert.equal(hit.destroyed, false);
+  assert.ok(blast.reaction?.line.textFr);
+  assert.equal(after.enemies[0].shield, boss.shield - BOMB.damage);
   assert.equal(after.players[0].shield, fight.players[0].shield);
-  assert.equal(after.enemies.length, 0);
-  const room = expectPresent(after.score?.current);
-  assert.equal(room.number, before.number);
-  assert.equal(room.points - before.points, fight.enemies.reduce((total, enemy) => total + enemy.shield, 0));
+  assert.equal(expectPresent(after.score?.current).points - before.points, BOMB.damage);
+  assert.ok(after.players.every(pilot => !pilot.bomb));
+});
+
+void test('the standalone Gallery suspends blasters and applies the bomb to live patrols and its boss', () => {
+  const game = start(4, 517, { format: 'side-shooter', grade: 1 });
+  game.command(crew[0], { type: 'blaster', firing: true });
+  const stocked = recoverBomb(game, 4, state => state.players.some(pilot => pilot.bomb));
+  const [bomber] = stocked.players.filter(pilot => pilot.bomb);
+  assert.equal(stocked.players.filter(pilot => pilot.bomb).length, 1);
+  game.command(crew[0], { type: 'blaster', firing: false });
+  const fight = until(game, state => Boolean(state.sideShooter?.enemies.some(enemy => enemy.kind === 'repo-tug')) &&
+    (state.sideShooter?.enemies.length ?? 0) > 1, { size: 4, pose: () => ({ x: 0, y: 0 }) });
+  game.command(bomber.id, { type: 'deploy-bomb' });
+  const prompt = expectPresent(game.snapshot(bomber.id).question);
+  const observer = expectPresent(crew.find(id => id !== bomber.id));
+  game.command(observer, { type: 'blaster', firing: true });
+  game.tick(0.7);
+  const held = game.snapshot(crew[0]);
+  assert.equal(held.time, fight.time);
+  assert.deepEqual(held.sideShooter, fight.sideShooter);
+  assert.equal(game.snapshot(observer).question, null);
+  game.command(bomber.id, { type: 'answer', question: prompt.id, values: prompt.expressions.map(solve) });
+  const after = game.snapshot(crew[0]);
+  const hit = expectPresent(after.events.find(event => event.type === 'bomb')?.bombBlast);
+  assert.deepEqual(hit.hits.map(enemy => [enemy.id, enemy.damage]),
+    expectPresent(fight.sideShooter).enemies.map(enemy => [enemy.id, Math.min(enemy.shield, BOMB.damage)]));
+  const boss = expectPresent(hit.hits.find(enemy => enemy.kind === 'repo-tug'));
+  assert.ok(boss.damage > 0 && !boss.destroyed);
+  assert.ok(hit.hits.some(enemy => enemy.destroyed));
+  assert.equal(after.sideShooter?.kills,
+    expectPresent(fight.sideShooter).kills + hit.hits.filter(enemy => enemy.destroyed).length);
+  assert.equal(expectPresent(after.score?.current).points - expectPresent(fight.score?.current).points,
+    hit.hits.reduce((points, enemy) => points + enemy.damage, 0));
+  game.tick(0.25);
+  assert.ok(game.snapshot(crew[0]).time > after.time);
+});
+
+void test('an autopilot crossing the dropped pod leaves it in play for humans', () => {
+  const game = start(1, 1, { format: 'side-shooter', grade: 1 });
+  game.command(crew[0], { type: 'drive', x: 0, y: -1 });
+  let before = game.snapshot(crew[0]);
+  for (let step = 0; step < 100; step++) {
+    game.tick(0.05);
+    const after = game.snapshot(crew[0]);
+    const pod = before.bombDrop;
+    if (pod) {
+      const bot = expectPresent(before.players.find(pilot => pilot.pilot === 'general'));
+      const next = pilotIn(after, bot.id);
+      const marks = trackLandmarks(before.track);
+      const oldLead = expectPresent(before.sideShooter?.pilots.find(pilot => pilot.id === bot.id)).lead;
+      const newLead = expectPresent(after.sideShooter?.pilots.find(pilot => pilot.id === bot.id)).lead;
+      const from = flightPoint(bot, trackDistance(before.time, before.track) + oldLead, marks);
+      const to = flightPoint(next, trackDistance(after.time, after.track) + newLead, marks);
+      if (bombPodContact(pod, { from, to, inSpacesuit: bot.inSpacesuit }, before.time, after.time, marks) !== null) {
+        assert.ok(bot.autopilot);
+        assert.equal(next.bomb, false);
+        assert.equal(after.bombDrop?.id, pod.id);
+        return;
+      }
+    }
+    before = after;
+  }
+  assert.fail('Expected General to cross the pod in the seeded Gallery.');
 });
 
 void test('a fatal backblast reports the actual shield loss and keeps the cause on the results screen', () => {
   const game = start(4);
-  until(game, snap => snap.players[0].bomb, { size: 4, x: 0 });
+  recoverBomb(game, 4);
   const low = until(game, snap => snap.stage?.kind === 'combat' && snap.players[0].shield > 0 &&
     snap.players.every(pilot => pilot.shield <= BOMB.backblast), { size: 4, answer: false });
   assert.ok(low.players[0].shield > 0 && low.players[0].shield < BOMB.backblast);
-  if (low.mathReview) {
-    game.command(crew[0], { type: 'arm' });
-    assert.equal(game.snapshot(crew[0]).mathReview?.questionId, low.mathReview.questionId);
-    assert.equal(game.snapshot(crew[0]).players[0].bomb, true);
-    game.command(crew[0], { type: 'continue-math-review', question: low.mathReview.questionId });
-  }
-  game.command(crew[0], { type: 'arm' });
+  game.command(crew[0], { type: 'deploy-bomb' });
   const beforeBlast = game.snapshot(crew[0]);
   const armed = beforeBlast.question;
   assert.equal(armed?.weapon, 'bomb');

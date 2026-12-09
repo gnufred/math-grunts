@@ -23,6 +23,7 @@ const MARKERS = {
   lobby: (state: Snapshot) => state.phase === 'lobby',
   comms: (state: Snapshot) => Boolean(state.dialogue),
   shot: (state: Snapshot) => Boolean(state.question),
+  'bomb-drop': (state: Snapshot) => Boolean(state.bombDrop),
   tiles: (state: Snapshot) => Boolean(state.question?.numberTarget),
   fork: (state: Snapshot) => state.stage?.kind === 'fork',
   warden: (state: Snapshot) => state.bossIntro?.kind === 'warden',
@@ -152,6 +153,7 @@ export class SessionPlaytest {
       this.command(id, { type: 'advance', dialogue: state.dialogue.id });
       return;
     }
+    if (state.bombChallenge && state.bombChallenge.pilotId !== id) return;
     if (state.mathReview) this.command(id, { type: 'continue-math-review', question: state.mathReview.questionId });
     if (state.question) this.command(id, { type: 'answer', question: state.question.id, values: solvePrompt(state.question) });
     if (state.flightMode === 'fast-math') return;

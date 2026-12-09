@@ -1,6 +1,6 @@
 import type { MathReview, Steering, WeaponRank } from '../shared/model.ts';
 import type { Enemy } from './encounter.ts';
-import { BOMB, createMathReview, gradeShot, makeQuestion } from './math.ts';
+import { createMathReview, gradeShot, makeQuestion } from './math.ts';
 import type { FailedAnswer, Question } from './math.ts';
 import type { MathPractice } from './math-curriculum.ts';
 import type { Random } from './random.ts';
@@ -24,8 +24,6 @@ export interface QuestionSource {
 
 interface MathLoadout {
   weapon: WeaponRank;
-  bomb: boolean;
-  armed: boolean;
   practice: MathPractice;
   weaponCycle: WeaponCycle;
 }
@@ -45,14 +43,9 @@ export function mathTarget(enemies: readonly Enemy[], pilotId: string): Enemy | 
 
 export function openMathShot(loadout: MathLoadout, id: number, targetId: number, now: number, source: QuestionSource,
   boss?: MathBossKind): void {
-  const useBomb = loadout.bomb && loadout.armed;
-  const question = makeQuestion(id, targetId, loadout.weapon, now, source.random, loadout.practice, useBomb, source.previous, boss);
+  const question = makeQuestion(id, targetId, loadout.weapon, now, source.random, loadout.practice, source.previous, boss);
   source.previous = question.prompt.expressions;
   loadout.weaponCycle = { mode: 'answering', question };
-  if (useBomb) {
-    loadout.bomb = false;
-    loadout.armed = false;
-  }
 }
 
 export function resolveMathShot(cycle: WeaponCycle, questionId: number, values: string[], now: number): MathShot | null {
@@ -72,7 +65,6 @@ export function rearmSolvedShot(loadout: MathLoadout, prompt: Question['prompt']
   }
 }
 
-export function mathReviewCycle(question: Question, failure: FailedAnswer, shield: number, now: number): Extract<WeaponCycle, { mode: 'reviewing' }> {
-  const shieldLost = question.prompt.weapon === 'bomb' ? Math.min(shield, BOMB.backblast) : 0;
+export function mathReviewCycle(question: Question, failure: FailedAnswer, shieldLost: number, now: number): Extract<WeaponCycle, { mode: 'reviewing' }> {
   return { mode: 'reviewing', review: createMathReview(question, failure, shieldLost), readyAt: now + REARM_AFTER_MISS };
 }

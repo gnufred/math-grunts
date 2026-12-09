@@ -8,10 +8,12 @@ import { clamp, PILOTS, pilotCanFly } from '../shared/model.ts';
 import type { DebrisImpact, EnemyKind, GameEvent, PickupResult, PickupView, PilotId, ShieldPickup, Snapshot, WeaponFire } from '../shared/model.ts';
 import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_SHIP_RADIUS, MAGNETIC_SPEED, magneticHullRadius, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
 import type { MagneticRacerView } from '../shared/magnetic-track.ts';
-import { PICKUP_DETAILS } from '../game/pickups.ts';
+import { CENTER_GATE_REACH, PICKUP_DETAILS } from '../game/pickups.ts';
+import { BOMB, bombDropPosition } from '../shared/math-bomb.ts';
+import type { BombBlast, BombPickup } from '../shared/math-bomb.ts';
 import { GALLERY_POWER_DOWN_COLOR, GALLERY_POWER_UP_COLOR } from '../shared/gallery-math.ts';
 import { FlightEffects } from './effects.ts';
-import { debrisMesh, enemyMesh, pickupMesh } from './meshes.ts';
+import { bombPodMesh, debrisMesh, enemyMesh, pickupMesh } from './meshes.ts';
 import { releaseModel } from './release-model.ts';
 import { shipMesh } from './ships/models.ts';
 import { Spacesuit, SPACESUIT_MUZZLE } from './ships/spacesuits.ts';
@@ -125,6 +127,8 @@ export class TunnelScene {
   private readonly ships = new Map<string, Ship>();
   private readonly enemies = new Map<number, Hostile>();
   private readonly pickups = new Map<string, Pickup>();
+  private readonly bombPod = bombPodMesh();
+  private readonly bombCharge = pickupMesh('bomb');
   private readonly shieldOrbs = new ShieldOrbLayer();
   private readonly obstacles = new Map<number, Group>();
   private readonly effects = new FlightEffects();
@@ -171,7 +175,8 @@ export class TunnelScene {
     this.wingmates = new WingmateLayer(this.scene.fog, lights);
     this.hangar.add(shipMesh('vesper'));
     this.fastMathTarget.visible = false;
-    this.courseObjects.add(this.shieldOrbs.group, this.sideScene.group, this.fastMathTarget);
+    this.bombPod.visible = this.bombCharge.visible = false;
+    this.courseObjects.add(this.shieldOrbs.group, this.sideScene.group, this.fastMathTarget, this.bombPod, this.bombCharge);
     this.scene.add(this.hangar, this.track.group, this.coastingTrack.group, this.courseObjects, this.magneticScenery.group, this.effects.group);
     this.makeDust();
     this.resize(canvas);
@@ -235,6 +240,7 @@ export class TunnelScene {
       this.receivedAt = now;
     }
     if (this.state?.bossIntro?.age !== state?.bossIntro?.age || this.state?.paused !== state?.paused) this.introReceivedAt = now;
+    if (state?.bombChallenge && !this.state?.bombChallenge) this.effects.cancelPickupTransfer(pickupIconTexture('bomb'));
     this.state = state;
     this.fastMathTarget.visible = false;
     this.syncEnemies(state);
@@ -290,7 +296,7 @@ export class TunnelScene {
     const distance = sprinting ? sprinting.station + sprinting.follow.distance :
       atBay ? 2.2 : trackDistance(flightTime, state.track);
     const speed = state?.phase === 'flying' ? (follow?.speed ?? trackSpeed(flightTime, state.track)) : FORWARD_SPEED;
-    const scenerySpeed = held ? COMMS_SPEED * (this.reduceMotion.matches ? 0.5 : 1) : heldIntro ? 2 : speed;
+    const scenerySpeed = held || state?.bombChallenge ? COMMS_SPEED * (this.reduceMotion.matches ? 0.5 : 1) : heldIntro ? 2 : speed;
     const boost = follow ? clamp((speed - MAGNETIC_SPEED.cruise) / (MAGNETIC_SPEED.boost - MAGNETIC_SPEED.cruise), 0, 1) :
       clamp((speed / FORWARD_SPEED - 1) / 2.8, 0, 1);
     const magneticRace = state?.phase === 'flying' ? state.magneticRace : null;
@@ -338,6 +344,7 @@ export class TunnelScene {
         this.drawEnemies(state, distance, flightTime, now, introAge, reel);
         this.drawPickups(state, distance, now);
         this.shieldOrbs.draw(state, flightTime, distance, this.marks);
+        this.drawMathBomb(state, flightTime, distance, now);
         this.drawDebris(state, distance, flightTime);
         if (side) this.sideScene.draw(side, distance, center, flightTime, state.time, now, this.reduceMotion.matches);
       }
@@ -350,7 +357,7 @@ export class TunnelScene {
   private flightTime(now: number, dt: number): number {
     if (!this.state) return 0;
     if (this.state.paused) return this.renderedTime;
-    if (bossIntroHoldsRail(this.state.bossIntro?.kind)) {
+    if (this.state.bombChallenge || bossIntroHoldsRail(this.state.bossIntro?.kind)) {
       this.renderedTime = this.state.time;
       return this.renderedTime;
     }
@@ -672,6 +679,27 @@ export class TunnelScene {
       const arrival = 0.43 + clamp((now - pickup.spottedAt) * 1.8, 0, 0.57);
       const passing = 1 - clamp((offset - 1) / 3, 0, 1);
       pickup.group.scale.setScalar(arrival * passing);
+      if (pickup.x === 0) pickup.group.scale.x *= CENTER_GATE_REACH / 1.43;
+    }
+  }
+
+  private drawMathBomb({ bombDrop, bombChallenge }: Snapshot, flightTime: number, distance: number, now: number): void {
+    this.bombPod.visible = Boolean(bombDrop) && !bombChallenge;
+    if (bombDrop && this.bombPod.visible) {
+      placeShieldOrb(this.bombPod.position, bombDropPosition(bombDrop, flightTime), distance, this.marks);
+      const age = Math.max(0, flightTime - bombDrop.releasedAt);
+      this.bombPod.scale.setScalar(clamp(0.5 + age * 3, 0.5, 1));
+      this.bombPod.rotation.y = this.reduceMotion.matches ? 0 : age * 2.8;
+    }
+
+    const pilot = bombChallenge && this.ships.get(bombChallenge.pilotId);
+    this.bombCharge.visible = Boolean(pilot);
+    if (bombChallenge && pilot) {
+      this.bombCharge.position.copy(pilot.group.position);
+      this.bombCharge.position.y += 0.78;
+      this.bombCharge.position.z -= 1.65;
+      this.bombCharge.scale.setScalar(0.42 + 0.20 * (1 - bombChallenge.remaining / BOMB.time));
+      this.bombCharge.rotation.z = this.reduceMotion.matches ? 0 : now * 2;
     }
   }
 
@@ -753,6 +781,7 @@ export class TunnelScene {
     const ship = event.actorId ? this.ships.get(event.actorId)?.group.position : undefined;
     const target = event.targetId ? this.ships.get(event.targetId)?.group.position : undefined;
     if (event.pickup) this.playPickup(event.pickup, ship, time, event.id);
+    if (event.bombPickup) this.playBombPickup(event.bombPickup, ship, time, event.id);
     if (event.shieldPickup) this.playShieldPickup(event.shieldPickup, ship, time, event.id);
     const galleryPickup = event.galleryPickup;
     if (galleryPickup && state?.sideShooter && state.time - galleryPickup.at < PICKUP_CUE_MAX_AGE) {
@@ -770,12 +799,13 @@ export class TunnelScene {
       this.effects.burst(target, 0.72, ['#fff0c8', '#ffbc73', '#b87854'], time, event.id);
     }
     if (event.type === 'impact' && target && !event.debrisImpact) {
-      if (event.targetId !== this.state?.selfId && this.state?.players.some(player => player.id === event.targetId && player.shield > 0)) {
+      if ((event.source === 'bomb' || event.targetId !== state?.selfId) &&
+          state?.players.some(player => player.id === event.targetId && player.shield > 0)) {
         const strength = event.source === 'wall' ? 0.85 : event.source === 'debris' ? 1.6 : 2.65;
         this.effects.burst(target, strength, event.source === 'bomb' ? 'backblast' : 'fire', time, event.id);
       }
     }
-    if (event.type === 'destroy') {
+    if (event.type === 'destroy' && event.source !== 'bomb') {
       const wreck = event.wreckPosition;
       if (wreck && this.state) {
         const railAt = trackDistance(this.renderedTime, this.state.track);
@@ -791,15 +821,29 @@ export class TunnelScene {
       if (origin) this.effects.burst(origin, 2.28, ['#ebffff', SHIELD_ORB_COLOR, '#3e95a9'], time, event.id,
         event.hitPosition ? railAt : undefined);
     }
-    if (event.type === 'bomb' && ship) {
-      const success = !event.failure;
-      this.effects.burst(ship, success ? 2.7 : 3.65, success ? 'math' : 'backblast', time, event.id);
-      if (success) {
-        let index = 0;
-        for (const { group } of this.enemies.values()) {
-          this.effects.burst(group.position, 2.4, 'math', time + 0.11 + index * 0.045, event.id + ++index);
-        }
-      }
+    if (event.bombBlast) this.playBombBlast(event.bombBlast, event, time);
+  }
+
+  private playBombBlast(blast: BombBlast, event: GameEvent, time: number): void {
+    const state = this.state;
+    if (!state || state.time - blast.at > 0.8) return;
+    const rail = trackDistance(this.renderedTime, state.track);
+    const origin = placeShieldOrb(new Vector3(), blast.origin, rail, this.marks);
+    origin.y += 0.55;
+    const backfire = Boolean(event.failure);
+    this.effects.burst(origin, backfire ? 3.9 : 3.15, backfire ? 'backblast' : 'math', time, event.id, rail);
+    const actor = event.actorId ? this.ships.get(event.actorId) : undefined;
+    if (actor) actor.recoil = { at: time, distance: backfire ? 1.12 : 0.82 };
+    if (!this.reduceMotion.matches) {
+      const reach = Math.max(25, ...blast.hits.map(hit => hit.position.station - blast.origin.station));
+      const end = backfire ? origin : origin.clone().add(new Vector3(0, 0, -reach));
+      this.effects.bombShockwave(origin, end, time, rail, backfire);
+    }
+    for (const hit of blast.hits) {
+      const position = placeShieldOrb(new Vector3(), hit.position, rail, this.marks);
+      const boss = hit.kind === 'repo-tug' || isMathBoss(hit.kind);
+      this.effects.burst(position, boss ? 4.5 : 2.85, 'math', time, hit.id + event.id, rail);
+      if (hit.destroyed) this.explodeEnemy(position, hit.kind, time, event.id + hit.id * 3, rail);
     }
   }
 
@@ -856,10 +900,10 @@ export class TunnelScene {
 
   private explodeEnemy(enemy: Vector3, kind: EnemyKind | undefined, time: number, seed: number, railAt?: number): void {
     if (kind === 'moon') {
-      this.effects.burst(enemy, 6.5, 'fire', time, seed);
-      this.effects.burst(enemy.clone().add(new Vector3(-2.7, 1.3, 0.8)), 4.65, 'fire', time + 0.12, seed + 7);
-      this.effects.burst(enemy.clone().add(new Vector3(2.4, -0.3, 0.3)), 4.3, 'math', time + 0.29, seed + 13);
-      this.effects.burst(enemy.clone().add(new Vector3(0, 0.58, 1.4)), 7.1, 'fire', time + 0.47, seed + 23);
+      this.effects.burst(enemy, 6.5, 'fire', time, seed, railAt);
+      this.effects.burst(enemy.clone().add(new Vector3(-2.7, 1.3, 0.8)), 4.65, 'fire', time + 0.12, seed + 7, railAt);
+      this.effects.burst(enemy.clone().add(new Vector3(2.4, -0.3, 0.3)), 4.3, 'math', time + 0.29, seed + 13, railAt);
+      this.effects.burst(enemy.clone().add(new Vector3(0, 0.58, 1.4)), 7.1, 'fire', time + 0.47, seed + 23, railAt);
     } else if (kind && (isMathBoss(kind) || kind === 'repo-tug')) {
       this.effects.burst(enemy, 4.8, 'fire', time, seed, railAt);
       this.effects.burst(enemy.clone().add(new Vector3(-1.5, 0.72, 0.76)), 3.2, 'fire', time + 0.19, seed + 4, railAt);
@@ -916,5 +960,14 @@ export class TunnelScene {
     if (ship && pickup.restored > 0) {
       this.effects.transferPickup(origin, ship, pickupIconTexture('shield'), SHIELD_ORB_COLOR, time);
     }
+  }
+
+  private playBombPickup(pickup: BombPickup, ship: Vector3 | undefined, time: number, seed: number): void {
+    const state = this.state;
+    if (state?.phase !== 'flying' || state.bombChallenge || state.time - pickup.at > PICKUP_CUE_MAX_AGE) return;
+    const rail = trackDistance(this.renderedTime, state.track);
+    const origin = placeShieldOrb(new Vector3(), pickup.position, rail, this.marks);
+    this.effects.pickupBurst(origin, BOMB.color, time, seed);
+    if (ship) this.effects.transferPickup(origin, ship, pickupIconTexture('bomb'), BOMB.color, time);
   }
 }

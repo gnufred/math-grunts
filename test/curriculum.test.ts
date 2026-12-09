@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LESSONS } from '../src/game/math-curriculum.ts';
 import type { MathPractice } from '../src/game/math-curriculum.ts';
-import { BOMB, gradeShot, makeQuestion } from '../src/game/math.ts';
+import { gradeShot, makeBombQuestion, makeQuestion } from '../src/game/math.ts';
+import { BOMB } from '../src/shared/math-bomb.ts';
 import { explainArithmetic, operation } from '../src/game/math-solution.ts';
 import { seededRandom } from '../src/game/random.ts';
 import { solve } from './solve.ts';
@@ -73,15 +74,15 @@ void test('an advanced weapon starts at the first unpracticed skill, within its 
 
 void test('the Math Bomb reviews three familiar problems', () => {
   const random = seededRandom(517);
-  const starter = makeQuestion(1, 1, 3, 0, random, {}, true).prompt;
+  const starter = makeBombQuestion(1, 3, 0, random, {}, []).prompt;
   assert.equal(starter.lesson, null);
   assert.equal(starter.deadline - starter.openedAt, BOMB.time);
   assert.equal(starter.expressions.length, 3);
   assert.ok(starter.expressions.every(expression => /^\d+ [+−] \d+$/u.test(expression)));
 
-  const review = makeQuestion(2, 1, 3, 0, random, {
+  const review = makeBombQuestion(2, 3, 0, random, {
     'two-numbers': 2, 'three-numbers': 2, multiply: 2, 'multiply-first': 2,
-  }, true);
+  }, []);
   assert.match(review.prompt.expressions[0], /^\d+ [+−] \d+ [+−] \d+$/u);
   assert.match(review.prompt.expressions[1], /^\d+ × \d+$/u);
   assert.match(review.prompt.expressions[2], /^\d+ [+−] \d+ × \d+$/u);
@@ -91,12 +92,12 @@ void test('the Math Bomb reviews three familiar problems', () => {
 void test('boss proofs use the same grader and wait for the earlier weapon lessons', () => {
   const random = seededRandom(726);
   const practice: MathPractice = { 'two-numbers': 2, 'three-numbers': 2, multiply: 2, 'multiply-first': 2, distribution: 1 };
-  assert.equal(makeQuestion(1, 1, 1, 0, random, practice, false, [], 'compound').prompt.lesson?.skill, 'two-numbers');
-  assert.equal(makeQuestion(1, 1, 3, 0, random, {}, false, [], 'compound').prompt.lesson?.skill, 'two-numbers');
-  assert.equal(makeQuestion(1, 1, 3, 0, random, practice, false, [], 'moon').prompt.lesson?.skill, 'parentheses');
+  assert.equal(makeQuestion(1, 1, 1, 0, random, practice, [], 'compound').prompt.lesson?.skill, 'two-numbers');
+  assert.equal(makeQuestion(1, 1, 3, 0, random, {}, [], 'compound').prompt.lesson?.skill, 'two-numbers');
+  assert.equal(makeQuestion(1, 1, 3, 0, random, practice, [], 'moon').prompt.lesson?.skill, 'parentheses');
   for (const [boss, skill] of [['compound', 'distribution'], ['moon', 'difference-of-squares']] as const) {
     for (let index = 0; index < 24; index++) {
-      const question = makeQuestion(index, 1, 3, 0, random, { ...practice, parentheses: 2 }, false, [], boss);
+      const question = makeQuestion(index, 1, 3, 0, random, { ...practice, parentheses: 2 }, [], boss);
       assert.equal(question.prompt.lesson?.skill, skill);
       const solution = question.solutions[0];
       assert.equal(solve(solution.expression), String(solution.answer));
@@ -108,7 +109,7 @@ void test('boss proofs use the same grader and wait for the earlier weapon lesso
 void test('a repeated draw retries within the same lesson and keeps the worked answer', () => {
   const previous = makeQuestion(1, 1, 1, 0, () => 0.1, {});
   const rolls = [0.1, 0.1, 0.7, 0.6];
-  const next = makeQuestion(2, 1, 1, 1, () => rolls.shift() ?? 0.9, {}, false, previous.prompt.expressions);
+  const next = makeQuestion(2, 1, 1, 1, () => rolls.shift() ?? 0.9, {}, previous.prompt.expressions);
   assert.equal(next.prompt.lesson?.skill, previous.prompt.lesson?.skill);
   assert.notDeepEqual(next.prompt.expressions, previous.prompt.expressions);
   assert.equal(next.solutions[0].expression, next.prompt.expressions[0]);

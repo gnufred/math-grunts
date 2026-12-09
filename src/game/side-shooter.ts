@@ -10,6 +10,7 @@ import type { SideBoltView, SideEnemyView, SidePoint, SideShooterView } from '..
 import { SPACESUIT_HULL } from '../shared/ship-roll.ts';
 import { closestContact } from './collision.ts';
 import type { FlightPoint } from './collision.ts';
+import type { BombHit } from '../shared/math-bomb.ts';
 import type { Difficulty } from './difficulty.ts';
 import { ENEMIES, hitEnemy, startingEnemyShield } from './encounter.ts';
 import { sweepGalleryMath } from './gallery-math.ts';
@@ -108,15 +109,18 @@ type FriendlyBolt = BoltMotion & { owner: string; platform: 'ship' | 'spacesuit'
 type HostileBolt = BoltMotion & { owner: number; platform: 'enemy' };
 type Bolt = FriendlyBolt | HostileBolt;
 
-interface SideEvents {
+export interface GalleryDamageEvents {
+  damageDealt(pilotId: string, amount: number): void;
+  destroy(enemy: Pick<Patrol, 'id' | 'kind'>, actorId: string, point: SidePoint): void;
+  bossVent?(id: number, point: SidePoint): void;
+}
+
+interface SideEvents extends GalleryDamageEvents {
   fire(pilotId: string, platform: FriendlyBolt['platform'], origin: SidePoint, power: GalleryPower): void;
   patrolFire(boltId: number, enemyId: number, origin: SidePoint): void;
   impact(pilotId: string, enemyId: number, damage: number, point: SidePoint): void;
-  damageDealt(pilotId: string, amount: number): void;
   hit(enemyId: number, actorId: string, platform: WeaponPlatform, point: SidePoint, power: GalleryPower): void;
-  destroy(enemy: Pick<Patrol, 'id' | 'kind'>, actorId: string, point: SidePoint): void;
   bossArrival?(id: number): void;
-  bossVent?(id: number, point: SidePoint): void;
   mathPickup?(pilotId: string, pickup: Omit<GalleryMathPickup, 'at'>): void;
 }
 
@@ -213,6 +217,18 @@ export class SideShooter {
   releaseFire(id: string): void {
     const pilot = this.pilots.get(id);
     if (pilot) pilot.held = pilot.queued = false;
+  }
+
+  pilotLead(id: string): number { return this.pilots.get(id)?.lead ?? 0; }
+
+  detonateMathBomb(actorId: string, damage: number, events: GalleryDamageEvents): BombHit[] {
+    const hits = this.enemies.map(enemy => {
+      const position = { x: 0, ...patrolPoint(enemy, this.age) };
+      const actual = this.damagePatrol(enemy, actorId, damage, events);
+      return { id: enemy.id, kind: enemy.kind, position, damage: actual, destroyed: enemy.shield === 0 };
+    });
+    this.enemies = this.enemies.filter(enemy => enemy.shield > 0);
+    return hits;
   }
 
   move(id: string, position: Steering, axes: Steering, delta: number, age: number) {
@@ -345,19 +361,25 @@ export class SideShooter {
       }
     }
     if (!first) return false;
-    const armor = first.shield;
-    const damage = hitEnemy(first, bolt.damage);
-    events.damageDealt(bolt.owner, damage);
-    if (first.shield === 0) {
-      this.kills++;
-      events.destroy(first, bolt.owner, patrolPoint(first, this.age));
-    } else {
-      if (first.kind === 'repo-tug' && armor > first.maxShield / 2 && first.shield <= first.maxShield / 2) {
-        events.bossVent?.(first.id, patrolPoint(first, this.age));
-      }
+    this.damagePatrol(first, bolt.owner, bolt.damage, events);
+    if (first.shield > 0) {
       events.hit(first.id, bolt.owner, bolt.platform, { station: from.distance + (to.distance - from.distance) * firstContact, y: to.y }, bolt.power);
     }
     return true;
+  }
+
+  private damagePatrol(enemy: Patrol, actorId: string, amount: number, events: GalleryDamageEvents): number {
+    const armor = enemy.shield;
+    const damage = hitEnemy(enemy, amount);
+    if (!damage) return 0;
+    events.damageDealt(actorId, damage);
+    if (enemy.shield === 0) {
+      this.kills++;
+      events.destroy(enemy, actorId, patrolPoint(enemy, this.age));
+    } else if (enemy.kind === 'repo-tug' && armor > enemy.maxShield / 2 && enemy.shield <= enemy.maxShield / 2) {
+      events.bossVent?.(enemy.id, patrolPoint(enemy, this.age));
+    }
+    return damage;
   }
 
   private hitPilot(bolt: HostileBolt, from: FlightPoint, to: FlightPoint, pilots: ReadonlyMap<string, PilotSweep>,

@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Weapon gates and the Math Bomb in 21.0.0
+
+The old center slot was 2.56 flight units wide. It now takes a 4-unit lane and wins any overlap with its neighbors. The HUD uses the same selector as the gate crossing. A seeded wreck drops the bomb as a separate pod, and the pod goes to the first human sweep that enters its pickup bounds. A seeded solo Gallery verified that General could pass through the pod on autopilot while it stayed available.
+
+The bomb uses a separate fuse so the Gallery and Math Tunnel can hold at their current station. The pilot can still steer, and co-op teammates keep their unanswered problems. Applying damage through the normal combat owners gives each actual hit one score entry and each wreck one destruction event. A successful blast sends its target positions to every client.
+
+The first phone layout put the worked answer over the backfire and most of the radio line. The final version gives the impact a brief beat before showing the worked answer, then docks the crew line in that panel. Chromium verified a Warden kill, a Gallery patrol blast beside the Foreclosure Tug, and a French backfire at 320 pixels. Two localhost WebSocket clients agreed on the pickup and blast, and the owner resumed the same private fuse after disconnecting.
+
 ## Wipe dialogue in 20.0.1
 
 The crew reaction leads the scrollable wipe debrief with a larger portrait and dialogue. Keeping it inside the debrief leaves the return buttons in view when the text wraps. The first phone check still picked up the overlay’s width limit, so that rule now applies only to reactions outside the debrief.

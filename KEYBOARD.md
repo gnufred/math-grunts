@@ -8,7 +8,7 @@ To make Up dive and Down climb, enable **Invert vertical controls** on the **Mat
 
 - In the Math Tunnel, steering and roll stay available while a portrait, answer field, or worked answer is open. Enter an integer in each answer field. The forward and backward focus shortcuts stay within the fields while a problem is open.
 - Submit and Continue are separate presses. If a submission opens a worked answer, read the steps and use Continue to return to the weapon. In co-op, each pilot dismisses their own worked answer and readies the shared crew portrait.
-- Arm a collected Math Bomb during flight. It opens a three-field prompt immediately in combat and arms the weapon for the next encounter during travel.
+- Press **B** or choose **Use Math Bomb** after flying through a bomb pod in the Math Tunnel or Seizure Gallery. This immediately opens the three answers. The current fight holds while the fuse runs, and the crew can still steer. Enter or Space submits all three answers.
 - At a junction the squad leader steers toward the easier or harder opening. A centered leader picks the easier passage. The selection applies to the whole squad.
 - In the Seizure Gallery, tap fire for one pulse or hold for continuous fire. Use normal steering to fly through the equation with the correct result for more blaster power. Fly between the cells to skip a choice. Focused buttons and links keep their native keyboard activation.
 - In the Magnetic Sprint, horizontal steering follows the wall. Boost and brake control speed, and either roll turns the hull on edge. For a math boost, remember the passing equation and steer through its numbered answer lane. Brake still works during the burst. The squad returns to the regular tunnel controls after the standings.
@@ -22,8 +22,8 @@ To make Up dive and Down climb, enable **Invert vertical controls** on the **Mat
 
 | Mode | Controller | Touch |
 | --- | --- | --- |
-| Math Tunnel | Stick or D-pad to steer, bumpers to roll, south button to submit or continue, west button to arm a Math Bomb. | Arrows to steer, Roll buttons, and the cockpit's Fire and Continue buttons. |
-| Seizure Gallery | Stick or D-pad to steer and south button to fire. | Arrows to steer and a Fire button for single or held shots. |
+| Math Tunnel | Stick or D-pad to steer, bumpers to roll, south button to submit or continue, west button to use a Math Bomb. | Arrows to steer, Roll buttons, and the cockpit's Fire, Math Bomb, and Continue buttons. |
+| Seizure Gallery | Stick or D-pad to steer, south button to fire or submit an answer, and west button to use a Math Bomb. | Arrows to steer, Fire for single or held shots, and Math Bomb when carried. |
 | Magnetic Sprint | Stick or D-pad to orbit horizontally and boost or brake vertically. Bumpers roll. | Orbit arrows and Boost, Brake, and Roll buttons. |
 | Fast Math | South button submits a typed answer or a complete tile equation. | Type the answer or tap number tiles, then tap Fire. |
 

@@ -7,7 +7,7 @@ import { randomFor } from './random.ts';
 import type { StoryBeat } from './story.ts';
 
 export interface TravelStep { kind: 'travel'; id: string; label: string; seconds: number; pickups: PickupView[]; debris?: DebrisPlacement[] }
-export interface ForkStep { kind: 'fork'; id: string; label: string; bomb?: boolean }
+export interface ForkStep { kind: 'fork'; id: string; label: string }
 export type CourseStep = TravelStep | ForkStep
   | { kind: 'dialogue'; beat: StoryBeat }
   | { kind: 'dialogue'; beat: 'easter-egg'; id: string }
@@ -16,8 +16,8 @@ export type CourseStep = TravelStep | ForkStep
   | { kind: 'side'; id: string; label: string; seconds: number }
   | { kind: 'finish' };
 
-// The longer navigation rooms change timed routes.
-export const COURSE_RECORD_VERSION = 18;
+// The wider weapon choice and bomb interrupt change which timed routes are comparable.
+export const COURSE_RECORD_VERSION = 19;
 
 const GALLERY = { kind: 'side', id: 'seizure-gallery', label: wireText('mode.sideShooter'), seconds: SIDE_SECONDS } as const;
 const SPRINT = { kind: 'magnetic', id: 'magnetic-sprint', label: wireText('mode.magneticSprint') } as const;
@@ -46,7 +46,7 @@ export function planContract(seed: number, format: ContractFormat = 'mixed'): Co
     { kind: 'fork', id: 'junction', label: wireText('stage.overflowJunction') },
     { kind: 'combat', id: 'canteen', label: wireText('stage.foodCourt'), enemy: 'warden' },
     { kind: 'dialogue', beat: 'salvage' },
-    { kind: 'fork', id: 'salvage-junction', label: wireText('stage.salvageJunction'), bomb: true },
+    { kind: 'fork', id: 'salvage-junction', label: wireText('stage.salvageJunction') },
     ...(!easterEggAfterIntake ? [{ kind: 'dialogue', beat: 'easter-egg', id: 'impound' } as const] : []),
     { kind: 'combat', id: 'impound', label: wireText('stage.impound'), enemy: impound, escort: 'printer' },
     { kind: 'fork', id: 'maintenance-junction', label: wireText('stage.maintenanceJunction') },

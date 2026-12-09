@@ -40,7 +40,7 @@ const guide: Readonly<Record<GuideSection, { title: PlainMessageKey; rows: reado
       { actions: ['focusNext', 'focusPrevious'], label: 'controls.answerFocus',
         detail: 'controls.answerFocusDetail' },
       { actions: ['continue'], label: 'common.continue', detail: 'controls.continueDetail' },
-      { actions: ['bomb'], label: 'weapon.armBomb', detail: 'controls.armBombDetail' },
+      { actions: ['bomb'], label: 'weapon.deployBomb', detail: 'controls.deployBombDetail' },
       { actions: flightKeyboard['math-tunnel'].horizontal, label: 'controls.chooseRoute',
         detail: 'controls.chooseRouteDetail' },
     ],
@@ -52,6 +52,7 @@ const guide: Readonly<Record<GuideSection, { title: PlainMessageKey; rows: reado
         detail: 'controls.gallerySteering' },
       { actions: ['blaster'], label: 'gallery.holdFire', hint: true,
         detail: 'controls.galleryFire' },
+      { actions: ['bomb'], label: 'weapon.deployBomb', detail: 'controls.deployBombDetail' },
     ],
   },
   'magnetic-sprint': {
