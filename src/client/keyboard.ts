@@ -8,7 +8,20 @@ interface Key {
   shift?: boolean;
 }
 
+const numberTileKeys = {
+  digit1: { key: '1' },
+  digit2: { key: '2' },
+  digit3: { key: '3' },
+  digit4: { key: '4' },
+  digit5: { key: '5' },
+  digit6: { key: '6' },
+  digit7: { key: '7' },
+  digit8: { key: '8' },
+  digit9: { key: '9' },
+} as const;
+
 export const KEYBOARD_KEYS = {
+  ...numberTileKeys,
   left: { key: 'ArrowLeft', label: 'key.arrowLeft', symbol: '←' },
   right: { key: 'ArrowRight', label: 'key.arrowRight', symbol: '→' },
   up: { key: 'ArrowUp', label: 'key.arrowUp', symbol: '↑' },
@@ -38,6 +51,7 @@ export const keyboardBindings = {
   blaster: ['space'],
   bomb: ['b'],
   submitMath: ['space', 'enter'],
+  numberTile: Object.keys(numberTileKeys) as (keyof typeof numberTileKeys)[],
   continue: ['space', 'enter'],
   confirm: ['enter'],
   activate: ['enter', 'space'],

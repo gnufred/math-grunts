@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 12.0.0
+
+- Clear the last enemy in each Fast Math wave by building an equation from number tiles. Basic uses addition, Standard uses multiplication, and Expert adds a third tile.
+- Select tiles by typing their digits or tapping them. A missed shot shows one valid equation, with its steps available from the round results. Rooms use protocol 21 for tile prompts and grading.
+
 ## 11.0.0
 
 - Fly through true equations in the Seizure Gallery to raise your blaster power. False equations lower it, and the space between the two cells lets you skip the choice. Each pilot gets two independent choices per pass.

@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Fast Math number targets in 12.0.0
+
+Topmarks drills number bonds by asking for the number needed to make a total. The 24 Game turns that around and asks players to build a fixed total from their available numbers. KenKen adds a grid of row and column constraints. We adapted target building to one equation on the last enemy of each wave. Basic uses two addends, Standard uses two factors, and Expert adds a third tile after the product. [Topmarks](https://www.topmarks.co.uk/maths-games/hit-the-button) · [Challenge 24](https://www.sbu.edu/academics/mathematics/student-activities/challenge-24-competition) · [KenKen](https://www.kenkenpuzzle.com/nydaily)
+
+Typing the number printed on a tile keeps the same digits on the keys and the screen. A pointer selection puts focus back on the puzzle so Space fires. Tab lets a keyboard player focus and activate individual tiles. The first desktop layout put the Fire button below the row on a wide console. Moving it beside the tiles gives more of the view back to the tunnel, and the 320-pixel layout keeps a full-width tile row.
+
+The room accepts every legal tile arrangement that makes the goal. The private live correction shows the submitted total and one valid expression. The results preserve its worked steps. Across 2,048 seeds per tier, every board produced a legal example and accepted its reversed pair. A solo Chromium run verified mixed keyboard and pointer input. A four-seat WebSocket room on one machine used two Chromium cockpits, including French touch controls at 320 pixels. All four pilots cleared the board and saw the same scores, with shield loss and worked review confined to the pilot who missed. All 106 tests passed on Node 22.18 and 24, as did strict lint, the package and archive check, and the Pages build.
+
 ## Seizure Gallery equation pickups in 11.0.0
 
 Each pair uses one small expression with two results so a pilot can make one calculation while aiming and dodging. The rows appear before the tug, between the authored hazards, and leave the middle open for a flyby. The blaster starts at level three so either choice changes its damage immediately. Each projectile carries the power and the body that fired it through impact.

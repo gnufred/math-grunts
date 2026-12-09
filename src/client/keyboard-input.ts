@@ -1,5 +1,5 @@
 import type { Snapshot } from '../shared/model.ts';
-import { isSteeringKey, launchNavigation, matchesBinding, readKeyboardKey } from './keyboard.ts';
+import { isSteeringKey, KEYBOARD_KEYS, launchNavigation, matchesBinding, readKeyboardKey } from './keyboard.ts';
 import type { KeyboardKey } from './keyboard.ts';
 import type { CockpitUI } from './ui.ts';
 
@@ -35,6 +35,11 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
       return;
     }
     if (ui.controlsVisible || ui.crewDossierVisible || ui.gameMenuVisible || state?.paused) return;
+
+    if (state?.question?.numberTarget && matchesBinding(key, 'numberTile') && !event.isComposing) {
+      consume(event, () => { ui.chooseNumberTile(Number(KEYBOARD_KEYS[key].key)); });
+      return;
+    }
 
     if (matchesBinding(key, 'focusNext') || matchesBinding(key, 'focusPrevious')) {
       if (ui.cycleAnswerFocus(matchesBinding(key, 'focusPrevious') ? -1 : 1)) event.preventDefault();

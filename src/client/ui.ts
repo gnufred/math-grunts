@@ -19,6 +19,7 @@ import { CrewReactions, crewReactionMarkup } from './crew-reactions.ts';
 import { bombBackblastFor, PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
 import { pickupIconMarkup } from './pickup-icons.ts';
 import { MathReviewPanel } from './math-review.ts';
+import { NumberTargetInput } from './number-target.ts';
 import { FlightGuide } from './flight-guide.ts';
 import { FastMathHud, fastMathLiveMarkup, fastMathPoints, fastMathResultMarkup, fastMathTierName } from './fast-math-hud.ts';
 import { ModeRecapHud, modeRecapMarkup } from './mode-recap-hud.ts';
@@ -272,6 +273,8 @@ export class CockpitUI {
   private shownTime = 0;
   private selected = 0;
   private questionId: number | null = null;
+  private answerPending = false;
+  private numberTarget: NumberTargetInput | null = null;
   private lastAnswer: HTMLInputElement | null = null;
   private dialogueId: number | null = null;
   private resultId: string | null = null;
@@ -345,9 +348,14 @@ export class CockpitUI {
       const question = this.questionId;
       const fire = this.get('math-submit', HTMLButtonElement);
       if (question === null || fire.disabled) return;
-      const values = [...this.get('equations').querySelectorAll('input')].map(input => input.value);
+      const values = this.numberTarget ? this.numberTarget.values :
+        [...this.get('equations').querySelectorAll('input')].map(input => input.value);
+      if (!values) return;
       // Solo can already have rendered the next state before sending returns.
-      if (this.actions.answer(question, values) && this.questionId === question) fire.disabled = true;
+      if (this.actions.answer(question, values) && this.questionId === question) {
+        this.answerPending = true;
+        this.updateMathSubmit();
+      }
     });
     this.get('equations').addEventListener('focusin', event => {
       if (event.target instanceof HTMLInputElement) this.lastAnswer = event.target;
@@ -416,7 +424,18 @@ export class CockpitUI {
 
   allowAnswerRetry(): void {
     // A resumed socket can bring back the same question with the same input.
-    if (this.questionId !== null) this.get('math-submit', HTMLButtonElement).disabled = false;
+    this.answerPending = false;
+    this.updateMathSubmit();
+  }
+
+  chooseNumberTile(tile: number): void {
+    if (!this.numberTarget || this.answerPending || this.gameMenuVisible || this.controlsVisible || this.state?.paused) return;
+    this.numberTarget.toggle(tile);
+    this.updateMathSubmit();
+  }
+
+  private updateMathSubmit(): void {
+    this.get('math-submit', HTMLButtonElement).disabled = this.answerPending || Boolean(this.numberTarget && !this.numberTarget.values);
   }
 
   private setText(id: string, value: string): void {
@@ -722,6 +741,8 @@ export class CockpitUI {
     this.get('math-prompt').hidden = !question;
     if (!question) {
       this.questionId = null;
+      this.answerPending = false;
+      this.numberTarget = null;
       this.lastAnswer = null;
       return;
     }
@@ -730,17 +751,19 @@ export class CockpitUI {
     const scale = pilotDamageScale(inSpacesuit);
     this.setText('math-damage', tier ? fastMathPoints(FAST_MATH_TIERS[tier].points) :
       t(isBomb ? 'weapon.bombDamage' : 'weapon.hitDamage', { damage: numberLabel(weapon.damage * scale) }));
-    this.setText('hint', isBomb ? t('math.bombHint',
-      { points: numberLabel(BOMB.backblast * scale) }) : wireLabel(question.hint));
+    this.setText('hint', question.numberTarget ? t('fastMath.targetHint') :
+      isBomb ? t('math.bombHint', { points: numberLabel(BOMB.backblast * scale) }) : wireLabel(question.hint));
     // Keep an open answer and its focus through mid-question ejection.
     if (this.questionId === question.id) return;
     this.questionId = question.id;
+    this.answerPending = false;
     box.style.setProperty('--rank', weapon.color);
     box.dataset.bomb = String(isBomb);
     const title = tier ? fastMathTierName(tier) :
       isBomb ? t('math.bombArmed') : t('weapon.rankName', { rank: question.weapon, name: t(weapon.nameKey) });
     this.get('math-weapon').innerHTML = `${tier ? '' : pickupIconMarkup(question.weapon)}<span>${title}</span>`;
-    this.get('math-skill').textContent = question.lesson ? wireLabel(question.lesson.label) : t('math.reviewAnswerCount');
+    this.get('math-skill').textContent = question.numberTarget ? t('fastMath.makeTarget') :
+      question.lesson ? wireLabel(question.lesson.label) : t('math.reviewAnswerCount');
     const example = question.lesson?.example;
     this.get('math-example').hidden = !example;
     this.get('example-expression').textContent = example ?? '';
@@ -748,20 +771,24 @@ export class CockpitUI {
     this.get('math-next').hidden = !next;
     this.get('math-next').textContent = next ? t(singular(next.correctNeeded) ? 'math.nextLesson.one' :
       'math.nextLesson.other', { count: next.correctNeeded, lesson: wireLabel(next.label) }) : '';
-    const submit = this.get('math-submit', HTMLButtonElement);
     this.setText('math-submit-label', isBomb ? t('math.detonate') : t('controls.fire'));
-    submit.disabled = false;
-    this.get('equations').innerHTML = question.expressions.map((expression, index) => {
+    const equations = this.get('equations');
+    this.numberTarget = question.numberTarget ?
+      new NumberTargetInput(question.numberTarget, tile => { this.chooseNumberTile(tile); }) : null;
+    if (this.numberTarget) equations.replaceChildren(this.numberTarget.element);
+    else equations.innerHTML = question.expressions.map((expression, index) => {
       const label = isBomb ? t('math.numberedAnswer', { number: index + 1 }) : t('math.answer');
       return `<label class="equation"><span id="expression-${index}" class="expression">${escapeHtml(expression)}</span>
         <input aria-label="${label}" aria-describedby="expression-${index} hint" type="text" inputmode="numeric" maxlength="10" autocomplete="off" spellcheck="false" required placeholder="?"></label>`;
     }).join('');
-    this.lastAnswer = this.get('equations').querySelector('input');
+    this.lastAnswer = equations.querySelector('input');
+    this.updateMathSubmit();
     this.keepAnswerFocus();
   }
 
   private keepAnswerFocus(): void {
     if (this.gameMenuVisible || this.controlsVisible || this.state?.paused) return;
+    if (this.numberTarget && !this.get('math-form').contains(document.activeElement)) this.numberTarget.focus();
     if (this.questionId !== null && this.lastAnswer?.isConnected && document.activeElement !== this.lastAnswer) {
       this.lastAnswer.focus({ preventScroll: true });
     }

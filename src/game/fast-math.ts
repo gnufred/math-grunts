@@ -4,6 +4,7 @@ import { MAX_SHIELD } from '../shared/model.ts';
 import type { EnemyKind, EnemyView, MathReview, MathSkill } from '../shared/model.ts';
 import { DIFFERENCE_OF_SQUARES, DISTRIBUTION, drawProblem, LESSONS } from './math-curriculum.ts';
 import { createMathReview, gradeShot } from './math.ts';
+import { drawNumberTarget, gradeNumberTarget } from './fast-math-target.ts';
 import type { FailedAnswer, Question } from './math.ts';
 import { randomFor } from './random.ts';
 import type { Random } from './random.ts';
@@ -25,8 +26,10 @@ type Entrant = Pick<FastMathScore, 'id' | 'pilot' | 'tier'>;
 type FinishedStatus = Exclude<FastMathStatus, 'solving'>;
 
 interface PilotRound extends Entrant {
-  random: Random;
-  attempts: number;
+  calculations: Random;
+  numberTargets: Random;
+  calculationsDrawn: number;
+  previousCalculation: string[];
   cleared: number;
   shield: number;
   scoredAt: number;
@@ -47,7 +50,8 @@ export class FastMathMatch {
     for (const entrant of entrants) {
       // Separate streams give pilots on the same tier the same queue, regardless of answer speed.
       const pilot: PilotRound = {
-        ...entrant, random: randomFor(seed, `fast-math:${entrant.tier}`), attempts: 0, cleared: 0,
+        ...entrant, calculations: randomFor(seed, `fast-math:${entrant.tier}`),
+        numberTargets: randomFor(seed, `fast-math-targets:${entrant.tier}`), calculationsDrawn: 0, previousCalculation: [], cleared: 0,
         shield: MAX_SHIELD, scoredAt: 0, stoppedAt: 0, status: 'solving', targets: [], question: null, review: null, miss: null,
       };
       this.pilots.set(pilot.id, pilot);
@@ -92,14 +96,15 @@ export class FastMathMatch {
     if (!pilot?.question) return;
     const { question } = pilot;
     if (question.prompt.id !== questionId || at >= question.prompt.deadline) return;
-    const answer = gradeShot(question, values);
+    const targetPuzzle = question.prompt.numberTarget;
+    const answer = targetPuzzle ? gradeNumberTarget(targetPuzzle, values) : gradeShot(question, values);
+    if (!answer) return;
     if (answer.reason !== 'correct') {
       this.miss(pilot, answer, at);
       return;
     }
     const target = pilot.targets.shift();
     if (!target) throw new Error('A Fast Math question needs one live target.');
-    pilot.attempts++;
     pilot.cleared++;
     pilot.scoredAt = at;
     pilot.miss = null;
@@ -137,16 +142,27 @@ export class FastMathMatch {
   }
 
   private issueQuestion(pilot: PilotRound, at: number): void {
+    const prompt = {
+      id: this.nextId(), targetId: pilot.targets[0].id, weapon: FAST_MATH_TIERS[pilot.tier].points,
+      openedAt: at, deadline: Math.min(at + QUESTION_SECONDS, FAST_MATH_SECONDS),
+    };
+    if (pilot.targets.length === 1) {
+      const { target, example } = drawNumberTarget(pilot.tier, pilot.numberTargets);
+      pilot.question = {
+        prompt: { ...prompt, numberTarget: target, expressions: [], hint: '', lesson: null },
+        solutions: [example],
+      };
+      return;
+    }
     const skills = TIER_SKILLS[pilot.tier];
-    const lesson = lessons.get(skills[pilot.attempts % skills.length]);
+    const lesson = lessons.get(skills[pilot.calculationsDrawn % skills.length]);
     if (!lesson) throw new Error('Every Fast Math difficulty needs an arithmetic lesson.');
-    const previous = pilot.question?.prompt.expressions ?? [];
-    const problem = drawProblem(lesson, pilot.attempts, pilot.random, previous);
+    const problem = drawProblem(lesson, pilot.calculationsDrawn, pilot.calculations, pilot.previousCalculation);
+    pilot.calculationsDrawn++;
+    pilot.previousCalculation = [problem.solution.expression];
     pilot.question = {
       prompt: {
-        id: this.nextId(), targetId: pilot.targets[0].id, weapon: FAST_MATH_TIERS[pilot.tier].points,
-        expressions: [problem.solution.expression], hint: problem.hint, lesson: { skill: lesson.skill, label: lesson.label },
-        openedAt: at, deadline: Math.min(at + QUESTION_SECONDS, FAST_MATH_SECONDS),
+        ...prompt, expressions: pilot.previousCalculation, hint: problem.hint, lesson: { skill: lesson.skill, label: lesson.label },
       },
       solutions: [problem.solution],
     };
@@ -157,10 +173,10 @@ export class FastMathMatch {
     if (!question) return;
     const shieldLost = Math.min(pilot.shield, FAST_MATH_MISS_DAMAGE);
     pilot.shield -= shieldLost;
-    pilot.attempts++;
     pilot.review = createMathReview(question, failure, shieldLost);
     const { expression, answer } = question.solutions[0];
-    pilot.miss = { reason: failure.reason, expression, answer, shieldLost };
+    const tileTotal = question.prompt.numberTarget && failure.reason === 'wrong-answer' ? failure.submitted[0] : null;
+    pilot.miss = { reason: failure.reason, expression, answer, shieldLost, ...(tileTotal === null ? {} : { tileTotal }) };
     if (pilot.shield === 0) this.stop(pilot, 'shield-lost', at);
     else this.issueQuestion(pilot, at);
   }

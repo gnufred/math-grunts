@@ -23,6 +23,7 @@ export interface Question {
 
 interface WrongAnswer { reason: 'wrong-answer'; submitted: (number | null)[] }
 export type FailedAnswer = WrongAnswer | { reason: 'timeout' };
+export type GradedAnswer = { reason: 'correct' } | WrongAnswer;
 
 export function makeQuestion(
   id: number,
@@ -72,7 +73,7 @@ function submittedInteger(value?: string): number | null {
   return /^[+-]?\d{1,9}$/.test(trimmed) ? Number(trimmed) : null;
 }
 
-export function gradeShot(question: Question, values: string[]): { reason: 'correct' } | WrongAnswer {
+export function gradeShot(question: Question, values: string[]): GradedAnswer {
   const submitted = question.solutions.map((_, index) => submittedInteger(values[index]));
   const correct = values.length === submitted.length && question.solutions.every((solution, index) => solution.answer === submitted[index]);
   return correct ? { reason: 'correct' } : { reason: 'wrong-answer', submitted };
@@ -81,6 +82,7 @@ export function gradeShot(question: Question, values: string[]): { reason: 'corr
 export function createMathReview(question: Question, failure: FailedAnswer, shieldLost: number): MathReview {
   return {
     questionId: question.prompt.id, weapon: question.prompt.weapon, reason: failure.reason, shieldLost,
+    ...(question.prompt.numberTarget ? { numberTarget: true } : {}),
     problems: question.solutions.map((solution, index) => ({
       solution, submitted: failure.reason === 'wrong-answer' ? failure.submitted[index] ?? null : null,
     })),

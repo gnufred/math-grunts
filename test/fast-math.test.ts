@@ -4,6 +4,7 @@ import { GameSession } from '../src/game/session.ts';
 import { FAST_MATH_MISS_DAMAGE, FAST_MATH_SECONDS, FAST_MATH_TARGETS } from '../src/shared/fast-math.ts';
 import type { FastMathTier } from '../src/shared/fast-math.ts';
 import { MODE_RECAP_SECONDS } from '../src/shared/mode-recap.ts';
+import type { NumberTarget } from '../src/shared/number-target.ts';
 import { parseClientMessage } from '../src/shared/protocol.ts';
 import { expectPresent } from './expect-present.ts';
 import { solve } from './solve.ts';
@@ -22,10 +23,24 @@ function open(...tiers: FastMathTier[]): GameSession {
   return game;
 }
 
+function tileRows(target: NumberTarget, row: number[] = []): number[][] {
+  if (row.length === target.operators.length + 1) return [row];
+  return target.tiles.filter(tile => !row.includes(tile)).flatMap(tile => tileRows(target, [...row, tile]));
+}
+
+function tileExpression(target: NumberTarget, row: number[]): string {
+  const [first, second, third] = row;
+  const pair = `${first} ${target.operators[0]} ${second}`;
+  return target.operators[1] ? `${pair} ${target.operators[1]} ${third}` : pair;
+}
+
 function clear(game: GameSession, id: string, count = 1): void {
   for (let shot = 0; shot < count; shot++) {
     const question = expectPresent(game.snapshot(id).question);
-    game.command(id, { type: 'answer', question: question.id, values: question.expressions.map(solve) });
+    const target = question.numberTarget;
+    const values = target ? expectPresent(tileRows(target).find(row =>
+      solve(tileExpression(target, row)) === String(target.goal))).map(String) : question.expressions.map(solve);
+    game.command(id, { type: 'answer', question: question.id, values });
   }
 }
 
@@ -79,7 +94,9 @@ void test('advanced points can beat an earlier clear and an idle pilot cannot pr
   game.tick(1);
   const skills = new Set<string>();
   for (let shot = 0; shot < 7; shot++) {
-    skills.add(expectPresent(game.snapshot(ids[1]).question?.lesson).skill);
+    const question = expectPresent(game.snapshot(ids[1]).question);
+    if (shot === 5) assert.deepEqual(question.numberTarget?.operators, ['×', '+']);
+    else skills.add(expectPresent(question.lesson).skill);
     clear(game, ids[1]);
   }
   assert.deepEqual([...skills], ['parentheses', 'distribution', 'difference-of-squares']);
@@ -133,6 +150,49 @@ void test('a depleted shield ends only that board and the common cutoff preserve
   game.command(ids[0], { type: 'lobby' });
   assert.equal(game.snapshot(ids[0]).fastMath, null);
   assert.equal(game.snapshot(ids[0]).matchMode, 'fast-math');
+});
+
+void test('wave finishers keep tile solutions private and grade distinct tiles in order', () => {
+  const game = open('expert', 'expert');
+  const [pilot, partner] = ids;
+  clear(game, pilot, 5);
+  clear(game, partner, 5);
+  const own = expectPresent(game.snapshot(pilot).question);
+  const other = expectPresent(game.snapshot(partner).question);
+  const puzzle = expectPresent(own.numberTarget);
+  assert.deepEqual(other.numberTarget, puzzle);
+  assert.deepEqual(own.expressions, []);
+  const [first, second, third] = puzzle.tiles.map(String);
+  for (const values of [[first, first, second], ['99', second, third], [first, second]]) {
+    game.command(pilot, { type: 'answer', question: own.id, values });
+  }
+  assert.deepEqual(game.snapshot(pilot).question, own);
+  assert.equal(score(game, pilot).shield, 100);
+
+  const wrongRow = expectPresent(tileRows(puzzle).find(row => solve(tileExpression(puzzle, row)) !== String(puzzle.goal)));
+  game.command(pilot, { type: 'answer', question: own.id, values: wrongRow.map(String) });
+  const miss = expectPresent(game.snapshot(pilot).fastMath?.miss);
+  assert.equal(miss.tileTotal, Number(solve(tileExpression(puzzle, wrongRow))));
+  assert.equal(miss.shieldLost, FAST_MATH_MISS_DAMAGE);
+  assert.equal(miss.answer, puzzle.goal);
+  assert.equal(score(game, pilot).cleared, 5);
+  assert.notEqual(game.snapshot(pilot).question?.id, own.id);
+  assert.deepEqual(game.snapshot(partner).question, other);
+  assert.equal(game.snapshot(partner).fastMath?.miss, null);
+  assert.equal(score(game, partner).shield, 100);
+
+  const [left, right, addend] = expectPresent(miss.expression.match(/\d/g));
+  game.command(partner, { type: 'answer', question: other.id, values: [right, left, addend] });
+  assert.equal(score(game, partner).points, 18);
+  assert.equal(game.snapshot(partner).enemies.length, 6);
+  clear(game, pilot, 13);
+  clear(game, partner, 12);
+  game.tick(MODE_RECAP_SECONDS);
+  const review = expectPresent(game.snapshot(pilot).mathReview);
+  assert.equal(review.numberTarget, true);
+  assert.equal(review.problems[0].submitted, miss.tileTotal);
+  assert.equal(review.problems[0].solution.steps[0].rule, 'multiply-first');
+  assert.equal(game.snapshot(partner).mathReview, null);
 });
 
 void test('earlier points break a tie, same-tick scores share a place, and a departed pilot cannot win', () => {

@@ -43,6 +43,10 @@ A wrong answer or timeout replaces the firing form with the exact problem and it
 
 Press **Space** or choose **Continue** to return to the weapon cycle. A regular miss spends the shot and leaves skill progress where it was. A failed bomb shows all three worked problems to its pilot, starting with the first missed one. The world keeps moving during review, and teammates keep their own math consoles. [Controls](KEYBOARD.md)
 
+## Fast Math number targets
+
+The last enemy of each six-target Fast Math wave asks for a target total. Basic builds a sum from two tiles, Standard builds a product, and Expert combines a product with one more addend. Tiles are distinct digits with a single use per equation. Make the goal from any valid arrangement and the enemy goes down. A wrong arrangement shows its total and one worked example. [Fast Math rules](README.md#fast-math)
+
 ## Where to tune it
 
 - The ordered lesson table owns each skill's minimum weapon rank, correct-shot threshold, routine timer, and generator. Use it to tune how quickly the sequence moves. Keep factors, terms, and operator combinations easy enough to practice the current skill. [math-curriculum.ts](src/game/math-curriculum.ts)

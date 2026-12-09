@@ -129,9 +129,10 @@ export class FastMathHud {
     }
     const miss = requireElement(this.live, '#fast-math-miss');
     miss.hidden = !match.miss;
+    const missTotal = match.miss?.tileTotal === undefined ? '' : ` · ${t('fastMath.tileTotal', { answer: match.miss.tileTotal })}`;
     const feedback = match.miss ? `${t('fastMath.miss', {
       reason: MATH_FAILURE_LABELS[match.miss.reason], shield: match.miss.shieldLost,
-    })} · ${match.miss.expression} = ${match.miss.answer}` : '';
+    })}${missTotal} · ${match.miss.expression} = ${match.miss.answer}` : '';
     if (miss.textContent !== feedback) miss.textContent = feedback;
     this.frame(state.time);
   }

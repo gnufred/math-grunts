@@ -28,6 +28,7 @@ export interface FastMathScore {
 
 export interface FastMathMiss {
   reason: MathFailureReason;
+  tileTotal?: number;
   expression: string;
   answer: number;
   shieldLost: number;

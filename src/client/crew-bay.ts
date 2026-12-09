@@ -63,6 +63,7 @@ export const crewBayMarkup = `
         <p id="lobby-tier-detail"></p>
         <p>${t('fastMath.roundRules', { seconds: FAST_MATH_SECONDS, targets: FAST_MATH_TARGETS, damage: FAST_MATH_MISS_DAMAGE })}</p>
         <p>${t('fastMath.oneHit')}</p>
+        <p>${t('fastMath.tileWave')}</p>
         <p>${t('fastMath.tieBreak')}</p>
       </div>
     </div>

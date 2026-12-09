@@ -71,6 +71,7 @@ export class MathReviewPanel {
   private readonly outcome: HTMLElement;
   private readonly problems: HTMLElement;
   private readonly content: HTMLElement;
+  private readonly answerLabel: HTMLElement;
   private readonly equation: HTMLElement;
   private readonly answer: HTMLElement;
   private readonly submission: HTMLElement;
@@ -90,7 +91,7 @@ export class MathReviewPanel {
       </header>
       <div class="review-content" tabindex="0" aria-label="${t('review.title')}">
         <div class="review-problems" role="group" aria-label="${t('review.bombProblems')}"></div>
-        <p class="review-answer-label">${t('review.correctAnswer')}</p>
+        <p class="review-answer-label"></p>
         <p class="review-equation"><span></span> <b></b></p>
         <p class="review-submission" hidden></p>
         <ol class="review-steps" aria-label="${t('review.workedSteps')}"></ol>
@@ -103,6 +104,7 @@ export class MathReviewPanel {
     this.outcome = requireElement(element, '#math-review-outcome');
     this.content = requireElement(element, '.review-content');
     this.problems = requireElement(element, '.review-problems');
+    this.answerLabel = requireElement(element, '.review-answer-label');
     this.equation = requireElement(element, '.review-equation span');
     this.answer = requireElement(element, '.review-equation b');
     this.submission = requireElement(element, '.review-submission');
@@ -157,11 +159,13 @@ export class MathReviewPanel {
 
   private showProblem(review: MathReview, index: number): void {
     const { solution, submitted } = review.problems[index];
+    this.answerLabel.textContent = t(review.numberTarget ? 'review.oneSolution' : 'review.correctAnswer');
     this.equation.textContent = `${solution.expression} =`;
     this.answer.textContent = String(solution.answer);
     this.submission.hidden = review.reason === 'timeout';
     this.submission.textContent = submitted === null ? t('review.noWholeNumber') :
-      submitted === solution.answer ? t('review.correctSubmission') : t('review.submitted', { answer: submitted });
+      submitted === solution.answer ? t('review.correctSubmission') :
+      t(review.numberTarget ? 'fastMath.tileTotal' : 'review.submitted', { answer: submitted });
     [...this.problems.children].forEach((button, position) => { button.setAttribute('aria-pressed', String(position === index)); });
     this.steps.replaceChildren(...solution.steps.map(step => renderStep(step, solution.steps.length > 1)));
     this.content.scrollTop = 0;

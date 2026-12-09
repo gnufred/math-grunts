@@ -5,6 +5,7 @@ import type { BossId, BossIntro, BossPhase, MathBossKind } from './boss-encounte
 import type { RunReport } from './run-report.ts';
 import type { ModeRecapView } from './mode-recap.ts';
 import type { FastMathTier, FastMathView, MatchMode } from './fast-math.ts';
+import type { NumberTarget } from './number-target.ts';
 
 export const MAX_PILOTS = 4;
 export const MAX_SHIELD = 100;
@@ -96,6 +97,7 @@ export interface EnemyView {
 
 export interface QuestionView {
   id: number;
+  numberTarget?: NumberTarget;
   expressions: string[];
   hint: string;
   lesson: {
@@ -221,6 +223,7 @@ export interface WorkedSolution {
 
 export interface MathReview {
   questionId: number;
+  numberTarget?: true;
   reason: MathFailureReason;
   weapon: QuestionView['weapon'];
   shieldLost: number;

@@ -24,7 +24,10 @@ function directionActions(mode: SteeringMode): KeyboardAction[] {
 const guide: Readonly<Record<GuideSection, { title: PlainMessageKey; rows: readonly ControlRow[] }>> = {
   'fast-math': {
     title: 'mode.fastMath',
-    rows: [{ actions: ['submitMath'], label: 'controls.submitAnswers', detail: 'controls.fastMathSubmit' }],
+    rows: [
+      { actions: ['numberTile'], label: 'controls.numberTile', detail: 'controls.numberTileDetail' },
+      { actions: ['submitMath'], label: 'controls.submitAnswers', detail: 'controls.fastMathSubmit' },
+    ],
   },
   'math-tunnel': {
     title: 'mode.mathTunnel',
@@ -93,7 +96,9 @@ export function primaryKey(action: KeyboardAction): string {
 }
 
 export function keycaps(actions: readonly KeyboardAction[]): string {
-  return [...new Set(actions.flatMap(bindingKeys))].map(keycap).join('');
+  const keys = [...new Set(actions.flatMap(bindingKeys))];
+  if (actions.length === 1 && actions[0] === 'numberTile') return `${keycap(keys[0])}–${keycap(keys[keys.length - 1])}`;
+  return keys.map(keycap).join('');
 }
 
 export function keyShortcuts(action: KeyboardAction): string {
