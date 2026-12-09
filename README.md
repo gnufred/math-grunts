@@ -6,6 +6,16 @@ A browser speedrun roguelike for one to four salvage pilots. Work out the arithm
 
 [Play MATH GRUNTS](https://gnufred.dev/math-grunts/). The public build includes the full solo run and the Shipyard. Run the server below to host or join online crew rooms.
 
+## Run the packaged game
+
+With Node.js 22.18 or newer, download the `.tgz` archive and run the command below from your downloads directory. Use the filename shown in the [latest GitHub release](https://github.com/gnufred/math-grunts/releases/latest).
+
+```sh
+npm exec --yes --package=./gnufred-math-grunts-1.0.0.tgz -- math-grunts
+```
+
+Open the [launch bay](http://127.0.0.1:5173) to play solo or host a crew. Set `MG_HOST` and `MG_PORT` to choose the address and port. The same package is available as `@gnufred/math-grunts` through [GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry) for accounts with package access.
+
 ## Run it
 
 Use Node.js 22.18 or newer.
@@ -86,5 +96,7 @@ GitHub Actions publishes the static build from `main`. To check the project path
 The [crew bible](CREW.md) covers pilot backstories, relationships, and how to write each voice.
 
 For a release, update the version with `npm version patch --no-git-tag-version` or the appropriate `minor` or `major` command, then record it in the [changelog](CHANGELOG.md). The launch bay and server read the package version. Advance the protocol revision in `src/shared/version.ts` when a change requires both sides of a room connection to update.
+
+Build the installable game with `npm run build:package` and archive `dist-package` with `npm pack ./dist-package`. Push the matching `v`-prefixed tag to start the [GitHub Packages workflow](.github/workflows/package.yml). Attach the verified archive to the GitHub release.
 
 The project code uses GPL-3.0-only. See [LICENSE](LICENSE). The browser build emits `third-party-licenses.txt` for its bundled dependencies. The four AI-generated WebP portraits are in `public/portraits/`. Use the [portrait conversion workflow](AGENTS.md#portrait-assets) to add or regenerate them. Their asset rights are a separate project decision.

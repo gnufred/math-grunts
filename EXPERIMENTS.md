@@ -1,5 +1,11 @@
 # MATH GRUNTS experiment log
 
+## Packaging 1.0.0
+
+Node's TypeScript support excludes installed dependencies, so the package ships a compiled JavaScript server alongside the Vite build. The `math-grunts` command serves both the game and room endpoint from a clean installation with `ws` as its sole runtime dependency.
+
+All 61 tests passed. The installed archive served the launch bay, Shipyard, and portraits. Two Chromium sessions on one machine joined a WebSocket room and saw the same launch dialogue. An interrupted shot kept its typed answer and could be fired after reconnecting.
+
 ## Simulation and transport review
 
 An interrupted submission could leave Fire disabled after reconnecting to the same seat. Chromium reproduced it by dropping the answer during a local connection close. The cockpit now waits for the transport to accept a send before disabling the button. A room acknowledgment clears that pending state while keeping the typed answer. Saved seats are checked against the room code and token formats before opening a connection.

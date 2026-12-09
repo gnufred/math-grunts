@@ -1,6 +1,6 @@
 {
   "name": "math-grunts",
-  "version": "0.11.1",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "license": "GPL-3.0-only",
@@ -13,6 +13,7 @@
     "start": "node server/index.ts",
     "build": "npm run check && vite build",
     "build:pages": "npm run check && vite build --mode pages --outDir dist-pages",
+    "build:package": "npm run build && node scripts/build-package.mjs",
     "check": "tsc --noEmit",
     "test": "node --test test/*.test.ts"
   },

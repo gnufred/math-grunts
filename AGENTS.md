@@ -53,6 +53,7 @@ These are the current gameplay rules to preserve as the game evolves.
 - Agents manage package versions and local Git commits. Follow the user's versioning or commit instructions when given. Otherwise decide when to release, which version to use, and how to group commits based on the scope of the work.
 - Use Semantic Versioning as a guide. Choose a major bump for a compatibility break or a release milestone, a minor bump for compatible features, and a patch bump for compatible fixes. Documentation and internal maintenance can stay on the current version when they do not warrant a release.
 - For a release, update `package.json` and `package-lock.json` together and record the release and its player-facing changes in [CHANGELOG.md](CHANGELOG.md). Advance the wire revision in `src/shared/version.ts` when browser and server need to upgrade together.
+- Build the installable server and browser game with `npm run build:package`. Verify the archive from `npm pack ./dist-package` before publishing. The matching `v`-prefixed tag triggers the [GitHub Packages workflow](.github/workflows/package.yml).
 - Commit verified work with a descriptive message. Keep each commit focused and preserve unrelated edits and staging.
 
 ## Portrait assets

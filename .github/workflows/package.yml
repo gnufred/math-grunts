@@ -1,0 +1,36 @@
+name: Publish npm package
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+          scope: '@gnufred'
+          registry-url: https://npm.pkg.github.com
+      - name: Check the release version
+        run: node -e 'if (`v${require("./package.json").version}` !== process.env.GITHUB_REF_NAME) throw new Error("Tag and package version must match")'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:package
+      - name: Publish and verify the npm package
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm publish ./dist-package --ignore-scripts
+          version="${GITHUB_REF_NAME#v}"
+          test "$(npm view "@gnufred/math-grunts@$version" version)" = "$version"

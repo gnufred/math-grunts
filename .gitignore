@@ -1,5 +1,6 @@
 node_modules/
 dist/
 dist-pages/
+dist-package/
 *.local
 .DS_Store

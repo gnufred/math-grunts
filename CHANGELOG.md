@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 1.0.0
+
+- First stable release of the complete solo and co-op contract, with generated tunnel routes, math weapons, worked answers, and the Shipyard.
+- The prebuilt `@gnufred/math-grunts` package includes the WebGL game and the WebSocket server. The `math-grunts` command starts a local launch bay for one to four pilots.
+
 ## 0.11.1
 
 - Fire becomes available again if the room reconnects with the same question after an interrupted submission. The typed answer stays in the field.
