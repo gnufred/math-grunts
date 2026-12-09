@@ -2,6 +2,13 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 3.0.0
+
+- Fly through the Math Tunnel, the side-view Seizure Gallery, and the Magnetic Sprint. Each mode draws from three layouts with different hazards, patrols, or gear placement. Everyone in a crew shares the generated course.
+- Hold **A** or **D** to roll through the narrow cyan gates. In the sprint, bumping another pilot slows both ships and opens a chance for the rest of the pack to pass.
+- Visit the crew dossiers to see each pilot's full-body portrait, backstory, and ship. Select a crewmate to hear what they have to say about the pilot.
+- Math retries draw fresh problems within the same lesson, and the updated contract has fresh best-time slots.
+
 ## 2.4.1
 
 - Math Tunnel junctions rotate through three layouts with different hazard orders and gear rows. Later fights mix up the lead patrol and the formation, and math retries draw fresh problems within the same lesson.
