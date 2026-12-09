@@ -2,6 +2,10 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## GitHub star link in 14.2.1
+
+The launch bay opens the repository in a new tab, where signed-in players can use GitHub’s Star button. Chromium checked keyboard activation in English at 1200 × 800 and touch activation in French at 320 × 568 on both the packaged server and Pages builds. [GitHub’s starring guide](https://docs.github.com/en/get-started/exploring-projects-on-github/saving-repositories-with-stars#starring-a-repository)
+
 ## Sector lighting in 14.2.0
 
 Most of the shared corridor reused one palette. The new pass follows the run from the warm intake through the green canteen, steel-blue impound, violet arbitration hall, amber Gallery, blue Sprint, and the final chamber and exit. Each sector sets its floor, walls, fog, and fixture placement. The five route grades vary the wall shade, rib spacing, and density of inset guide lights within that palette.

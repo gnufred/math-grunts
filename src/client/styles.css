@@ -123,6 +123,8 @@ kbd {
 .bay-footer, .bay-options, .dock-best { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px; }
 .bay-footer { justify-content: space-between; }
 .bay-options { min-width: 0; }
+.github-star { border-color: #ffb38970; }
+.github-star-mark { color: var(--amber); }
 .language-picker select, .lobby-match-options select {
   color: var(--paper); background: #2a252f; border: 1px solid var(--line); border-radius: 4px;
   min-height: 44px; padding: 6px 9px; max-width: 100%;

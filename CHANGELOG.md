@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 14.2.1
+
+- Add a Star on GitHub link to the launch bay in English and French.
+
 ## 14.2.0
 
 - Give the intake, canteen, impound, arbitration hall, Gallery, Sprint, and finale their own palettes and light fixtures.

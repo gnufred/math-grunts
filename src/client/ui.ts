@@ -13,7 +13,7 @@ import { obstacleHalfSize } from '../shared/obstacles.ts';
 import { BOSS_NAME_KEYS, isMathBoss } from '../shared/boss-encounters.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
 import { pilotHull } from '../shared/ship-roll.ts';
-import { APP_VERSION } from '../shared/version.ts';
+import { APP_VERSION, REPOSITORY_URL } from '../shared/version.ts';
 import { LANGUAGES } from '../shared/language.ts';
 import { catalogs, createTranslator } from '../shared/i18n/translate.ts';
 import { CrewShields } from './crew-shields.ts';
@@ -110,6 +110,10 @@ function uiTemplate(): string {
       </div>
       <footer class="bay-footer">
         <div class="bay-options">
+          <a class="text-button github-star" href="${REPOSITORY_URL}" target="_blank" rel="noopener noreferrer">
+            <span class="github-star-mark" aria-hidden="true">★</span> ${t('launch.githubStar')}
+            <span class="visually-hidden">(${t('common.opensInNewTab')})</span>
+          </a>
           <button type="button" class="text-button" id="bay-controls-help" data-action="show-controls"
             aria-haspopup="dialog" aria-controls="controls-dialog">${t('controls.title')}</button>
           <a class="text-button shipyard-link" href="${SITE_BASE}shipyard/${languageQuery}">${t('app.shipyard')}</a>
