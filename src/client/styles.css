@@ -173,7 +173,7 @@ kbd {
   display: flex; align-items: center; gap: 7px; min-height: 44px; color: var(--paper); font-size: .88rem; cursor: pointer;
 }
 .crew-autopilot-option input { margin: 0; width: 17px; height: 17px; flex: none; accent-color: var(--lime); }
-.pilot-section h3 { font-size: 1rem; margin: 0 0 7px; }
+.pilot-section h3 { font-size: 1rem; margin: 0; }
 .pilot-picker { position: relative; }
 .pilot-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .pilot-previews { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }

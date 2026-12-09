@@ -15,6 +15,7 @@ To make Up dive and Down climb, enable **Invert vertical controls** on the **Mat
 - In Fast Math, type an answer or press the numbers printed on the tiles to fill the equation from left to right. Press a tile’s number again to remove it. Enter or Space fires when the equation is filled. Use Tab to focus a tile or the Fire button and activate it with Enter or Space. The round clock keeps running through the game menu. Use **Review last answer** in the results for the full solution to your last miss.
 - The game menu releases held flight inputs. Opening Controls from that menu keeps it underneath the guide. Closing both restores any open answer and its draft. Only the current squad leader can pause or resume a crew.
 - In the launch bay, use the selection and confirm shortcuts or focus and activate the individual buttons. Use native text entry in the crew-code form. The back shortcut closes the join form and crew dossier, or returns from the solo crew bay to the launch bay. At debrief, the solo pilot or room host can confirm to return to the crew bay.
+- In **Meet the crew**, Tab to the comment and press Space or Enter to read the next one. Focusing the comment with the keyboard pauses its rotation. The Play button resumes it.
 - Shipyard uses native focus and activation. Focus a range control to adjust it with its arrow keys, or focus a checkbox to toggle the grid, wireframe, or turntable.
 
 ## Controller and touch

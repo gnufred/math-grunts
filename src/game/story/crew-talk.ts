@@ -53,8 +53,8 @@ const QUOTES = {
     ],
     molt: [
       [
-        'Molt says it’ll hold. Ask him what he means by it. Last time he meant the handle.',
-        'Molt dit que ça tiendra. Demande-lui ce qu’il appelle « ça ». La dernière fois, c’était la poignée.',
+        'Wrench says it’ll hold. Ask him what he means by it. Last time he meant the handle.',
+        'Wrench dit que ça tiendra. Demande-lui ce qu’il appelle « ça ». La dernière fois, c’était la poignée.',
       ],
       [
         'I signed for a replacement pump. He returned our pump and billed me for its funeral.',
@@ -181,8 +181,8 @@ const QUOTES = {
     ],
     molt: [
       [
-        'Molt calls it scrap. I call it a heritage component. We’re both quietly hoping it stays attached.',
-        'Molt appelle ça de la ferraille. Moi, une pièce de collection. En douce, on prie tous les deux pour qu’elle reste fixée.',
+        'Wrench calls it scrap. I call it a heritage component. We’re both quietly hoping it stays attached.',
+        'Wrench appelle ça de la ferraille. Moi, une pièce de collection. En douce, on prie tous les deux pour qu’elle reste fixée.',
       ],
       [
         'He fixed my chair with a ratchet strap. I pitched it as a bucket seat and sold the last two.',
@@ -197,8 +197,8 @@ const QUOTES = {
         'Il a écouté mon moteur, puis mon argumentaire. Y en a qu’un des deux qui a eu droit à un roulement neuf.',
       ],
       [
-        'My old team had a carbon-fiber toolbox. Molt’s has somebody else’s name scratched out and everything we need.',
-        'Mon ancienne équipe avait une caisse à outils en fibre de carbone. Dans celle de Molt, y a le nom d’un autre qu’il a gratté et tout ce qu’il nous faut.',
+        'My old team had a carbon-fiber toolbox. Wrench’s has somebody else’s name scratched out and everything we need.',
+        'Mon ancienne équipe avait une caisse à outils en fibre de carbone. Dans celle de Wrench, y a le nom d’un autre qu’il a gratté et tout ce qu’il nous faut.',
       ],
       [
         'He gave me a quote with parts, labor, and a surcharge called Tali. I tried to expense it as talent.',
@@ -217,8 +217,8 @@ const QUOTES = {
         'J’ai demandé son bipeur de secours pour une photo. C’est la réunion dont on m’a virée le plus vite.',
       ],
       [
-        'Molt’s tug has one job, which is eight more than the company I took public had.',
-        'Le remorqueur de Molt a une seule fonction. C’est huit de plus que la boîte que j’ai introduite en bourse.',
+        'Wrench’s tug has one job, which is eight more than the company I took public had.',
+        'Le remorqueur de Wrench a une seule fonction. C’est huit de plus que la boîte que j’ai introduite en bourse.',
       ],
     ],
     general: [
@@ -479,20 +479,20 @@ const QUOTES = {
     ],
     molt: [
       [
-        'Molt certified the repair with the phrase good enough for this bullshit. I asked him to specify a pressure.',
-        'Molt a validé la réparation d’un « ça ira pour cette merde ». Je lui ai demandé une pression de service.',
+        'Wrench certified the repair with the phrase good enough for this bullshit. I asked him to specify a pressure.',
+        'Wrench a validé la réparation d’un « ça ira pour cette merde ». Je lui ai demandé une pression de service.',
       ],
       [
         'His inventory sheet states one of everything. His toolbox contains three broken versions of the thing we need and a working one he denies owning.',
         'Son inventaire indique un exemplaire de chaque pièce. Dans sa caisse, il y a trois versions cassées de celle qu’il nous faut et une qui marche, qu’il nie posséder.',
       ],
       [
-        'I recorded the pager so we could replace the speaker. Molt asked me to preserve the part where someone says they are still there. I did.',
-        'J’ai enregistré le bipeur pour qu’on puisse changer le haut-parleur. Molt m’a demandé de garder le passage où une voix dit qu’elle est toujours là. Je l’ai gardé.',
+        'I recorded the pager so we could replace the speaker. Wrench asked me to preserve the part where someone says they are still there. I did.',
+        'J’ai enregistré le bipeur pour qu’on puisse changer le haut-parleur. Wrench m’a demandé de garder le passage où une voix dit qu’elle est toujours là. Je l’ai gardé.',
       ],
       [
-        'Molt claims he never reads instructions. The service manual opens by itself to the page he has sworn at most.',
-        'Molt prétend ne jamais lire les consignes. Le manuel s’ouvre tout seul à la page devant laquelle il a le plus juré.',
+        'Wrench claims he never reads instructions. The service manual opens by itself to the page he has sworn at most.',
+        'Wrench prétend ne jamais lire les consignes. Le manuel s’ouvre tout seul à la page devant laquelle il a le plus juré.',
       ],
       [
         'His method of escalation is hitting the valve with a longer implement. For the record, I requested the longer implement.',
@@ -511,8 +511,8 @@ const QUOTES = {
         'Il m’a demandé de classer le café comme carburant. Le test de solvants est non concluant et le gobelet a disparu.',
       ],
       [
-        'Molt describes a repair as temporary until he hears somebody else say it. Then he wants a name and a meter reading.',
-        'Molt qualifie une réparation de provisoire jusqu’à ce que quelqu’un d’autre le dise. Là, il veut un nom et un relevé de compteur.',
+        'Wrench describes a repair as temporary until he hears somebody else say it. Then he wants a name and a meter reading.',
+        'Wrench qualifie une réparation de provisoire jusqu’à ce que quelqu’un d’autre le dise. Là, il veut un nom et un relevé de compteur.',
       ],
       [
         'I suggested replacing the wrench with a calibrated equivalent. He asked whether the equivalent could remove a stripped bolt or just talk shit about it.',

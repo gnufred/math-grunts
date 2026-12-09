@@ -19,10 +19,10 @@ export const CREW_DOSSIERS = {
   },
   molt: {
     pronouns: 'he/him',
-    story: 'Molt kept rescue ships running until dispatch started calling late rescues recovery work. He kept the pager and still listens to the timestamps when the bay gets quiet. He fights to show up sober when people need him, rebuilds his tug from dock scrap, and complains the whole time he is doing you a favor.',
+    story: 'Wrench kept rescue ships running until dispatch started calling late rescues recovery work. He kept the pager and still listens to the timestamps when the bay gets quiet. He fights to show up sober when people need him, rebuilds his tug from dock scrap, and complains the whole time he is doing you a favor.',
     fr: {
       pronouns: 'il',
-      story: 'Molt entretenait des vaisseaux de secours jusqu’à ce que le central se mette à appeler les sauvetages en retard des opérations de récupération. Il a gardé le bipeur. Quand le hangar se tait, il réécoute l’heure des appels. Il se bat pour arriver sobre quand on a besoin de lui, retape son remorqueur avec la ferraille des quais et rouspète tout le temps qu’il te rend service.',
+      story: 'Wrench entretenait des vaisseaux de secours jusqu’à ce que le central se mette à appeler les sauvetages en retard des opérations de récupération. Il a gardé le bipeur. Quand le hangar se tait, il réécoute l’heure des appels. Il se bat pour arriver sobre quand on a besoin de lui, retape son remorqueur avec la ferraille des quais et rouspète tout le temps qu’il te rend service.',
     },
   },
   general: {

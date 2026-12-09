@@ -50,12 +50,9 @@ export const crewBayMarkup = `
   <section id="lobby" class="lobby" aria-labelledby="lobby-heading" hidden>
     <div class="lobby-heading">
       <h2 id="lobby-heading">${t('bay.title')}</h2>
-      <div class="lobby-tools">
-        <div id="room-identity" class="room-identity heavy-panel" hidden>
-          <div><span>${t('room.code')}</span><strong id="room-code"></strong></div>
-          <button type="button" data-action="copy" class="text-button">${t('bay.copyInvite')}</button>
-        </div>
-        <button id="dossier-open" class="text-button dossier-open" type="button" aria-haspopup="dialog">${t('bay.meetCrew')}</button>
+      <div id="room-identity" class="room-identity heavy-panel" hidden>
+        <div><span>${t('room.code')}</span><strong id="room-code"></strong></div>
+        <button type="button" data-action="copy" class="text-button">${t('bay.copyInvite')}</button>
       </div>
     </div>
     <div class="lobby-setup heavy-panel">
@@ -86,7 +83,12 @@ export const crewBayMarkup = `
       <p id="lobby-contract-owner" hidden></p>
     </div>
     <div class="pilot-section">
-      <h3 id="pilot-list-heading">${t('bay.pickPilot')}</h3>
+      <div class="pilot-section-heading">
+        <h3 id="pilot-list-heading">${t('bay.pickPilot')}</h3>
+        <button id="dossier-open" class="text-button dossier-open" type="button" aria-haspopup="dialog" aria-controls="crew-dossier">
+          ${t('bay.meetCrew')} <span aria-hidden="true">↗</span>
+        </button>
+      </div>
       <div class="pilot-picker">
         <div id="pilot-list" class="pilot-list" role="group" aria-labelledby="pilot-list-heading">${PILOT_IDS.map(pilotCard).join('')}</div>
         <canvas class="pilot-previews" aria-hidden="true"></canvas>

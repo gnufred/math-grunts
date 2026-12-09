@@ -1,12 +1,11 @@
-import { pick } from '../game/random.ts';
 import { CREW_DOSSIERS } from '../game/story/crew-dossiers.ts';
 import { PILOTS } from '../shared/model.ts';
 import type { PilotId } from '../shared/model.ts';
-import { CrewTalkDeck } from './crew-talk-deck.ts';
+import { CrewCommentary, crewCommentaryMarkup } from './crew-commentary.ts';
 import { requireElement } from './dom.ts';
 import { SHIP_DESIGNS } from './ships/designs.ts';
 import type { ShipPreviewSlot } from './ships/ship-previews.ts';
-import { dossierArtUrl, portraitUrl } from './site.ts';
+import { dossierArtUrl } from './site.ts';
 import { language, t } from './locale.ts';
 import { keyShortcuts, primaryKey } from './control-guide.ts';
 
@@ -22,40 +21,22 @@ export const crewDossierMarkup = `
       <button id="dossier-close" class="text-button" type="button" aria-keyshortcuts="${keyShortcuts('back')}">${t('dossier.back')} ${primaryKey('back')}</button>
     </div>
     <div class="dossier-layout">
+      <header class="dossier-intro">
+        <p id="dossier-role" class="eyebrow"></p>
+        <h2 id="dossier-name"></h2>
+        <p id="dossier-identity" class="dossier-identity"></p>
+      </header>
+      ${crewCommentaryMarkup}
       <figure id="dossier-art" class="dossier-art"></figure>
-      <div class="dossier-details">
-        <header class="dossier-intro">
-          <p id="dossier-role" class="eyebrow"></p>
-          <h2 id="dossier-name"></h2>
-          <p id="dossier-identity" class="dossier-identity"></p>
-          <p id="dossier-story" class="dossier-story"></p>
-        </header>
-        <section class="dossier-ship" aria-labelledby="dossier-ship-name">
-          <div class="dossier-ship-copy">
-            <p id="dossier-ship-class" class="eyebrow"></p>
-            <h3 id="dossier-ship-name"></h3>
-            <p id="dossier-ship-brief"></p>
-          </div>
-          <div id="dossier-ship-preview" class="dossier-ship-preview" aria-hidden="true"></div>
-        </section>
-        <section class="dossier-talk" aria-labelledby="dossier-talk-title">
-          <div class="dossier-talk-head">
-            <h3 id="dossier-talk-title">${t('dossier.shitTalk')}</h3>
-            <span>${t('dossier.anotherTake')}</span>
-          </div>
-          <div class="dossier-speakers" role="group" aria-label="${t('dossier.commentary')}">
-            ${PILOT_IDS.map(id => `<button class="dossier-speaker" type="button" data-dossier-speaker="${id}" aria-pressed="false"
-                style="--crew-color:${PILOTS[id].color}">
-              <img src="${portraitUrl(id)}" alt="" width="44" height="44" loading="lazy" decoding="async">
-              <span>${PILOTS[id].name}</span>
-            </button>`).join('')}
-          </div>
-          <figure id="dossier-quote" class="dossier-quote" aria-live="polite" aria-atomic="true">
-            <figcaption id="dossier-speaker-name"></figcaption>
-            <blockquote id="dossier-line"></blockquote>
-          </figure>
-        </section>
-      </div>
+      <p id="dossier-story" class="dossier-story"></p>
+      <section class="dossier-ship" aria-labelledby="dossier-ship-name">
+        <div class="dossier-ship-copy">
+          <p id="dossier-ship-class" class="eyebrow"></p>
+          <h3 id="dossier-ship-name"></h3>
+          <p id="dossier-ship-brief"></p>
+        </div>
+        <div id="dossier-ship-preview" class="dossier-ship-preview" aria-hidden="true"></div>
+      </section>
     </div>
   </dialog>`;
 
@@ -63,8 +44,7 @@ export class CrewDossier {
   private readonly dialog: HTMLDialogElement;
   private readonly onPreview: (slot: ShipPreviewSlot | null) => void;
   private readonly tabs: Map<PilotId, HTMLButtonElement>;
-  private readonly speakers: Map<PilotId, HTMLButtonElement>;
-  private readonly deck = new CrewTalkDeck(Math.random, language);
+  private readonly commentary: CrewCommentary;
   private readonly art: HTMLElement;
   private readonly previewMount: HTMLElement;
   private subject: PilotId = 'vesper';
@@ -74,15 +54,11 @@ export class CrewDossier {
     this.onPreview = onPreview;
     this.art = this.get('dossier-art');
     this.previewMount = this.get('dossier-ship-preview');
+    this.commentary = new CrewCommentary(this.get('dossier-talk'));
     this.tabs = new Map(PILOT_IDS.map(id => {
       const tab = requireElement(dialog, `[data-dossier-pilot="${id}"]`, HTMLButtonElement);
       tab.addEventListener('click', () => { this.present(id); });
       return [id, tab];
-    }));
-    this.speakers = new Map(PILOT_IDS.map(id => {
-      const button = requireElement(dialog, `[data-dossier-speaker="${id}"]`, HTMLButtonElement);
-      button.addEventListener('click', () => { this.quote(id); });
-      return [id, button];
     }));
     this.get('dossier-close').addEventListener('click', () => { this.close(); });
     dialog.addEventListener('cancel', event => {
@@ -103,6 +79,7 @@ export class CrewDossier {
 
   close(): void {
     if (!this.open) return;
+    this.commentary.hide();
     this.dialog.close();
     this.onPreview(null);
   }
@@ -131,24 +108,9 @@ export class CrewDossier {
     image.src = dossierArtUrl(id);
     this.art.replaceChildren(image);
     for (const [pilot, button] of this.tabs) button.setAttribute('aria-pressed', String(pilot === id));
-    for (const [pilot, button] of this.speakers) {
-      button.hidden = pilot === id;
-      button.setAttribute('aria-label', t('dossier.hearAbout', { speaker: PILOTS[pilot].name, name }));
-    }
-
-    this.quote(pick(Math.random, PILOT_IDS.filter(pilot => pilot !== id)));
+    this.commentary.show(id);
     this.onPreview({ pilot: id, element: this.previewMount });
     this.dialog.scrollTop = 0;
-  }
-
-  private quote(speaker: PilotId): void {
-    const line = this.deck.draw(speaker, this.subject);
-    if (!line) return;
-    const { name, color } = PILOTS[speaker];
-    for (const [pilot, button] of this.speakers) button.setAttribute('aria-pressed', String(pilot === speaker));
-    this.get('dossier-quote').style.setProperty('--speaker-color', color);
-    this.get('dossier-speaker-name').textContent = name;
-    this.get('dossier-line').textContent = line;
   }
 
   private get(id: string): HTMLElement {

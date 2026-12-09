@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 14.4.0
+
+- Recast the salvage mechanic as Wrench the monkey and update his cockpit portrait. Give all four crew members new full-body poses.
+- Move Meet the crew above the pilot cards. Rotate one comment at a time with a three-second progress bar, manual advance, and pause.
+- Fit dossier borders to the artwork and add fixed-size cropping to the portrait converter.
+
 ## 14.3.1
 
 - Remember a pilot's Continue when they reconnect to the same multiplayer dialogue card.

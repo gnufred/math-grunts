@@ -16,7 +16,7 @@ A sentient toilet is shooting at your salvage ship. Your cannon needs the answer
 2. Steer with the arrow keys. Type your answer and press **Space** to fire. **Space** also advances crew dialogue.
 3. At a junction, steer left for an easier passage or right for a tougher one. Fly through gear gates to equip a weapon and collect cyan orbs to repair your shield.
 
-Normal starts with three autopilot wingmates in solo play. Use **Fill empty seats with autopilots** in the Crew Bay to decide whether to take them along. Open **Meet the crew** to see each pilot on foot, hear what the others have to say about them, and view their ship in 3D.
+Normal starts with three autopilot wingmates in solo play. Use **Fill empty seats with autopilots** in the Crew Bay to decide whether to take them along. Open **Meet the crew** above the pilot cards to see their full portraits and ships. Click the current comment for the next one, or pause the three-second rotation to read at your own pace.
 
 ## Fly the contract
 

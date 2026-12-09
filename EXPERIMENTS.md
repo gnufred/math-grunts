@@ -2,6 +2,16 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Wrench and crew portraits in 14.4.0
+
+Wrench keeps the mechanic's rescue history, dry delivery, and salvage tug. The new cockpit portrait established the monkey's face and uniform before the full-body art was generated. Vesper holds a slate, Tali carries her racing helmet, Wrench leans into a maintenance step, and General folds his arms. Each image was checked against its cockpit reference, including close inspection of the visible fingers and grips.
+
+The old frame fitted the layout cell, which left bands of empty space when the image scaled down. The border now follows the rendered image, and the converter writes exact 512 × 512 avatars and 768 × 1152 full-body WebPs. An out-of-bounds crop and an attempt to overwrite without `--replace` both preserved the original asset.
+
+Meet the crew now sits above the pilot cards. The progress bar and comment switch share a three-second timer. Hover and Pause give readers more time, and reduced-motion mode starts with automatic rotation paused. The next comment also works by click, tap, Space, and Enter. [WAI carousel guidance](https://www.w3.org/WAI/ARIA/apg/patterns/carousel/examples/carousel-1-prev-next/)
+
+Chrome verified each portrait's dimensions and fitted border in English desktop solo play and verified the French banter on a 320-pixel touch viewport. In a two-client local WebSocket room, the guest kept their Wrench seat while browsing another pilot, the dossier closed at launch, and both clients saw Wrench's new cockpit art with their own language in the briefing. All 121 tests passed on Node 22 and 24, along with strict lint, type checking, ShellCheck, the package and archive check, and the Pages build.
+
 ## Multiplayer dialogue reconnects in 14.3.1
 
 Disconnecting used to clear a pilot's accepted Continue. The acknowledgement now lasts until the room advances the card. The room counts only connected flying pilots toward readiness, so a returning pilot sees the current portrait and can catch up if the crew advanced while they were away.

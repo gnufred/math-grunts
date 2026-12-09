@@ -28,13 +28,13 @@ Reputation is the tool she reaches for first. Given a disaster she finds a flatt
 
 > I had a navigation team. Right now it's me and the part of my brain that remembers where we put the apology camera.
 
-## Molt
+## Wrench
 
-**Mechanic and recovery pilot.** Hawk moth man, he/him. Flies **Patchwork**, a turquoise tug with copper plumbing and a grabber he can rebuild from dock scrap.
+**Mechanic and recovery pilot.** Anthropomorphic monkey, he/him. Flies **Patchwork**, a turquoise tug with copper plumbing and a grabber he can rebuild from dock scrap.
 
-Molt kept rescue ships running until dispatch started classifying overdue calls as recovery work. He kept the old pager. He still listens to the timestamps when the bay gets quiet. On his last rescue shift he wasted nine minutes getting a damaged lift safe enough for an inspector. Two miners waited on the other side. One made it. He knows the sound of that lift in better detail than he can remember his own birthday.
+Wrench kept rescue ships running until dispatch started classifying overdue calls as recovery work. He kept the old pager. He still listens to the timestamps when the bay gets quiet. On his last rescue shift he wasted nine minutes getting a damaged lift safe enough for an inspector. Two miners waited on the other side. One made it. He knows the sound of that lift in better detail than he can remember his own birthday.
 
-Molt struggles with alcoholism. He has hidden bottles, missed shifts, and put in the work of showing up sober when somebody's life depended on it. Some days he makes it to lunch on spite and terrible coffee. He can hear a bearing fail through the hull and keeps a second wrench handy for the pilot who swore they brought one. He complains while doing the favor and charges for the part he could have stolen.
+Wrench struggles with alcoholism. He has hidden bottles, missed shifts, and put in the work of showing up sober when somebody's life depended on it. Some days he makes it to lunch on spite and terrible coffee. He can hear a bearing fail through the hull and keeps a second wrench handy for the pilot who swore they brought one. He complains while doing the favor and charges for the part he could have stolen.
 
 **On comms.** Concrete details. Name the fastener, the smell, or what happens when the part goes. He'd sooner say a pump sounds scared than confess he is. His swearing sounds like a man addressing a machine that has heard worse.
 
@@ -57,11 +57,11 @@ General speaks through the same throat and flies with one set of hands. The two 
 | Pair | Friction and trust |
 | --- | --- |
 | Vesper and Tali | Tali finds the fastest line. Vesper decides how much risk everyone is taking. Tali can talk them past a creditor while Vesper's hand is still on the radio. |
-| Vesper and Molt | He can say “kill the engine” without explaining himself. She can see the rescue pager light from her cockpit and rarely asks whose call it is. |
+| Vesper and Wrench | He can say “kill the engine” without explaining himself. She can see the rescue pager light from her cockpit and rarely asks whose call it is. |
 | Vesper and General | She gives an order she can answer for. General keeps the actual record. Both know when to leave a door on the manifest after the bank declares it empty. |
-| Tali and Molt | She talks about her old team as though it still sends invoices. He has been the last mechanic on a bad payroll. She can earn his help by bringing the part herself. |
+| Tali and Wrench | She talks about her old team as though it still sends invoices. He has been the last mechanic on a bad payroll. She can earn his help by bringing the part herself. |
 | Tali and General | She knows how to sell a forecast. General remembers the forecast and the outcome. They trust her judgment in a tunnel and keep the original file. |
-| Molt and General | Both recognize an evacuation signal through a damaged speaker. He trusts the person inside the box. They trust him to tell them what the box actually sounds like. |
+| Wrench and General | Both recognize an evacuation signal through a damaged speaker. He trusts the person inside the box. They trust him to tell them what the box actually sounds like. |
 
 ## Writing a run
 
@@ -76,4 +76,4 @@ The story draws one contract and a shared set of cockpit exchanges. Keep the fou
 - After a ship breaks up, a different crewmate gets one short radio line. The dialogue pool covers a lost pilot in any mode or from any cause. Mix the reflexive swearing with the details each speaker would reach for first. [Ship loss dialogue](src/game/story/crew-loss.ts)
 - Keep each exchange to a few portrait cards. Put callbacks inside the batch or anchor them to the shared contract so a shuffle still reads cleanly. The rescue pager, Tali's unpaid mechanics, and the missing evacuation roster can support a longer story across future jobs.
 
-The crew dossiers give each pilot a short backstory and ten independent lines from each of their three crewmates. Write each line so it works on the first click and still sounds like its speaker. Use the same traits and history the cockpit portraits establish. [Dossier biographies](src/game/story/crew-dossiers.ts) · [Crew commentary](src/game/story/crew-talk.ts)
+The crew dossiers give each pilot a short backstory and ten independent lines from each of their three crewmates. The dossier cycles through the speakers one at a time. Write each line so it stands on its own and sounds like its speaker. Use the same traits and history the cockpit portraits establish. [Dossier biographies](src/game/story/crew-dossiers.ts) · [Crew commentary](src/game/story/crew-talk.ts)

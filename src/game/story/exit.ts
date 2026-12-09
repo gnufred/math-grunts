@@ -174,8 +174,8 @@ export const exit: readonly Exchange[] = [
     job.payoff,
   ],
   job => [
-    line('vesper', `Drop the ${job.cargo}, collect the money, get the tug home before Molt has to hit it with the good wrench.`,
-      `Déposez ${job.fr.cargo}, prenez le fric. On rentre le remorqueur avant que Molt doive taper dessus avec la bonne clé.`),
+    line('vesper', `Drop the ${job.cargo}, collect the money, get the tug home before Wrench has to hit it with the good wrench.`,
+      `Déposez ${job.fr.cargo}, prenez le fric. On rentre le remorqueur avant que Wrench doive taper dessus avec la bonne clé.`),
     line('molt', 'Home’s fine. Is the kettle still in it?',
       'On rentre, très bien. La bouilloire est toujours à bord ?'),
     line('general', 'Located. Retained. I made room.',
