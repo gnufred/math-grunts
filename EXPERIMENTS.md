@@ -2,6 +2,10 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Crew comment timing in 21.1.2
+
+Six seconds gives players three more seconds to read each Meet the Crew comment. The progress bar also drives the rotation. Chromium verified automatic advance, hover pause, a fresh countdown after a click, and French touch playback with reduced motion.
+
 ## Smaller crew hulls in 21.1.1
 
 The flight renderer uses 75% of the authored ship size at each pilot’s rail position. Measuring the exhaust mounts before scaling lets the flames and braking ribbons follow the hull. The Sprint wall glow narrows with the ship and keeps its contact on the tunnel wall.

@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 21.1.2
+
+- Give crew comments six seconds before rotating in Meet the Crew.
+
 ## 21.1.1
 
 - Render every crew ship at 75% of its previous size in flight to free up space around enemies, pickups, and gates.

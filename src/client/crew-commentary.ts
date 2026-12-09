@@ -7,7 +7,7 @@ import { language, t } from './locale.ts';
 import { portraitUrl } from './site.ts';
 
 const PILOT_IDS = Object.keys(PILOTS) as PilotId[];
-const COMMENT_MS = 3000;
+const COMMENT_MS = 6000;
 
 export const crewCommentaryMarkup = `
   <section id="dossier-talk" class="dossier-talk" aria-labelledby="dossier-talk-title">
