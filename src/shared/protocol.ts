@@ -8,6 +8,7 @@ export type GameInput =
   | ({ type: 'drive' } & Steering)
   | { type: 'advance'; dialogue: number }
   | { type: 'answer'; question: number; values: string[] }
+  | { type: 'continue-math-review'; question: number }
   | { type: 'arm' }
   | { type: 'lobby' };
 
@@ -72,6 +73,11 @@ export function parseClientMessage(json: string): ClientMessage | null {
           Array.isArray(message.values) && message.values.length >= 1 && message.values.length <= 3 &&
           message.values.every(value => typeof value === 'string' && value.length <= 16)) {
         return { type: 'answer', question: message.question, values: message.values };
+      }
+      break;
+    case 'continue-math-review':
+      if (typeof message.question === 'number' && Number.isSafeInteger(message.question)) {
+        return { type: 'continue-math-review', question: message.question };
       }
       break;
   }

@@ -4,14 +4,14 @@
 
 | Key | Action |
 | --- | --- |
-| **↑ ↓ ← →** | Steer a living ship up, down, left, and right. The arrows work during crew dialogue, while typing an answer, and between problems. Hold two directions to steer diagonally. |
-| **Space** | Continue the current crew portrait. In co-op it readies your pilot for that line. One press readies one line. |
-| **Enter** | Fire the current weapon or detonate an armed Math Bomb when the required fields are filled. Enter also works as a secondary shortcut for Continue during crew dialogue. |
+| **↑ ↓ ← →** | Steer a living ship up, down, left, and right. The arrows work during crew dialogue, while typing an answer, and while reviewing a miss. Hold two directions to steer diagonally. |
+| **Space** | Continue from a worked answer or the current crew portrait. In co-op a portrait waits for the crew, and a worked answer waits for its pilot. |
+| **Enter** | Fire the current weapon or detonate an armed Math Bomb when the required fields are filled. Enter also works as a secondary shortcut for Continue. |
 | **Number keys** | Type an integer answer in the focused field. Standard text editing keys work inside the field. |
 | **Tab / Shift+Tab** | Cycle forward or backward through the answer fields while a problem is open. A regular weapon has one field and the Math Bomb has three. |
-| **B** | Arm a collected Math Bomb during live flight. In combat it immediately opens the bomb prompt. During travel B toggles the armed state until the prompt opens. |
+| **B** | Arm a collected Math Bomb during live flight. In combat it immediately opens the bomb prompt. During travel B toggles the armed state until the prompt opens. Finish any worked answer before arming. |
 
-Steering moves your ship within the tunnel cross-section. During crew dialogue the rail, race clock, attacks, damage checks, and pickups hold. The ship still respects the walls. Math runs on the live race clock. Each pilot can steer while the crew waits for the remaining pilots to press Space.
+Steering moves your ship within the tunnel cross-section. During crew dialogue the rail, race clock, attacks, damage checks, and pickups hold. The ship still respects the walls. The race clock and combat continue during math review. Use Tab to reach the individual problems in a Math Bomb review and Enter to open one.
 
 ## Menus and Shipyard
 
@@ -28,4 +28,4 @@ Steering moves your ship within the tunnel cross-section. During crew dialogue t
 
 ## When changing controls
 
-The cockpit key handlers are in `src/client/main.ts`. Labels, answer focus, and the Tab cycle are in `src/client/ui.ts`. Solo and co-op apply steering in `src/game/session.ts`, so the room shares each pilot's position during dialogue as well as live flight. Update this guide and the visible key labels together.
+The cockpit key handlers are in `src/client/main.ts`. Labels, answer focus, and the Tab cycle are in `src/client/ui.ts`. Math review controls are in `src/client/math-review.ts`. Solo and co-op apply steering in `src/game/session.ts`, so the room shares each pilot's position during dialogue as well as live flight. Update this guide and the visible key labels together.

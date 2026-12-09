@@ -6,7 +6,7 @@ import { SHIELD_CHARGE } from '../src/game/pickups.ts';
 import type { Snapshot } from '../src/shared/model.ts';
 import { DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
 import { FORWARD_SPEED, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
-import { weaponFailureFor } from '../src/client/weapon-feedback.ts';
+import { bombBackblastFor } from '../src/client/weapon-feedback.ts';
 import { solve } from './solve.ts';
 
 const crew = ['one', 'two', 'three', 'four'];
@@ -75,7 +75,7 @@ test('early weapon upgrades keep the ordered lessons through the linked boss', (
   ]);
 });
 
-test('room pilots progress independently and get the same skill back after a miss', () => {
+test('a missed shot puts only its pilot in review, including when that pilot rejoins', () => {
   const game = start(2);
   const first = until(game, snap => snap.question !== null, { size: 2, answer: false });
   const other = game.snapshot(crew[1]).question!;
@@ -83,14 +83,45 @@ test('room pilots progress independently and get the same skill back after a mis
   game.command(crew[1], { type: 'answer', question: other.id, values: ['-999'] });
   game.tick(1.1);
   const next = game.snapshot(crew[0]);
-  const retry = game.snapshot(crew[1]);
+  const reviewing = game.snapshot(crew[1]);
   assert.match(next.question!.expressions[0], / − /u);
+  assert.equal(next.mathReview, null);
+  assert.equal(reviewing.question, null);
+  assert.equal(reviewing.mathReview?.questionId, other.id);
+  assert.deepEqual(next.events, reviewing.events);
+  assert.ok(reviewing.players.every(player => !Object.hasOwn(player, 'weaponCycle') && !Object.hasOwn(player, 'practice')));
+  game.setConnected(crew[1], false);
+  game.setConnected(crew[1], true);
+  assert.deepEqual(game.snapshot(crew[1]).mathReview, reviewing.mathReview);
+
+  game.command(crew[1], { type: 'continue-math-review', question: first.question!.id });
+  assert.deepEqual(game.snapshot(crew[1]).mathReview, reviewing.mathReview);
+  game.command(crew[1], { type: 'continue-math-review', question: other.id });
+  game.tick(0.1);
+  const retry = game.snapshot(crew[1]);
+  assert.equal(retry.mathReview, null);
   assert.match(retry.question!.expressions[0], / \+ /u);
   assert.equal(next.question?.lesson?.skill, 'two-numbers');
   assert.equal(retry.question?.lesson?.skill, 'two-numbers');
-  assert.ok(retry.events.find(event => event.type === 'misfire')?.failure?.correction);
-  assert.equal(next.events.find(event => event.type === 'misfire')?.failure?.correction, undefined);
-  assert.ok(retry.players.every(player => !Object.hasOwn(player, 'practice')));
+  assert.notEqual(retry.question?.id, other.id);
+  game.command(crew[1], { type: 'continue-math-review', question: other.id });
+  assert.equal(game.snapshot(crew[1]).question?.id, retry.question?.id);
+});
+
+test('a pilot can keep reviewing while their teammate clears the wave and flies into the next fight', () => {
+  const game = start(2);
+  until(game, snap => snap.question !== null, { size: 2, answer: false });
+  const missed = game.snapshot(crew[1]).question!;
+  game.command(crew[1], { type: 'answer', question: missed.id, values: ['-999'] });
+  const review = game.snapshot(crew[1]).mathReview;
+  assert.ok(review);
+  const nextFight = until(game, snap => snap.stage?.id === 'canteen' && snap.question !== null, { size: 2 });
+  assert.equal(nextFight.mathReview, null);
+  assert.equal(game.snapshot(crew[1]).question, null);
+  assert.deepEqual(game.snapshot(crew[1]).mathReview, review);
+  game.command(crew[1], { type: 'continue-math-review', question: missed.id });
+  game.tick(0.1);
+  assert.equal(game.snapshot(crew[1]).question?.lesson?.skill, missed.lesson?.skill);
 });
 
 test('one synced conversation holds course time while the crew steers on both axes', () => {
@@ -174,14 +205,13 @@ test('a wrong shot spends the chance to fire, and the next correct shot leaves s
   const last = missed.events.length - 1;
   assert.equal(missed.events[last].type, 'misfire');
   const expression = damaged.question!.expressions[0];
-  assert.deepEqual(missed.events[last].failure, {
-    reason: 'wrong-answer', at: damaged.time, correction: { expression, solution: `${expression} = ${solve(expression)}` },
-  });
-  assert.deepEqual(weaponFailureFor(missed, last), {
-    kind: 'miss', title: 'Wrong answer', detail: 'Shot spent. Try the next problem.', shieldLoss: null,
-  });
-  assert.equal(weaponFailureFor({ ...missed, selfId: crew[1] }, last), null);
+  assert.deepEqual(missed.events[last].failure, { reason: 'wrong-answer', at: damaged.time });
+  assert.equal(missed.mathReview?.reason, 'wrong-answer');
+  assert.equal(missed.mathReview?.problems[0].submitted, -999);
+  assert.equal(missed.mathReview?.problems[0].solution.expression, expression);
+  assert.equal(missed.mathReview?.problems[0].solution.answer, Number(solve(expression)));
 
+  game.command(crew[0], { type: 'continue-math-review', question: questionId });
   game.tick(0.9);
   assert.equal(game.snapshot(crew[0]).question, null);
   game.tick(0.2);
@@ -218,7 +248,12 @@ test('an expired shot reports its own outcome while enemies keep damaging shield
   assert.ok(impacts.length > 0);
   assert.ok(impacts.every(event => event.source === 'enemy'));
   assert.equal(expired.players[0].shield, first.players[0].shield - impacts.reduce((total, event) => total + event.amount!, 0));
-  assert.equal(weaponFailureFor(expired, expired.events.length - 1)?.title, 'Time expired');
+  assert.equal(expired.mathReview?.questionId, first.question!.id);
+  assert.equal(expired.mathReview?.reason, 'timeout');
+  assert.equal(expired.mathReview?.problems[0].submitted, null);
+  const whileReviewing = until(game, snap => snap.players[0].shield < expired.players[0].shield, { answer: false });
+  assert.deepEqual(whileReviewing.mathReview, expired.mathReview);
+  assert.equal(whileReviewing.question, null);
 });
 
 test('a human wall scrape is charged once until the pilot separates, and the opening has no debris', () => {
@@ -388,7 +423,9 @@ test('weapon gates equip by lane, and a failed bomb deals one shared backblast',
   const armed = until(game, snap => snap.question?.weapon === 'bomb', { size: 4, answer: false });
   assert.equal(armed.question?.expressions.length, 3);
   const id = armed.question!.id;
-  game.command(crew[0], { type: 'answer', question: id, values: ['-999', '-999', '-999'] });
+  const solves = armed.question!.expressions.map(solve);
+  const submissions = [solves[0], '-999', solves[2]];
+  game.command(crew[0], { type: 'answer', question: id, values: submissions });
   // A retried network packet cannot resolve the same bomb a second time.
   game.command(crew[0], { type: 'answer', question: id, values: ['-999', '-999', '-999'] });
   const after = game.snapshot(crew[2]);
@@ -396,10 +433,17 @@ test('weapon gates equip by lane, and a failed bomb deals one shared backblast',
   assert.equal(blasts.length, 1);
   assert.equal(blasts[0].failure?.reason, 'wrong-answer');
   for (const [index, player] of after.players.entries()) assert.equal(player.shield, armed.players[index].shield - BOMB.backblast);
-  assert.deepEqual(weaponFailureFor(after, after.events.indexOf(blasts[0])), {
-    kind: 'backblast', title: 'Math Bomb backblast', detail: 'Vesper’s bomb · Wrong answer. Bomb spent. Crew shields hit.',
+  assert.deepEqual(bombBackblastFor(after, after.events.indexOf(blasts[0])), {
+    title: 'Math Bomb backblast', detail: 'Vesper’s bomb · Wrong answer',
     shieldLoss: BOMB.backblast,
   });
+  assert.equal(after.mathReview, null);
+  assert.ok(after.question);
+  const own = game.snapshot(crew[0]);
+  assert.equal(own.mathReview?.weapon, 'bomb');
+  assert.equal(own.mathReview?.shieldLost, BOMB.backblast);
+  assert.deepEqual(own.mathReview?.problems.map(problem => problem.submitted), submissions.map(Number));
+  assert.deepEqual(own.mathReview?.problems.map(problem => problem.solution.answer), solves.map(Number));
 });
 
 test('an expired bomb still spends the pickup and records the reason for the backblast', () => {
@@ -419,10 +463,13 @@ test('an expired bomb still spends the pickup and records the reason for the bac
   const fireWhileArmed = expired.events.slice(0, index).filter(event => event.id > (armed.events.at(-1)?.id ?? 0) &&
     event.source === 'enemy' && event.targetId === crew[0]).reduce((loss, event) => loss + (event.amount ?? 0), 0);
   const shieldAtBackblast = armed.players[0].shield - fireWhileArmed;
-  assert.deepEqual(weaponFailureFor(expired, index), {
-    kind: 'backblast', title: 'Math Bomb backblast', detail: 'Your bomb · Time expired. Bomb spent. Crew shields hit.',
+  assert.deepEqual(bombBackblastFor(expired, index), {
+    title: 'Math Bomb backblast', detail: 'Your bomb · Time expired',
     shieldLoss: Math.min(BOMB.backblast, shieldAtBackblast),
   });
+  assert.equal(expired.mathReview?.reason, 'timeout');
+  assert.deepEqual(expired.mathReview?.problems.map(problem => problem.solution.expression), armed.question!.expressions);
+  assert.ok(expired.mathReview?.problems.every(problem => problem.submitted === null));
 });
 
 test('a successful Math Bomb hits every target and leaves the pilot shield as it was', () => {
@@ -437,7 +484,7 @@ test('a successful Math Bomb hits every target and leaves the pilot shield as it
   const after = game.snapshot(crew[0]);
   const blast = after.events.findIndex(event => event.type === 'bomb');
   assert.ok(blast >= 0);
-  assert.equal(weaponFailureFor(after, blast), null);
+  assert.equal(bombBackblastFor(after, blast), null);
   assert.equal(after.players[0].shield, fight.players[0].shield);
   assert.equal(after.enemies.length, 0);
 });
@@ -447,6 +494,12 @@ test('a fatal backblast reports the actual shield loss and keeps the cause on th
   until(game, snap => snap.players[0].bomb, { x: 0 });
   const low = until(game, snap => snap.stage?.kind === 'combat' && snap.players[0].shield <= BOMB.backblast, { answer: false });
   assert.ok(low.players[0].shield > 0 && low.players[0].shield < BOMB.backblast);
+  if (low.mathReview) {
+    game.command(crew[0], { type: 'arm' });
+    assert.equal(game.snapshot(crew[0]).mathReview?.questionId, low.mathReview.questionId);
+    assert.equal(game.snapshot(crew[0]).players[0].bomb, true);
+    game.command(crew[0], { type: 'continue-math-review', question: low.mathReview.questionId });
+  }
   game.command(crew[0], { type: 'arm' });
   const armed = game.snapshot(crew[0]).question;
   assert.equal(armed?.weapon, 'bomb');
@@ -456,7 +509,13 @@ test('a fatal backblast reports the actual shield loss and keeps the cause on th
   assert.equal(lost.result?.reason, 'wipe');
   assert.equal(lost.result?.bombFailure, 'wrong-answer');
   const index = lost.events.findIndex(event => event.type === 'bomb');
-  assert.equal(weaponFailureFor(lost, index)?.shieldLoss, low.players[0].shield);
+  assert.equal(bombBackblastFor(lost, index)?.shieldLoss, low.players[0].shield);
+  assert.equal(lost.mathReview?.shieldLost, low.players[0].shield);
+  assert.equal(lost.mathReview?.questionId, armed!.id);
+  game.command(crew[0], { type: 'continue-math-review', question: armed!.id });
+  const afterReview = game.snapshot(crew[0]);
+  assert.equal(afterReview.mathReview, null);
+  assert.deepEqual(afterReview.result, lost.result);
 });
 
 test('a solo and four-pilot crew can finish a full course and reset run gear', () => {

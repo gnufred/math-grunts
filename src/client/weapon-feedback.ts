@@ -10,13 +10,6 @@ export const MATH_FAILURE_LABELS: Record<MathFailureReason, string> = {
 // stay quiet instead of playing their feedback from the retained event list.
 export const PICKUP_CUE_MAX_AGE = 0.65;
 
-export interface WeaponFailureView {
-  kind: 'miss' | 'backblast';
-  title: string;
-  detail: string;
-  shieldLoss: number | null;
-}
-
 function shieldLostInBlast(events: GameEvent[], index: number, selfId: string): number | null {
   // The impacts for this blast follow it in order, sometimes with a down
   // notice between them. The next unrelated event ends this blast's batch.
@@ -29,25 +22,17 @@ function shieldLostInBlast(events: GameEvent[], index: number, selfId: string): 
   return null;
 }
 
-export function weaponFailureFor(
+export function bombBackblastFor(
   { events, selfId, players }: Pick<Snapshot, 'events' | 'selfId' | 'players'>, index: number,
-): WeaponFailureView | null {
+) {
   const event = events[index];
-  if ((event.type === 'misfire' || event.type === 'timeout') && event.actorId === selfId) {
-    return {
-      kind: 'miss',
-      title: MATH_FAILURE_LABELS[event.type === 'timeout' ? 'timeout' : 'wrong-answer'],
-      detail: 'Shot spent. Try the next problem.',
-      shieldLoss: null,
-    };
-  }
   if (event.type !== 'bomb' || !event.failure) return null;
 
   const actor = players.find(pilot => pilot.id === event.actorId);
   const owner = event.actorId === selfId ? 'Your bomb' : actor ? `${PILOTS[actor.pilot].name}’s bomb` : 'Crew bomb';
   const cause = MATH_FAILURE_LABELS[event.failure.reason];
   return {
-    kind: 'backblast', title: 'Math Bomb backblast', detail: `${owner} · ${cause}. Bomb spent. Crew shields hit.`,
+    title: 'Math Bomb backblast', detail: `${owner} · ${cause}`,
     shieldLoss: shieldLostInBlast(events, index, selfId),
   };
 }

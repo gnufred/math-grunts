@@ -32,6 +32,7 @@ let controllersAvailable = Boolean(navigator.getGamepads);
 const ui = new CockpitUI(root, {
   action,
   answer: (question, values) => send({ type: 'answer', question, values }),
+  continueMathReview: question => send({ type: 'continue-math-review', question }),
   lane: index => scene?.setLane(index),
 });
 
@@ -181,6 +182,7 @@ function updateDirection(now = performance.now()): void {
 
 function confirm(): void {
   if (ui.bayVisible) ui.chooseLane();
+  else if (ui.mathReviewVisible) ui.continueMathReview();
   else if (state?.phase === 'dialogue') action('advance');
   else if (state?.phase === 'won' || state?.phase === 'lost') action('repeat');
   else if (state?.question) ui.get<HTMLFormElement>('math-form').requestSubmit();
@@ -213,6 +215,11 @@ window.addEventListener('keydown', event => {
   }
   if (key === 'Escape' && ui.joinVisible) {
     ui.hideJoin();
+    return;
+  }
+  if (key === ' ' && ui.mathReviewVisible && (!button || button.id === 'math-review-continue')) {
+    event.preventDefault();
+    if (!event.repeat) ui.continueMathReview();
     return;
   }
   if (key === ' ' && state?.phase === 'dialogue' && !editing && (!button || button.dataset.action === 'advance')) {

@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 0.8.0 · 9 December 2026
+
+- Wrong answers and timeouts open a worked-answer popup with number lines, equal groups, and highlighted steps. Space continues to the next shot while the race and combat run in real time.
+- A failed Math Bomb shows all three worked answers to its pilot. Other players keep their own prompts and see backblast damage beside the crew shields.
+- Multiplayer protocol revision 7 keeps reviews with their pilot through a reconnect and resumes firing when that pilot continues.
+
 ## 0.7.0 · 9 December 2026
 
 - Shield recovery comes from cyan Shield Charge gates, which restore up to 30 shield per pilot who flies through. The cockpit shows the next pickup and confirms how much shield was restored.

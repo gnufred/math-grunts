@@ -13,6 +13,7 @@ export type PilotId = keyof typeof PILOTS;
 export type WeaponRank = 1 | 2 | 3;
 export type PickupItem = WeaponRank | 'bomb' | 'shield';
 export type MathSkill = 'two-numbers' | 'three-numbers' | 'multiply' | 'multiply-first' | 'parentheses';
+export type ArithmeticOperator = '+' | '−' | '×';
 export type Route = 'bypass' | 'pressure';
 export type EnemyKind = 'auditor' | 'printer' | 'goose' | 'cutlet' | 'moon';
 export type Phase = 'lobby' | 'flying' | 'dialogue' | 'won' | 'lost';
@@ -116,9 +117,30 @@ export interface DebrisView extends DebrisPlacement {
 export type ImpactSource = 'enemy' | 'bomb' | 'wall' | 'debris';
 export type MathFailureReason = 'wrong-answer' | 'timeout';
 
-export interface MathCorrection {
+export interface MathExpressionPart {
+  text: string;
+  selected?: true;
+}
+
+export interface MathStep {
+  expression: MathExpressionPart[];
+  nextExpression: string;
+  rule: 'parentheses' | 'multiply-first' | 'left-to-right' | null;
+  operation: { left: number; operator: ArithmeticOperator; right: number; result: number };
+}
+
+export interface WorkedSolution {
   expression: string;
-  solution: string;
+  answer: number;
+  steps: MathStep[];
+}
+
+export interface MathReview {
+  questionId: number;
+  reason: MathFailureReason;
+  weapon: QuestionView['weapon'];
+  shieldLost: number;
+  problems: { solution: WorkedSolution; submitted: number | null }[];
 }
 
 export interface StageView {
@@ -138,7 +160,7 @@ export interface GameEvent {
   enemyId?: number;
   amount?: number;
   source?: ImpactSource;
-  failure?: { reason: MathFailureReason; at: number; correction?: MathCorrection };
+  failure?: { reason: MathFailureReason; at: number };
   pickup?: PickupResult;
   text?: string;
 }
@@ -172,6 +194,7 @@ export interface Snapshot {
   debris: DebrisView[];
   enemies: EnemyView[];
   question: QuestionView | null;
+  mathReview: MathReview | null;
   dialogue: DialogueView | null;
   result: RunResult | null;
   events: GameEvent[];

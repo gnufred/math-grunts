@@ -1,5 +1,13 @@
 # MATH GRUNTS experiment log
 
+## 9 December 2026 · Worked answers after a missed shot
+
+Previously the solution appeared in a short strip, sometimes under a fresh problem with its own deadline. A miss now holds that pilot's next shot until they continue from a dedicated review. In the new panel, a number line makes the direction of addition or subtraction visible, equal groups show multiplication, and each step of a longer problem highlights the part it replaces. The graded answer and the steps come from the same arithmetic expression.
+
+The pilot can keep steering and take as long as they choose to read while the race and enemies remain active. A teammate can finish the wave or enter the next fight during that time. The review stays with the pilot through comms, a reconnect, or the end of the run. Failed bombs retain all three problems and open the first missed one. Other pilots see their shield loss and keep their own math input.
+
+The production build and all 45 tests passed. An independent expression evaluator checked the worked steps across the five skills. In Chromium, a wrong shot and a timeout both showed the correct result, and continuing returned focus to the next problem. A pending review also stayed on screen through a wipe and continued to the results. A full solo run verified the advanced visuals through the boss. In a two-player WebSocket room on one machine, the review survived reloading, the reviewing pilot could climb, and a failed bomb left the teammate's prompt focused while reporting the 25 shield lost.
+
 ## 9 December 2026 · Shield recovery through flight
 
 Correct shots now deal damage, and firing sooner gives enemies fewer chances to attack. Each route has three Shield Charge gates between fights. Each restores up to 30 shield to a pilot who lines up, and the gauge shows the actual amount restored. Both pilots in a room can use the same gate if they both fly through it. The cockpit guide lists the closest row so the pilot can distinguish an imminent repair from the weapon choices farther ahead.

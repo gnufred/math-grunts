@@ -37,7 +37,9 @@ In co-op, all pilots appear at their steering positions on the same depth plane.
 
 Enemies keep attacking while the equation is open and the active answer stays focused even after clicking the cockpit. Correct answers fire at an automatically assigned target. Clearing the wave sooner gives enemies fewer chances to hit you. The first shot asks for basic addition. Each new skill shows a worked example, and correct shots take you from two numbers to three, then multiplication, mixed operations, and parentheses as your weapon allows. Gates show the damage and skills for each weapon. [Math progression](MATH-PROGRESSION.md)
 
-A wrong answer or timeout on a regular weapon spends the shot. The console works out that problem and gives you another from the same skill after rearming. Enemy hits appear by the crew shield bars. The Math Bomb is spent when its three review problems open. Get all three right in 18 seconds to deal 70 damage to every enemy. A wrong or late answer costs each active pilot up to 25 shield.
+A wrong answer or timeout spends the shot and opens a worked answer. Follow the number line for addition and subtraction, count equal groups for multiplication, and look for the highlighted operation in a problem with several steps. Press **Space** or click **Continue** to return to the weapon. You can steer while reading, and enemies keep attacking. A regular miss keeps you on the same skill.
+
+The Math Bomb is spent when its three problems open. Get all three right in 18 seconds to deal 70 damage to every enemy. A wrong or late answer costs each active pilot up to 25 shield. The pilot who armed the bomb can review all three worked answers. Each crewmate sees their own damage by the shield bars.
 
 The active stopwatch counts up to a five-minute cutoff. During crew dialogue the walls and lights keep passing the cockpit, and upcoming routes come into view after flight resumes. Race position, enemies, damage, and the stopwatch hold while pilots steer within the current section. In a room, each living pilot can ready the next line, with automatic advance after 18 seconds. Finish with one pilot alive to set a local best for that crew size. A wipe starts a fresh run with fresh math and a new draw from the story exchanges.
 
@@ -58,6 +60,7 @@ Agents can open a reproducible view directly, such as `/shipyard/?pilot=molt&vie
 | Physical track profile and collision rules | `src/shared/track-layout.ts`, `src/game/collision.ts` |
 | Weapon levels, damage, and question construction | `src/game/math.ts` |
 | Skill order, examples, and problem generators | `src/game/math-curriculum.ts` |
+| Worked arithmetic and visual math review | `src/game/math-solution.ts`, `src/client/math-review.ts` |
 | Enemy strength, firing patterns, and co-op scaling | `src/game/encounter.ts` |
 | Story selection and room-shared exchanges | `src/game/story.ts`, `src/game/story/` |
 | WebGL scene, geometry, and effects | `src/client/scene.ts`, `src/client/tunnel.ts`, `src/client/effects.ts`, `src/client/meshes.ts` |

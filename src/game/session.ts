@@ -1,6 +1,6 @@
 import { clamp, MAX_PILOTS, MAX_SHIELD, PILOTS, RUN_LIMIT } from '../shared/model.ts';
 import type {
-  DebrisView, DialogueView, GameEvent, ImpactSource, MathFailureReason, Phase, PickupView, PilotId, PlayerView, Route, RunResult,
+  DebrisView, DialogueView, GameEvent, ImpactSource, MathFailureReason, MathReview, Phase, PickupView, PilotId, PlayerView, Route, RunResult,
   Snapshot, Steering, StoryLine, TrackView,
 } from '../shared/model.ts';
 import type { GameInput } from '../shared/protocol.ts';
@@ -13,8 +13,8 @@ import {
 } from './collision.ts';
 import { ENEMIES, hitEnemy, makeWave, tickEnemies, viewEnemy } from './encounter.ts';
 import type { Enemy } from './encounter.ts';
-import { BOMB, correctAnswer, makeQuestion, publicQuestion, WEAPONS } from './math.ts';
-import type { Question } from './math.ts';
+import { BOMB, createMathReview, gradeShot, makeQuestion, WEAPONS } from './math.ts';
+import type { FailedAnswer, Question } from './math.ts';
 import type { MathPractice } from './math-curriculum.ts';
 import { SHIELD_CHARGE } from './pickups.ts';
 import { pick, seededRandom } from './random.ts';
@@ -30,11 +30,17 @@ const MOUTH_GUIDANCE_CLEARANCE = 0.18;
 const DIALOGUE_AUTO_ADVANCE = 18;
 const MAX_EVENTS = 32;
 const NEUTRAL: Steering = { x: 0, y: 0 };
+const REARM_AFTER_HIT = 0.85;
+const REARM_AFTER_MISS = 1.05;
+
+type WeaponCycle =
+  | { mode: 'rearming'; readyAt: number }
+  | { mode: 'answering'; question: Question }
+  | { mode: 'reviewing'; review: MathReview; readyAt: number };
 
 interface Player extends PlayerView {
   steering: Steering;
-  nextQuestion: number;
-  question: Question | null;
+  weaponCycle: WeaponCycle;
   practice: MathPractice;
   touchingWall: boolean;
   wallReadyAt: number;
@@ -95,7 +101,7 @@ export class GameSession {
     if (!pilot) return false;
     this.players.set(id, {
       id, pilot, x: 0, y: 0, shield: MAX_SHIELD, weapon: 1, bomb: false, armed: false,
-      connected: true, ready: this.players.size === 0, steering: NEUTRAL, nextQuestion: 0, question: null,
+      connected: true, ready: this.players.size === 0, steering: NEUTRAL, weaponCycle: { mode: 'rearming', readyAt: 0 },
       practice: {}, touchingWall: false, wallReadyAt: 0, debrisHits: new Set(),
     });
     this.revision++;
@@ -166,6 +172,9 @@ export class GameSession {
       case 'answer':
         this.answer(player, input.question, input.values);
         break;
+      case 'continue-math-review':
+        this.continueMathReview(player, input.question);
+        break;
       case 'arm':
         this.armBomb(player);
         break;
@@ -228,11 +237,11 @@ export class GameSession {
   }
 
   snapshot(id: string): Snapshot {
-    const player = this.players.get(id);
+    const weaponCycle = this.players.get(id)?.weaponCycle;
     const living = this.livingPlayers().map(member => member.id);
     const players = [...this.players.values()].map(member => {
       const {
-        steering: _steering, question: _question, nextQuestion: _next, touchingWall: _touchingWall, practice: _practice,
+        steering: _steering, weaponCycle: _weaponCycle, touchingWall: _touchingWall, practice: _practice,
         wallReadyAt: _wallReadyAt, debrisHits: _debrisHits, ...view
       } = member;
       return view;
@@ -243,18 +252,14 @@ export class GameSession {
       duration: this.stage.kind === 'combat' ? 0 : this.stage.seconds,
       pickups: this.stage.kind === 'combat' ? [] : this.stage.pickups,
     };
-    const events = this.events.map(event => {
-      if (!event.failure?.correction || event.actorId === id) return event;
-      const { correction: _correction, ...failure } = event.failure;
-      return { ...event, failure };
-    });
     return {
       revision: this.revision, runId: this.runId, phase: this.phase, code: this.code,
       online: Boolean(this.code), selfId: id, hostId: this.hostId, leaderId: this.leaderId,
       players, time: this.time, route: this.route, stage, track: { ...this.track }, debris: this.debris.slice(),
       enemies: this.enemies.filter(enemy => enemy.shield > 0).map(enemy => viewEnemy(enemy, living, this.time)),
-      question: publicQuestion(player?.question ?? null), dialogue: this.dialogueFor(id),
-      result: this.result, events,
+      question: weaponCycle?.mode === 'answering' ? weaponCycle.question.prompt : null,
+      mathReview: weaponCycle?.mode === 'reviewing' ? weaponCycle.review : null,
+      dialogue: this.dialogueFor(id), result: this.result, events: this.events.slice(),
     };
   }
 
@@ -292,9 +297,10 @@ export class GameSession {
     this.counters = { kills: 0, correct: 0, attempted: 0 };
     this.crewSize = crew.length;
     for (const [index, member] of [...this.players.values()].entries()) {
+      member.weaponCycle = { mode: 'rearming', readyAt: 0 };
       Object.assign(member, {
         x: [0, -0.75, 0.75, 1.5][index], y: 0, shield: member.connected ? MAX_SHIELD : 0,
-        weapon: 1, bomb: false, armed: false, question: null, nextQuestion: 0, steering: NEUTRAL,
+        weapon: 1, bomb: false, armed: false, steering: NEUTRAL,
         practice: {}, touchingWall: false, wallReadyAt: 0, debrisHits: new Set(),
       });
     }
@@ -313,9 +319,10 @@ export class GameSession {
     this.track = { splitAt: null, mergeAt: null };
     this.debris = [];
     for (const player of this.players.values()) {
+      player.weaponCycle = { mode: 'rearming', readyAt: 0 };
       Object.assign(player, {
         ready: player.id === this.hostId, steering: NEUTRAL, shield: MAX_SHIELD, weapon: 1,
-        bomb: false, armed: false, question: null, practice: {},
+        bomb: false, armed: false, practice: {},
       });
     }
   }
@@ -345,7 +352,9 @@ export class GameSession {
     }
     if (next.kind === 'combat') {
       this.enemies = makeWave(next.enemies, this.livingPlayers().map(player => player.id), this.time, () => ++this.serial);
-      for (const player of this.livingPlayers()) player.nextQuestion = this.time + 0.45;
+      for (const player of this.livingPlayers()) {
+        if (player.weaponCycle.mode !== 'reviewing') player.weaponCycle = { mode: 'rearming', readyAt: this.time + 0.45 };
+      }
     } else {
       for (const obstacle of next.debris ?? []) {
         const at = this.time + obstacle.at;
@@ -406,7 +415,7 @@ export class GameSession {
     // Let clients build the merge geometry downrange before the crew leaves salvage comms.
     if (beat === 'salvage') this.track.mergeAt = this.time + MERGE_APPROACH_SECONDS;
     this.phase = 'dialogue';
-    this.clearQuestions();
+    this.retireUnfiredShots();
     this.dialogue = {
       id: ++this.serial, lines: getExchange(beat, this.job, this.route, this.storyRandom),
       index: 0, waited: 0, ready: new Set(),
@@ -502,11 +511,13 @@ export class GameSession {
     if (this.finishIfWiped()) return;
 
     for (const player of this.livingPlayers()) {
-      if (player.question && this.time >= player.question.deadline) {
-        this.resolveAnswer(player, false, true);
+      if (player.shield <= 0) continue;
+      const cycle = player.weaponCycle;
+      if (cycle.mode === 'answering' && this.time >= cycle.question.prompt.deadline) {
+        this.beginMathReview(player, cycle.question, { reason: 'timeout' });
         if (this.phase !== 'flying' || this.stage?.kind !== 'combat') return;
       }
-      if (!player.question && this.time >= player.nextQuestion) this.issueQuestion(player);
+      if (cycle.mode === 'rearming' && this.time >= cycle.readyAt) this.issueQuestion(player);
     }
   }
 
@@ -519,7 +530,8 @@ export class GameSession {
     const target = this.targetFor(player);
     if (!target) return;
     const useBomb = player.bomb && player.armed;
-    player.question = makeQuestion(++this.serial, target.id, player.weapon, this.time, this.mathRandom, player.practice, useBomb);
+    const question = makeQuestion(++this.serial, target.id, player.weapon, this.time, this.mathRandom, player.practice, useBomb);
+    player.weaponCycle = { mode: 'answering', question };
     if (useBomb) {
       player.bomb = false;
       player.armed = false;
@@ -527,7 +539,7 @@ export class GameSession {
   }
 
   private armBomb(player: Player): void {
-    if (this.phase !== 'flying' || !player.bomb || player.shield <= 0) return;
+    if (this.phase !== 'flying' || !player.bomb || player.shield <= 0 || player.weaponCycle.mode === 'reviewing') return;
     player.armed = !player.armed;
     // Choosing B in combat replaces the current shot once. Consuming the item
     // when the bomb prompt opens prevents using the action to reroll bad math.
@@ -535,61 +547,65 @@ export class GameSession {
   }
 
   private answer(player: Player, questionId: number, values: string[]): void {
-    const question = player.question;
-    if (this.phase !== 'flying' || player.shield <= 0 || !question || question.id !== questionId) return;
-    if (this.time >= question.deadline) {
-      this.resolveAnswer(player, false, true);
+    const cycle = player.weaponCycle;
+    if (this.phase !== 'flying' || player.shield <= 0 || cycle.mode !== 'answering' || cycle.question.prompt.id !== questionId) return;
+    const question = cycle.question;
+    if (this.time >= question.prompt.deadline) {
+      this.beginMathReview(player, question, { reason: 'timeout' });
       return;
     }
-    this.resolveAnswer(player, correctAnswer(question, values), false);
+    const grade = gradeShot(question, values);
+    if (grade.reason === 'correct') this.fireSolvedShot(player, question.prompt);
+    else this.beginMathReview(player, question, grade);
   }
 
-  private resolveAnswer(player: Player, correct: boolean, timeout: boolean): void {
-    const question = player.question;
-    if (!question) return;
-    player.question = null;
-    player.nextQuestion = this.time + (correct ? 0.85 : 1.05);
+  private fireSolvedShot(player: Player, { targetId, weapon, lesson }: Question['prompt']): void {
+    player.weaponCycle = { mode: 'rearming', readyAt: this.time + REARM_AFTER_HIT };
     this.counters.attempted++;
-    if (correct) {
-      this.counters.correct++;
-      if (question.weapon === 'bomb') {
-        this.emit({ type: 'bomb', actorId: player.id, text: 'Math Bomb detonated' });
-        for (const enemy of this.enemies) this.damageEnemy(enemy, BOMB.damage, player.id);
-      } else {
-        // Progress belongs to the pilot and carries across gates. Ignoring
-        // misses and bomb reviews keeps the next regular lesson predictable.
-        if (question.lesson) {
-          const skill = question.lesson.skill;
-          player.practice[skill] = (player.practice[skill] ?? 0) + 1;
-        }
-        // A teammate can finish the original target while this answer is being
-        // typed. Transfer the shot to a living enemy.
-        const target = this.enemies.find(enemy => enemy.id === question.targetId && enemy.shield > 0) ?? this.targetFor(player);
-        if (target) {
-          this.emit({ type: 'shot', actorId: player.id, enemyId: target.id, amount: Math.min(target.shield, WEAPONS[question.weapon].damage) });
-          this.damageEnemy(target, WEAPONS[question.weapon].damage, player.id);
-        }
-      }
-      if (this.enemies.every(enemy => enemy.shield <= 0)) {
-        this.enemies = [];
-        this.clearQuestions();
-        this.nextStep();
-      }
+    this.counters.correct++;
+    if (weapon === 'bomb') {
+      this.emit({ type: 'bomb', actorId: player.id, text: 'Math Bomb detonated' });
+      for (const enemy of this.enemies) this.damageEnemy(enemy, BOMB.damage, player.id);
     } else {
-      const reason: MathFailureReason = timeout ? 'timeout' : 'wrong-answer';
-      const failure = { reason, at: this.time };
-      if (question.weapon === 'bomb') {
-        // Keep the failed bomb and its shield impacts together in the event stream.
-        this.emit({ type: 'bomb', actorId: player.id, failure, text: 'Bomb backblast · crew hit' });
-        for (const member of this.livingPlayers()) this.damagePilot(member, BOMB.backblast, 'bomb');
-        this.finishIfWiped(reason);
-      } else {
-        this.emit({
-          type: timeout ? 'timeout' : 'misfire', actorId: player.id, failure: { ...failure, correction: question.correction },
-          text: timeout ? 'Shot timed out' : 'Wrong answer · shot spent',
-        });
+      if (lesson) player.practice[lesson.skill] = (player.practice[lesson.skill] ?? 0) + 1;
+      const target = this.enemies.find(enemy => enemy.id === targetId && enemy.shield > 0) ?? this.targetFor(player);
+      if (target) {
+        const damage = WEAPONS[weapon].damage;
+        this.emit({ type: 'shot', actorId: player.id, enemyId: target.id, amount: Math.min(target.shield, damage) });
+        this.damageEnemy(target, damage, player.id);
       }
     }
+    if (this.enemies.every(enemy => enemy.shield <= 0)) {
+      this.enemies = [];
+      this.retireUnfiredShots();
+      this.nextStep();
+    }
+  }
+
+  private beginMathReview(player: Player, question: Question, failedAnswer: FailedAnswer): void {
+    const bomb = question.prompt.weapon === 'bomb';
+    const shieldLost = bomb ? Math.min(player.shield, BOMB.backblast) : 0;
+    const review = createMathReview(question, failedAnswer, shieldLost);
+    player.weaponCycle = { mode: 'reviewing', review, readyAt: this.time + REARM_AFTER_MISS };
+    this.counters.attempted++;
+    const failure = { reason: review.reason, at: this.time };
+    if (bomb) {
+      this.emit({ type: 'bomb', actorId: player.id, failure, text: 'Bomb backblast · crew hit' });
+      for (const member of this.livingPlayers()) this.damagePilot(member, BOMB.backblast, 'bomb');
+      this.finishIfWiped(review.reason);
+      return;
+    }
+    const timeout = review.reason === 'timeout';
+    this.emit({
+      type: timeout ? 'timeout' : 'misfire', actorId: player.id, failure,
+      text: timeout ? 'Shot timed out' : 'Wrong answer · shot spent',
+    });
+  }
+
+  private continueMathReview(player: Player, questionId: number): void {
+    const cycle = player.weaponCycle;
+    if (cycle.mode !== 'reviewing' || cycle.review.questionId !== questionId) return;
+    player.weaponCycle = { mode: 'rearming', readyAt: Math.max(this.time, cycle.readyAt) };
   }
 
   private damagePilot(player: Player, damage: number, source: ImpactSource, enemyId?: number): void {
@@ -598,7 +614,7 @@ export class GameSession {
     player.shield -= actual;
     this.emit({ type: 'impact', targetId: player.id, source, enemyId, amount: actual });
     if (player.shield === 0) {
-      player.question = null;
+      if (player.weaponCycle.mode === 'answering') player.weaponCycle = { mode: 'rearming', readyAt: this.time };
       player.steering = NEUTRAL;
       this.emit({ type: 'down', targetId: player.id, text: `${PILOTS[player.pilot].name} went down` });
     }
@@ -622,13 +638,15 @@ export class GameSession {
   private finish(reason: RunResult['reason'], bombFailure?: MathFailureReason): void {
     this.phase = reason === 'complete' ? 'won' : 'lost';
     this.dialogue = null;
-    this.clearQuestions();
+    this.retireUnfiredShots();
     this.result = { reason, time: this.time, route: this.route, crewSize: this.crewSize, job: this.job.label, ...this.counters };
     if (bombFailure) this.result.bombFailure = bombFailure;
   }
 
-  private clearQuestions(): void {
-    for (const player of this.players.values()) player.question = null;
+  private retireUnfiredShots(): void {
+    for (const player of this.players.values()) {
+      if (player.weaponCycle.mode === 'answering') player.weaponCycle = { mode: 'rearming', readyAt: this.time };
+    }
   }
 
   private emit(event: Omit<GameEvent, 'id'>): void {

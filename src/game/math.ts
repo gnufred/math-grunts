@@ -1,4 +1,4 @@
-import type { MathCorrection, QuestionView, WeaponRank } from '../shared/model.ts';
+import type { MathReview, QuestionView, WeaponRank, WorkedSolution } from '../shared/model.ts';
 import { currentLesson, reviewProblems } from './math-curriculum.ts';
 import type { MathPractice } from './math-curriculum.ts';
 import type { Random } from './random.ts';
@@ -12,10 +12,13 @@ export const WEAPONS = {
 export const BOMB = { name: 'Math Bomb', color: '#ff7584', time: 18, damage: 70, backblast: 25 } as const;
 const EXAMPLE_SECONDS = 5;
 
-export interface Question extends QuestionView {
-  answers: number[];
-  correction?: MathCorrection;
+export interface Question {
+  prompt: QuestionView;
+  solutions: WorkedSolution[];
 }
+
+type WrongAnswer = { reason: 'wrong-answer'; submitted: (number | null)[] };
+export type FailedAnswer = WrongAnswer | { reason: 'timeout' };
 
 export function makeQuestion(
   id: number,
@@ -27,12 +30,14 @@ export function makeQuestion(
   useBomb = false,
 ): Question {
   if (useBomb) {
-    const review = reviewProblems(rank, practice, random);
+    const solutions = reviewProblems(rank, practice, random).map(problem => problem.solution);
     return {
-      id, targetId, weapon: 'bomb', openedAt: time, deadline: time + BOMB.time, lesson: null,
-      expressions: review.map(problem => problem.expression),
-      answers: review.map(problem => problem.answer),
-      hint: `Get all three right. A wrong or late answer costs each active pilot up to ${BOMB.backblast} shield.`,
+      prompt: {
+        id, targetId, weapon: 'bomb', openedAt: time, deadline: time + BOMB.time, lesson: null,
+        expressions: solutions.map(solution => solution.expression),
+        hint: `Get all three right. A wrong or late answer costs each active pilot up to ${BOMB.backblast} shield.`,
+      },
+      solutions,
     };
   }
 
@@ -40,32 +45,38 @@ export function makeQuestion(
   const correct = practice[lesson.skill] ?? 0;
   const learning = correct < lesson.correctToAdvance;
   const problem = lesson.generate(random, correct);
-  const firstStep = problem.simplified ? ` → ${problem.simplified}` : '';
   return {
-    id, targetId, weapon: rank, openedAt: time,
-    // These are still live deadlines. Give pilots time to read the worked
-    // example before switching this skill to routine timed practice.
-    deadline: time + lesson.practiceSeconds + (learning ? EXAMPLE_SECONDS : 0),
-    expressions: [problem.expression], answers: [problem.answer], hint: problem.hint,
-    lesson: {
-      skill: lesson.skill,
-      label: lesson.label,
-      example: learning ? problem.example : undefined,
-      next: next && learning ? { label: next.label, correctNeeded: lesson.correctToAdvance - correct } : undefined,
+    prompt: {
+      id, targetId, weapon: rank, openedAt: time,
+      deadline: time + lesson.practiceSeconds + (learning ? EXAMPLE_SECONDS : 0),
+      expressions: [problem.solution.expression], hint: problem.hint,
+      lesson: {
+        skill: lesson.skill,
+        label: lesson.label,
+        example: learning ? problem.example : undefined,
+        next: next && learning ? { label: next.label, correctNeeded: lesson.correctToAdvance - correct } : undefined,
+      },
     },
-    correction: { expression: problem.expression, solution: `${problem.expression}${firstStep} = ${problem.answer}` },
+    solutions: [problem.solution],
   };
 }
 
-export function publicQuestion(question: Question | null): QuestionView | null {
-  if (!question) return null;
-  const { answers: _answers, correction: _correction, ...view } = question;
-  return view;
+function submittedInteger(value?: string): number | null {
+  const trimmed = value?.trim() ?? '';
+  return /^[+-]?\d{1,9}$/.test(trimmed) ? Number(trimmed) : null;
 }
 
-export function correctAnswer(question: Question, values: string[]): boolean {
-  return values.length === question.answers.length && values.every((value, index) => {
-    const trimmed = value.trim();
-    return /^[+-]?\d{1,9}$/.test(trimmed) && Number(trimmed) === question.answers[index];
-  });
+export function gradeShot(question: Question, values: string[]): { reason: 'correct' } | WrongAnswer {
+  const submitted = question.solutions.map((_, index) => submittedInteger(values[index]));
+  const correct = values.length === submitted.length && question.solutions.every((solution, index) => solution.answer === submitted[index]);
+  return correct ? { reason: 'correct' } : { reason: 'wrong-answer', submitted };
+}
+
+export function createMathReview(question: Question, failure: FailedAnswer, shieldLost: number): MathReview {
+  return {
+    questionId: question.prompt.id, weapon: question.prompt.weapon, reason: failure.reason, shieldLost,
+    problems: question.solutions.map((solution, index) => ({
+      solution, submitted: failure.reason === 'wrong-answer' ? failure.submitted[index] ?? null : null,
+    })),
+  };
 }

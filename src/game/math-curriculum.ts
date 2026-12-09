@@ -1,15 +1,14 @@
-import type { MathSkill, WeaponRank } from '../shared/model.ts';
+import type { MathSkill, WeaponRank, WorkedSolution } from '../shared/model.ts';
+import { explainArithmetic, operation } from './math-solution.ts';
 import { integer, pick } from './random.ts';
 import type { Random } from './random.ts';
 
 export type MathPractice = Partial<Record<MathSkill, number>>;
 
 interface Problem {
-  expression: string;
-  answer: number;
+  solution: WorkedSolution;
   hint: string;
   example: string;
-  simplified?: string;
 }
 
 interface Lesson {
@@ -21,16 +20,20 @@ interface Lesson {
   generate: (random: Random, correct: number) => Problem;
 }
 
+function practiceProblem(expression: ReturnType<typeof operation>, hint: string, example: string): Problem {
+  return { solution: explainArithmetic(expression), hint, example };
+}
+
 function twoNumbers(random: Random, correct: number): Problem {
   const limit = correct < 2 ? 10 : 20;
   if (correct % 2 === 0) {
     const a = integer(random, 1, limit - 2);
     const b = integer(random, 2, Math.min(9, limit - a));
-    return { expression: `${a} + ${b}`, answer: a + b, hint: 'Add the two numbers.', example: '1 + 1 = 2' };
+    return practiceProblem(operation(a, '+', b), 'Add the two numbers.', '1 + 1 = 2');
   }
   const a = integer(random, 3, limit);
   const b = integer(random, 2, Math.min(9, a));
-  return { expression: `${a} − ${b}`, answer: a - b, hint: 'Take the second number away.', example: '5 − 1 = 4' };
+  return practiceProblem(operation(a, '−', b), 'Take the second number away.', '5 − 1 = 4');
 }
 
 function threeNumbers(random: Random, correct: number): Problem {
@@ -44,24 +47,16 @@ function threeNumbers(random: Random, correct: number): Problem {
   const c = integer(random, 1, second === '+' ? 6 : Math.min(subtotal, 6));
   const exampleSubtotal = first === '+' ? 5 : 3;
   const exampleAnswer = second === '+' ? exampleSubtotal + 2 : exampleSubtotal - 2;
-  return {
-    expression: `${a} ${first} ${b} ${second} ${c}`,
-    simplified: `${subtotal} ${second} ${c}`,
-    answer: second === '+' ? subtotal + c : subtotal - c,
-    hint: 'Work from left to right. Find the first total, then use the last number.',
-    example: `4 ${first} 1 ${second} 2 → ${exampleSubtotal} ${second} 2 = ${exampleAnswer}`,
-  };
+  return practiceProblem(operation(operation(a, first, b), second, c),
+    'Work from left to right. Find the first total, then use the last number.',
+    `4 ${first} 1 ${second} 2 → ${exampleSubtotal} ${second} 2 = ${exampleAnswer}`);
 }
 
 function multiplication(random: Random, correct: number): Problem {
   const a = pick(random, correct < 2 ? [2, 5, 10] : [2, 3, 4, 5, 10]);
   const b = integer(random, 2, correct < 2 ? 5 : 9);
-  return {
-    expression: `${a} × ${b}`,
-    answer: a * b,
-    hint: 'Multiply to find the total in equal groups.',
-    example: '3 × 6 → 6 + 6 + 6 = 18',
-  };
+  return practiceProblem(operation(a, '×', b),
+    'Multiply to find the total in equal groups.', '3 × 6 → 6 + 6 + 6 = 18');
 }
 
 function multiplyFirst(random: Random, correct: number): Problem {
@@ -72,13 +67,9 @@ function multiplyFirst(random: Random, correct: number): Problem {
   const add = correct % 2 === 0;
   const base = add ? extra : product + extra;
   const sign = add ? '+' : '−';
-  return {
-    expression: `${base} ${sign} ${a} × ${b}`,
-    simplified: `${base} ${sign} ${product}`,
-    answer: add ? base + product : base - product,
-    hint: 'Multiply the pair next to × first. Then add or subtract.',
-    example: add ? '2 + 3 × 4 → 2 + 12 = 14' : '14 − 3 × 4 → 14 − 12 = 2',
-  };
+  return practiceProblem(operation(base, sign, operation(a, '×', b)),
+    'Multiply the pair next to × first. Then add or subtract.',
+    add ? '2 + 3 × 4 → 2 + 12 = 14' : '14 − 3 × 4 → 14 − 12 = 2');
 }
 
 function parentheses(random: Random, correct: number): Problem {
@@ -86,16 +77,11 @@ function parentheses(random: Random, correct: number): Problem {
   const a = integer(random, 3, 7);
   const b = integer(random, 2, add ? 10 - a : a - 1);
   const c = integer(random, 2, 5);
-  const inside = add ? a + b : a - b;
-  const group = `(${a} ${add ? '+' : '−'} ${b})`;
+  const group = operation(a, add ? '+' : '−', b);
   const factorFirst = correct % 4 >= 2;
-  return {
-    expression: factorFirst ? `${c} × ${group}` : `${group} × ${c}`,
-    simplified: factorFirst ? `${c} × ${inside}` : `${inside} × ${c}`,
-    answer: inside * c,
-    hint: 'Work out what is inside ( ) first. Then multiply.',
-    example: add ? '(1 + 3) × 2 → 4 × 2 = 8' : '(5 − 1) × 2 → 4 × 2 = 8',
-  };
+  return practiceProblem(factorFirst ? operation(c, '×', group) : operation(group, '×', c),
+    'Work out what is inside ( ) first. Then multiply.',
+    add ? '(1 + 3) × 2 → 4 × 2 = 8' : '(5 − 1) × 2 → 4 × 2 = 8');
 }
 
 // Each tier keeps the earlier steps available and raises the limit on how far

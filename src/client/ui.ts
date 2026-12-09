@@ -2,16 +2,18 @@ import { BOMB, WEAPONS } from '../game/math.ts';
 import { PICKUP_DETAILS, SHIELD_CHARGE } from '../game/pickups.ts';
 import { ENEMIES } from '../game/encounter.ts';
 import { clamp, MAX_SHIELD, PILOTS, RUN_LIMIT } from '../shared/model.ts';
-import type { GameEvent, MathCorrection, PickupResult, PilotId, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
+import type { GameEvent, PickupResult, PilotId, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
 import { APP_VERSION } from '../shared/version.ts';
 import { crewSlots } from './crew-roster.ts';
 import type { CrewSlot } from './crew-roster.ts';
-import { MATH_FAILURE_LABELS, PICKUP_CUE_MAX_AGE, weaponFailureFor } from './weapon-feedback.ts';
+import { bombBackblastFor, MATH_FAILURE_LABELS, PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
 import { pickupIconMarkup } from './pickup-icons.ts';
+import { MathReviewPanel } from './math-review.ts';
 
 export interface UiActions {
   action: (name: string, value?: string) => void;
   answer: (question: number, values: string[]) => void;
+  continueMathReview: (question: number) => void;
   lane: (index: number) => void;
 }
 
@@ -132,6 +134,7 @@ function uiTemplate(): string {
           <p id="bomb-risk" class="bomb-risk" hidden>${BOMB.damage} damage to every enemy. A miss can cost each pilot ${BOMB.backblast} shield.</p>
         </div>
         <p id="flight-feedback" class="flight-feedback" aria-live="polite"></p>
+        <p id="bomb-backblast" class="flight-feedback" data-bad="true" role="status" hidden></p>
       </aside>
 
       <aside id="target-card" class="target-card heavy-panel" hidden>
@@ -165,15 +168,8 @@ function uiTemplate(): string {
           </div>
         </form>
       </div>
-      <div id="weapon-failure" class="weapon-failure" hidden>
-        <span class="failure-mark" aria-hidden="true">×</span>
-        <div class="failure-copy">
-          <strong id="failure-title"></strong><p id="failure-detail"></p><p id="failure-solution" hidden></p>
-        </div>
-        <div id="failure-damage" class="failure-damage" hidden><strong id="failure-amount"></strong><small>YOUR SHIELD</small></div>
-      </div>
     </section>
-    <p id="weapon-announcement" class="visually-hidden" role="status"></p>
+    <section id="math-review" class="math-review heavy-panel" role="dialog" aria-labelledby="math-review-title" aria-describedby="math-review-outcome" hidden></section>
 
     <section id="dialogue" class="dialogue heavy-panel" aria-label="Crew dialogue" hidden>
       <img id="talk-portrait" alt="">
@@ -203,6 +199,7 @@ export class CockpitUI {
   private readonly root: HTMLElement;
   private readonly actions: UiActions;
   private readonly elements = new Map<string, HTMLElement>();
+  private readonly mathReview: MathReviewPanel;
   private state: Snapshot | null = null;
   private updatedAt = 0;
   private selected = 0;
@@ -216,7 +213,7 @@ export class CockpitUI {
   private lastEvent = 0;
   private feedbackUntil = 0;
   private pickupUntil = 0;
-  private weaponAlert: { kind: 'miss' | 'backblast'; until: number; correction?: MathCorrection } | null = null;
+  private backblastUntil = 0;
   private noticeTimer = 0;
 
   constructor(root: HTMLElement, actions: UiActions) {
@@ -225,6 +222,7 @@ export class CockpitUI {
     root.className = 'cockpit';
     root.innerHTML = uiTemplate();
     root.querySelectorAll<HTMLElement>('[id]').forEach(element => this.elements.set(element.id, element));
+    this.mathReview = new MathReviewPanel(this.get('math-review'), actions.continueMathReview);
     root.addEventListener('pointerdown', event => {
       if (this.questionId !== null && event.target instanceof Element && !event.target.closest('input, button, label')) {
         event.preventDefault();
@@ -280,6 +278,9 @@ export class CockpitUI {
 
   get bayVisible(): boolean { return !this.get('bay').hidden && this.get('join-box').hidden; }
   get joinVisible(): boolean { return !this.get('join-box').hidden; }
+  get mathReviewVisible(): boolean { return this.mathReview.visible; }
+
+  continueMathReview(): void { this.mathReview.continue(); }
 
   setLane(index: number): void {
     this.selected = clamp(index, 0, modes.length - 1);
@@ -336,7 +337,6 @@ export class CockpitUI {
     this.get('bay').hidden = view !== 'bay';
     this.get('lobby').hidden = view !== 'lobby';
     this.get('flight').hidden = view !== 'flight';
-    this.get('result').hidden = view !== 'result';
     if (view !== 'bay') {
       this.get('join-box').hidden = true;
       this.get('bay').inert = false;
@@ -351,8 +351,10 @@ export class CockpitUI {
     if (state && view === 'lobby') this.renderLobby(state);
     if (state && view === 'flight') this.renderFlight(state);
     this.renderEvents(state);
-    this.renderMath(phase === 'flying' ? state?.question ?? null : null, phase === 'flying');
+    this.renderMath(phase === 'flying' ? state?.question ?? null : null);
     this.renderDialogue(view === 'flight' ? state : null);
+    this.renderMathReview(state);
+    this.get('result').hidden = view !== 'result' || this.mathReviewVisible;
     if (state && view === 'result') this.renderResult(state);
   }
 
@@ -373,7 +375,7 @@ export class CockpitUI {
       this.feedbackUntil = 0;
     }
     if (this.pickupUntil && now >= this.pickupUntil) this.clearPickup();
-    if (this.weaponAlert && now >= this.weaponAlert.until) this.clearWeaponAlert();
+    if (this.backblastUntil && now >= this.backblastUntil) this.clearBackblast();
   }
 
   private renderLobby(state: Snapshot): void {
@@ -408,7 +410,7 @@ export class CockpitUI {
   private renderFlight(state: Snapshot): void {
     const self = state.players.find(player => player.id === state.selfId);
     if (!self) return;
-    this.get('fire-keys').hidden = state.phase !== 'flying';
+    this.get('fire-keys').hidden = state.phase !== 'flying' || Boolean(state.mathReview);
     this.get('stage-label').textContent = state.stage?.label ?? 'Sewage Intake';
     this.get('race-route').textContent = state.route ? `${routeNames[state.route]} · 5:00 cutoff` : '5:00 cutoff';
     this.root.dataset.shield = String(self.shield);
@@ -422,7 +424,7 @@ export class CockpitUI {
     }
     const bomb = this.get<HTMLButtonElement>('bomb-control');
     bomb.hidden = !self.bomb;
-    bomb.disabled = self.shield <= 0 || state.phase !== 'flying';
+    bomb.disabled = self.shield <= 0 || state.phase !== 'flying' || Boolean(state.mathReview);
     this.get('bomb-risk').hidden = !self.bomb;
     const bombText = self.armed ? 'Math Bomb armed' : 'Arm Math Bomb';
     if (bomb.dataset.label !== bombText) {
@@ -543,15 +545,10 @@ export class CockpitUI {
     }
   }
 
-  private renderMath(question: QuestionView | null, flying: boolean): void {
+  private renderMath(question: QuestionView | null): void {
     const box = this.get('math');
-    box.hidden = !flying || (!question && !this.weaponAlert);
-    box.dataset.reportOnly = String(!question);
+    box.hidden = !question;
     this.get('math-prompt').hidden = !question;
-    const correction = this.weaponAlert?.correction;
-    // Keep a retired solution visible through rearming unless the same
-    // expression rolled again. The active answer always stays private.
-    this.get('failure-solution').hidden = !correction || Boolean(question?.expressions.includes(correction.expression));
     if (!question) {
       this.questionId = null;
       this.lastAnswer = null;
@@ -592,6 +589,19 @@ export class CockpitUI {
   private keepAnswerFocus(): void {
     if (this.questionId !== null && this.lastAnswer?.isConnected && document.activeElement !== this.lastAnswer) {
       this.lastAnswer.focus({ preventScroll: true });
+    }
+  }
+
+  private renderMathReview(state: Snapshot | null): void {
+    const review = state?.mathReview ?? null;
+    if (state?.phase === 'won' || state?.phase === 'lost') {
+      this.mathReview.render(review, 'results');
+    } else if (state?.phase === 'flying' && review) {
+      const alive = state.players.some(player => player.id === state.selfId && player.shield > 0);
+      const context = state.enemies.length ? 'combat' : 'flight';
+      this.mathReview.render(review, alive ? context : 'spectating');
+    } else {
+      this.mathReview.render(review, 'hidden');
     }
   }
 
@@ -652,15 +662,15 @@ export class CockpitUI {
       this.get('flight-feedback').textContent = '';
       this.feedbackUntil = 0;
       this.clearPickup();
-      this.clearWeaponAlert();
+      this.clearBackblast();
     }
-    if (this.weaponAlert && (state?.phase !== 'flying' || this.updatedAt >= this.weaponAlert.until)) this.clearWeaponAlert();
+    if (this.backblastUntil && state?.phase !== 'flying') this.clearBackblast();
     if (!state) return;
     for (const [index, event] of state.events.entries()) {
       if (event.id > this.lastEvent) {
         this.lastEvent = event.id;
         if (state.phase === 'flying') {
-          this.renderWeaponEvent(state, index);
+          this.renderCrewBackblast(state, index);
           if (event.actorId === state.selfId && event.pickup && state.time - event.pickup.at <= PICKUP_CUE_MAX_AGE) {
             this.renderPickup(event.pickup);
           }
@@ -698,37 +708,24 @@ export class CockpitUI {
     this.get('shield-feedback').textContent = '';
   }
 
-  private renderWeaponEvent(state: Snapshot, index: number): void {
+  private renderCrewBackblast(state: Snapshot, index: number): void {
     const event = state.events[index];
-    const fired = event.type === 'shot' || (event.type === 'bomb' && !event.failure);
-    if (fired && event.actorId === state.selfId && this.weaponAlert?.kind === 'miss') this.clearWeaponAlert();
-
-    const report = weaponFailureFor(state, index);
-    if (!report) return;
-    const correction = event.failure?.correction;
-    const lifetime = report.kind === 'backblast' || correction ? 3.6 : 2.4;
-    // A reconnect can replay the room's event history. Only surface fresh failures.
-    const remaining = lifetime - (state.time - (event.failure?.at ?? state.time));
+    if (event.type !== 'bomb' || !event.failure || event.actorId === state.selfId) return;
+    const remaining = 3.6 - (state.time - event.failure.at);
     if (remaining <= 0) return;
-    this.weaponAlert = { kind: report.kind, until: this.updatedAt + remaining * 1000, correction };
-    const panel = this.get('weapon-failure');
-    panel.dataset.kind = report.kind;
-    this.get('failure-title').textContent = report.title;
-    this.get('failure-detail').textContent = report.detail;
-    this.get('failure-solution').textContent = correction?.solution ?? '';
-    this.get('failure-amount').textContent = report.shieldLoss === null ? '' : `−${report.shieldLoss}`;
-    this.get('failure-damage').hidden = report.shieldLoss === null;
-    panel.hidden = false;
-    const shield = report.shieldLoss === null ? '' : ` You lost ${report.shieldLoss} shield.`;
-    this.get('weapon-announcement').textContent = `${report.title}. ${report.detail}${shield}${correction ? ` Worked answer. ${correction.solution}.` : ''}`;
+    const report = bombBackblastFor(state, index);
+    if (!report) return;
+    this.backblastUntil = this.updatedAt + remaining * 1000;
+    const notice = this.get('bomb-backblast');
+    const damage = report.shieldLoss === null ? '' : ` · −${report.shieldLoss} shield`;
+    notice.textContent = `${report.title} · ${report.detail}${damage}`;
+    notice.hidden = false;
   }
 
-  private clearWeaponAlert(): void {
-    if (!this.weaponAlert) return;
-    this.weaponAlert = null;
-    this.get('weapon-failure').hidden = true;
-    this.get('weapon-announcement').textContent = '';
-    if (this.questionId === null) this.get('math').hidden = true;
+  private clearBackblast(): void {
+    this.backblastUntil = 0;
+    this.get('bomb-backblast').hidden = true;
+    this.get('bomb-backblast').textContent = '';
   }
 
   private feedback(event: GameEvent, self: string): void {
