@@ -70,9 +70,6 @@ export function tunnelAutopilot(state: Snapshot, pilot: PlayerView, profile: Fli
   const station = trackDistance(time, track);
   const speed = trackSpeed(time, track);
   let aim: Steering = FORMATION[pilot.pilot];
-  const pickup = stage?.pickups.find(gate => typeof gate.item === 'number' && gate.item > pilot.weapon &&
-    gate.at > stage.age && gate.at - stage.age <= 1.45);
-  if (pickup) aim = { x: pickup.x, y: 0 };
   if ((stage?.kind === 'combat' || stage?.kind === 'recovery') && pilot.shield > 0 && pilot.shield < MAX_SHIELD - 8) {
     const recoveryAt = stage.kind === 'recovery' ? time - stage.age : null;
     const nearby = state.shieldOrbs.filter(orb => orb.anchor !== undefined || recoveryAt !== null)
@@ -81,6 +78,10 @@ export function tunnelAutopilot(state: Snapshot, pilot: PlayerView, profile: Fli
       .sort((a, b) => a.station - b.station).at(0);
     if (nearby) aim = nearby;
   }
+  const pickup = stage?.pickups.find(gate => gate.item > pilot.weapon && gate.at > stage.age && gate.at - stage.age <= 1.45);
+  // Commit to the upgrade lane while the row crosses. A repair on the
+  // opposite side can otherwise pull the wingmate into the downgrade gate.
+  if (pickup) aim = { x: pickup.x, y: aim.y };
   return steerAroundDebris(state, pilot, aim, station, speed, profile);
 }
 

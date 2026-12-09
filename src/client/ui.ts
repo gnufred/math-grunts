@@ -282,6 +282,7 @@ export class CockpitUI {
   private lastEvent = 0;
   private feedbackUntil = 0;
   private pickupUntil = 0;
+  private shieldPickupUntil = 0;
   private backblastUntil = 0;
   private backfireReviewAt = 0;
   private noticeTimer = 0;
@@ -637,7 +638,8 @@ export class CockpitUI {
       this.get('flight-feedback').textContent = '';
       this.feedbackUntil = 0;
     }
-    if (this.pickupUntil && now >= this.pickupUntil) this.clearPickup();
+    if (this.pickupUntil && now >= this.pickupUntil) this.clearWeaponPickup();
+    if (this.shieldPickupUntil && now >= this.shieldPickupUntil) this.clearShieldPickup();
     if (this.backblastUntil && now >= this.backblastUntil) this.clearBackblast();
     if (this.backfireReviewAt && now >= this.backfireReviewAt) {
       this.backfireReviewAt = 0;
@@ -890,10 +892,10 @@ export class CockpitUI {
           this.renderCrewBackblast(state, index);
           if (event.actorId === state.selfId) {
             if (event.pickup && state.time - event.pickup.at <= PICKUP_CUE_MAX_AGE) {
-              this.renderPickup(event.pickup.gate.item, event.pickup.equipped);
+              this.renderPickup(event.pickup.gate.item);
             } else if (event.bombPickup && state.time - event.bombPickup.at <= PICKUP_CUE_MAX_AGE &&
               state.players.some(pilot => pilot.id === state.selfId && pilot.bomb)) {
-              this.renderPickup('bomb', true);
+              this.renderPickup('bomb');
             }
           }
           if (hasShip && event.actorId === state.selfId && event.shieldPickup && state.time - event.shieldPickup.at <= PICKUP_CUE_MAX_AGE) {
@@ -905,31 +907,38 @@ export class CockpitUI {
     }
   }
 
-  private renderPickup(item: PickupItem, equipped: boolean): void {
-    this.clearPickup();
+  private renderPickup(item: PickupItem): void {
     this.pickupUntil = this.updatedAt + 2200;
     const gear = PICKUP_DETAILS[item];
     const panel = this.get('loadout');
-    panel.dataset.pickup = equipped ? 'equipped' : 'unchanged';
+    panel.dataset.pickup = 'equipped';
     panel.style.setProperty('--pickup-color', gear.color);
     // Keep this receipt with the loadout. An impact in the same snapshot
     // still gets its own warning below the shield gauges.
     this.get('pickup-feedback').innerHTML = item === 'bomb' ?
       t('pickup.bombStowed') :
-      `<span class="visually-hidden">${t(gear.nameKey)} </span>${t(equipped ? 'pickup.equipped' : 'pickup.alreadyEquipped')}`;
+      `<span class="visually-hidden">${t(gear.nameKey)} </span>${t('pickup.equipped')}`;
   }
 
   private renderShieldPickup(restored: number): void {
-    this.clearPickup();
-    this.pickupUntil = this.updatedAt + 2200;
-    if (restored > 0) this.get('crew-panel').dataset.repair = 'true';
+    this.shieldPickupUntil = this.updatedAt + 2200;
+    this.get('crew-panel').toggleAttribute('data-repair', restored > 0);
     this.get('shield-feedback').textContent = restored ? t('shield.gained', { points: numberLabel(restored) }) : t('shield.full');
   }
 
   private clearPickup(): void {
+    this.clearWeaponPickup();
+    this.clearShieldPickup();
+  }
+
+  private clearWeaponPickup(): void {
     this.pickupUntil = 0;
     delete this.get('loadout').dataset.pickup;
     this.get('pickup-feedback').textContent = '';
+  }
+
+  private clearShieldPickup(): void {
+    this.shieldPickupUntil = 0;
     delete this.get('crew-panel').dataset.repair;
     this.get('shield-feedback').textContent = '';
   }

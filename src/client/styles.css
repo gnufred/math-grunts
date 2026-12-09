@@ -273,8 +273,7 @@ kbd {
   flex: 0 0 min(210px, 42%); min-width: 0; display: grid; gap: 5px;
 }
 .loadout { padding: 6px 8px; }
-.loadout[data-pickup] { border-left-color: var(--pickup-color); }
-.loadout[data-pickup="equipped"] { border-left-width: 3px; }
+.loadout[data-pickup] { border-left-width: 3px; border-left-color: var(--pickup-color); }
 .pickup-feedback { color: var(--pickup-color); font-size: .84rem; font-weight: 750; line-height: 1.25; }
 .pickup-feedback:not(:empty) { margin-top: 4px; }
 .weapon-label { display: flex; align-items: center; gap: 5px; color: var(--rank, var(--lime)); font-size: .88rem; font-weight: 725; }
@@ -307,6 +306,7 @@ kbd {
   position: absolute; left: 50%; bottom: var(--flight-bottom); transform: translateX(-50%); text-align: center;
   width: min(90%, 550px); display: grid; gap: 5px; padding: 7px; background: #241e28ba;
 }
+.stage-guide[data-guide="gates"] { background: var(--panel); }
 .stage-guide[data-guide="entry"] {
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 11px;
   width: max-content; max-width: 90%; padding: 8px 13px; border-left: 2px solid var(--lime); background: #241e28e5;
@@ -715,6 +715,8 @@ kbd {
   .review-dot-group { gap: 2px; padding: 3px; }
   .equation { grid-template-columns: minmax(0, 1fr) auto minmax(52px, 68px); }
   .stage-guide { padding: 3px; }
+  .flight:has(.stage-guide[data-guide="gates"]:not([hidden]))
+    :is(.bomb-risk, #flight-feedback:not([data-bad="true"])) { display: none; }
   .guide-grid { gap: 3px; }
   .guide-item { padding: 5px 3px; }
   .guide-item b { font-size: 0.7rem; }

@@ -152,7 +152,6 @@ export interface PickupResult {
   gate: PickupView;
   /** Absolute race time at the gate plane. */
   at: number;
-  equipped: boolean;
 }
 
 export interface FlightDrop {

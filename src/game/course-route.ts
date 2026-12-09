@@ -1,4 +1,4 @@
-import { BRANCH_SECONDS, JUNCTION_SECONDS, PORTAL_AFTER_DECISION, trackDistance } from '../shared/flight-path.ts';
+import { JUNCTION_SECONDS, MERGE_EXIT_SECONDS, PORTAL_AFTER_DECISION, trackDistance } from '../shared/flight-path.ts';
 import type { Difficulty, Route, TrackView } from '../shared/model.ts';
 import type { MagneticSection } from '../shared/magnetic-track.ts';
 import type { SideGallery } from '../shared/side-shooter.ts';
@@ -43,8 +43,9 @@ export class CourseRoute {
     this.choices = choices;
     const lockAt = at + JUNCTION_SECONDS;
     const splitAt = lockAt + PORTAL_AFTER_DECISION;
+    const mergeAt = lockAt + choices.bypass.travel.seconds - MERGE_EXIT_SECONDS;
     this.survey = { ...this.survey, junctions: [...this.survey.junctions, {
-      id: fork.id, lockAt, splitAt, mergeAt: splitAt + BRANCH_SECONDS, route: null,
+      id: fork.id, lockAt, splitAt, mergeAt, route: null,
       passages: { bypass: choices.bypass.view, pressure: choices.pressure.view },
     }] };
   }

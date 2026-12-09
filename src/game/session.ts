@@ -3,7 +3,7 @@ import { wireText } from '../shared/i18n/wire-text.ts';
 import type { RoomErrorKey } from '../shared/i18n/wire-text.ts';
 import { clamp, MAX_SHIELD, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
 import type {
-  DebrisPlacement, DebrisView, DialogueView, FlightMode, GameEvent, ImpactSource, MathFailureReason, Phase, PickupView, PlayerView, RailPoint, RunResult,
+  DebrisPlacement, DebrisView, DialogueView, FlightMode, GameEvent, ImpactSource, MathFailureReason, Phase, PlayerView, RailPoint, RunResult,
   ShieldOrb, ShieldOrbPosition, Snapshot, StageView, Steering, SteeringMode, StoryLine,
 } from '../shared/model.ts';
 import type { GameInput } from '../shared/protocol.ts';
@@ -34,7 +34,8 @@ import { MagneticRace } from './magnetic-race.ts';
 import { mathReviewCycle, mathTarget, openMathShot, rearmSolvedShot, resolveMathShot } from './math-tunnel.ts';
 import { gradeShot, makeBombQuestion, WEAPONS } from './math.ts';
 import type { FailedAnswer, Question } from './math.ts';
-import { weaponGateFor } from './pickups.ts';
+import { WARDEN_WEAPON_ROW, weaponGateFor, weaponGatesFor } from './pickups.ts';
+import type { WeaponRow } from './pickups.ts';
 import { BOMB_DROP_MAX_AGE, bombPodContact, bombWreckStage, scatterBombPod } from './math-bomb.ts';
 import { scatterShieldOrbs, scatterSideShieldOrb, shieldOrbContact, ventBossShield } from './shield-recovery.ts';
 import { planGallery, SideShooter } from './side-shooter.ts';
@@ -65,7 +66,7 @@ const SIDE_TICK = 1 / 30;
 const ROLL_TICK = 1 / 60;
 const EJECTION_CLEARANCE_SECONDS = 0.65;
 type ActiveStage = Exclude<CourseStep, { kind: 'dialogue' | 'fork' | 'finish' }> | (ForkStep & { seconds: number }) |
-  { kind: 'recovery'; id: string; label: string; seconds: number };
+  { kind: 'recovery'; id: string; label: string; seconds: number; weaponRow?: WeaponRow };
 
 interface Dialogue {
   id: number;
@@ -374,9 +375,9 @@ export class GameSession {
     }
 
     const age = this.time - this.stageStarted;
-    const pickups = 'pickups' in this.stage ? this.stage.pickups : [];
-    const gateTimes = new Set(pickups.filter(gate => before < gate.at && age >= gate.at).map(gate => gate.at));
-    const previousX = gateTimes.size ? new Map(this.crew.flying().map(player => [player.id, player.x])) : null;
+    const row = 'weaponRow' in this.stage ? this.stage.weaponRow : undefined;
+    const previousX = row && before < row.at && age >= row.at ?
+      new Map(this.crew.flying().map(player => [player.id, player.x])) : null;
     this.movePilots(this.time - previousTime, previousTime);
     if (this.finishIfWiped()) return;
 
@@ -386,11 +387,7 @@ export class GameSession {
       if (intro) this.bossIntro = this.time >= this.stageStarted + intro.duration ? undefined : { ...intro, age };
       if (!this.bossIntro) this.combatTick();
     } else {
-      if (previousX) {
-        for (const at of gateTimes) {
-          this.collectAtGateRow(this.stage.id, pickups.filter(gate => gate.at === at), previousX, at, (at - before) / (age - before));
-        }
-      }
+      if (previousX && row) this.collectAtGateRow(this.stage.id, row, previousX, (row.at - before) / (age - before));
       if (this.time >= this.stageStarted + this.stage.seconds) {
         if (this.stage.kind === 'fork') {
           this.commitRoute();
@@ -540,11 +537,14 @@ export class GameSession {
       ...(!connected && controller ? { autopilot: controller.rating } : {}),
       shield: fastMath?.scores.find(score => score.id === id)?.shield ?? shield,
     }));
+    const stageAge = this.time - this.stageStarted;
+    const weaponRow = this.stage && 'weaponRow' in this.stage ? this.stage.weaponRow : undefined;
     const stage: StageView | null = this.stage && {
       id: this.stage.id, label: this.stage.label,
-      age: this.time - this.stageStarted,
+      age: stageAge,
       duration: 'seconds' in this.stage ? this.stage.seconds : 0,
-      pickups: 'pickups' in this.stage ? this.stage.pickups : [],
+      pickups: weaponRow && stageAge < weaponRow.at && player && pilotCanFly(player) ?
+        weaponGatesFor(weaponRow, player.weapon) : [],
       ...(this.stage.kind === 'recovery' ? { kind: this.stage.kind, orbsCollected } : { kind: this.stage.kind }),
     };
     return {
@@ -833,23 +833,21 @@ export class GameSession {
     this.emit({ type: 'route', route, text: `${wireText(ROUTE_NAME_KEYS[route])} locked` });
   }
 
-  private collectAtGateRow(stageId: string, row: readonly PickupView[], previousX: ReadonlyMap<string, number>, at: number,
+  private collectAtGateRow(stageId: string, row: WeaponRow, previousX: ReadonlyMap<string, number>,
     progress: number): void {
     // Sample the lateral lane when the gate crosses the ship. A tick can
     // carry a pilot past the edge of a lane before or after that instant.
     for (const player of this.crew.flying()) {
       const startX = previousX.get(player.id) ?? player.x;
       const crossingX = startX + (player.x - startX) * progress;
-      const gate = weaponGateFor(row, crossingX);
+      const gate = weaponGateFor(weaponGatesFor(row, player.weapon), crossingX);
       if (!gate) continue;
-      const equipped = player.weapon !== gate.item;
       player.weapon = gate.item;
-      // An unchanged loadout still acknowledges that the pilot hit the gate.
       const label = `LV ${gate.item} · ${en[WEAPONS[gate.item].nameKey]}`;
       this.emit({
         type: 'pickup', actorId: player.id,
-        pickup: { stageId, gate, at: this.stageStarted + at, equipped },
-        text: equipped ? label : `${label} · Already equipped`,
+        pickup: { stageId, gate, at: this.stageStarted + row.at },
+        text: label,
       });
     }
   }
@@ -1027,7 +1025,10 @@ export class GameSession {
   private beginShieldRecovery(encounterId: string): void {
     this.enemies = [];
     this.retireUnfiredShots();
-    this.stage = { kind: 'recovery', id: `recovery-${encounterId}`, label: wireText('stage.shieldRecovery'), seconds: RECOVERY_SECONDS };
+    this.stage = {
+      kind: 'recovery', id: `recovery-${encounterId}`, label: wireText('stage.shieldRecovery'), seconds: RECOVERY_SECONDS,
+      weaponRow: encounterId === 'canteen' ? WARDEN_WEAPON_ROW : undefined,
+    };
     this.stageStarted = this.time;
   }
 

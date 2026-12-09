@@ -4,7 +4,7 @@ import { ROUTE_NAME_KEYS } from '../game/navigation-rooms.ts';
 import { WEAPONS } from '../game/math.ts';
 import { weaponGateFor } from '../game/pickups.ts';
 import { trackDistance } from '../shared/flight-path.ts';
-import { MAX_SHIELD, PILOTS, pilotDamageScale } from '../shared/model.ts';
+import { MAX_SHIELD, PILOTS, pilotCanFly, pilotDamageScale } from '../shared/model.ts';
 import type { Difficulty, JunctionView, PickupView, PlayerView, Route, Snapshot, StageView } from '../shared/model.ts';
 import { ORBS_PER_PILOT, SHIELD_ORB_COLOR, SHIELD_PER_ORB } from '../shared/shield-orbs.ts';
 import { routeFromSteering, trackLandmarks } from '../shared/track-layout.ts';
@@ -21,10 +21,10 @@ function setLabel(element: Element, label: string): void {
 }
 
 export function approachingGates(stage: Pick<StageView, 'age' | 'pickups'>): PickupView[] {
-  // Show the next row together once the pilot is close enough to act on it.
-  const ahead = stage.pickups.filter(gate => gate.at > stage.age && gate.at - stage.age <= GATE_NOTICE_SECONDS);
-  const firstAt = Math.min(...ahead.map(gate => gate.at));
-  return ahead.filter(gate => gate.at === firstAt);
+  const first = stage.pickups.at(0);
+  if (!first) return [];
+  const remaining = first.at - stage.age;
+  return remaining > 0 && remaining <= GATE_NOTICE_SECONDS ? stage.pickups : [];
 }
 
 export class FlightGuide {
@@ -43,6 +43,11 @@ export class FlightGuide {
   render(state: Snapshot, self: PlayerView): void {
     const stage = state.stage;
     if (state.phase !== 'flying' || !stage) { this.hide(); return; }
+    const gates = approachingGates(stage);
+    if (gates.length && pilotCanFly(self)) {
+      this.gates(stage, self, gates);
+      return;
+    }
     if (stage.kind === 'recovery') {
       if (self.inSpacesuit) this.hide();
       else this.recovery(stage, self);
@@ -60,9 +65,7 @@ export class FlightGuide {
       return;
     }
 
-    const gates = approachingGates(stage);
-    if (gates.length) this.gates(state, stage, self, gates);
-    else this.hide();
+    this.hide();
   }
 
   private show(kind: string, key: string, markup: () => string): void {
@@ -117,16 +120,14 @@ export class FlightGuide {
     this.countdown(stage.duration - stage.age);
   }
 
-  private gates(state: Snapshot, stage: StageView, self: PlayerView, gates: PickupView[]): void {
+  private gates(stage: StageView, self: PlayerView, gates: PickupView[]): void {
     const remaining = gates[0].at - stage.age;
-    const key = JSON.stringify([stage.id, gates, self.weapon, self.bomb, self.inSpacesuit]);
+    const key = JSON.stringify([stage.id, gates, self.inSpacesuit]);
     this.show('gates', key, () => `<div class="route-guide-heading"><span class="guide-caption" data-gate-hint></span>
       <span class="route-deadline" role="timer">${t('shield.recoveryCountdown')} <strong data-countdown></strong></span></div>
       <div class="guide-grid">${gates.map(gate => this.gateCard(gate, self)).join('')}</div>`);
-    const obstaclesAhead = state.debris.some(obstacle => obstacle.at > state.time && obstacle.at < state.time + remaining);
     const alignedGate = weaponGateFor(gates, self.x);
-    const hint = obstaclesAhead ? t('pickup.gatesAfterObstacles') :
-      alignedGate ? t('pickup.aligned', { gear: t(WEAPONS[alignedGate.item].nameKey) }) : t('pickup.lineUp');
+    const hint = alignedGate ? t('pickup.aligned', { gear: t(WEAPONS[alignedGate.item].nameKey) }) : t('pickup.chooseGate');
     setLabel(requireElement(this.root, '[data-gate-hint]'), hint);
     for (const card of this.root.querySelectorAll<HTMLElement>('[data-gate-x]')) {
       const aligned = String(alignedGate?.x === Number(card.dataset.gateX));
@@ -136,13 +137,13 @@ export class FlightGuide {
   }
 
   private gateCard({ x, item }: PickupView, self: PlayerView): string {
-    const lane = x < -1 ? t('pickup.left') : x > 1 ? t('pickup.right') : t('pickup.center');
+    const lane = x < 0 ? t('pickup.left') : t('pickup.right');
     const gear = WEAPONS[item];
     const title = t('pickup.laneRank', { lane, rank: item });
     const damage = gear.damage * pilotDamageScale(self.inSpacesuit);
     const damageLabel = t('weapon.hitDamage', { damage: numberLabel(damage) });
     return `<div class="guide-item" data-gate-x="${x}" style="--rank:${gear.color}"><i>${title}</i>
       <b>${pickupIconMarkup(item)}<span>${t(gear.nameKey)}</span></b><span class="guide-stat">${damageLabel}</span>
-      <span>${self.weapon === item ? t('pickup.alreadyEquipped') : t(gear.skillKey)}</span></div>`;
+      <span>${t(gear.skillKey)}</span></div>`;
   }
 }

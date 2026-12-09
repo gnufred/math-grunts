@@ -18,7 +18,9 @@ The What Works Clearinghouse recommends systematic practice, clear math language
 
 Every pilot opens the run with addition within 10, followed by subtraction. Two correct shots complete each skill. Each pilot has a separate sequence of questions, and a repeated expression is redrawn within the same lesson. Practice carries through every math encounter, including the boss.
 
-Flying through a weapon gate sets the damage immediately. The rank sets how far the pilot can advance. At its limit, the pilot keeps practicing the last supported skill. Downgrading returns to simpler arithmetic and preserves progress for a later upgrade. Each co-op pilot keeps their own progress through the run and after a reconnect.
+Every ship starts with the Staple Gun. The intake has one optional Overdraft Cannon gate. After the Write-Off Warden, the recovery stretch offers an upgrade or downgrade of one rank, based on the pilot's current weapon. Fly between the gates to keep that weapon. Each co-op pilot makes their own choice.
+
+Flying through a weapon gate sets the damage immediately. The rank sets how far the pilot can advance. At its limit, the pilot keeps practicing the last supported skill. Downgrading returns to simpler arithmetic and preserves practice already earned. Each pilot keeps their progress after a reconnect.
 
 | Weapon | Damage | Math it opens |
 |---|---|---|

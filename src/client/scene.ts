@@ -8,7 +8,7 @@ import { clamp, PILOTS, pilotCanFly } from '../shared/model.ts';
 import type { DebrisImpact, EnemyKind, GameEvent, PickupResult, PickupView, PilotId, ShieldPickup, Snapshot, WeaponFire } from '../shared/model.ts';
 import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_SHIP_RADIUS, MAGNETIC_SPEED, magneticHullRadius, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
 import type { MagneticRacerView } from '../shared/magnetic-track.ts';
-import { CENTER_GATE_REACH, PICKUP_DETAILS } from '../game/pickups.ts';
+import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { BOMB, bombDropPosition } from '../shared/math-bomb.ts';
 import type { BombBlast, BombPickup } from '../shared/math-bomb.ts';
 import { GALLERY_POWER_DOWN_COLOR, GALLERY_POWER_UP_COLOR } from '../shared/gallery-math.ts';
@@ -689,7 +689,6 @@ export class TunnelScene {
       const arrival = 0.43 + clamp((now - pickup.spottedAt) * 1.8, 0, 0.57);
       const passing = 1 - clamp((offset - 1) / 3, 0, 1);
       pickup.group.scale.setScalar(arrival * passing);
-      if (pickup.x === 0) pickup.group.scale.x *= CENTER_GATE_REACH / 1.43;
     }
   }
 
@@ -790,7 +789,7 @@ export class TunnelScene {
     const hostile = event.enemyId === undefined ? undefined : this.enemies.get(event.enemyId);
     const ship = event.actorId ? this.ships.get(event.actorId)?.group.position : undefined;
     const target = event.targetId ? this.ships.get(event.targetId)?.group.position : undefined;
-    if (event.pickup) this.playPickup(event.pickup, ship, time, event.id);
+    if (event.pickup) this.playPickup(event.pickup, ship, time, event.id, event.actorId === state?.selfId);
     if (event.bombPickup) this.playBombPickup(event.bombPickup, ship, time, event.id);
     if (event.shieldPickup) this.playShieldPickup(event.shieldPickup, ship, time, event.id);
     const galleryPickup = event.galleryPickup;
@@ -935,7 +934,7 @@ export class TunnelScene {
     this.effects.hitDebris(impact, centerX, contact, time, seed);
   }
 
-  private playPickup(pickup: PickupResult, ship: Vector3 | undefined, time: number, seed: number): void {
+  private playPickup(pickup: PickupResult, ship: Vector3 | undefined, time: number, seed: number, local: boolean): void {
     const state = this.state;
     if (state?.phase !== 'flying' || state.time - pickup.at > PICKUP_CUE_MAX_AGE) return;
     const { item, x } = pickup.gate;
@@ -946,14 +945,14 @@ export class TunnelScene {
       trackDistance(this.renderedTime, state.track) - station,
     );
     const key = pickupKey(pickup.stageId, pickup.gate);
-    const model = this.pickups.get(key);
+    // The local gate may offer a different weapon than a wingmate's gate in the same lane.
+    const model = local ? this.pickups.get(key) : undefined;
     if (model) {
-      // One shared gate pops once. Each pilot who uses it gets their own transfer.
       releaseModel(model.group);
       this.pickups.delete(key);
       this.effects.pickupBurst(origin, color, time, seed);
     }
-    if (ship && pickup.equipped) {
+    if (ship) {
       this.effects.transferPickup(origin, ship, pickupIconTexture(item), color, time);
     }
   }

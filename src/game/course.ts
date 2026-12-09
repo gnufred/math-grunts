@@ -1,13 +1,21 @@
 import { wireText } from '../shared/i18n/wire-text.ts';
 import { CONTRACT_GRADES, includesMathTunnel } from '../shared/contract-format.ts';
 import type { ContractFormat } from '../shared/contract-format.ts';
-import type { DebrisPlacement, Difficulty, EnemyKind, PickupView } from '../shared/model.ts';
+import type { DebrisPlacement, Difficulty, EnemyKind } from '../shared/model.ts';
 import { SIDE_SECONDS } from '../shared/side-shooter.ts';
 import { planIntake } from './navigation-rooms.ts';
+import type { WeaponRow } from './pickups.ts';
 import { randomFor } from './random.ts';
 import type { StoryBeat } from './story.ts';
 
-export interface TravelStep { kind: 'travel'; id: string; label: string; seconds: number; pickups: PickupView[]; debris?: DebrisPlacement[] }
+export interface TravelStep {
+  kind: 'travel';
+  id: string;
+  label: string;
+  seconds: number;
+  weaponRow?: WeaponRow;
+  debris?: DebrisPlacement[];
+}
 export interface ForkStep { kind: 'fork'; id: string; label: string }
 export type CourseStep = TravelStep | ForkStep
   | { kind: 'dialogue'; beat: StoryBeat }
@@ -17,8 +25,8 @@ export type CourseStep = TravelStep | ForkStep
   | { kind: 'side'; id: string; label: string; seconds: number; grade?: Difficulty }
   | { kind: 'finish' };
 
-// The wider weapon choice and bomb interrupt change which timed routes are comparable.
-export const COURSE_RECORD_VERSION = 19;
+// Earlier weapon pickups and shorter low-grade passages change comparable times.
+export const COURSE_RECORD_VERSION = 20;
 
 const GALLERY = { kind: 'side', id: 'seizure-gallery', label: wireText('mode.sideShooter'), seconds: SIDE_SECONDS } as const;
 const SPRINT = { kind: 'magnetic', id: 'magnetic-sprint', label: wireText('mode.magneticSprint') } as const;
@@ -61,7 +69,7 @@ export function planContract(seed: number, format: ContractFormat = 'mixed'): Co
     ...(format === 'mixed' ? [GALLERY, SPRINT] : []),
     { kind: 'combat', id: 'joint-property', label: wireText('stage.jointProperty'), enemy: 'moon' },
     { kind: 'dialogue', beat: 'exit' },
-    { kind: 'travel', id: 'egress', label: wireText('stage.exit'), seconds: 2.45, pickups: [] },
+    { kind: 'travel', id: 'egress', label: wireText('stage.exit'), seconds: 2.45 },
     { kind: 'finish' },
   ];
 }

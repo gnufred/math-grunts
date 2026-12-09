@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 24.0.0
+
+- Replace the five Math Tunnel weapon rows with an early Overdraft Cannon and one rank-up or rank-down choice during Warden shield recovery.
+- Bring the first gate forward and shorten the intake and easier junction exits. Normal starts a new best-time record.
+- Multiplayer protocol 31 updates weapon pickups and their cockpit feedback. Update the browser and room server together.
+
 ## 23.0.0
 
 - Standalone Side Shooter and Race run five rooms from difficulty 1 through 5. Shields and score carry forward, and clearing room 5 opens the debrief.

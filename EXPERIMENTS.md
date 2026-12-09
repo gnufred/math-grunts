@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Two weapon choices in 24.0.0
+
+The contract used to open with a duplicate Staple Gun and repeat a weapon row after every junction. Two choices now cover the whole Math Tunnel. The first Overdraft Cannon arrives at 2.1 seconds of flight, down from 5.5. The second row sits inside the Warden's existing shield recovery and allows each pilot to move one rank in either direction or keep their gun. Junctions whose two passages lack late barriers merge 1.8 seconds sooner.
+
+In the first pass, an autopilot chasing a shield orb could cross the downgrade lane. When the human kept the Staple Gun, the accidental downgrades left the seeded squad short of damage for the final boss. The outer gates give the recovery orbs more room, and wingmates use the upgrade lane through the crossing. Seed 1 cleared in 246.75 seconds with the revised crew and a human pilot still on the Staple Gun.
+
+Across 64 paired Normal and Math Challenges runs, 57 cleared on this build and 50 cleared on the previous build. The 50 shared clears were a median 12.95 seconds faster. All 12 standalone Gallery and Race result comparisons matched. Chromium checked keyboard pickups and the French cockpit at 320 pixels. Only the local pickup bursts the visible gate. Wingmates still show a weapon transfer. Four localhost WebSocket pilots took different gates in the same row, and a reconnect preserved the pilot's new weapon.
+
 ## Five-room Side Shooter and Race in 23.0.0
 
 The standalone schedules open at grade 1 and advance through grade 5 using the existing Gallery and Sprint simulations. Room transitions bank the score and keep pilot shields. Gallery power starts at level 3 in each new room. The track keeps every minigame entrance and completed Sprint turnout so each room follows the previous one along the same rail.
