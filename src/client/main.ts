@@ -500,7 +500,7 @@ function draw(now: number): void {
     damageTint.style.opacity = String(tint);
     lastTint = tint;
   }
-  scene?.draw(animationTime, shake);
+  scene?.draw(animationTime, shake, lastControlMode === 'magnetic-sprint' ? direction.y : 0);
   if (breakupUntil && animationTime >= breakupUntil) {
     breakupUntil = 0;
     ui.render(state);

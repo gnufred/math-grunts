@@ -5,6 +5,8 @@ import { crewSlots } from '../src/client/crew-roster.ts';
 import { isMesh } from '../src/client/release-model.ts';
 import { SHIP_DESIGNS } from '../src/client/ships/designs.ts';
 import { shipMesh } from '../src/client/ships/models.ts';
+import { Spacesuit } from '../src/client/ships/spacesuits.ts';
+import { SprintPropulsion } from '../src/client/sprint-propulsion.ts';
 import { PILOTS } from '../src/shared/model.ts';
 import type { PilotId, PlayerView } from '../src/shared/model.ts';
 import { draftParams, newDraft, readDraft } from '../src/shipyard/draft.ts';
@@ -103,6 +105,32 @@ void test('armor leaves the engine mouths clear across their rear faces', () => 
         const hit = new Raycaster(origin, new Vector3(0, 0, -1)).intersectObject(ship).at(0);
         assert.ok(hit?.object === aperture, `${pilot}, ${fraction} of the aperture radius`);
       }
+    }
+  }
+});
+
+void test('sprint flames stay seated in every engine and backpack outlet through a throttle change', () => {
+  const suit = new Spacesuit('molt');
+  for (const hull of [...pilots.map(pilot => shipMesh(pilot)), suit]) {
+    const propulsion = new SprintPropulsion(hull, hull === suit, false);
+    const apertures = hull.children.filter(child => child.name === 'Engine aperture');
+    assert.ok(apertures.length);
+    propulsion.drawSprint(1, 0.1, false, 1);
+    const ports = apertures.map(aperture => {
+      const flames = propulsion.children.filter(part =>
+        part.position.x === aperture.position.x && part.position.y === aperture.position.y);
+      assert.equal(flames.length, 2);
+      for (const flame of flames) {
+        const face = aperture.position.z + aperture.scale.y * 0.5;
+        assert.ok(flame.position.z < face && flame.position.z > face - 0.012);
+        assert.ok(flame.scale.x <= aperture.scale.x);
+      }
+      return flames.map(flame => ({ flame, origin: flame.position.clone(), length: flame.scale.z }));
+    });
+    propulsion.drawSprint(2, 0.5, false, -1);
+    for (const { flame, origin, length } of ports.flat()) {
+      assert.ok(flame.position.equals(origin));
+      assert.ok(flame.scale.z < length * 0.5);
     }
   }
 });

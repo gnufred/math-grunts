@@ -30,6 +30,7 @@ import { MagneticMotion } from './magnetic-motion.ts';
 import { MagneticField, MagneticScenery } from './magnetic-scenery.ts';
 import { MineMesh } from './mine-mesh.ts';
 import { SideShooterScene, turnSideCamera } from './side-shooter-scene.ts';
+import { observedSprintThrottle, SprintPropulsion } from './sprint-propulsion.ts';
 import { shipBreakupSeconds } from './ship-loss.ts';
 import type { ShipLoss } from './ship-loss.ts';
 import {
@@ -62,6 +63,7 @@ const FORMATION = [
 interface Ship {
   group: Group;
   hull: Group;
+  propulsion: SprintPropulsion;
   pilot: PilotId;
   localX: number;
   lead: number;
@@ -89,6 +91,13 @@ interface Pickup {
 
 function pickupKey(stageId: string, { x, at }: PickupView): string {
   return `${stageId}:${x}:${at}`;
+}
+
+function flightHull(pilot: PilotId, inSpacesuit: boolean, composited: boolean): Pick<Ship, 'hull' | 'propulsion'> {
+  const hull = inSpacesuit ? new Spacesuit(pilot) : shipMesh(pilot);
+  const propulsion = new SprintPropulsion(hull, inSpacesuit, composited);
+  hull.add(propulsion);
+  return { hull, propulsion };
 }
 
 export class TunnelScene {
@@ -129,6 +138,7 @@ export class TunnelScene {
   private wreckFocus: { point: Vector3; until: number } | null = null;
   private selection = 0;
   private baseFov = 65;
+  private sprintLens = 0;
   private dustDistance = 0;
   private sceneryOffset = 0;
   private readonly reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -172,6 +182,7 @@ export class TunnelScene {
       this.lastEvent = 0;
       this.wreckFocus = null;
       this.renderedTime = state?.time ?? 0;
+      this.sprintLens = 0;
       this.sceneryOffset = 0;
       this.track.setSceneryOffset(0);
       this.magneticScenery.sync(undefined);
@@ -232,7 +243,7 @@ export class TunnelScene {
     this.syncDebris(state);
   }
 
-  draw(milliseconds: number, shake: number): void {
+  draw(milliseconds: number, shake: number, throttle: number): void {
     const state = this.state;
     // The preview canvas owns the motion in the crew bay. During a team pause
     // the same world frame can stay on screen until state or size changes.
@@ -258,13 +269,21 @@ export class TunnelScene {
     const scenerySpeed = comms ? COMMS_SPEED * (this.reduceMotion.matches ? 0.5 : 1) : speed;
     const boost = follow ? clamp((speed - MAGNETIC_SPEED.cruise) / (MAGNETIC_SPEED.boost - MAGNETIC_SPEED.cruise), 0, 1) :
       clamp((speed / FORWARD_SPEED - 1) / 2.8, 0, 1);
+    const sprintThrottle = state?.phase === 'flying' && state.magneticRace?.phase === 'racing' &&
+      me && pilotCanFly(me) && localRacer ? throttle : 0;
+    const lensTarget = sprintThrottle * (sprintThrottle < 0 ? 2.8 : 3.4);
+    if (this.reduceMotion.matches) this.sprintLens = 0;
+    else if (!state?.paused) this.sprintLens += (lensTarget - this.sprintLens) * -Math.expm1(-10 * dt);
+    // Speed cues change the lens only. The camera and craft still use the
+    // same stations, collision line, and magnetic orbit.
+    const fov = this.baseFov + (this.reduceMotion.matches ? 0 : this.sprintLens + (sprinting ? 0 : 6 * boost));
     const center = railX(distance, this.marks);
     const side = state?.sideShooter;
     const sideAge = state?.stage ? flightTime - (state.time - state.stage.age) : 0;
     const sideMix = side ? sideTurnBlend(sideAge) : 0;
 
     const ahead = comms ? center : railX(distance + 16, this.marks);
-    this.aimCamera(atBay, comms, now, dt, center, ahead, boost, follow?.angle ?? 0, sprinting?.contact ?? 0, sideMix);
+    this.aimCamera(atBay, comms, now, dt, center, ahead, fov, follow?.angle ?? 0, sprinting?.contact ?? 0, sideMix);
     this.setFog(distance, state, dt, sprinting?.contact ?? 0, sideMix);
     this.track.group.visible = !comms;
     this.commsTrack.group.visible = comms;
@@ -282,7 +301,7 @@ export class TunnelScene {
     this.hangar.visible = atBay;
     if (atBay) this.drawHangar(now, dt);
     else if (sprinting) {
-      this.drawMagneticShips(state, racers, sprinting.follow, sprinting.station, now, shake);
+      this.drawMagneticShips(state, racers, sprinting.follow, sprinting.station, now, state.paused ? 0 : dt, shake, sprintThrottle);
     } else {
       this.drawShips(state, distance, speed, now, dt, shake, sideMix);
       if (!comms) {
@@ -321,7 +340,7 @@ export class TunnelScene {
   }
 
   private aimCamera(atBay: boolean, comms: boolean, now: number, dt: number, center: number, ahead: number,
-    boost: number, angle: number, contact: number, sideMix: number): void {
+    fov: number, angle: number, contact: number, sideMix: number): void {
     const y = 3.52 + Math.sin(now * 1.45) * (comms ? 0.085 : 0.032);
     const orbit = magneticPoint(angle, 2.45);
     // Frame the wall contact below the hull, with room for the sprint HUD.
@@ -329,7 +348,6 @@ export class TunnelScene {
     this.camera.position.set(center + orbit.x * contact, y + (orbit.y - y) * contact, 11.6);
     const target = new Vector3(atBay ? 0 : center + (ahead - center) * 0.69 + aim.x * contact,
       0.68 + (aim.y - 0.68) * contact, -24);
-    const fov = this.baseFov + (this.reduceMotion.matches ? 0 : 6 * boost);
     if (sideMix > 0) turnSideCamera(this.camera, target, center, sideMix, fov);
     if (this.wreckFocus && now >= this.wreckFocus.until) this.wreckFocus = null;
     if (this.wreckFocus) {
@@ -416,7 +434,9 @@ export class TunnelScene {
   }
 
   private breakShip(state: Snapshot, loss: ShipLoss, time: number, focus: boolean): void {
-    let hull = this.ships.get(loss.id)?.hull;
+    const ship = this.ships.get(loss.id);
+    let hull = ship?.hull;
+    if (ship) releaseModel(ship.propulsion);
     if (!hull) {
       const player = state.players.find(member => member.id === loss.id);
       if (!player) return;
@@ -433,20 +453,23 @@ export class TunnelScene {
   private addShip(id: string, pilot: PilotId, rail: number, x: number, y: number, parent: Group | Scene,
     inSpacesuit: boolean, escortSlot?: number): void {
     const current = this.ships.get(id);
+    const composited = parent === this.wingmates.ships;
     if (current?.pilot === pilot && current.group.parent === parent) {
       if ((current.hull instanceof Spacesuit) !== inSpacesuit) {
         // Keep the smoothed rail position and magnetic angle at ejection.
         releaseModel(current.hull);
-        current.hull = inSpacesuit ? new Spacesuit(pilot) : shipMesh(pilot);
-        current.group.add(current.hull);
+        const { hull, propulsion } = flightHull(pilot, inSpacesuit, composited);
+        current.hull = hull;
+        current.propulsion = propulsion;
+        current.group.add(hull);
       }
       return;
     }
     if (current) releaseModel(current.group);
-    const hull = inSpacesuit ? new Spacesuit(pilot) : shipMesh(pilot);
-    const group = new Group().add(hull);
+    const model = flightHull(pilot, inSpacesuit, composited);
+    const group = new Group().add(model.hull);
     group.position.set(rail + x, y, escortSlot === undefined ? 0 : FORMATION[escortSlot].z);
-    this.ships.set(id, { group, hull, pilot, localX: x, lead: 0, heading: rail + x, roll: 0, escortSlot });
+    this.ships.set(id, { group, ...model, pilot, localX: x, lead: 0, heading: rail + x, roll: 0, escortSlot });
     parent.add(group);
   }
 
@@ -468,8 +491,8 @@ export class TunnelScene {
       ship.hull.rotation.z = ship.roll;
       ship.hull.position.set(0, 0, 0);
       if (ship.hull instanceof Spacesuit) {
-        ship.hull.drawJets(now, clamp(speed / FORWARD_SPEED - 0.7, 0, 1), this.reduceMotion.matches);
-      }
+        ship.propulsion.drawCruise(now, this.reduceMotion.matches, clamp(speed / FORWARD_SPEED - 0.7, 0, 1));
+      } else ship.propulsion.hide();
       if (player.id === state.selfId) {
         // The hull can jolt without moving the rail position, aim, or camera.
         ship.hull.position.set(shake * 0.34 * (1 - sideMix), Math.abs(shake) * 0.10, shake * 0.24 * sideMix);
@@ -493,12 +516,14 @@ export class TunnelScene {
       if (Math.hypot(dodge.x - base.x, dodge.y - base.y) > 0.1) dodging++;
       const { position } = constrainToTunnel(dodge, station, this.marks);
       this.positionShip(ship, railX(station, this.marks), position.x, position.y + FLIGHT_CENTER_Y, z, dt, ease);
+      ship.propulsion.hide();
     }
     this.canvas.dataset.escortsDodging = String(dodging);
   }
 
   private drawMagneticShips(state: Snapshot, racers: readonly MagneticRacerView[], follow: MagneticRacerView,
-    entry: number, now: number, shake: number): void {
+    entry: number, now: number, dt: number, shake: number, localThrottle: number): void {
+    const racing = state.phase === 'flying' && state.magneticRace?.phase === 'racing';
     for (const player of state.players) {
       const ship = this.ships.get(player.id);
       const racer = racers.find(candidate => candidate.id === player.id);
@@ -510,10 +535,10 @@ export class TunnelScene {
       // inward to leave room for the wing nearest the curved wall.
       ship.hull.position.set(0, (MAGNETIC_SHIP_RADIUS - magneticHullRadius(ship.roll, player.inSpacesuit)) * contact, 0);
       ship.hull.rotation.z = ship.roll;
-      if (ship.hull instanceof Spacesuit) {
-        ship.hull.drawJets(now, clamp(racer.speed / MAGNETIC_SPEED.boost, 0, 1), this.reduceMotion.matches);
-      }
-      if (player.id === state.selfId) {
+      const local = player.id === state.selfId;
+      const throttle = local ? localThrottle : racing ? observedSprintThrottle(racer) : 0;
+      ship.propulsion.drawSprint(now, dt, this.reduceMotion.matches, throttle);
+      if (local) {
         ship.hull.position.x = shake * 0.34;
         ship.hull.position.y += Math.abs(shake) * 0.10;
         ship.hull.rotation.z -= shake * 0.13;
@@ -524,6 +549,7 @@ export class TunnelScene {
       const slot = FORMATION[ship.escortSlot];
       const angle = follow.angle + (ship.escortSlot - 1) * 1.23 + 0.55 + Math.sin(now * 1.32 + ship.escortSlot) * 0.22;
       this.positionMagneticShip(ship, entry, follow.distance, follow.distance - slot.z, angle, slot.x, slot.y, now);
+      ship.propulsion.drawCruise(now, this.reduceMotion.matches, 0.65);
     }
     this.canvas.dataset.escortsDodging = '0';
   }

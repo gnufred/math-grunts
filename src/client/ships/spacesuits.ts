@@ -1,15 +1,15 @@
 import {
-  BoxGeometry, Color, ConeGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  BoxGeometry, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   Object3D, SphereGeometry, Vector3,
 } from 'three';
 import type { BufferGeometry, Material } from 'three';
 import { PILOTS } from '../../shared/model.ts';
 import type { PilotId } from '../../shared/model.ts';
+import { EngineAperture } from './engine-aperture.ts';
 
 const BOX = new BoxGeometry(1, 1, 1);
 const SHELL = new SphereGeometry(1, 10, 6);
 const CYLINDER = new CylinderGeometry(1, 1, 1, 7);
-const FLAME = new ConeGeometry(1, 1, 5);
 const UP = new Vector3(0, 1, 0);
 export const SPACESUIT_MUZZLE = new Vector3(0.445, -0.074, -0.962);
 
@@ -17,7 +17,6 @@ type Point = readonly [number, number, number];
 
 export class Spacesuit extends Group {
   readonly muzzle = new Object3D();
-  private readonly jets: Group[] = [];
 
   constructor(pilot: PilotId) {
     super();
@@ -79,19 +78,7 @@ export class Spacesuit extends Group {
       const jetX = side * 0.255;
       part(CYLINDER, joints, [jetX, 0.23, 0.24], [0.106, 0.49, 0.106]).rotation.x = Math.PI / 2;
       part(CYLINDER, armor, [jetX, 0.23, 0.414], [0.122, 0.142, 0.122]).rotation.x = Math.PI / 2;
-      part(CYLINDER, core, [jetX, 0.23, 0.486], [0.063, 0.015, 0.063]).rotation.x = Math.PI / 2;
-
-      const jet = new Group();
-      jet.position.set(jetX, 0.23, 0.49);
-      for (const [material, radius, length] of [[exhaust, 0.067, 0.51], [core, 0.04, 0.31]] as const) {
-        const flame = new Mesh(FLAME, material);
-        flame.rotation.x = Math.PI / 2;
-        flame.scale.set(radius, length, radius);
-        flame.position.z = length / 2;
-        jet.add(flame);
-      }
-      this.jets.push(jet);
-      this.add(jet);
+      this.add(new EngineAperture(CYLINDER, exhaust, [jetX, 0.23, 0.486], 0.063, 0.015));
     }
 
     // The muzzle is also the origin of the rendered math laser and blaster flash.
@@ -101,12 +88,5 @@ export class Spacesuit extends Group {
     part(CYLINDER, core, [0.445, -0.074, -0.949], [0.041, 0.025, 0.041]).rotation.x = Math.PI / 2;
     this.muzzle.position.copy(SPACESUIT_MUZZLE);
     this.add(this.muzzle);
-  }
-
-  drawJets(time: number, thrust: number, reducedMotion: boolean): void {
-    for (const [index, jet] of this.jets.entries()) {
-      const flicker = reducedMotion ? 0 : 0.075 * Math.sin(time * 21 + index);
-      jet.scale.z = 0.72 + 0.55 * thrust + flicker;
-    }
   }
 }

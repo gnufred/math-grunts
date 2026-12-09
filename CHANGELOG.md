@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 6.1.0
+
+- Boosting in the Magnetic Sprint fires a burst from each ship nozzle or spacesuit backpack outlet. Braking dims the exhaust and sends air streaks around the craft. The local view widens slightly under boost and tightens under braking.
+- Reduced motion keeps the lens steady and shows a steady plume and brake cue.
+
 ## 6.0.0
 
 - Ship lasers fire from both mounts with wider beams, local muzzle flashes, impact sparks, and visible recoil. Spacesuits fire a thinner single beam.

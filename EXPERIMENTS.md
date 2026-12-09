@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Sprint throttle feedback in 6.1.0
+
+The sprint used to widen the view as speed rose, while ship engines showed the same lit aperture during boost and braking. The new plumes begin inside those apertures and use the rolling hull's own transform. The spacesuit has a shorter jet at each backpack outlet. Under braking, the plume retracts and short gusts split around the nose. The local view eases up to 3.4 degrees wider or 2.8 degrees tighter through its projection.
+
+The 390-pixel Chromium run used the touch controls to boost, brake, release to cruise, and return to the Math Tunnel. A local WebSocket race with two Chromium cockpits and two automated pilots verified keyboard boost and braking after an ejection, the reacting engines of another ship, and a shared pause holding the current view. With reduced motion, the cockpit kept a steady field of view and showed one steady brake cue. The new mount check passed for all four hulls and the spacesuit. All 89 tests passed on Node 22.18 and 24, and both production builds passed.
+
 ## Weapon effects in 6.0.0
 
 In flight, the math lasers read as thin lines and the Gallery bolts as small bars. Comparing the weapons at the same scale made the launch point and silhouette the clearest cues. Ship fire now leaves two mounts with bright cores, thicker beams, and a short kick. Each spacesuit fires one narrow beam from its handheld laser. Patrols charge visibly before firing. The Gallery keeps those shapes even if the pilot ejects while a bolt is in flight.

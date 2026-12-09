@@ -4,6 +4,7 @@ import {
 } from 'three';
 import type { PilotId } from '../../shared/model.ts';
 import { SHIP_DESIGNS } from './designs.ts';
+import { EngineAperture } from './engine-aperture.ts';
 
 const box = new BoxGeometry(1, 1, 1);
 const sphere = new SphereGeometry(1, 8, 5);
@@ -139,9 +140,7 @@ function thruster(root: Group, body: MeshStandardMaterial, glow: MeshBasicMateri
   x: number, y: number, z: number, radius: number, depth: number): void {
   const shell = piece(cylinder, body, x, y, z, radius, depth, radius);
   shell.rotation.x = Math.PI / 2;
-  const aperture = piece(cylinder, glow, x, y, z + depth * 0.5, radius * 0.7, 0.032, radius * 0.7);
-  aperture.rotation.x = Math.PI / 2;
-  aperture.name = 'Engine aperture';
+  const aperture = new EngineAperture(cylinder, glow, [x, y, z + depth * 0.5], radius * 0.7, 0.032);
   root.add(shell, aperture, piece(nozzleRing, body, x, y, z + depth * 0.52, radius * 0.83, radius * 0.83, 0.64));
 }
 
