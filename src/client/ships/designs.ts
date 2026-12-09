@@ -1,33 +1,34 @@
 import { PILOTS } from '../../shared/model.ts';
+import type { PlainMessageKey } from '../../shared/i18n/translate.ts';
 import type { PilotId } from '../../shared/model.ts';
 
 export const SHIP_DESIGNS = {
   vesper: {
     name: 'Fine Print',
-    className: 'Command cutter',
+    classKey: 'ship.class.commandCutter',
     finish: 'Acid lime / graphite / ivory',
-    brief: 'A wide command cutter with armored shoulder pods and an ivory stripe down its graphite spine.',
+    briefKey: 'ship.brief.finePrint',
     color: PILOTS.vesper.color,
   },
   tali: {
     name: 'Exit Fee',
-    className: 'Sprint interceptor',
+    classKey: 'ship.class.sprintInterceptor',
     finish: 'Vermilion / cream / charcoal',
-    brief: 'A salvaged race interceptor with a needle nose, swept blades, and a single oversized drive.',
+    briefKey: 'ship.brief.exitFee',
     color: PILOTS.tali.color,
   },
   molt: {
     name: 'Patchwork',
-    className: 'Recovery tug',
+    classKey: 'ship.class.recoveryTug',
     finish: 'Turquoise / copper / gunmetal',
-    brief: 'A blunt recovery tug with open grabber jaws, exposed copper piping, and replaceable engine pods.',
+    briefKey: 'ship.brief.patchwork',
     color: PILOTS.molt.color,
   },
   general: {
     name: 'Hard Reset',
-    className: 'Systems corvette',
+    classKey: 'ship.class.systemsCorvette',
     finish: 'Ultraviolet / pearl / black',
-    brief: 'A fused command craft with a split prow, high sensor fins, and a luminous core visible between its armored spines.',
+    briefKey: 'ship.brief.hardReset',
     color: PILOTS.general.color,
   },
-} as const satisfies Record<PilotId, { name: string; className: string; finish: string; brief: string; color: string }>;
+} as const satisfies Record<PilotId, { name: string; classKey: PlainMessageKey; finish: string; briefKey: PlainMessageKey; color: string }>;

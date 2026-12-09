@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EXCHANGES, getExchange, JOBS } from '../src/game/story.ts';
 import type { StoryBeat } from '../src/game/story.ts';
+import { CREW_DOSSIERS } from '../src/game/story/crew-dossiers.ts';
+import { CREW_LOSS_REACTIONS } from '../src/game/story/crew-loss.ts';
+import { BOSS_ARRIVALS, BOSS_VENTS } from '../src/game/story/encounter-bosses.ts';
 import { PILOTS } from '../src/shared/model.ts';
 import type { Route } from '../src/shared/model.ts';
 
@@ -43,5 +46,22 @@ void test('shuffled story batches keep the chosen contract and its payoff throug
         assert.equal(distinctFrenchExchanges.size, options.length, `${beat} for ${job.fr.label} on ${route ?? 'no route'}`);
       }
     }
+  }
+});
+
+void test('all job cards, dossiers, and standalone radio calls have complete bilingual copy', () => {
+  for (const job of JOBS) {
+    for (const field of ['label', 'cargo', 'fraud'] as const) {
+      assert.ok(job[field].trim() && job.fr[field].trim(), `${job.label} · ${field}`);
+    }
+  }
+  for (const [pilot, dossier] of Object.entries(CREW_DOSSIERS)) {
+    for (const field of ['pronouns', 'story'] as const) {
+      assert.ok(dossier[field].trim() && dossier.fr[field].trim(), `${pilot} · ${field}`);
+    }
+  }
+  const calls = [...CREW_LOSS_REACTIONS, ...Object.values(BOSS_ARRIVALS).flat(), ...BOSS_VENTS];
+  for (const { speaker, text, textFr } of calls) {
+    assert.ok(text.trim() && textFr.trim(), `${speaker} · ${text}`);
   }
 });

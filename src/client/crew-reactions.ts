@@ -1,7 +1,7 @@
 import { PILOTS } from '../shared/model.ts';
 import type { StoryLine } from '../shared/model.ts';
 import { requireElement } from './dom.ts';
-import { language } from './locale.ts';
+import { storyText } from './locale.ts';
 import { portraitUrl } from './site.ts';
 
 const REACTION_MS = 3500;
@@ -41,12 +41,12 @@ export class CrewReactions {
     const next = this.queue.shift();
     this.root.hidden = !next;
     if (!next) return;
-    const { speaker, text, textFr } = next.line;
+    const { speaker } = next.line;
     this.root.style.setProperty('--speaker', PILOTS[speaker].color);
     this.portrait.src = portraitUrl(speaker);
     this.speaker.textContent = PILOTS[speaker].name;
     this.report.textContent = next.report;
-    this.message.textContent = language === 'fr' ? textFr : text;
+    this.message.textContent = storyText(next.line);
     this.until = now + REACTION_MS;
   }
 

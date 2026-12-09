@@ -90,15 +90,16 @@ npm ci
 npm run dev
 ```
 
-In another terminal, run the linter, type checker, and shared-rule suite.
+In another terminal, run the linter and the shared-rule suite. The test command runs the type checker first.
 
 ```sh
 npm run lint
-npm run check
 npm test
 ```
 
 GitHub Actions runs these checks and verifies the npm and Pages builds on pull requests and pushes to `main`. It also checks the workflows and Bash scripts with actionlint and ShellCheck. [CI workflow](.github/workflows/ci.yml)
+
+To add UI copy, put the same message key in the English and French catalogs. Call it with `t('section.message')` and pass named arguments for any placeholders. `npm test` type-checks usages, compares both catalogs, and checks the bilingual story content. [English catalog](src/shared/i18n/en.ts) · [French catalog](src/shared/i18n/fr.ts)
 
 For a local production server, run `npm run build` and `npm start`. To preview the static Pages build at its project path, run `npm run build:pages -- --base /math-grunts/` followed by `npx vite preview --outDir dist-pages --base /math-grunts/`. Open `/math-grunts/` at the printed address. The Pages workflow publishes the solo build from `main`. [Pages workflow](.github/workflows/pages.yml)
 

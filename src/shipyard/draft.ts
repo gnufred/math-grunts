@@ -3,11 +3,11 @@ import type { PilotId } from '../shared/model.ts';
 import { SHIP_DESIGNS } from '../client/ships/designs.ts';
 
 export const VIEWS = {
-  quarter: { label: '¾ view', camera: [6.8, 4.65, -8.7] },
-  top: { label: 'Top', camera: [0, 11, -0.02] },
-  front: { label: 'Front', camera: [0, 1.65, -10.6] },
-  side: { label: 'Side', camera: [10.6, 1.9, 0] },
-  rear: { label: 'Rear', camera: [0, 2.45, 10.1] },
+  quarter: { labelKey: 'shipyard.view.quarter', camera: [6.8, 4.65, -8.7] },
+  top: { labelKey: 'shipyard.view.top', camera: [0, 11, -0.02] },
+  front: { labelKey: 'shipyard.view.front', camera: [0, 1.65, -10.6] },
+  side: { labelKey: 'shipyard.view.side', camera: [10.6, 1.9, 0] },
+  rear: { labelKey: 'shipyard.view.rear', camera: [0, 2.45, 10.1] },
 } as const;
 
 export type ViewId = keyof typeof VIEWS;

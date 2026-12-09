@@ -3,7 +3,7 @@ import type { StoryLine } from '../../shared/model.ts';
 import { pick } from '../random.ts';
 import type { Random } from '../random.ts';
 
-const arrivals: Record<BossId, readonly StoryLine[]> = {
+export const BOSS_ARRIVALS: Record<BossId, readonly StoryLine[]> = {
   warden: [
     { speaker: 'vesper', text: 'It says my ship is deductible. Open the fucking vault.',
       textFr: 'Il dit que mon vaisseau est déductible. Ouvrez-moi ce putain de coffre.' },
@@ -46,7 +46,7 @@ const arrivals: Record<BossId, readonly StoryLine[]> = {
   ],
 };
 
-const vents: readonly StoryLine[] = [
+export const BOSS_VENTS: readonly StoryLine[] = [
   { speaker: 'molt', text: 'Blue cell loose. Put it in the ship before it hits the goddamn floor.',
     textFr: 'Cellule bleue en liberté. Ramassez-la avant qu’elle se mange ce foutu plancher.' },
   { speaker: 'vesper', text: 'The armor cracked. Go get that shield, then finish the job.',
@@ -58,10 +58,10 @@ const vents: readonly StoryLine[] = [
 ];
 
 export function bossArrival(boss: BossId, random: Random): StoryLine {
-  return pick(random, arrivals[boss]);
+  return pick(random, BOSS_ARRIVALS[boss]);
 }
 
 export function bossVent(phase: number, random: Random): StoryLine {
   // Use different speakers if one hit breaks both layers.
-  return pick(random, phase === 2 ? vents.slice(0, 2) : vents.slice(2));
+  return pick(random, phase === 2 ? BOSS_VENTS.slice(0, 2) : BOSS_VENTS.slice(2));
 }

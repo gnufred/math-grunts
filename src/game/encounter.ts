@@ -1,19 +1,19 @@
 import type { EnemyKind, EnemyView } from '../shared/model.ts';
-import { BOSS_NAMES, bossPhase, isMathBoss } from '../shared/boss-encounters.ts';
+import { BOSS_NAME_KEYS, bossPhase, isMathBoss } from '../shared/boss-encounters.ts';
 import type { BossPhase } from '../shared/boss-encounters.ts';
 import type { CombatTuning } from './difficulty.ts';
 import { pick } from './random.ts';
 import type { Random } from './random.ts';
 
 export const ENEMIES = {
-  auditor: { name: 'Piss Auditor', shield: 34, interval: 5.4, first: 4.3, damage: 12, color: '#b8cc86' },
-  printer: { name: 'Meat Printer', shield: 48, interval: 6.2, first: 4.8, damage: 16, color: '#ed8b88' },
-  goose: { name: 'Sign Flipper', shield: 29, interval: 4.1, first: 3.8, damage: 10, color: '#e8b080' },
-  cutlet: { name: 'Unlicensed Cutlet', shield: 16, interval: 5.2, first: 4, damage: 7, color: '#efb699' },
-  warden: { name: BOSS_NAMES.warden, shield: 83, interval: 5.2, first: 5.2, damage: 10, color: '#ffc16e' },
-  compound: { name: BOSS_NAMES.compound, shield: 120, interval: 4.65, first: 5.4, damage: 11, color: '#77f4dd' },
-  moon: { name: BOSS_NAMES.moon, shield: 158, interval: 5.2, first: 5.6, damage: 13, color: '#cab2f5' },
-  'repo-tug': { name: BOSS_NAMES['repo-tug'], shield: 96, interval: 2.28, first: 1.95, damage: 9, color: '#fc8e73' },
+  auditor: { nameKey: 'enemy.name.auditor', shield: 34, interval: 5.4, first: 4.3, damage: 12, color: '#b8cc86' },
+  printer: { nameKey: 'enemy.name.printer', shield: 48, interval: 6.2, first: 4.8, damage: 16, color: '#ed8b88' },
+  goose: { nameKey: 'enemy.name.goose', shield: 29, interval: 4.1, first: 3.8, damage: 10, color: '#e8b080' },
+  cutlet: { nameKey: 'enemy.name.cutlet', shield: 16, interval: 5.2, first: 4, damage: 7, color: '#efb699' },
+  warden: { nameKey: BOSS_NAME_KEYS.warden, shield: 83, interval: 5.2, first: 5.2, damage: 10, color: '#ffc16e' },
+  compound: { nameKey: BOSS_NAME_KEYS.compound, shield: 120, interval: 4.65, first: 5.4, damage: 11, color: '#77f4dd' },
+  moon: { nameKey: BOSS_NAME_KEYS.moon, shield: 158, interval: 5.2, first: 5.6, damage: 13, color: '#cab2f5' },
+  'repo-tug': { nameKey: BOSS_NAME_KEYS['repo-tug'], shield: 96, interval: 2.28, first: 1.95, damage: 9, color: '#fc8e73' },
 } as const;
 
 const BOSS_DEPTH = { warden: 20.5, compound: 23.2, moon: 27 } as const;

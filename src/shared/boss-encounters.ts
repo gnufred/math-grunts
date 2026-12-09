@@ -1,14 +1,14 @@
 import type { StoryLine } from './model.ts';
 
-export const BOSS_NAMES = {
-  warden: 'Write-Off Warden',
-  compound: 'Compounding Error',
-  moon: 'The Divorced Moon',
-  'repo-tug': 'Foreclosure Tug',
-  spider: 'Lien Spider',
+export const BOSS_NAME_KEYS = {
+  warden: 'boss.name.warden',
+  compound: 'boss.name.compound',
+  moon: 'boss.name.moon',
+  'repo-tug': 'boss.name.repoTug',
+  spider: 'boss.name.spider',
 } as const;
 
-export type BossId = keyof typeof BOSS_NAMES;
+export type BossId = keyof typeof BOSS_NAME_KEYS;
 export type MathBossKind = 'warden' | 'compound' | 'moon';
 export type BossPhase = 1 | 2 | 3;
 export const BOSS_INTRO_SECONDS = 2.45;

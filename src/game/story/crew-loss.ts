@@ -3,7 +3,7 @@ import { pick } from '../random.ts';
 import type { Random } from '../random.ts';
 import { line } from './exchange.ts';
 
-const REACTIONS = [
+export const CREW_LOSS_REACTIONS = [
   line('vesper', 'Fuck. Mark the wreck. The bank can wait.',
     'Putain. Marquez l’épave. La banque attendra.'),
   line('vesper', 'Put that name on the rescue list. Any asshole who crosses it out answers to me.',
@@ -27,7 +27,7 @@ const REACTIONS = [
 ] satisfies readonly StoryLine[];
 
 export function crewLossReaction(lost: PilotId, survivors: readonly PilotId[], previous: StoryLine | undefined, random: Random): StoryLine {
-  const eligible = REACTIONS.filter(reaction => reaction.speaker !== lost && reaction !== previous);
+  const eligible = CREW_LOSS_REACTIONS.filter(reaction => reaction.speaker !== lost && reaction !== previous);
   const liveVoices = eligible.filter(reaction => survivors.includes(reaction.speaker));
   // Solo and a total wipe still have fictional crew voices on the radio.
   return pick(random, liveVoices.length ? liveVoices : eligible);

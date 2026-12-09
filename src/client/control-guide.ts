@@ -3,12 +3,12 @@ import { requireElement } from './dom.ts';
 import { bindingKeys, flightKeyboard, KEYBOARD_KEYS, launchNavigation } from './keyboard.ts';
 import type { KeyboardAction, KeyboardKey } from './keyboard.ts';
 import { t } from './locale.ts';
-import type { Message } from './locale.ts';
+import type { PlainMessageKey } from '../shared/i18n/translate.ts';
 
 interface ControlRow {
   actions: readonly KeyboardAction[];
-  label: Message;
-  detail: Message;
+  label: PlainMessageKey;
+  detail: PlainMessageKey;
   hint?: boolean;
 }
 
@@ -19,54 +19,54 @@ function directionActions(mode: FlightMode): KeyboardAction[] {
   return [up, down, ...horizontal];
 }
 
-const guide: Readonly<Record<GuideSection, { title: Message; rows: readonly ControlRow[] }>> = {
+const guide: Readonly<Record<GuideSection, { title: PlainMessageKey; rows: readonly ControlRow[] }>> = {
   'math-tunnel': {
-    title: 'Math Tunnel',
+    title: 'mode.mathTunnel',
     rows: [
-      { actions: directionActions('math-tunnel'), label: 'Steer', hint: true,
-        detail: 'Fly in two axes during combat, crew comms, and questions.' },
-      { actions: flightKeyboard['math-tunnel'].roll ?? [], label: 'Roll', hint: true,
-        detail: 'Hold to turn the hull on edge. Release to level it.' },
-      { actions: ['submitMath'], label: 'Submit answers', detail: 'Type an integer in each answer field, then submit the shot.' },
-      { actions: ['focusNext', 'focusPrevious'], label: 'Move between answers',
-        detail: 'Cycle through the fields of a Math Bomb.' },
-      { actions: ['continue'], label: 'Continue', detail: 'Advance crew comms or close a worked answer.' },
-      { actions: ['bomb'], label: 'Arm Math Bomb', detail: 'Arm a collected bomb before the next shot.' },
-      { actions: flightKeyboard['math-tunnel'].horizontal, label: 'Choose a route',
-        detail: 'The squad leader steers left for an easier route and right for a harder one.' },
+      { actions: directionActions('math-tunnel'), label: 'controls.steer', hint: true,
+        detail: 'controls.mathSteering' },
+      { actions: flightKeyboard['math-tunnel'].roll ?? [], label: 'controls.roll', hint: true,
+        detail: 'controls.rollDetail' },
+      { actions: ['submitMath'], label: 'controls.submitAnswers', detail: 'controls.submitDetail' },
+      { actions: ['focusNext', 'focusPrevious'], label: 'controls.answerFocus',
+        detail: 'controls.answerFocusDetail' },
+      { actions: ['continue'], label: 'common.continue', detail: 'controls.continueDetail' },
+      { actions: ['bomb'], label: 'weapon.armBomb', detail: 'controls.armBombDetail' },
+      { actions: flightKeyboard['math-tunnel'].horizontal, label: 'controls.chooseRoute',
+        detail: 'controls.chooseRouteDetail' },
     ],
   },
   'side-shooter': {
-    title: 'Seizure Gallery',
+    title: 'mode.sideShooter',
     rows: [
-      { actions: directionActions('side-shooter'), label: 'Steer', hint: true,
-        detail: 'Move ahead or fall back, and climb or descend in the side view.' },
-      { actions: ['blaster'], label: 'Hold to fire', hint: true,
-        detail: 'Tap for a single blaster pulse or hold for continuous fire.' },
+      { actions: directionActions('side-shooter'), label: 'controls.steer', hint: true,
+        detail: 'controls.gallerySteering' },
+      { actions: ['blaster'], label: 'gallery.holdFire', hint: true,
+        detail: 'controls.galleryFire' },
     ],
   },
   'magnetic-sprint': {
-    title: 'Magnetic Sprint',
+    title: 'mode.magneticSprint',
     rows: [
-      { actions: flightKeyboard['magnetic-sprint'].horizontal, label: 'Orbit', hint: true,
-        detail: 'Steer around the tunnel wall.' },
-      { actions: [flightKeyboard['magnetic-sprint'].vertical[1]], label: 'Boost', hint: true,
-        detail: 'Hold to accelerate. Release to return to cruise speed.' },
-      { actions: [flightKeyboard['magnetic-sprint'].vertical[0]], label: 'Brake', hint: true,
-        detail: 'Hold to slow down for tighter turns.' },
-      { actions: flightKeyboard['magnetic-sprint'].roll ?? [], label: 'Roll', hint: true,
-        detail: 'Hold to turn the hull on edge. Release to level it.' },
+      { actions: flightKeyboard['magnetic-sprint'].horizontal, label: 'sprint.orbit', hint: true,
+        detail: 'controls.sprintSteering' },
+      { actions: [flightKeyboard['magnetic-sprint'].vertical[1]], label: 'controls.boost', hint: true,
+        detail: 'controls.boostDetail' },
+      { actions: [flightKeyboard['magnetic-sprint'].vertical[0]], label: 'controls.brake', hint: true,
+        detail: 'controls.brakeDetail' },
+      { actions: flightKeyboard['magnetic-sprint'].roll ?? [], label: 'controls.roll', hint: true,
+        detail: 'controls.rollDetail' },
     ],
   },
   menus: {
-    title: 'Menus',
+    title: 'controls.menus',
     rows: [
-      { actions: launchNavigation, label: 'Select', detail: 'Highlight an option in the launch bay.' },
-      { actions: ['confirm'], label: 'Confirm', detail: 'Confirm the highlighted option or submit the crew code.' },
-      { actions: ['focusNext', 'focusPrevious'], label: 'Move focus', detail: 'Move to the next or previous button or link.' },
-      { actions: ['activate'], label: 'Activate a button', detail: 'Use the focused button.' },
-      { actions: ['back'], label: 'Menu or back',
-        detail: 'Open the game menu during flight. Close Controls to return to the menu you came from.' },
+      { actions: launchNavigation, label: 'common.select', detail: 'controls.launchNavigation' },
+      { actions: ['confirm'], label: 'common.confirm', detail: 'controls.confirmDetail' },
+      { actions: ['focusNext', 'focusPrevious'], label: 'controls.moveFocus', detail: 'controls.moveFocusDetail' },
+      { actions: ['activate'], label: 'controls.activateButton', detail: 'controls.activateButtonDetail' },
+      { actions: ['back'], label: 'controls.back',
+        detail: 'controls.backDetail' },
     ],
   },
 };
@@ -75,7 +75,7 @@ const sections = Object.keys(guide) as GuideSection[];
 
 function keycap(key: KeyboardKey): string {
   const definition = KEYBOARD_KEYS[key];
-  const modifier = 'shift' in definition && definition.shift ? `${t('Shift')}+` : '';
+  const modifier = 'shift' in definition && definition.shift ? `${t('key.shift')}+` : '';
   const name = modifier + ('label' in definition ? t(definition.label) : definition.key.toUpperCase());
   const visible = 'symbol' in definition ? definition.symbol : name;
   return `<kbd aria-label="${name}">${visible}</kbd>`;
@@ -107,10 +107,10 @@ export function flightKeyHints(mode: FlightMode): string {
 export const controlsMarkup = `
   <dialog id="controls-dialog" class="controls-dialog heavy-panel" aria-labelledby="controls-title">
     <header class="controls-header">
-      <h2 id="controls-title">${t('Keyboard controls')}</h2>
-      <button id="controls-close" class="text-button" type="button" aria-keyshortcuts="${keyShortcuts('back')}">${t('Close')} ${primaryKey('back')}</button>
+      <h2 id="controls-title">${t('controls.keyboard')}</h2>
+      <button id="controls-close" class="text-button" type="button" aria-keyshortcuts="${keyShortcuts('back')}">${t('common.close')} ${primaryKey('back')}</button>
     </header>
-    <div class="controls-nav" role="group" aria-label="${t('Control sections')}">
+    <div class="controls-nav" role="group" aria-label="${t('controls.sections')}">
       ${sections.map(section => `<button type="button" class="text-button" data-controls-nav="${section}"
         aria-controls="controls-${section}" aria-pressed="false">${t(guide[section].title)}</button>`).join('')}
     </div>

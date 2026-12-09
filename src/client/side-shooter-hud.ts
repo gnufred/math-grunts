@@ -4,23 +4,23 @@ import { SIDE_SECONDS, SIDE_TURN_SECONDS } from '../shared/side-shooter.ts';
 import { requireElement } from './dom.ts';
 import { secondsLabel, t } from './locale.ts';
 import { flightKeyHints } from './control-guide.ts';
-import { BOSS_NAMES } from '../shared/boss-encounters.ts';
+import { BOSS_NAME_KEYS } from '../shared/boss-encounters.ts';
 
 export const sideShooterHudMarkup = `
-  <section id="side-hud" class="side-hud heavy-panel" aria-label="${t('Side-view blaster')}" hidden>
+  <section id="side-hud" class="side-hud heavy-panel" aria-label="${t('gallery.blaster')}" hidden>
     <div class="side-head">
       <strong id="side-status" role="status"></strong>
       <span id="side-kills"></span>
       <span id="side-time"></span>
     </div>
-    <progress id="side-progress" aria-label="${t('Gallery progress')}" max="${SIDE_SECONDS}" value="0"></progress>
+    <progress id="side-progress" aria-label="${t('gallery.progress')}" max="${SIDE_SECONDS}" value="0"></progress>
     <div id="side-boss" class="side-boss" hidden>
-      <strong>${t(BOSS_NAMES['repo-tug'])}</strong>
-      <progress id="side-boss-shield" aria-label="${t('Boss shield')}" max="1" value="1"></progress>
+      <strong>${t(BOSS_NAME_KEYS['repo-tug'])}</strong>
+      <progress id="side-boss-shield" aria-label="${t('boss.shield')}" max="1" value="1"></progress>
     </div>
     <div class="side-controls">
       ${flightKeyHints('side-shooter')}
-      <span id="side-repair">${t('Fly through blue orbs to repair')}</span>
+      <span id="side-repair">${t('gallery.shieldOrbs')}</span>
     </div>
   </section>`;
 
@@ -54,9 +54,9 @@ export class SideShooterHud {
     const alive = Boolean(self && pilotCanFly(self));
     this.repair.hidden = !self || self.shield <= 0;
     const closing = age >= SIDE_SECONDS - SIDE_TURN_SECONDS;
-    const status = !alive ? t('Watching patrol') : closing ? t('Returning to tunnel') :
-      age < SIDE_TURN_SECONDS ? t('Entering blaster run') : t('Blaster live');
-    const kills = t('{count} cleared', { count: side.kills });
+    const status = !alive ? t('gallery.spectating') : closing ? t('gallery.returning') :
+      age < SIDE_TURN_SECONDS ? t('gallery.entering') : t('gallery.live');
+    const kills = t('gallery.clearedCount', { count: side.kills });
     const time = secondsLabel(Math.ceil(SIDE_SECONDS - age));
     if (this.status.textContent !== status) this.status.textContent = status;
     if (this.kills.textContent !== kills) this.kills.textContent = kills;

@@ -3,15 +3,18 @@ import { currentLesson, drawProblem, reviewProblems } from './math-curriculum.ts
 import type { MathPractice } from './math-curriculum.ts';
 import type { Random } from './random.ts';
 import type { MathBossKind } from '../shared/boss-encounters.ts';
+import { en } from '../shared/i18n/en.ts';
+import { createTranslator } from '../shared/i18n/translate.ts';
 
 export const WEAPONS = {
-  1: { name: 'Staple Gun', color: '#caeb77', skill: 'Add or subtract two numbers', damage: 18 },
-  2: { name: 'Overdraft Cannon', color: '#ffac74', skill: 'Three numbers, then multiplication', damage: 33 },
-  3: { name: 'Compound Interest', color: '#c8a9ff', skill: 'Multiply first, then parentheses', damage: 54 },
+  1: { nameKey: 'weapon.name.stapleGun', color: '#caeb77', skillKey: 'lesson.title.twoNumbers', damage: 18 },
+  2: { nameKey: 'weapon.name.overdraftCannon', color: '#ffac74', skillKey: 'weapon.skill.overdraftCannon', damage: 33 },
+  3: { nameKey: 'weapon.name.compoundInterest', color: '#c8a9ff', skillKey: 'weapon.skill.compoundInterest', damage: 54 },
 } as const;
 
-export const BOMB = { name: 'Math Bomb', color: '#ff7584', time: 18, damage: 70, backblast: 25 } as const;
+export const BOMB = { nameKey: 'weapon.name.bomb', color: '#ff7584', time: 18, damage: 70, backblast: 25 } as const;
 const EXAMPLE_SECONDS = 5;
+const english = createTranslator(en);
 
 export interface Question {
   prompt: QuestionView;
@@ -38,7 +41,7 @@ export function makeQuestion(
       prompt: {
         id, targetId, weapon: 'bomb', openedAt: time, deadline: time + BOMB.time, lesson: null,
         expressions: solutions.map(solution => solution.expression),
-        hint: `Get all three right. A wrong or late answer costs each ship up to ${BOMB.backblast} shield.`,
+        hint: english('math.bombHint', { points: BOMB.backblast }),
       },
       solutions,
     };

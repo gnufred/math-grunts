@@ -21,9 +21,9 @@ function pilotCard(id: PilotId): string {
     <span class="pilot-ship-view" aria-hidden="true"></span>
     <span class="pilot-info">
       <span class="pilot-name"><strong>${pilot.name}</strong><span class="pilot-ship-name">${SHIP_DESIGNS[id].name}</span></span>
-      <span class="pilot-role">${t(pilot.role)} / ${t(pilot.species)}</span>
-      ${id === 'vesper' ? `<span class="pilot-leader">${t('Squad leader')}</span>` : ''}
-      <span class="pilot-description">${t(pilot.description)}</span>
+      <span class="pilot-role">${t(pilot.roleKey)} / ${t(pilot.speciesKey)}</span>
+      ${id === 'vesper' ? `<span class="pilot-leader">${t('bay.squadLeader')}</span>` : ''}
+      <span class="pilot-description">${t(pilot.descriptionKey)}</span>
     </span>
   </button>`;
 }
@@ -31,23 +31,23 @@ function pilotCard(id: PilotId): string {
 export const crewBayMarkup = `
   <section id="lobby" class="lobby" aria-labelledby="lobby-heading" hidden>
     <div class="lobby-heading">
-      <div><p class="eyebrow"><span class="short-rule"></span><span id="lobby-mode"></span></p><h2 id="lobby-heading">${t('Crew bay')}</h2></div>
+      <div><p class="eyebrow"><span class="short-rule"></span><span id="lobby-mode"></span></p><h2 id="lobby-heading">${t('bay.title')}</h2></div>
       <div class="lobby-tools">
         <div id="room-identity" class="room-identity heavy-panel" hidden>
-          <div><span class="eyebrow">${t('ROOM CODE')}</span><strong id="room-code"></strong></div>
-          <button type="button" data-action="copy" class="text-button">${t('Copy invite')}</button>
+          <div><span class="eyebrow">${t('room.codeHeading')}</span><strong id="room-code"></strong></div>
+          <button type="button" data-action="copy" class="text-button">${t('bay.copyInvite')}</button>
         </div>
-        <button id="dossier-open" class="text-button dossier-open" type="button" aria-haspopup="dialog">${t('Meet the crew')}</button>
+        <button id="dossier-open" class="text-button dossier-open" type="button" aria-haspopup="dialog">${t('bay.meetCrew')}</button>
       </div>
     </div>
     <div class="pilot-picker">
-      <div id="pilot-list" class="pilot-list" role="group" aria-label="${t('Pick your pilot')}">${PILOT_IDS.map(pilotCard).join('')}</div>
+      <div id="pilot-list" class="pilot-list" role="group" aria-label="${t('bay.pickPilot')}">${PILOT_IDS.map(pilotCard).join('')}</div>
       <canvas class="pilot-previews" aria-hidden="true"></canvas>
     </div>
     <div class="lobby-footer">
-      <button type="button" class="text-button" id="lobby-leave" data-action="leave">${t('Back to main menu')}</button>
+      <button type="button" class="text-button" id="lobby-leave" data-action="leave">${t('bay.backToMenu')}</button>
       <p id="lobby-status" role="status" hidden></p>
-      <button type="button" class="primary" id="lobby-action" data-action="start">${t('Launch solo')}</button>
+      <button type="button" class="primary" id="lobby-action" data-action="start">${t('bay.launchSolo')}</button>
     </div>
     ${crewDossierMarkup}
   </section>`;
@@ -85,10 +85,10 @@ export class CrewBay {
     const self = state.players.find(player => player.id === state.selfId);
     const host = state.hostId === state.selfId;
     this.selected = self?.pilot;
-    this.get('lobby-mode').textContent = state.online ? t('SEWAGE INTAKE / PRIVATE ROOM') : t('SEWAGE INTAKE / SOLO CONTRACT');
+    this.get('lobby-mode').textContent = state.online ? t('bay.privateBanner') : t('bay.soloBanner');
     this.get('room-identity').hidden = !state.online;
     this.get('room-code').textContent = state.code ?? '';
-    this.get('lobby-leave').textContent = state.online ? t('Leave crew') : t('Back to main menu');
+    this.get('lobby-leave').textContent = state.online ? t('bay.leaveCrew') : t('bay.backToMenu');
 
     for (const { pilot, button, status } of this.cards) {
       const player = state.players.find(member => member.pilot === pilot);
@@ -97,7 +97,7 @@ export class CrewBay {
       button.setAttribute('aria-pressed', String(yours));
       button.disabled = Boolean(player && !yours);
       status.hidden = !state.online && !yours;
-      status.textContent = yours ? t('YOUR PILOT') : player ? (player.connected ? t('CREWED') : t('RECONNECTING')) : t('AVAILABLE');
+      status.textContent = yours ? t('bay.yourPilot') : player ? (player.connected ? t('bay.crewed') : t('bay.reconnecting')) : t('bay.available');
     }
 
     const active = state.players.filter(player => player.connected);
@@ -105,12 +105,12 @@ export class CrewBay {
     const needsLeader = active.length > 1 && !active.some(player => player.pilot === 'vesper');
     const launch = requireElement(this.root, '#lobby-action', HTMLButtonElement);
     launch.dataset.action = host ? 'start' : 'ready';
-    launch.textContent = state.online ? (host ? t('Launch crew') : self?.ready ? t('Ready ✓') : t('Ready up')) : t('Launch solo');
+    launch.textContent = state.online ? (host ? t('bay.launchCrew') : self?.ready ? t('bay.ready') : t('bay.readyUp')) : t('bay.launchSolo');
     launch.disabled = host && (waiting || needsLeader);
     const status = this.get('lobby-status');
     status.hidden = !state.online;
-    const message = needsLeader ? t('Choose Vesper to lead the route.') :
-      waiting ? t('Waiting for pilots to ready up.') : t('{count}/4 pilots connected', { count: active.length });
+    const message = needsLeader ? t('bay.chooseVesper') :
+      waiting ? t('bay.waitingForPilots') : t('bay.connectedCount', { count: active.length });
     if (status.textContent !== message) status.textContent = message;
   }
 

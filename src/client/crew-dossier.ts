@@ -15,11 +15,11 @@ const PILOT_IDS = Object.keys(PILOTS) as PilotId[];
 export const crewDossierMarkup = `
   <dialog id="crew-dossier" class="crew-dossier heavy-panel" aria-labelledby="dossier-name">
     <div class="dossier-bar">
-      <nav class="dossier-tabs" aria-label="${t('Crew dossiers')}">
+      <nav class="dossier-tabs" aria-label="${t('dossier.title')}">
         ${PILOT_IDS.map(id => `<button class="dossier-tab" type="button" data-dossier-pilot="${id}" aria-pressed="false"
           style="--crew-color:${PILOTS[id].color}">${PILOTS[id].name}</button>`).join('')}
       </nav>
-      <button id="dossier-close" class="text-button" type="button" aria-keyshortcuts="${keyShortcuts('back')}">${t('Back to crew bay')} ${primaryKey('back')}</button>
+      <button id="dossier-close" class="text-button" type="button" aria-keyshortcuts="${keyShortcuts('back')}">${t('dossier.back')} ${primaryKey('back')}</button>
     </div>
     <div class="dossier-layout">
       <figure id="dossier-art" class="dossier-art"></figure>
@@ -40,10 +40,10 @@ export const crewDossierMarkup = `
         </section>
         <section class="dossier-talk" aria-labelledby="dossier-talk-title">
           <div class="dossier-talk-head">
-            <h3 id="dossier-talk-title">${t('Crew shit talk')}</h3>
-            <span>${t('Pick an avatar for another take')}</span>
+            <h3 id="dossier-talk-title">${t('dossier.shitTalk')}</h3>
+            <span>${t('dossier.anotherTake')}</span>
           </div>
-          <div class="dossier-speakers" role="group" aria-label="${t('Crew commentary')}">
+          <div class="dossier-speakers" role="group" aria-label="${t('dossier.commentary')}">
             ${PILOT_IDS.map(id => `<button class="dossier-speaker" type="button" data-dossier-speaker="${id}" aria-pressed="false"
                 style="--crew-color:${PILOTS[id].color}">
               <img src="${portraitUrl(id)}" alt="" width="44" height="44" loading="lazy" decoding="async">
@@ -110,30 +110,30 @@ export class CrewDossier {
   private present(id: PilotId): void {
     if (id === this.subject && this.open) return;
     this.subject = id;
-    const { name, role, species, color } = PILOTS[id];
+    const { name, roleKey, speciesKey, color } = PILOTS[id];
     const dossier = CREW_DOSSIERS[id];
     const { pronouns, story } = language === 'fr' ? dossier.fr : dossier;
     const ship = SHIP_DESIGNS[id];
     this.dialog.style.setProperty('--dossier-color', color);
-    this.get('dossier-role').textContent = t(role);
+    this.get('dossier-role').textContent = t(roleKey);
     this.get('dossier-name').textContent = name;
-    this.get('dossier-identity').textContent = `${t(species)} · ${pronouns}`;
+    this.get('dossier-identity').textContent = `${t(speciesKey)} · ${pronouns}`;
     this.get('dossier-story').textContent = story;
-    this.get('dossier-ship-class').textContent = t(ship.className);
+    this.get('dossier-ship-class').textContent = t(ship.classKey);
     this.get('dossier-ship-name').textContent = ship.name;
-    this.get('dossier-ship-brief').textContent = t(ship.brief);
+    this.get('dossier-ship-brief').textContent = t(ship.briefKey);
 
     // Swap the image element so a slow request can't leave the last pilot's
     // artwork on screen beside the new pilot's story.
     const image = new Image(768, 1152);
-    image.alt = t('Full-body illustration of {name}', { name });
+    image.alt = t('dossier.portraitAlt', { name });
     image.decoding = 'async';
     image.src = dossierArtUrl(id);
     this.art.replaceChildren(image);
     for (const [pilot, button] of this.tabs) button.setAttribute('aria-pressed', String(pilot === id));
     for (const [pilot, button] of this.speakers) {
       button.hidden = pilot === id;
-      button.setAttribute('aria-label', t('Hear {speaker} talk about {name}', { speaker: PILOTS[pilot].name, name }));
+      button.setAttribute('aria-label', t('dossier.hearAbout', { speaker: PILOTS[pilot].name, name }));
     }
 
     this.quote(pick(Math.random, PILOT_IDS.filter(pilot => pilot !== id)));

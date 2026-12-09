@@ -2,6 +2,7 @@ import type { PilotId } from '../../shared/model.ts';
 import type { Language } from '../../shared/language.ts';
 
 type Quote = readonly [english: string, french: string];
+const quoteIndex = { en: 0, fr: 1 } as const satisfies Record<Language, 0 | 1>;
 type TenLines = readonly [Quote, Quote, Quote, Quote, Quote, Quote, Quote, Quote, Quote, Quote];
 type CrewTalk = { readonly [Speaker in PilotId]: Readonly<Record<Exclude<PilotId, Speaker>, TenLines>> };
 
@@ -523,5 +524,5 @@ const QUOTES = {
 
 export function crewTalkAbout(speaker: PilotId, subject: PilotId, language: Language = 'en'): readonly string[] {
   const subjects: Partial<Record<PilotId, TenLines>> = QUOTES[speaker];
-  return subjects[subject]?.map(quote => quote[language === 'fr' ? 1 : 0]) ?? [];
+  return subjects[subject]?.map(quote => quote[quoteIndex[language]]) ?? [];
 }

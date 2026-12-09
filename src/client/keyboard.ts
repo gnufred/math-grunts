@@ -1,28 +1,28 @@
 import type { FlightMode, Steering } from '../shared/model.ts';
-import type { Message } from './locale.ts';
+import type { PlainMessageKey } from '../shared/i18n/translate.ts';
 
 interface Key {
   key: string;
-  label?: Message;
+  label?: PlainMessageKey;
   symbol?: string;
   shift?: boolean;
 }
 
 export const KEYBOARD_KEYS = {
-  left: { key: 'ArrowLeft', label: 'Left arrow', symbol: '←' },
-  right: { key: 'ArrowRight', label: 'Right arrow', symbol: '→' },
-  up: { key: 'ArrowUp', label: 'Up arrow', symbol: '↑' },
-  down: { key: 'ArrowDown', label: 'Down arrow', symbol: '↓' },
+  left: { key: 'ArrowLeft', label: 'key.arrowLeft', symbol: '←' },
+  right: { key: 'ArrowRight', label: 'key.arrowRight', symbol: '→' },
+  up: { key: 'ArrowUp', label: 'key.arrowUp', symbol: '↑' },
+  down: { key: 'ArrowDown', label: 'key.arrowDown', symbol: '↓' },
   a: { key: 'a' },
   d: { key: 'd' },
   w: { key: 'w' },
   s: { key: 's' },
   b: { key: 'b' },
-  space: { key: ' ', label: 'Space' },
-  enter: { key: 'Enter', label: 'Enter' },
-  escape: { key: 'Escape', label: 'Esc' },
-  tab: { key: 'Tab', label: 'Tab', shift: false },
-  shiftTab: { key: 'Tab', label: 'Tab', shift: true },
+  space: { key: ' ', label: 'key.space' },
+  enter: { key: 'Enter', label: 'key.enter' },
+  escape: { key: 'Escape', label: 'key.escape' },
+  tab: { key: 'Tab', label: 'key.tab', shift: false },
+  shiftTab: { key: 'Tab', label: 'key.tab', shift: true },
 } as const satisfies Record<string, Key>;
 
 export type KeyboardKey = keyof typeof KEYBOARD_KEYS;

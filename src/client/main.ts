@@ -23,6 +23,7 @@ import { bindKeyboard } from './keyboard-input.ts';
 const root = document.querySelector<HTMLElement>('#game');
 if (!root) throw new Error('Missing game screen.');
 document.documentElement.lang = language;
+document.querySelector('meta[name="description"]')?.setAttribute('content', t('app.description'));
 
 let connection: GameConnection | null = null;
 let state: Snapshot | null = null;
@@ -65,7 +66,7 @@ try {
 } catch (error) {
   console.warn('WebGL 2 could not start', error);
   root.dataset.renderer = 'unavailable';
-  ui.status(t('WebGL 2 is unavailable. The cockpit controls still work.'), true);
+  ui.status(t('app.webglUnavailable'), true);
 }
 
 function update(snapshot: Snapshot): void {
@@ -162,9 +163,9 @@ async function copyInvite(code: string): Promise<void> {
   invite.searchParams.set('crew', code);
   try {
     await navigator.clipboard.writeText(invite.href);
-    ui.status(t('Invite link copied.'));
+    ui.status(t('bay.inviteCopied'));
   } catch {
-    ui.status(t('Share room code {code}.', { code }));
+    ui.status(t('bay.shareCode', { code }));
   }
 }
 
@@ -186,7 +187,7 @@ function action(name: string, value?: string): void {
       break;
     case 'submit-join':
       if (value && CODE_PATTERN.test(value)) openOnline({ type: 'join', code: value });
-      else ui.status(t('Enter the six-character room code.'), true);
+      else ui.status(t('room.codeRequired'), true);
       break;
     case 'copy':
       if (state?.code) void copyInvite(state.code);

@@ -1,6 +1,6 @@
 {
   "name": "math-grunts",
-  "version": "7.1.0",
+  "version": "7.1.1",
   "private": true,
   "type": "module",
   "license": "GPL-3.0-only",
@@ -16,6 +16,7 @@
     "build:package": "npm run build && node scripts/build-package.ts",
     "check": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
+    "pretest": "npm run check",
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {

@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Translation coverage in 7.1.1
+
+The old check compared placeholders only for messages already in the French dictionary. English and French now use the same 450 message IDs. The type checker verifies IDs and arguments at each call site, and the tests compare both catalogs and the paired narrative. The sound toggle had its own English markup for the on and off states. Both states now use the catalog.
+
+Separate test runs rejected a removed entry, a blank translation, a renamed placeholder, an undeclared UI key, and a blank French radio line. Chromium verified both languages in the launch bay, controls, dossiers, Shipyard, questions, minigames, and the debrief. Two Chromium pilots on one machine shared the same dialogue and received localized room errors on both the 7.1.1 and 7.1.0 servers. All 96 tests passed on Node 22.18 and 24. Strict lint, the package and archive check, and the Pages build passed.
+
 ## Route debrief in 7.1.0
 
 The bounded combat feed rolls past early events before a long run ends. The session now keeps the route from the zero mark through each locked choice, mode change, and boss encounter. The sprint records the Lien Spider when a racer reaches its first row of claws and marks it passed beyond the last row. Shield recovery counts points the ships actually receive. On a narrow viewport the map follows flight time, with the crew totals below the route so the player sees several waypoints on opening the board.

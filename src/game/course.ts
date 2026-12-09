@@ -1,3 +1,5 @@
+import { wireText } from '../shared/i18n/wire-text.ts';
+import type { WireTextKey } from '../shared/i18n/wire-text.ts';
 import { BRANCH_SECONDS, MERGE_EXIT_SECONDS, PORTAL_AFTER_DECISION } from '../shared/flight-path.ts';
 import type { DebrisPlacement, EnemyKind, PassageView, PickupView, Route } from '../shared/model.ts';
 import { MINE_RADIUS } from '../shared/obstacles.ts';
@@ -27,30 +29,30 @@ export function planContract(random: Random): CourseStep[] {
   const [impound, arbitration] = random() < 0.5 ? ['goose', 'auditor'] as const : ['auditor', 'goose'] as const;
   return [
     { kind: 'dialogue', beat: 'launch' },
-    { kind: 'travel', id: 'intake', label: 'Sewage Intake', seconds: 8, pickups: [
+    { kind: 'travel', id: 'intake', label: wireText('stage.intake'), seconds: 8, pickups: [
       { x: -3.8, at: 5.5, item: 1 }, { x: 3.8, at: 5.5, item: 2 },
     ] },
-    { kind: 'combat', id: 'inspection', label: 'Entry Inspection', enemy: 'auditor' },
-    { kind: 'fork', id: 'junction', label: 'Overflow Junction' },
-    { kind: 'combat', id: 'canteen', label: 'Unlicensed Food Court', enemy: 'warden' },
+    { kind: 'combat', id: 'inspection', label: wireText('stage.inspection'), enemy: 'auditor' },
+    { kind: 'fork', id: 'junction', label: wireText('stage.overflowJunction') },
+    { kind: 'combat', id: 'canteen', label: wireText('stage.foodCourt'), enemy: 'warden' },
     { kind: 'dialogue', beat: 'salvage' },
-    { kind: 'fork', id: 'salvage-junction', label: 'Salvage Junction', bomb: true },
-    { kind: 'combat', id: 'impound', label: 'Impound Patrol', enemy: impound, escort: 'printer' },
-    { kind: 'fork', id: 'maintenance-junction', label: 'Maintenance Junction' },
-    { kind: 'combat', id: 'arbitration', label: 'Arbitration Detail', enemy: 'compound', escort: arbitration },
+    { kind: 'fork', id: 'salvage-junction', label: wireText('stage.salvageJunction'), bomb: true },
+    { kind: 'combat', id: 'impound', label: wireText('stage.impound'), enemy: impound, escort: 'printer' },
+    { kind: 'fork', id: 'maintenance-junction', label: wireText('stage.maintenanceJunction') },
+    { kind: 'combat', id: 'arbitration', label: wireText('stage.arbitration'), enemy: 'compound', escort: arbitration },
     { kind: 'dialogue', beat: 'boss' },
-    { kind: 'fork', id: 'property-junction', label: 'Joint Property Junction' },
+    { kind: 'fork', id: 'property-junction', label: wireText('stage.propertyJunction') },
     // Both minigames inherit the final choice, so each can reach grade five.
-    { kind: 'side', id: 'seizure-gallery', label: 'Seizure Gallery', seconds: SIDE_SECONDS },
-    { kind: 'magnetic', id: 'magnetic-sprint', label: 'Magnetic Sprint' },
-    { kind: 'combat', id: 'joint-property', label: 'Joint Property', enemy: 'moon' },
+    { kind: 'side', id: 'seizure-gallery', label: wireText('mode.sideShooter'), seconds: SIDE_SECONDS },
+    { kind: 'magnetic', id: 'magnetic-sprint', label: wireText('mode.magneticSprint') },
+    { kind: 'combat', id: 'joint-property', label: wireText('stage.jointProperty'), enemy: 'moon' },
     { kind: 'dialogue', beat: 'exit' },
-    { kind: 'travel', id: 'egress', label: 'Salvage Exit', seconds: 4, pickups: [] },
+    { kind: 'travel', id: 'egress', label: wireText('stage.exit'), seconds: 4, pickups: [] },
     { kind: 'finish' },
   ];
 }
 
-export const ROUTE_NAMES = { bypass: 'Flood Bypass', pressure: 'Pressure Line' } as const satisfies Record<Route, string>;
+export const ROUTE_NAME_KEYS = { bypass: 'passage.name.bypass', pressure: 'passage.name.pressure' } as const satisfies Record<Route, WireTextKey>;
 
 export interface PassagePlan {
   difficulty: Difficulty;
@@ -128,7 +130,7 @@ export function planPassage(fork: ForkStep, current: Difficulty, route: Route, r
   if (fork.bomb) pickups.push({ x: 0, at, item: 'bomb' });
   return {
     difficulty, layout: layout.id, view: { mouthWidth, width, hazardLabel },
-    travel: { kind: 'travel', id: `${fork.id}-${route}`, label: ROUTE_NAMES[route],
+    travel: { kind: 'travel', id: `${fork.id}-${route}`, label: wireText(ROUTE_NAME_KEYS[route]),
       seconds: PORTAL_AFTER_DECISION + BRANCH_SECONDS + MERGE_EXIT_SECONDS, pickups, debris },
   };
 }

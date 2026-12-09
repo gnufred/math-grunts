@@ -1,3 +1,6 @@
+import { en } from '../src/shared/i18n/en.ts';
+import { createTranslator } from '../src/shared/i18n/translate.ts';
+import { wireText } from '../src/shared/i18n/wire-text.ts';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import type { IncomingMessage, Server } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -11,6 +14,8 @@ const EMPTY_ROOM_GRACE = 120_000;
 const LOBBY_SEAT_GRACE = 45_000;
 const STATE_LIMIT = 128 * 1024;
 const STEP_MS = 50;
+
+const english = createTranslator(en);
 
 interface Seat {
   id: string;
@@ -81,7 +86,7 @@ export function attachRooms(http: Server): () => void {
   function join(socket: WebSocket, room: Room): Connection | undefined {
     const id = randomUUID();
     if (!room.game.addPlayer(id)) {
-      send(socket, { type: 'error', message: room.game.phase === 'lobby' ? 'This crew is full.' : 'This crew is already on a run.' });
+      send(socket, { type: 'error', message: room.game.phase === 'lobby' ? wireText('room.error.full') : wireText('room.error.inProgress') });
       return;
     }
     const seat: Seat = { id, token: randomBytes(24).toString('hex'), socket: null, leftAt: 0, sentRevision: -1 };
@@ -93,20 +98,20 @@ export function attachRooms(http: Server): () => void {
     if (!('protocol' in message)) return;
     if (message.protocol !== PROTOCOL_VERSION) {
       send(socket, {
-        type: 'error', message: `Crew version mismatch. Reload MATH GRUNTS v${APP_VERSION} to join.`, requiredVersion: APP_VERSION,
+        type: 'error', message: english('room.versionMismatch', { version: APP_VERSION }), requiredVersion: APP_VERSION,
       });
       return;
     }
     if (message.type === 'create') return join(socket, makeRoom());
     const room = rooms.get(message.code);
     if (!room) {
-      send(socket, { type: 'error', message: 'Crew code expired or was entered incorrectly.' });
+      send(socket, { type: 'error', message: wireText('room.error.invalidCode') });
       return;
     }
     if (message.type === 'join') return join(socket, room);
     const seat = room.seats.get(message.token);
     if (seat) return attach(socket, room, seat);
-    send(socket, { type: 'error', message: 'Your previous seat expired. Join the crew again from the bay.' });
+    send(socket, { type: 'error', message: wireText('room.error.seatExpired') });
   }
 
   listener.on('connection', socket => {
@@ -123,7 +128,7 @@ export function attachRooms(http: Server): () => void {
       if (message.type === 'create' || message.type === 'join' || message.type === 'resume') return;
       if (connection.seat.socket !== socket) return;
       const error = connection.room.game.command(connection.seat.id, message);
-      if (error) send(socket, { type: 'error', message: error });
+      if (error) send(socket, { type: 'error', message: wireText(error) });
     });
     socket.on('close', code => {
       if (connection?.seat.socket !== socket) return;

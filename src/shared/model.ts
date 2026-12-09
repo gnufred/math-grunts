@@ -9,10 +9,10 @@ export const RUN_LIMIT = 300;
 export const SPACESUIT_DAMAGE_SCALE = 0.25;
 
 export const PILOTS = {
-  vesper: { name: 'Vesper', role: 'Captain', species: 'Skunk', color: '#c7ed51', description: 'Reads every clause. Breaks the expensive ones.' },
-  tali: { name: 'Tali', role: 'Navigator', species: 'Hyena', color: '#ff7950', description: 'Former celebrity. Current unsecured debt.' },
-  molt: { name: 'Molt', role: 'Mechanic', species: 'Moth', color: '#45d9ca', description: 'Keeps the ship together on instinct and spite.' },
-  general: { name: 'General', role: 'Tactician', species: 'Cyborg', color: '#b48fff', description: 'Two minds. One expired clearance badge.' },
+  vesper: { name: 'Vesper', roleKey: 'pilot.role.captain', speciesKey: 'pilot.species.skunk', color: '#c7ed51', descriptionKey: 'pilot.description.vesper' },
+  tali: { name: 'Tali', roleKey: 'pilot.role.navigator', speciesKey: 'pilot.species.hyena', color: '#ff7950', descriptionKey: 'pilot.description.tali' },
+  molt: { name: 'Molt', roleKey: 'pilot.role.mechanic', speciesKey: 'pilot.species.moth', color: '#45d9ca', descriptionKey: 'pilot.description.molt' },
+  general: { name: 'General', roleKey: 'pilot.role.tactician', speciesKey: 'pilot.species.cyborg', color: '#b48fff', descriptionKey: 'pilot.description.general' },
 } as const;
 
 export type PilotId = keyof typeof PILOTS;

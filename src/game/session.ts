@@ -1,3 +1,6 @@
+import { en } from '../shared/i18n/en.ts';
+import { wireText } from '../shared/i18n/wire-text.ts';
+import type { RoomErrorKey } from '../shared/i18n/wire-text.ts';
 import { clamp, MAX_PILOTS, MAX_SHIELD, PILOTS, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
 import type {
   DebrisPlacement, DebrisView, DialogueView, FlightMode, GameEvent, ImpactSource, MathFailureReason, Phase, PickupView, PilotId, PlayerView, Route, RunResult,
@@ -14,7 +17,7 @@ import { BRANCH_SECONDS, JUNCTION_SECONDS, PORTAL_AFTER_DECISION, trackDistance 
 import { FLIGHT_CENTER_Y, routeFromSteering, trackLandmarks } from '../shared/track-layout.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
 import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../shared/shield-orbs.ts';
-import { planContract, planJunction, ROUTE_NAMES } from './course.ts';
+import { planContract, planJunction, ROUTE_NAME_KEYS } from './course.ts';
 import type { CourseStep, ForkStep, PassagePlan } from './course.ts';
 import {
   constrainFlight, debrisContact, DEBRIS_DAMAGE, flightPoint, WALL_DAMAGE, WALL_REARM_DISTANCE, WALL_REARM_SECONDS,
@@ -190,9 +193,9 @@ export class GameSession {
     return 'math-tunnel';
   }
 
-  command(id: string, input: GameInput): string | undefined {
+  command(id: string, input: GameInput): RoomErrorKey | undefined {
     const player = this.players.get(id);
-    if (!player?.connected) return 'That pilot is disconnected.';
+    if (!player?.connected) return 'room.error.pilotDisconnected';
     if (input.type === 'set-paused') return this.setPaused(player, input.paused);
     if (this.paused) return;
     this.revision++;
@@ -215,7 +218,7 @@ export class GameSession {
         break;
       case 'pilot':
         if (this.phase !== 'lobby') break;
-        if ([...this.players.values()].some(other => other !== player && other.pilot === input.pilot)) return 'That pilot is already in the crew.';
+        if ([...this.players.values()].some(other => other !== player && other.pilot === input.pilot)) return 'room.error.pilotTaken';
         player.pilot = input.pilot;
         if (player.id !== this.hostId) player.ready = false;
         break;
@@ -245,9 +248,9 @@ export class GameSession {
     }
   }
 
-  private setPaused(player: Player, paused: boolean): string | undefined {
-    if (this.phase !== 'flying' && this.phase !== 'dialogue') return 'There is no run to pause or resume.';
-    if (player.id !== this.leaderId || !pilotCanFly(player)) return 'Only the squad leader can pause or resume the crew.';
+  private setPaused(player: Player, paused: boolean): RoomErrorKey | undefined {
+    if (this.phase !== 'flying' && this.phase !== 'dialogue') return 'room.error.noActiveRun';
+    if (player.id !== this.leaderId || !pilotCanFly(player)) return 'room.error.leaderOnly';
     if (this.paused === paused) return;
     this.paused = paused;
     this.revision++;
@@ -483,11 +486,11 @@ export class GameSession {
     return this.connectedPlayers().filter(player => player.shield > 0);
   }
 
-  private start(player: Player): string | undefined {
-    if (this.phase !== 'lobby' || player.id !== this.hostId) return 'Only the room host can launch.';
+  private start(player: Player): RoomErrorKey | undefined {
+    if (this.phase !== 'lobby' || player.id !== this.hostId) return 'room.error.hostOnly';
     const crew = this.connectedPlayers();
-    if (crew.some(member => member !== player && !member.ready)) return 'The crew is still getting ready.';
-    if (crew.length > 1 && !crew.some(member => member.pilot === 'vesper')) return 'Choose Vesper to lead the squad.';
+    if (crew.some(member => member !== player && !member.ready)) return 'room.error.crewNotReady';
+    if (crew.length > 1 && !crew.some(member => member.pilot === 'vesper')) return 'room.error.vesperRequired';
 
     const seed = this.newSeed();
     // Keep dialogue on its own stream so another math attempt can't change
@@ -795,7 +798,7 @@ export class GameSession {
     this.upcomingPassages = null;
     this.remaining.unshift(chosen.travel);
     this.journal.choosePassage(this.stage.label, route, this.time, this.difficulty);
-    this.emit({ type: 'route', route, text: `${ROUTE_NAMES[route]} locked` });
+    this.emit({ type: 'route', route, text: `${wireText(ROUTE_NAME_KEYS[route])} locked` });
   }
 
   private collectAtGate(stageId: string, pickup: PickupView, previousX: ReadonlyMap<string, number>, progress: number): void {
@@ -811,7 +814,7 @@ export class GameSession {
       if (pickup.item === 'bomb') player.bomb = true;
       else player.weapon = pickup.item;
       // An unchanged loadout still acknowledges that the pilot hit the gate.
-      const label = pickup.item === 'bomb' ? BOMB.name : `LV ${pickup.item} · ${WEAPONS[pickup.item].name}`;
+      const label = pickup.item === 'bomb' ? en[BOMB.nameKey] : `LV ${pickup.item} · ${en[WEAPONS[pickup.item].nameKey]}`;
       const text = equipped ? (bomb ? `${label} picked up` : label) :
         `${label} · ${bomb ? 'Already carried' : 'Already equipped'}`;
       this.emit({
@@ -923,7 +926,7 @@ export class GameSession {
   private beginShieldRecovery(encounterId: string): void {
     this.enemies = [];
     this.retireUnfiredShots();
-    this.stage = { kind: 'recovery', id: `recovery-${encounterId}`, label: 'Shield Recovery', seconds: RECOVERY_SECONDS };
+    this.stage = { kind: 'recovery', id: `recovery-${encounterId}`, label: wireText('stage.shieldRecovery'), seconds: RECOVERY_SECONDS };
     this.stageStarted = this.time;
   }
 
@@ -1017,7 +1020,7 @@ export class GameSession {
   private recordKill(enemy: Pick<Enemy, 'id' | 'kind'>, actorId: string, wreckPosition?: GameEvent['wreckPosition']): void {
     this.counters.kills++;
     if (isMathBoss(enemy.kind) || enemy.kind === 'repo-tug') this.journal.resolveBoss(enemy.kind, 'defeated', this.time);
-    this.emit({ type: 'destroy', actorId, enemyId: enemy.id, enemyKind: enemy.kind, wreckPosition, text: `${ENEMIES[enemy.kind].name} cleared` });
+    this.emit({ type: 'destroy', actorId, enemyId: enemy.id, enemyKind: enemy.kind, wreckPosition, text: `${en[ENEMIES[enemy.kind].nameKey]} cleared` });
   }
 
   private finishIfWiped(bombFailure?: MathFailureReason): boolean {
