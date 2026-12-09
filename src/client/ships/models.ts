@@ -156,13 +156,17 @@ function finePrint(paint: string): Group {
   const stations: Station[] = [[-2.34, 0.26, 0.07, -0.07], [-1.53, 0.74, 0.27, -0.22], [-0.25, 0.91, 0.39, -0.31],
     [0.83, 0.91, 0.38, -0.27], [1.71, 0.53, 0.15, -0.16]];
   root.add(hull(stations, graphite), roofStripe(stations, [[-1.97, 0.115], [-0.8, 0.25], [0.99, 0.3], [1.45, 0.15]], ivory));
+  // The fuselage narrows ahead of the trailing edge. The wing roots bridge
+  // that taper beneath the green decks.
+  pairDeck(root, [[0.41, 0.63], [0.81, 0.67], [1.45, 1.4], [1.36, 1.52], [0.3, 1.52]], 0.015, 0.2, graphite, 0.027);
   pairDeck(root, [[0.59, -1.15], [1.48, -0.77], [2.22, 0.23], [2.12, 1.33], [1.47, 1.62], [0.72, 1.15]], 0.06, 0.23, green);
   pairDeck(root, [[1.24, -0.71], [1.61, -0.59], [1.95, 0.23], [1.89, 1.21],
     [1.56, 1.46], [1.22, 1.1]], 0.24, 0.22, graphite, 0.065);
   pairDeck(root, [[1.57, -0.5], [1.69, -0.37], [1.87, 0.33], [1.84, 0.98], [1.66, 1.17]], 0.405, 0.044, green, 0.014);
   optic(root, glass, 0, 0.404, -0.69, 0.4, 0.27, 0.62);
   for (const side of [-1, 1]) {
-    thruster(root, graphite, drive, side * 1.59, 0.17, 1.34, 0.26, 0.6);
+    // Keep the entire nozzle rim aft of the wing's outer bevel.
+    thruster(root, graphite, drive, side * 1.59, 0.17, 1.44, 0.26, 0.6);
     root.add(piece(box, ivory, side * 0.88, 0.214, 0.83, 0.14, 0.056, 0.62));
     root.add(piece(box, drive, side * 2.0, 0.225, 0.58, 0.17, 0.04, 0.43));
   }

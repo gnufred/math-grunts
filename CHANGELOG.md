@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 2.2.2
+
+- Connect Fine Print's rear wing roots to the fuselage and seat both exhaust nozzles clear of the wing bevel.
+
 ## 2.2.1
 
 - List General as a Cyborg and Vesper as a Skunk. Vesper's crew selection card carries a separate **Squad leader** badge.

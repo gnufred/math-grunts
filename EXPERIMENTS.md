@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Fine Print's rear geometry in 2.2.2
+
+Fine Print's rear view showed two separate seams. The fuselage tapered inward faster than the wing roots, leaving an opening on each side. The trailing wing bevel also reached into the nozzle rims. Tapered graphite fairings bridge the wing roots to the fuselage, and the engine assemblies sit farther aft so their rims clear the bevel.
+
+Two mesh checks reproduce the old defects by tracing across the wing roots and into the nozzles. Chromium verified the repair from the rear, above, below, and at an angle, including a 120% wingspan preview. Shipyard PNG export and the Crew Bay dossier also rendered the repaired hull.
+
 ## Crew dossiers in 2.2.0
 
 The crew bay opens a dossier for the selected pilot and lets any player browse all four. It reuses the crew bay's WebGL canvas and cached flight hulls. The full-body WebP loads when its dossier opens. When switching pilots, the view replaces the image element so a slow request can't display an earlier pilot beside the new biography.

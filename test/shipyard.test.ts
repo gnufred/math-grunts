@@ -101,6 +101,50 @@ test('armor leaves the engine mouths clear across their rear faces', () => {
   }
 });
 
+test('Fine Print has solid wing roots through the aft taper', () => {
+  const ship = shipMesh('vesper');
+  ship.updateMatrixWorld(true);
+  const straightDown = new Vector3(0, -1, 0);
+  const ray = new Raycaster();
+  for (const side of [-1, 1]) {
+    for (const z of [1.26, 1.38, 1.46, 1.51]) {
+      for (const x of [0.56, 0.7, 0.85, 1.02, 1.19]) {
+        ray.set(new Vector3(side * x, 2, z), straightDown);
+        assert.ok(ray.intersectObject(ship).length > 0, `open wing root at x=${side * x}, z=${z}`);
+      }
+    }
+  }
+});
+
+test('Fine Print wing armor clears the rims and apertures from aft', () => {
+  const ship = shipMesh('vesper');
+  ship.updateMatrixWorld(true);
+  const apertures = ship.children.filter(child => child.name === 'Engine aperture');
+  assert.equal(apertures.length, 2);
+  const ray = new Raycaster();
+  for (const aperture of apertures) {
+    const engine = ship.children.filter(child =>
+      child.position.x === aperture.position.x && child.position.y === aperture.position.y);
+    const rim = engine.find(child => child instanceof Mesh && child.geometry.type === 'TorusGeometry');
+    assert.ok(rim);
+    for (const [horizontal, vertical] of [[0, 0], [0, 0.26], [0, -0.5], [0.35, 0.5]]) {
+      const outward = new Vector3(Math.sign(aperture.position.x) * horizontal, vertical, 1).normalize();
+      const inward = outward.clone().negate();
+      for (let x = -10; x <= 10; x++) {
+        for (let y = -10; y <= 10; y++) {
+          const sample = rim.position.clone().add(new Vector3(x, y, 0).multiplyScalar(aperture.scale.x / 8));
+          ray.set(sample.addScaledVector(outward, 4), inward);
+          const [engineHit] = ray.intersectObjects(engine);
+          if (engineHit?.object !== rim && engineHit?.object !== aperture) continue;
+          const [shipHit] = ray.intersectObject(ship);
+          assert.ok(shipHit?.object === engineHit.object,
+            `clipped exhaust at x=${aperture.position.x}, view=${horizontal}/${vertical}, sample=${x}/${y}`);
+        }
+      }
+    }
+  }
+});
+
 test('shipyard preset links round-trip and bound unsupported adjustments', () => {
   assert.deepEqual(readDraft(new URLSearchParams()), newDraft('vesper'));
   const draft = readDraft(new URLSearchParams('pilot=molt&view=top&paint=FF8800&span=114&height=102&length=80&grid=0&wire=1'));
