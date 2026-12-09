@@ -2,6 +2,16 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Crew dossiers in 2.2.0
+
+The crew bay opens a dossier for the selected pilot and lets any player browse all four. It reuses the crew bay's WebGL canvas and cached flight hulls. The full-body WebP loads when its dossier opens. When switching pilots, the view replaces the image element so a slow request can't display an earlier pilot beside the new biography.
+
+The built-in image generator used the cockpit portraits as references for the face, palette, and outfit. The first Molt and General poses hid parts of their hands, so both illustrations were generated again. Enlarged crops of the final WebP files show four fingers and a thumb on both hands for every pilot. The head-to-toe illustrations are 768 × 1152 and total about 254 kB.
+
+All 120 lines are written by speaker and subject. Each speaker's ten lines play in random order before repeating, with the previous closing line held back for the first draw of the next cycle. These draws are local to the dossier, and the game session keeps its own story randomness.
+
+Chromium verified the four full-body images and live ship models, keyboard activation and closing, and a touch viewport with the full figure in view. Two local WebSocket players verified that a guest can inspect an occupied pilot and that a host launch dismisses the guest's dossier while keeping their chosen seat. The Pages preview loaded all four images under its project path and played commentary from all twelve speaker and subject pairs.
+
 ## Cockpit and rendering pass in 2.1.1
 
 The world kept redrawing while the separate ship previews were active and while shared pause held the animation clock. The renderer now retains one frame in those states and repaints on state or viewport changes. The course batches the repeated fixtures in each streaming tunnel cell. The existing comms transition test checks the position of each lamp inside the batches.

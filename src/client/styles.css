@@ -148,7 +148,7 @@ kbd {
   flex-direction: column; justify-content: center; gap: 16px;
 }
 .lobby-heading, .lobby-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 15px; }
-.lobby h2 { font-size: clamp(3rem, 6.3vw, 5.2rem); line-height: 0.95; letter-spacing: -0.085em; margin-top: 6px; }
+.lobby-heading h2 { font-size: clamp(3rem, 6.3vw, 5.2rem); line-height: 0.95; letter-spacing: -0.085em; margin-top: 6px; }
 .room-identity { display: flex; align-items: center; gap: 15px; padding: 11px 13px; border-top: 2px solid var(--lime); }
 .room-identity strong { display: block; color: var(--lime); font: 750 1.35rem/1.25 var(--mono); letter-spacing: 0.13em; white-space: nowrap; }
 .pilot-picker { position: relative; }

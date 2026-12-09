@@ -9,11 +9,13 @@ export interface ShipPreviewSlot {
   readonly element: HTMLElement;
 }
 
-interface Preview extends ShipPreviewSlot {
+interface PreviewHull {
   readonly hull: Group;
   readonly radius: number;
   readonly height: number;
 }
+
+type Preview = ShipPreviewSlot & PreviewHull;
 
 const PREVIEW_INTERVAL = 1000 / 24;
 const VIEW = new Vector3(6.8, 5.2, -8.7);
@@ -22,7 +24,8 @@ export class ShipPreviews {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
   private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 40);
-  private readonly previews: Preview[];
+  private readonly hulls = new Map<PilotId, PreviewHull>();
+  private previews: Preview[] = [];
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private width = 0;
   private height = 0;
@@ -46,17 +49,13 @@ export class ShipPreviews {
     const rim = new DirectionalLight('#b7c8fa', 2.45);
     rim.position.set(6, 3.15, 5);
     this.scene.add(new HemisphereLight('#e0deff', '#555063', 1.8), key, rim);
-    this.previews = slots.map(slot => {
-      const model = shipMesh(slot.pilot);
-      const box = new Box3().setFromObject(model);
-      const size = box.getSize(new Vector3());
-      model.position.sub(box.getCenter(new Vector3()));
-      const hull = new Group().add(model);
-      hull.visible = false;
-      this.scene.add(hull);
-      return { ...slot, hull, radius: Math.hypot(size.x, size.z) / 2, height: size.y };
-    });
+    this.setSlots(slots);
     canvas.dataset.renderer = 'webgl2';
+  }
+
+  setSlots(slots: readonly ShipPreviewSlot[]): void {
+    this.previews = slots.map(slot => ({ ...slot, ...this.previewHull(slot.pilot) }));
+    this.invalidate();
   }
 
   invalidate(): void {
@@ -116,5 +115,20 @@ export class ShipPreviews {
     this.camera.top = halfY;
     this.camera.bottom = -halfY;
     this.camera.updateProjectionMatrix();
+  }
+
+  private previewHull(pilot: PilotId): PreviewHull {
+    const existing = this.hulls.get(pilot);
+    if (existing) return existing;
+    const model = shipMesh(pilot);
+    const box = new Box3().setFromObject(model);
+    const size = box.getSize(new Vector3());
+    model.position.sub(box.getCenter(new Vector3()));
+    const hull = new Group().add(model);
+    hull.visible = false;
+    this.scene.add(hull);
+    const view = { hull, radius: Math.hypot(size.x, size.z) / 2, height: size.y };
+    this.hulls.set(pilot, view);
+    return view;
   }
 }

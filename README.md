@@ -6,6 +6,8 @@ A browser speedrun roguelike for one to four salvage pilots. Do arithmetic while
 
 The public browser build includes solo play and Shipyard. Open the crew bay, choose one of the four pilots, and select **Launch solo**. [Play MATH GRUNTS](https://gnufred.dev/math-grunts/)
 
+Choose **Meet the crew** in the crew bay to see each pilot on foot, read their story, and view their ship in 3D. Select any of the other three portraits to hear what that crewmate really thinks of them. The dossiers are available in solo and crew rooms.
+
 For online crews, run the game server with Node.js 22.18 or newer. Download the release's `.tgz` archive. From the directory containing the download, replace `VERSION` with the version in the filename and run the following command. [GitHub releases](https://github.com/gnufred/math-grunts/releases)
 
 ```sh
@@ -71,4 +73,4 @@ For a local production server, run `npm run build` and `npm start`. To preview t
 
 ## License
 
-The project code uses GPL-3.0-only. The browser build emits `third-party-licenses.txt` for bundled dependencies. The four generated WebP portraits live in `public/portraits/`. Check asset rights separately when adding art or audio. [GPLv3 license](LICENSE) · [Portrait workflow](AGENTS.md#portrait-assets)
+The project code uses GPL-3.0-only. The browser build emits `third-party-licenses.txt` for bundled dependencies. The generated WebP close-ups and full-body art live in `public/portraits/` and `public/dossiers/`. Check asset rights separately when adding art or audio. [GPLv3 license](LICENSE) · [Artwork workflow](AGENTS.md#portrait-assets)

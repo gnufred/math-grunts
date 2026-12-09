@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 2.2.0
+
+- Open **Meet the crew** from the solo or multiplayer crew bay. Every pilot has a full-body illustration, a short backstory, and a live preview of their ship.
+- Select another pilot's portrait in the dossier for randomized crew commentary. Each speaker has ten lines about each of their three crewmates, with all ten playing before a repeat.
+
 ## 2.1.1
 
 - Defer pilot portraits until they appear. Keep a still tunnel frame during pilot selection and shared pause, and batch repeated fixtures during flight.

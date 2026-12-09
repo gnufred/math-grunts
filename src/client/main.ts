@@ -280,7 +280,7 @@ function updateBlaster(now = performance.now()): void {
 }
 
 function confirm(): void {
-  if (ui.gameMenuVisible || state?.paused) return;
+  if (ui.gameMenuVisible || ui.crewDossierVisible || state?.paused) return;
   if (state?.phase === 'flying' && state.flightMode === 'side-shooter') return;
   if (ui.bayVisible) ui.chooseLane();
   else if (state?.phase === 'lobby') ui.get<HTMLButtonElement>('lobby-action').click();
@@ -294,6 +294,7 @@ const steeringKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 window.addEventListener('keydown', event => {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   audio.unlock();
+  if (ui.crewDossierVisible) return;
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   if (key === 'Escape') {
     if (ui.joinVisible) {

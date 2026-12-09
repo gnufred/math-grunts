@@ -317,6 +317,7 @@ export class CockpitUI {
   get joinVisible(): boolean { return !this.get('join-box').hidden; }
   get canOpenGameMenu(): boolean { return this.state?.phase === 'flying' || this.state?.phase === 'dialogue'; }
   get gameMenuVisible(): boolean { return this.get<HTMLDialogElement>('game-menu').open; }
+  get crewDossierVisible(): boolean { return this.crewBay.dossierOpen; }
   get mathReviewVisible(): boolean { return this.mathReview.visible; }
   get resultVisible(): boolean { return !this.get('result').hidden; }
 
@@ -416,6 +417,7 @@ export class CockpitUI {
       this.get('touch-up').setAttribute('aria-label', magnetic ? 'Boost' : 'Steer up');
     }
     this.get('bay').hidden = view !== 'bay';
+    if (view !== 'lobby') this.crewBay.closeDossier();
     this.get('lobby').hidden = view !== 'lobby';
     this.get('flight').hidden = view !== 'flight';
     if (view !== 'bay') {

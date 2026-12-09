@@ -1,7 +1,10 @@
+import './crew-dossier.css';
 import { PILOTS } from '../shared/model.ts';
 import type { PilotId, Snapshot } from '../shared/model.ts';
+import { CrewDossier, crewDossierMarkup } from './crew-dossier.ts';
 import { SHIP_DESIGNS } from './ships/designs.ts';
 import { ShipPreviews } from './ships/ship-previews.ts';
+import type { ShipPreviewSlot } from './ships/ship-previews.ts';
 import { portraitUrl } from './site.ts';
 
 const PILOT_IDS = Object.keys(PILOTS) as PilotId[];
@@ -26,9 +29,12 @@ export const crewBayMarkup = `
   <section id="lobby" class="lobby" aria-labelledby="lobby-heading" hidden>
     <div class="lobby-heading">
       <div><p class="eyebrow"><span class="short-rule"></span><span id="lobby-mode"></span></p><h2 id="lobby-heading">Crew bay</h2></div>
-      <div id="room-identity" class="room-identity heavy-panel" hidden>
-        <div><span class="eyebrow">ROOM CODE</span><strong id="room-code"></strong></div>
-        <button type="button" data-action="copy" class="text-button">Copy invite</button>
+      <div class="lobby-tools">
+        <div id="room-identity" class="room-identity heavy-panel" hidden>
+          <div><span class="eyebrow">ROOM CODE</span><strong id="room-code"></strong></div>
+          <button type="button" data-action="copy" class="text-button">Copy invite</button>
+        </div>
+        <button id="dossier-open" class="text-button dossier-open" type="button" aria-haspopup="dialog">Meet the crew</button>
       </div>
     </div>
     <div class="pilot-picker">
@@ -40,18 +46,25 @@ export const crewBayMarkup = `
       <p id="lobby-status" role="status" hidden></p>
       <button type="button" class="primary" id="lobby-action" data-action="start">Launch solo</button>
     </div>
+    ${crewDossierMarkup}
   </section>`;
 
 export class CrewBay {
   private readonly root: HTMLElement;
+  private readonly picker: HTMLElement;
+  private readonly previewCanvas: HTMLCanvasElement;
+  private readonly dossier: CrewDossier;
   private readonly cards: {
     pilot: PilotId; button: HTMLButtonElement; status: HTMLElement; element: HTMLElement;
   }[];
+  private slots: readonly ShipPreviewSlot[];
   private previews?: ShipPreviews | null;
   private selected?: PilotId;
 
   constructor(root: HTMLElement) {
     this.root = root;
+    this.picker = root.querySelector('.pilot-picker')!;
+    this.previewCanvas = root.querySelector<HTMLCanvasElement>('.pilot-previews')!;
     this.cards = PILOT_IDS.map(pilot => {
       const button = root.querySelector<HTMLButtonElement>(`[data-value="${pilot}"]`)!;
       return {
@@ -59,6 +72,9 @@ export class CrewBay {
         element: button.querySelector<HTMLElement>('.pilot-ship-view')!,
       };
     });
+    this.slots = this.cards;
+    this.dossier = new CrewDossier(this.get<HTMLDialogElement>('crew-dossier'), slot => this.setPreviewTarget(slot));
+    this.get('dossier-open').addEventListener('click', () => this.dossier.show(this.selected ?? 'vesper'));
   }
 
   render(state: Snapshot): void {
@@ -100,18 +116,29 @@ export class CrewBay {
     this.cards.find(card => card.pilot === this.selected)?.button.focus({ preventScroll: true });
   }
 
+  get dossierOpen(): boolean { return this.dossier.open; }
+
+  closeDossier(): void { this.dossier.close(); }
+
   draw(now: number): void {
     if (this.root.hidden) return;
     if (this.previews === undefined) {
-      const canvas = this.root.querySelector<HTMLCanvasElement>('.pilot-previews')!;
       try {
-        this.previews = new ShipPreviews(canvas, this.cards);
+        this.previews = new ShipPreviews(this.previewCanvas, this.slots);
       } catch {
-        canvas.hidden = true;
+        this.previewCanvas.hidden = true;
         this.previews = null;
       }
     }
-    this.previews?.draw(now, this.selected);
+    this.previews?.draw(now, this.dossier.pilot ?? this.selected);
+  }
+
+  private setPreviewTarget(slot: ShipPreviewSlot | null): void {
+    // Both surfaces use the same canvas and the same cached flight hulls.
+    const parent = slot?.element ?? this.picker;
+    if (this.previewCanvas.parentElement !== parent) parent.append(this.previewCanvas);
+    this.slots = slot ? [slot] : this.cards;
+    this.previews?.setSlots(this.slots);
   }
 
   private get<T extends HTMLElement = HTMLElement>(id: string): T {

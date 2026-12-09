@@ -48,6 +48,8 @@ Press **Esc** or select **Menu** during any flight mode or comms. The menu lets 
 | Join form | **Letters and numbers**, then **Enter** | Enter and submit the six-character room code in the server build. |
 | Join form | **Esc** | Close the form and return to the launch options. |
 | Crew bay | **Tab / Shift+Tab**, then **Enter** or **Space** | Move focus and select a pilot, ready up, or launch. |
+| Crew dossiers | **Tab / Shift+Tab**, then **Enter** or **Space** | Open **Meet the crew**, switch pilots, or select a speaker to hear another line. |
+| Crew dossiers | **Esc** | Close the dossier and return to pilot selection. |
 | Solo crew bay | **Esc** | Return to the main menu. |
 | Results | **Enter** | Return to pilot selection in solo or return the crew to the bay as host. |
 | Menus and Shipyard | **Tab / Shift+Tab** | Move focus between controls. Enter opens a focused link. Enter or Space activates a focused button. |

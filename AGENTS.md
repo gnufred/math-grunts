@@ -20,6 +20,7 @@ MATH GRUNTS is a browser speedrun roguelike for one to four salvage pilots. The 
 
 - Keep gameplay rules in `src/game/` so solo and co-op use the same simulation. In multiplayer, `server/rooms.ts` runs `src/game/session.ts` and sends authoritative snapshots. Room inputs and validation are in `src/shared/protocol.ts`. Keep camera and HUD state in the client.
 - Use `src/client/crew-bay.ts` for preflight in both modes. Solo starts in the lobby and uses the same pilot and launch commands as co-op. The crew bay's `src/client/ships/ship-previews.ts` draws the flight hulls through one shared WebGL renderer.
+- `src/client/crew-dossier.ts` presents the biographies, full-body artwork, and local crew commentary. Reuse the crew bay's canvas and flight hulls. Dossier navigation leaves the selected seat alone, and a room launch closes the dossier.
 - Tune the five grades in `src/game/difficulty.ts`. `src/game/course.ts` defines the contract beats and builds each passage from the current grade and a seeded course stream. Keep placement variation clear of the grade 1 center line. Use `src/shared/track-layout.ts` for the wall geometry and `src/shared/obstacles.ts` for hazard bounds shared by rendering and collision.
 - Keep forward speed in `src/shared/flight-path.ts`. Convert race time to world distance there so junction geometry, hazards, and the camera follow the same motion through a boost.
 - Keep Math Tunnel steering and its shot cycle in `src/game/math-tunnel.ts`. Keep the blaster, timed patrols, and projectile sweeps in `src/game/side-shooter.ts`. The latter shares wall/debris damage and shield pickup handling through the session. `src/client/side-shooter-scene.ts` turns the camera and draws the same enemy hulls inside the surveyed cutaway.
@@ -43,7 +44,7 @@ MATH GRUNTS is a browser speedrun roguelike for one to four salvage pilots. The 
 ## Writing the crew
 
 - Read [CREW.md](CREW.md) before adding dialogue. It records each pilot's backstory, voice, and relationships, plus what each comms beat can know.
-- Keep story text in `src/game/story/`. Draw complete exchanges on the shared session's story stream so every human in the room hears the same lines.
+- Keep story text in `src/game/story/`. Draw complete in-flight exchanges on the shared session's story stream so every human hears the same lines. Crew bay commentary has ten authored lines for each speaker and subject pair in `crew-talk.ts`. Shuffle those lines locally through `src/client/crew-talk-deck.ts`.
 - Keep route selection in live flight. Use the HUD guide for directions, visible hazards, and time to choose.
 
 ## How we iterate
@@ -68,6 +69,7 @@ MATH GRUNTS is a browser speedrun roguelike for one to four salvage pilots. The 
 
 - Keep generated master images outside `public/` and use those masters for each conversion. Ship one 512-pixel-wide WebP per pilot in `public/portraits/<pilot-id>.webp`. The cockpit and crew bay share the same file.
 - Install `cwebp` from the libwebp tools. Add a portrait with `npm run art:convert -- /path/to/master.png <pilot-id>`. To regenerate an existing portrait, use `npm run art:convert -- --replace /path/to/master.png <pilot-id>`.
+- Use the cockpit portrait as the identity reference for a 2:3 full-body dossier illustration. Compare the face, palette, and outfit against that reference. Inspect both hands at full resolution and count four fingers and a thumb on each. Regenerate the full illustration if the likeness or anatomy fails. Convert approved masters to 768-pixel-wide WebP with `npm run art:convert -- --dossier /path/to/master.png <pilot-id>`.
 - Review the resulting WebP at cockpit and crew-bay sizes. Include the WebP in Git when the game references it. The converter comes from DH Rebirth and carries its [MIT notice](scripts/convert-art.LICENSE).
 
 ## Ship design reviews

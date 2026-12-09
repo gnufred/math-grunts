@@ -3,13 +3,20 @@
 set -euo pipefail
 
 replace=false
-if [[ ${1:-} == --replace ]]; then
-  replace=true
+collection=portraits
+width=512
+while (( $# )); do
+  case $1 in
+    --replace) replace=true ;;
+    --dossier) collection=dossiers; width=768 ;;
+    --) shift; break ;;
+    *) break ;;
+  esac
   shift
-fi
+done
 
 if (( $# != 2 )); then
-  printf 'Usage: npm run art:convert -- [--replace] <source-image> <pilot-id>\n' >&2
+  printf 'Usage: npm run art:convert -- [--dossier] [--replace] <source-image> <pilot-id>\n' >&2
   exit 2
 fi
 
@@ -29,19 +36,21 @@ if ! command -v cwebp >/dev/null; then
 fi
 
 [[ $source_image == /* ]] || source_image=$PWD/$source_image
-art_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../public/portraits" && pwd -P)
+public_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../public" && pwd -P)
+art_dir=$public_dir/$collection
+mkdir -p -- "$art_dir"
 filename=$id.webp
 output=$art_dir/$filename
 if [[ $source_image -ef $output ]]; then
-  printf 'Use a master image as the source for public/portraits/%s.\n' "$filename" >&2
+  printf 'Use a master image as the source for public/%s/%s.\n' "$collection" "$filename" >&2
   exit 1
 fi
 if [[ -L $output || ( -e $output && ! -f $output ) ]]; then
-  printf 'Expected a regular file at public/portraits/%s.\n' "$filename" >&2
+  printf 'Expected a regular file at public/%s/%s.\n' "$collection" "$filename" >&2
   exit 1
 fi
 if [[ -e $output && $replace == false ]]; then
-  printf 'Portrait already exists: public/portraits/%s. Use --replace to regenerate it.\n' "$filename" >&2
+  printf 'Art already exists: public/%s/%s. Use --replace to regenerate it.\n' "$collection" "$filename" >&2
   exit 1
 fi
 
@@ -55,7 +64,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 cwebp_settings=(-preset picture -q 82 -m 6 -sharp_yuv -mt -quiet)
-cwebp "${cwebp_settings[@]}" -resize 512 0 "$source_image" -o "$temporary/$filename"
+cwebp "${cwebp_settings[@]}" -resize "$width" 0 "$source_image" -o "$temporary/$filename"
 
 # Encode in the destination directory first so the final path is published
 # atomically. A hard link keeps new conversions from overwriting a portrait.
@@ -64,4 +73,4 @@ if [[ $replace == true ]]; then
 else
   ln -- "$temporary/$filename" "$art_dir/"
 fi
-printf 'Wrote public/portraits/%s\n' "$filename"
+printf 'Wrote public/%s/%s\n' "$collection" "$filename"
