@@ -1,4 +1,5 @@
-import { WEAPONS } from '../game/math.ts';
+import { STARTING_LOADOUT, WEAPON_DETAILS, weaponDamage } from '../shared/weapons.ts';
+import type { WeaponLoadout } from '../shared/weapons.ts';
 import { BOMB } from '../shared/math-bomb.ts';
 import { FAST_MATH_TIERS } from '../shared/fast-math.ts';
 import type { FastMathTier } from '../shared/fast-math.ts';
@@ -7,9 +8,13 @@ import type { QuestionView } from '../shared/model.ts';
 import { keyShortcuts, primaryKey } from './control-guide.ts';
 import { escapeHtml, requireElement } from './dom.ts';
 import { fastMathPoints, fastMathTierName } from './fast-math-hud.ts';
-import { numberLabel, secondsLabel, singular, t, wireLabel } from './locale.ts';
+import { numberLabel, secondsLabel, t, wireLabel } from './locale.ts';
 import { NumberTargetInput } from './number-target.ts';
-import { pickupIconMarkup } from './pickup-icons.ts';
+import { pickupIconMarkup, weaponLabel } from './pickup-icons.ts';
+
+const FAST_MATH_COLORS: Readonly<Record<FastMathTier, string>> = {
+  basic: WEAPON_DETAILS.addition.color, standard: WEAPON_DETAILS.multiplication.color, expert: WEAPON_DETAILS.priority.color,
+};
 
 export function mathConsoleMarkup(): string {
   return `
@@ -30,7 +35,7 @@ export function mathConsoleMarkup(): string {
           <strong id="math-skill"></strong>
           <div id="math-example" class="math-example" hidden><span>${t('math.example')}</span><strong id="example-expression"></strong></div>
         </div>
-        <div class="math-guidance"><p id="hint"></p><p id="math-next" hidden></p></div>
+        <div class="math-guidance"><p id="hint"></p></div>
       </div>
     </section>`;
 }
@@ -156,7 +161,8 @@ export class MathConsole {
     this.fire.disabled = this.pending || Boolean(this.numberTarget && !this.numberTarget.values);
   }
 
-  render(question: QuestionView | null, inSpacesuit: boolean, tier?: FastMathTier, heldByCrew = false): void {
+  render(question: QuestionView | null, inSpacesuit: boolean, loadout: WeaponLoadout = STARTING_LOADOUT, tier?: FastMathTier,
+    heldByCrew = false): void {
     const box = this.root;
     const wasHidden = box.hidden;
     const previous = this.question;
@@ -170,10 +176,11 @@ export class MathConsole {
       return;
     }
     const isBomb = question.weapon === 'bomb';
-    const weapon = question.weapon === 'bomb' ? BOMB : WEAPONS[question.weapon];
+    const weapon = typeof question.weapon === 'object' ? question.weapon : undefined;
     const scale = pilotDamageScale(inSpacesuit);
+    const damage = weapon ? weaponDamage(weapon, loadout) : BOMB.damage;
     setText(this.damage, tier ? fastMathPoints(FAST_MATH_TIERS[tier].points) :
-      t(isBomb ? 'weapon.bombDamage' : 'weapon.hitDamage', { damage: numberLabel(weapon.damage * scale) }));
+      t(isBomb ? 'weapon.bombDamage' : 'weapon.hitDamage', { damage: numberLabel(damage * scale) }));
     setText(this.hint, question.numberTarget ? t('fastMath.targetHint') :
       isBomb ? t('math.bombHint', { points: numberLabel(BOMB.backblast * scale) }) :
         question.lesson?.example && question.lesson.skill !== 'two-numbers' ? wireLabel(question.hint) : '');
@@ -183,21 +190,21 @@ export class MathConsole {
       return;
     }
     this.pending = false;
-    box.style.setProperty('--rank', weapon.color);
+    const color = isBomb ? BOMB.color : weapon ? WEAPON_DETAILS[weapon.kind].color : FAST_MATH_COLORS[tier ?? 'basic'];
+    box.style.setProperty('--rank', color);
     box.dataset.bomb = String(isBomb);
-    const title = tier ? fastMathTierName(tier) :
-      isBomb ? t('math.bombActive') : t('weapon.rankName', { rank: question.weapon, name: t(weapon.nameKey) });
-    this.element('math-weapon').innerHTML = `${tier ? '' : pickupIconMarkup(question.weapon)}<span>${title}</span>`;
-    this.element('math-skill').textContent = question.numberTarget ? t('fastMath.makeTarget') :
-      question.lesson ? wireLabel(question.lesson.label) : '';
-    this.element('math-skill').hidden = !question.lesson && !question.numberTarget;
+    const title = isBomb ? t('math.bombActive') : weapon ? weaponLabel(weapon) : fastMathTierName(tier ?? 'basic');
+    const icon = isBomb ? pickupIconMarkup('bomb') : weapon ? pickupIconMarkup(weapon.kind) : '';
+    this.element('math-weapon').innerHTML = `${icon}<span>${title}</span>`;
+    const skill = question.lesson?.skill;
+    const titleAddsContext = question.weapon === 'fast-math' || skill === 'distribution' || skill === 'difference-of-squares';
+    const skillTitle = question.numberTarget ? t('fastMath.makeTarget') :
+      question.lesson && titleAddsContext ? wireLabel(question.lesson.label) : '';
+    this.element('math-skill').textContent = skillTitle;
+    this.element('math-skill').hidden = !skillTitle;
     const example = question.lesson?.example;
     this.element('math-example').hidden = !example;
     this.element('example-expression').textContent = example ?? '';
-    const next = question.lesson?.next;
-    this.element('math-next').hidden = !next;
-    this.element('math-next').textContent = next ? t(singular(next.correctNeeded) ? 'math.nextLesson.one' :
-      'math.nextLesson.other', { count: next.correctNeeded, lesson: wireLabel(next.label) }) : '';
     setText(this.element('math-submit-label'), isBomb ? t('math.detonate') : t('controls.fire'));
     this.numberTarget = question.numberTarget ?
       new NumberTargetInput(question.numberTarget, tile => { this.toggleTile(tile); }) : null;

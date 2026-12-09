@@ -1,4 +1,3 @@
-import { WEAPONS } from '../game/math.ts';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { ENEMIES } from '../game/encounter.ts';
 import { COURSE_RECORD_VERSION } from '../game/course.ts';
@@ -7,7 +6,9 @@ import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import { includesMathTunnel } from '../shared/contract-format.ts';
 import { CODE_PATTERN } from '../shared/protocol.ts';
 import { SPACESUIT_DAMAGE_SCALE, clamp, PILOTS, pilotCanFly, pilotDamageScale, REPO_CLAMP_KIND, RUN_LIMIT } from '../shared/model.ts';
-import type { FlightMode, GameEvent, PickupItem, PlayerView, Snapshot } from '../shared/model.ts';
+import type { FlightMode, GameEvent, PlayerView, Snapshot } from '../shared/model.ts';
+import { equippedWeapons, WEAPON_DETAILS, weaponDamage } from '../shared/weapons.ts';
+import type { EquippedWeapon } from '../shared/weapons.ts';
 import { BOMB, supportsMathBomb } from '../shared/math-bomb.ts';
 import { obstacleHalfSize } from '../shared/obstacles.ts';
 import { BOSS_NAME_KEYS, bossIntroHoldsRail, isMathBoss } from '../shared/boss-encounters.ts';
@@ -19,7 +20,7 @@ import { catalogs, createTranslator } from '../shared/i18n/translate.ts';
 import { CrewShields } from './crew-shields.ts';
 import { CrewReactions, crewReactionMarkup } from './crew-reactions.ts';
 import { bombBackblastFor, PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
-import { pickupIconMarkup } from './pickup-icons.ts';
+import { pickupIconMarkup, weaponLabel } from './pickup-icons.ts';
 import { MathReviewPanel } from './math-review.ts';
 import { MathConsole, mathConsoleMarkup } from './math-console.ts';
 import { FlightGuide } from './flight-guide.ts';
@@ -170,8 +171,8 @@ function uiTemplate(): string {
         <p id="incoming" class="incoming" role="status" hidden></p>
         <div class="flight-reports" id="flight-reports">
           <aside class="left-stack">
-            <div id="loadout" class="loadout heavy-panel" aria-label="${t('weapon.yourWeapon')}">
-              <div id="weapon-label" class="weapon-label"></div>
+            <div id="loadout" class="loadout heavy-panel" aria-label="${t('weapon.yourWeapons')}">
+              <ul id="weapon-list" class="weapon-list" aria-label="${t('weapon.yourWeapons')}"></ul>
               <p id="weapon-stats" class="weapon-stats"></p>
               <p id="pickup-feedback" class="pickup-feedback" role="status"></p>
               <p id="bomb-drop-cue" class="bomb-drop-cue" hidden>${t('bomb.drop')}</p>
@@ -283,6 +284,7 @@ export class CockpitUI {
   private feedbackUntil = 0;
   private pickupUntil = 0;
   private shieldPickupUntil = 0;
+  private weaponListKey = '';
   private backblastUntil = 0;
   private backfireReviewAt = 0;
   private noticeTimer = 0;
@@ -540,7 +542,7 @@ export class CockpitUI {
     const bomber = view === 'flight' && bomb && bomb.pilotId !== state.selfId ?
       state.players.find(player => player.id === bomb.pilotId) : undefined;
     const question = view === 'flight' && phase === 'flying' ? state?.question ?? null : null;
-    this.math.render(question, self?.inSpacesuit ?? false, state?.fastMath ? state.fastMathTier : undefined, Boolean(bomber));
+    this.math.render(question, self?.inSpacesuit ?? false, self?.weapons, state?.fastMath ? state.fastMathTier : undefined, Boolean(bomber));
     this.get('bomb-hold').hidden = !bomber;
     if (bomber) this.setText('bomb-hold-speaker', t('bomb.heldBy', { name: PILOTS[bomber.pilot].name }));
     this.renderDialogue(view === 'flight' ? state : null);
@@ -678,16 +680,8 @@ export class CockpitUI {
     fire.hidden = !side;
     this.get('touch-control').hidden = !canFly || !self.connected;
     fire.disabled = state.paused || Boolean(state.bombChallenge) || state.mathReview?.weapon === 'bomb';
-    const weapon = WEAPONS[self.weapon];
-    const weaponLabel = this.get('weapon-label');
-    const weaponText = t('weapon.rankName', { rank: self.weapon, name: t(weapon.nameKey) });
-    if (weaponLabel.textContent !== weaponText) {
-      weaponLabel.innerHTML = `${pickupIconMarkup(self.weapon)}<span>${weaponText}</span>`;
-      weaponLabel.style.setProperty('--rank', weapon.color);
-    }
     const scale = pilotDamageScale(self.inSpacesuit);
-    const damage = t('weapon.hitDamage', { damage: numberLabel(weapon.damage * scale) });
-    this.setText('weapon-stats', damage);
+    this.renderWeaponList(state, self, scale);
     const bomb = this.get('bomb-control', HTMLButtonElement);
     bomb.hidden = !self.bomb || !supportsMathBomb(state.flightMode);
     bomb.disabled = !canFly || state.phase !== 'flying' || state.paused || Boolean(state.bossIntro ?? state.bombChallenge);
@@ -710,6 +704,22 @@ export class CockpitUI {
         obstacle.kind === 'mine' && obstacle.distance >= racer.distance - 2 && obstacle.distance <= racer.distance + 90));
     }
     return state.debris.some(obstacle => obstacle.kind === 'mine' && obstacle.at >= pilotTime - 0.14 && obstacle.at <= pilotTime + 1.9);
+  }
+
+  private renderWeaponList(state: Snapshot, self: PlayerView, scale: number): void {
+    const displayed = state.question?.weapon ?? state.mathReview?.weapon;
+    const active = typeof displayed === 'object' ? displayed.kind : self.nextWeapon;
+    const key = JSON.stringify([self.weapons, active, scale]);
+    if (key === this.weaponListKey) return;
+    this.weaponListKey = key;
+    const installed = equippedWeapons(self.weapons);
+    this.get('weapon-list').innerHTML = installed.map(weapon => {
+      const current = weapon.kind === active;
+      return `<li data-current="${String(current)}" data-weapon="${weapon.kind}" style="--rank:${WEAPON_DETAILS[weapon.kind].color}">
+        ${pickupIconMarkup(weapon.kind)}<span>${weaponLabel(weapon)}</span></li>`;
+    }).join('');
+    const current = installed.find(weapon => weapon.kind === active) ?? installed[0];
+    this.setText('weapon-stats', t('weapon.hitDamage', { damage: numberLabel(weaponDamage(current, self.weapons) * scale) }));
   }
 
   private renderTarget(state: Snapshot, self: PlayerView): void {
@@ -907,17 +917,15 @@ export class CockpitUI {
     }
   }
 
-  private renderPickup(item: PickupItem): void {
+  private renderPickup(item: EquippedWeapon | 'bomb'): void {
     this.pickupUntil = this.updatedAt + 2200;
-    const gear = PICKUP_DETAILS[item];
+    const gear = PICKUP_DETAILS[item === 'bomb' ? item : item.kind];
     const panel = this.get('loadout');
     panel.dataset.pickup = 'equipped';
     panel.style.setProperty('--pickup-color', gear.color);
     // Keep this receipt with the loadout. An impact in the same snapshot
     // still gets its own warning below the shield gauges.
-    this.get('pickup-feedback').innerHTML = item === 'bomb' ?
-      t('pickup.bombStowed') :
-      `<span class="visually-hidden">${t(gear.nameKey)} </span>${t('pickup.equipped')}`;
+    this.setText('pickup-feedback', item === 'bomb' ? t('pickup.bombStowed') : t('pickup.equipped', { gear: weaponLabel(item) }));
   }
 
   private renderShieldPickup(restored: number): void {

@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import { planContract } from '../src/game/course.ts';
 import { planJunction } from '../src/game/navigation-rooms.ts';
 import { DIFFICULTIES } from '../src/game/difficulty.ts';
-import { currentLesson, LESSONS } from '../src/game/math-curriculum.ts';
+import { LESSONS } from '../src/game/math-curriculum.ts';
+import { weaponLesson } from '../src/game/weapon-curriculum.ts';
+import { WEAPON_LEVELS, WEAPON_ORDER } from '../src/shared/weapons.ts';
 import { seededRandom } from '../src/game/random.ts';
 import type { MessageCatalog, MessageKey } from '../src/shared/i18n/en.ts';
 import { catalogs, createTranslator, placeholderPattern } from '../src/shared/i18n/translate.ts';
@@ -50,10 +52,10 @@ void test('wire text maps back to one message ID and covers every generated rout
   }
   for (const { hazardLabel } of Object.values(DIFFICULTIES)) assert.ok(keyForWireText(hazardLabel), hazardLabel);
 
-  const practiced = { 'two-numbers': 2, 'three-numbers': 2, multiply: 2, 'multiply-first': 2, parentheses: 2 };
-  const bossLessons = (['compound', 'moon'] as const).map(boss => currentLesson(3, practiced, boss).lesson);
+  const weapons = WEAPON_ORDER.flatMap(kind => WEAPON_LEVELS.map(level => weaponLesson({ kind, level })));
+  const bossLessons = (['compound', 'moon'] as const).map(boss => weaponLesson({ kind: 'priority', level: 2 }, boss));
   const french = createTranslator(catalogs.fr);
-  for (const lesson of [...LESSONS, ...bossLessons]) {
+  for (const lesson of [...LESSONS, ...weapons, ...bossLessons]) {
     assert.ok(keyForWireText(lesson.label), lesson.label);
     for (let correct = 0; correct < 4; correct++) {
       const { hint } = lesson.generate(random, correct);

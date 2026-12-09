@@ -16,6 +16,7 @@ const arithmetic = {
   '+': { precedence: 1, calculate: (left: number, right: number) => left + right },
   '−': { precedence: 1, calculate: (left: number, right: number) => left - right },
   '×': { precedence: 2, calculate: (left: number, right: number) => left * right },
+  '÷': { precedence: 2, calculate: (left: number, right: number) => left / right },
 } satisfies Record<ArithmeticOperator, { precedence: number; calculate: (left: number, right: number) => number }>;
 
 function operandNeedsParentheses(operand: ArithmeticExpression, parent: Operation, side: 'left' | 'right'): boolean {
@@ -70,7 +71,9 @@ function substituteResult(expression: ArithmeticExpression, selected: Operation,
 function ruleForStep(whole: Operation, selected: ReadyOperation): MathStep['rule'] {
   if (whole === selected.node) return null;
   if (selected.parenthesesDepth) return 'parentheses';
-  if (selected.node.operator === '×' && whole.operator !== '×') return 'multiply-first';
+  if (arithmetic[selected.node.operator].precedence > arithmetic[whole.operator].precedence) {
+    return selected.node.operator === '÷' ? 'divide-first' : 'multiply-first';
+  }
   return 'left-to-right';
 }
 

@@ -33,9 +33,10 @@ import { ENEMIES, enemyPhase, hitEnemy, makeWave, tickEnemies, viewEnemy } from 
 import type { Enemy } from './encounter.ts';
 import { MagneticRace } from './magnetic-race.ts';
 import { mathReviewCycle, mathTarget, openMathShot, rearmSolvedShot, resolveMathShot } from './math-tunnel.ts';
-import { gradeShot, makeBombQuestion, WEAPONS } from './math.ts';
+import { gradeShot, makeBombQuestion } from './math.ts';
+import { weaponDamage, withUpgrade } from '../shared/weapons.ts';
 import type { FailedAnswer, Question } from './math.ts';
-import { WARDEN_WEAPON_ROW, weaponGateFor, weaponGatesFor } from './pickups.ts';
+import { weaponGateFor, weaponGatesFor, weaponRowFor } from './pickups.ts';
 import type { WeaponRow } from './pickups.ts';
 import { BOMB_DROP_MAX_AGE, bombPodContact, bombWreckStage, scatterBombPod } from './math-bomb.ts';
 import { scatterShieldOrbs, scatterSideShieldOrb, shieldOrbContact, ventBossShield } from './shield-recovery.ts';
@@ -549,9 +550,9 @@ export class GameSession {
     const targets = this.crew.ships().map(member => member.id);
     const roster = this.runId ? this.crew.flight : [...this.crew.members];
     const players = roster.map((
-      { id, pilot, controller, x, y, roll, shield, inSpacesuit, weapon, bomb, connected, ready },
+      { id, pilot, controller, x, y, roll, shield, inSpacesuit, weapons, nextWeapon, bomb, connected, ready },
     ): PlayerView => ({
-      id, pilot, x, y, roll, inSpacesuit, weapon, bomb, connected, ready,
+      id, pilot, x, y, roll, inSpacesuit, weapons, nextWeapon, bomb, connected, ready,
       ...(!connected && controller ? { autopilot: controller.rating } : {}),
       shield: fastMath?.scores.find(score => score.id === id)?.shield ?? shield,
     }));
@@ -562,7 +563,7 @@ export class GameSession {
       age: stageAge,
       duration: 'seconds' in this.stage ? this.stage.seconds : 0,
       pickups: weaponRow && stageAge < weaponRow.at && player && pilotCanFly(player) ?
-        weaponGatesFor(weaponRow, player.weapon) : [],
+        weaponGatesFor(weaponRow, player.weapons) : [],
       ...(this.stage.kind === 'recovery' ? { kind: this.stage.kind, orbsCollected } : { kind: this.stage.kind }),
     };
     return {
@@ -880,14 +881,14 @@ export class GameSession {
     for (const player of this.crew.flying()) {
       const startX = previousX.get(player.id) ?? player.x;
       const crossingX = startX + (player.x - startX) * progress;
-      const gate = weaponGateFor(weaponGatesFor(row, player.weapon), crossingX);
-      if (!gate) continue;
-      player.weapon = gate.item;
-      const label = `LV ${gate.item} · ${en[WEAPONS[gate.item].nameKey]}`;
+      const gate = weaponGateFor(weaponGatesFor(row, player.weapons), crossingX);
+      if (!gate?.item) continue;
+      const { item } = gate;
+      player.weapons = withUpgrade(player.weapons, item);
+      player.nextWeapon = item.kind;
       this.emit({
         type: 'pickup', actorId: player.id,
-        pickup: { stageId, gate, at: this.stageStarted + row.at },
-        text: label,
+        pickup: { stageId, gate: { ...gate, item }, at: this.stageStarted + row.at },
       });
     }
   }
@@ -982,7 +983,7 @@ export class GameSession {
     if (this.phase !== 'flying' || this.bossIntro || !supportsMathBomb(this.flightMode) ||
       this.bombChallenge || !player.connected || !player.reserved || !player.bomb || !pilotCanFly(player)) return;
     const random = randomFor(this.course.seed, `math-bomb:question:${player.pilot}`);
-    const question = makeBombQuestion(++this.serial, player.weapon, this.time, random, player.practice, player.questions.previous);
+    const question = makeBombQuestion(++this.serial, player.weapons, this.time, random, player.practice, player.questions.previous);
     player.bomb = false;
     player.weaponCycle = { mode: 'rearming', readyAt: this.time };
     this.bombChallenge = { pilot: player, question, remaining: BOMB.time };
@@ -1045,13 +1046,13 @@ export class GameSession {
     const { targetId, weapon } = prompt;
     const damageScale = pilotDamageScale(player.inSpacesuit);
     this.journal.attemptShot(player.id, true);
-    if (weapon === 'bomb') throw new Error('Bombs use the shared fuse.');
+    if (typeof weapon !== 'object') throw new Error('Math Tunnel shots require an equipped weapon.');
     const target = this.enemies.find(enemy => enemy.id === targetId && enemy.shield > 0) ?? mathTarget(this.enemies, player.id);
     if (target) {
-      const damage = WEAPONS[weapon].damage * damageScale;
+      const damage = weaponDamage(weapon, player.weapons) * damageScale;
       this.emit({
         type: 'shot', actorId: player.id, enemyId: target.id, amount: Math.min(target.shield, damage),
-        fire: { platform: player.inSpacesuit ? 'spacesuit' : 'ship', at: this.time, rank: weapon },
+        fire: { platform: player.inSpacesuit ? 'spacesuit' : 'ship', at: this.time, rank: weapon.level, weapon: weapon.kind },
       });
       this.damageEnemy(target, damage, player.id);
     }
@@ -1065,9 +1066,10 @@ export class GameSession {
   private beginShieldRecovery(encounterId: string): void {
     this.enemies = [];
     this.retireUnfiredShots();
+    const id = `recovery-${encounterId}`;
     this.stage = {
-      kind: 'recovery', id: `recovery-${encounterId}`, label: wireText('stage.shieldRecovery'), seconds: RECOVERY_SECONDS,
-      weaponRow: encounterId === 'canteen' ? WARDEN_WEAPON_ROW : undefined,
+      kind: 'recovery', id, label: wireText('stage.shieldRecovery'), seconds: RECOVERY_SECONDS,
+      weaponRow: weaponRowFor(this.course.seed, id),
     };
     this.stageStarted = this.time;
   }

@@ -691,7 +691,7 @@ export class TunnelScene {
     for (const pickup of stage.pickups) {
       const gate = pickupKey(stage.id, pickup);
       if (this.pickups.has(gate) || pickup.at <= stage.age) continue;
-      const group = pickupMesh(pickup.item);
+      const group = pickupMesh(pickup.item?.kind ?? 'skip');
       this.pickups.set(gate, { group, x: pickup.x, at: state.time - stage.age + pickup.at, spottedAt: now });
       this.courseObjects.add(group);
     }
@@ -886,7 +886,7 @@ export class TunnelScene {
     const hostile = event.enemyId === undefined ? undefined : this.enemies.get(event.enemyId);
     const wingmateShot = state.fastMath && event.actorId !== state.selfId && event.enemyId === undefined;
     if (event.type === 'shot' && actor && (hostile || wingmateShot)) {
-      const style = mathFireStyle(fire.platform, fire.rank, PILOTS[actor.pilot].color);
+      const style = mathFireStyle(fire.platform, fire.rank, PILOTS[actor.pilot].color, fire.weapon);
       actor.recoil = { at: now, distance: style.recoil };
       const [x, y, z] = SHIP_MUZZLES[actor.pilot];
       const origins = fire.platform === 'spacesuit' ? [actor.hull instanceof Spacesuit ?
@@ -967,7 +967,7 @@ export class TunnelScene {
     const state = this.state;
     if (state?.phase !== 'flying' || state.time - pickup.at > PICKUP_CUE_MAX_AGE) return;
     const { item, x } = pickup.gate;
-    const { color } = PICKUP_DETAILS[item];
+    const { color } = PICKUP_DETAILS[item.kind];
     const station = trackDistance(pickup.at, state.track);
     const origin = new Vector3(
       x + railX(station, this.marks), PICKUP_HEIGHT,
@@ -982,7 +982,7 @@ export class TunnelScene {
       this.effects.pickupBurst(origin, color, time, seed);
     }
     if (ship) {
-      this.effects.transferPickup(origin, ship, pickupIconTexture(item), color, time);
+      this.effects.transferPickup(origin, ship, pickupIconTexture(item.kind), color, time);
     }
   }
 

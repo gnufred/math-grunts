@@ -34,9 +34,9 @@ printf '%s\n' 'go shot' 'answer -999' 'events' 'go shot' 'answer correct' 'quit'
 
 - `go NAME` advances the clock and scripts steering, comms, and correct answers up to that marker. Use `stage:ID` for an exact route or combat stage.
 - `go` steers the scripted human pilots through bends. To check a neutral approach, use `go stage:junction`, send `{"type":"drive","x":0,"y":0}`, then enter `step 4` to cross the first mouth with the current heading.
-- Use `go stage:intake` for the first weapon gate and `go stage:recovery-canteen` for the second. Each pilot's cockpit shows the ranks the gate can equip.
+- Use `go stage:intake`, `go stage:recovery-canteen`, or `go stage:recovery-arbitration` to inspect the three upgrade stops. The view shows the side offers, the empty center choice, and each pilot's owned levels. Use a fixed `--seed` to compare choices across runs.
 - Use `go bomb-drop` to stop at the bomb wreck. Read the pod’s landing lane in `status`, steer into it, and `send {"type":"deploy-bomb"}` once your pilot carries it. Use `answer correct`, wrong values, or `step 18` to exercise all three outcomes.
-- `step 0.5` advances the clock with the current controls and the normal in-game autopilots. To reproduce a timeout, launch with `--pilots 4`, enter `go shot`, then use `step 17.1` on the first Math Tunnel prompt. The four human seats stay idle during the step.
+- `step 0.5` advances the clock with the current controls and the normal in-game autopilots. To reproduce a timeout, launch with `--pilots 4`, enter `go shot`, then step just past `prompt.secondsLeft` in 0.05-second increments. The timer depends on the equipped weapon, its level, and the pilot's practice.
 - `answer 9` submits a value through the normal answer command. Separate multiple answers or tile choices with spaces. `answer correct` solves the displayed prompt.
 - `send {"type":"set-paused","paused":true}` or `send {"type":"drive","x":0.5,"y":0}` sends a validated game command for the first seat. `status` shows the current cockpit, and `events` lists the last six events.
 - For a WebSocket check, use `npm run --silent qa -- room --json`. It starts the real room listener on an ephemeral loopback port, joins two clients, verifies private prompts and shared points, then drops and resumes a seat. The process closes the room and its sockets on exit.

@@ -1,13 +1,10 @@
 import { wireText } from '../shared/i18n/wire-text.ts';
-import type { MathSkill, WeaponRank, WorkedSolution } from '../shared/model.ts';
-import type { MathBossKind } from '../shared/boss-encounters.ts';
+import type { MathSkill, WorkedSolution } from '../shared/model.ts';
 import { explainArithmetic, operation } from './math-solution.ts';
 import { integer, pick } from './random.ts';
 import type { Random } from './random.ts';
 
-export type MathPractice = Partial<Record<MathSkill, number>>;
-
-interface Problem {
+export interface Problem {
   solution: WorkedSolution;
   hint: string;
   example: string;
@@ -16,13 +13,10 @@ interface Problem {
 export interface Lesson {
   skill: MathSkill;
   label: string;
-  rank: WeaponRank;
-  correctToAdvance: number;
-  practiceSeconds: number;
   generate: (random: Random, correct: number) => Problem;
 }
 
-function practiceProblem(expression: ReturnType<typeof operation>, hint: string, example: string): Problem {
+export function practiceProblem(expression: ReturnType<typeof operation>, hint: string, example: string): Problem {
   return { solution: explainArithmetic(expression), hint, example };
 }
 
@@ -105,57 +99,26 @@ function differenceOfSquares(random: Random): Problem {
 }
 
 export const DISTRIBUTION: Lesson = {
-  skill: 'distribution', label: wireText('lesson.title.distribution'), rank: 3, correctToAdvance: 2, practiceSeconds: 17, generate: distribute,
+  skill: 'distribution', label: wireText('lesson.title.distribution'), generate: distribute,
 };
 export const DIFFERENCE_OF_SQUARES: Lesson = {
-  skill: 'difference-of-squares', label: wireText('lesson.title.differenceOfSquares'), rank: 3, correctToAdvance: 2, practiceSeconds: 19,
+  skill: 'difference-of-squares', label: wireText('lesson.title.differenceOfSquares'),
   generate: differenceOfSquares,
 };
 
-// Each tier keeps the earlier steps available and raises the limit on how far
-// a pilot can advance. Two correct shots fit the opening fight. The number
-// is a pacing choice for the game, and can be tuned per lesson.
+// This curriculum is used by the independent Fast Math boards.
 export const LESSONS: readonly [Lesson, ...Lesson[]] = [
-  { skill: 'two-numbers', label: wireText('lesson.title.twoNumbers'), rank: 1, correctToAdvance: 2, practiceSeconds: 12, generate: twoNumbers },
-  { skill: 'three-numbers', label: wireText('lesson.title.threeNumbers'), rank: 2, correctToAdvance: 2, practiceSeconds: 12, generate: threeNumbers },
-  { skill: 'multiply', label: wireText('lesson.title.multiply'), rank: 2, correctToAdvance: 2, practiceSeconds: 12, generate: multiplication },
-  { skill: 'multiply-first', label: wireText('lesson.title.multiplyFirst'), rank: 3, correctToAdvance: 2, practiceSeconds: 14, generate: multiplyFirst },
-  { skill: 'parentheses', label: wireText('lesson.title.parentheses'), rank: 3, correctToAdvance: 2, practiceSeconds: 16, generate: parentheses },
+  { skill: 'two-numbers', label: wireText('lesson.title.twoNumbers'), generate: twoNumbers },
+  { skill: 'three-numbers', label: wireText('lesson.title.threeNumbers'), generate: threeNumbers },
+  { skill: 'multiply', label: wireText('lesson.title.multiply'), generate: multiplication },
+  { skill: 'multiply-first', label: wireText('lesson.title.multiplyFirst'), generate: multiplyFirst },
+  { skill: 'parentheses', label: wireText('lesson.title.parentheses'), generate: parentheses },
 ];
 
-export function currentLesson(rank: WeaponRank, practice: MathPractice, boss?: MathBossKind): { lesson: Lesson; next?: Lesson } {
-  const eligible = LESSONS.filter(lesson => lesson.rank <= rank);
-  const pending = eligible.findIndex(lesson => (practice[lesson.skill] ?? 0) < lesson.correctToAdvance);
-  const index = pending < 0 ? eligible.length - 1 : pending;
-  // Keep the weapon's earlier work in order. The late bosses give a new
-  // way to read a grouped expression once the pilot is ready for brackets.
-  if (eligible[index].skill === 'parentheses') {
-    if (boss === 'compound') return { lesson: DISTRIBUTION };
-    if (boss === 'moon' && Math.max(practice.parentheses ?? 0, practice.distribution ?? 0) >= 2) {
-      return { lesson: DIFFERENCE_OF_SQUARES };
-    }
-  }
-  return { lesson: eligible[index], next: eligible[index + 1] };
-}
-
-export function drawProblem(lesson: Lesson, correct: number, random: Random, previous: readonly string[]): Problem {
+export function drawProblem(lesson: Pick<Lesson, 'generate'>, correct: number, random: Random, previous: readonly string[]): Problem {
   let problem = lesson.generate(random, correct);
   for (let retry = 0; retry < 6 && previous.includes(problem.solution.expression); retry++) {
     problem = lesson.generate(random, correct);
   }
   return problem;
-}
-
-export function reviewProblems(rank: WeaponRank, practice: MathPractice, random: Random, previous: readonly string[] = []): Problem[] {
-  // Use the most recently completed skills, with basic arithmetic to fill
-  // any spare slots. A bomb pickup should only ask for familiar work.
-  const reviewed = LESSONS.filter(lesson => lesson.rank <= rank &&
-    (practice[lesson.skill] ?? 0) >= lesson.correctToAdvance).slice(-3);
-  const seen = [...previous];
-  return Array.from({ length: 3 }, (_, index) => {
-    const lesson = reviewed[index + reviewed.length - 3] ?? LESSONS[0];
-    const problem = drawProblem(lesson, (practice[lesson.skill] ?? 0) + index, random, seen);
-    seen.push(problem.solution.expression);
-    return problem;
-  });
 }

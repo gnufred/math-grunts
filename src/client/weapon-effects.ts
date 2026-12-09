@@ -3,11 +3,12 @@ import {
   OctahedronGeometry, RingGeometry, Vector3,
 } from 'three';
 import type { BufferGeometry } from 'three';
-import { WEAPONS } from '../game/math.ts';
 import { GALLERY_POWER_DAMAGE, GALLERY_START_POWER } from '../shared/gallery-math.ts';
 import type { GalleryPower } from '../shared/gallery-math.ts';
 import { clamp } from '../shared/model.ts';
-import type { EnemyKind, WeaponPlatform, WeaponRank } from '../shared/model.ts';
+import type { EnemyKind, WeaponPlatform } from '../shared/model.ts';
+import { WEAPON_DETAILS } from '../shared/weapons.ts';
+import type { WeaponKind } from '../shared/weapons.ts';
 
 export interface WeaponStyle {
   color: string;
@@ -33,15 +34,18 @@ const GALLERY_ENEMY_FIRE: WeaponStyle = { ...ENEMY_FIRE, color: '#82afff', core:
 export const BOSS_FIRE: WeaponStyle = {
   ...ENEMY_FIRE, color: '#ff4f81', core: '#ffe2c0', radius: 0.23, linger: 0.33, muzzle: 1.06, impact: 1.62, recoil: 0.48,
 };
-const SHIP_MATH: Record<WeaponRank, WeaponStyle> = {
-  1: { ...SHIP_BLASTER, color: WEAPONS[1].color },
-  2: { ...SHIP_BLASTER, color: WEAPONS[2].color, radius: 0.142, muzzle: 0.76, impact: 1.11, recoil: 0.45 },
-  3: { ...SHIP_BLASTER, color: WEAPONS[3].color, core: '#fff2ff', radius: 0.183, muzzle: 0.88, impact: 1.29, recoil: 0.56 },
+const SHIP_MATH: Readonly<Record<'basic' | 'intermediate' | 'advanced', WeaponStyle>> = {
+  basic: { ...SHIP_BLASTER, color: WEAPON_DETAILS.addition.color },
+  intermediate: { ...SHIP_BLASTER, color: WEAPON_DETAILS.multiplication.color, radius: 0.142, muzzle: 0.76, impact: 1.11, recoil: 0.45 },
+  advanced: { ...SHIP_BLASTER, color: WEAPON_DETAILS.priority.color, core: '#fff2ff', radius: 0.183, muzzle: 0.88, impact: 1.29, recoil: 0.56 },
 };
 
-export function mathFireStyle(platform: WeaponPlatform, rank: WeaponRank | undefined, color?: string): WeaponStyle {
-  if (platform === 'spacesuit') return color ? { ...SPACESUIT_LASER, color } : SPACESUIT_LASER;
-  return platform === 'enemy' ? ENEMY_FIRE : SHIP_MATH[rank ?? 1];
+export function mathFireStyle(platform: WeaponPlatform, power = 1, pilotColor?: string, kind?: WeaponKind): WeaponStyle {
+  if (platform === 'enemy') return ENEMY_FIRE;
+  const style = platform === 'spacesuit' ? SPACESUIT_LASER :
+    SHIP_MATH[power >= 3 ? 'advanced' : power === 2 ? 'intermediate' : 'basic'];
+  const color = kind ? WEAPON_DETAILS[kind].color : platform === 'spacesuit' ? pilotColor : undefined;
+  return color ? { ...style, color } : style;
 }
 
 export function blasterStyle(platform: WeaponPlatform, power: GalleryPower = GALLERY_START_POWER): WeaponStyle {

@@ -68,12 +68,13 @@ function cockpit(state: Snapshot) {
       total: score.total, cleared: score.completed, rooms: score.roomCount, current: score.current,
     } : undefined,
     crew: state.players.map(pilot => ({
-      pilot: pilot.pilot, shield: pilot.shield, weapon: pilot.weapon, bomb: pilot.bomb || undefined,
+      pilot: pilot.pilot, shield: pilot.shield, weapons: pilot.weapons, bomb: pilot.bomb || undefined,
       suit: pilot.inSpacesuit || undefined, autopilot: pilot.autopilot,
       points: state.fastMath?.scores.find(score => score.id === pilot.id)?.points,
     })),
     dialogue: state.dialogue ? { id: state.dialogue.id, speaker: state.dialogue.speaker } : undefined,
-    prompt: prompt ? { id: prompt.id, expressions: prompt.expressions.length ? prompt.expressions : undefined,
+    upgradeGates: state.stage?.pickups.length ? state.stage.pickups : undefined,
+    prompt: prompt ? { id: prompt.id, weapon: prompt.weapon, expressions: prompt.expressions.length ? prompt.expressions : undefined,
       target: prompt.numberTarget, secondsLeft: rounded(prompt.weapon === 'bomb' && bomb ? bomb.remaining :
         Math.max(0, prompt.deadline - state.time)) } : undefined,
     review: review ? { question: review.questionId, reason: review.reason, answers: review.problems.map(problem => ({

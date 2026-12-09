@@ -2,6 +2,16 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Accumulating Math Tunnel weapons in 27.0.0
+
+Rotating through individually ranked weapons initially made a new level 1 type dilute stronger shots. Several scripted crews reached the last boss with too little shield. The verified build grants 14 damage to the whole loadout per pickup, plus the firing weapon's own damage. A duplicate raises the level for just its own operation. The three stops share a seeded offer order, with the center always available to keep the current loadout.
+
+All 32 scripted bypass runs cleared across Normal and Math Challenges with one or four human seats. Solo pressure clears rose from 7 to 10 out of 16 paired runs. The 48 paired standalone Fast Math, Gallery, and Race results matched 26.0.1.
+
+Chromium verified a keyboard pickup and receipt at each stop, Division levels 1 through 3, a worked division miss, and the center skip. The French 320 × 568 cockpit uses two columns for multiple owned weapons and keeps the answer panel clear for four types and the longest Compound prompt. Math Bomb entry and backfire passed in both supported combat modes. Strict lint, 141 tests, the package archive, and the Pages build passed.
+
+Two Chromium cockpits and two scripted seats used the production WebSocket server on localhost. All four crossed the three stops with independent choices. The host received Division level 2 from the same recovery gate that gave the guest Division level 1, and both browsers matched the server's final loadouts. The room smoke test also passed reconnect and private-prompt checks on protocol 34.
+
 ## Math Bomb answer navigation in 26.0.1
 
 Enter and Space used to trigger native form validation while the fuse still had empty answers. The math console now advances to the next blank and wraps to skipped fields. A complete answer set submits as one action.

@@ -1,8 +1,11 @@
-import type { MathReview, Steering, WeaponRank } from '../shared/model.ts';
+import type { MathReview, Steering } from '../shared/model.ts';
 import type { Enemy } from './encounter.ts';
 import { createMathReview, gradeShot, makeQuestion } from './math.ts';
 import type { FailedAnswer, Question } from './math.ts';
-import type { MathPractice } from './math-curriculum.ts';
+import { equippedWeapons } from '../shared/weapons.ts';
+import type { WeaponKind, WeaponLoadout } from '../shared/weapons.ts';
+import { practicedShots } from './weapon-curriculum.ts';
+import type { WeaponPractice } from './weapon-curriculum.ts';
 import type { Random } from './random.ts';
 import type { MathBossKind } from '../shared/boss-encounters.ts';
 
@@ -23,8 +26,9 @@ export interface QuestionSource {
 }
 
 interface MathLoadout {
-  weapon: WeaponRank;
-  practice: MathPractice;
+  weapons: WeaponLoadout;
+  nextWeapon: WeaponKind;
+  practice: WeaponPractice;
   weaponCycle: WeaponCycle;
 }
 
@@ -43,7 +47,10 @@ export function mathTarget(enemies: readonly Enemy[], pilotId: string): Enemy | 
 
 export function openMathShot(loadout: MathLoadout, id: number, targetId: number, now: number, source: QuestionSource,
   boss?: MathBossKind): void {
-  const question = makeQuestion(id, targetId, loadout.weapon, now, source.random, loadout.practice, source.previous, boss);
+  const installed = equippedWeapons(loadout.weapons);
+  const index = Math.max(0, installed.findIndex(weapon => weapon.kind === loadout.nextWeapon));
+  const question = makeQuestion(id, targetId, installed[index], now, source.random, loadout.practice, source.previous, boss);
+  loadout.nextWeapon = installed[(index + 1) % installed.length].kind;
   source.previous = question.prompt.expressions;
   loadout.weaponCycle = { mode: 'answering', question };
 }
@@ -59,9 +66,9 @@ export function resolveMathShot(cycle: WeaponCycle, questionId: number, values: 
 
 export function rearmSolvedShot(loadout: MathLoadout, prompt: Question['prompt'], now: number): void {
   loadout.weaponCycle = { mode: 'rearming', readyAt: now + REARM_AFTER_HIT };
-  if (prompt.weapon !== 'bomb' && prompt.lesson) {
-    const skill = prompt.lesson.skill;
-    loadout.practice[skill] = (loadout.practice[skill] ?? 0) + 1;
+  const { weapon } = prompt;
+  if (typeof weapon === 'object') {
+    loadout.practice[weapon.kind] = { ...loadout.practice[weapon.kind], [weapon.level]: practicedShots(loadout.practice, weapon) + 1 };
   }
 }
 

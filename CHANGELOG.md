@@ -2,6 +2,13 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 27.0.0
+
+- Start with Addition and accumulate six operation-based weapons. New types join the firing rotation, and repeated pickups raise that weapon's damage and math level up to 3.
+- Add three seeded upgrade stops, each with two side offers and a marked center skip. Show each pilot their owned weapons and levels with distinct operation icons.
+- Teach exact division and longer compound expressions with worked answers. Preserve the two grouped boss lessons for higher-level Priority weapons.
+- Start a new Normal best-time record. Multiplayer protocol 34 carries per-pilot weapon loadouts and offers. Use matching browser and room server builds.
+
 ## 26.0.1
 
 - Enter and Space move to the next empty Math Bomb answer and submit once all three fields are filled.

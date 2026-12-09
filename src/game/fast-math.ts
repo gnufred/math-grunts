@@ -141,7 +141,7 @@ export class FastMathMatch {
 
   private issueQuestion(pilot: PilotRound, at: number): void {
     const prompt = {
-      id: this.nextId(), targetId: pilot.targets[0].id, weapon: FAST_MATH_TIERS[pilot.tier].points,
+      id: this.nextId(), targetId: pilot.targets[0].id, weapon: 'fast-math' as const,
       openedAt: at, deadline: Math.min(at + QUESTION_SECONDS, FAST_MATH_SECONDS),
     };
     if (pilot.targets.length === 1) {

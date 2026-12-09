@@ -1,17 +1,13 @@
-import type { MathReview, QuestionView, WeaponRank, WorkedSolution } from '../shared/model.ts';
-import { currentLesson, drawProblem, reviewProblems } from './math-curriculum.ts';
-import type { MathPractice } from './math-curriculum.ts';
+import type { MathReview, QuestionView, WorkedSolution } from '../shared/model.ts';
+import { drawProblem } from './math-curriculum.ts';
+import { bombProblems, INTRO_SHOTS, practicedShots, weaponLesson } from './weapon-curriculum.ts';
+import type { WeaponPractice } from './weapon-curriculum.ts';
+import type { EquippedWeapon, WeaponLoadout } from '../shared/weapons.ts';
 import type { Random } from './random.ts';
 import type { MathBossKind } from '../shared/boss-encounters.ts';
 import { en } from '../shared/i18n/en.ts';
 import { createTranslator } from '../shared/i18n/translate.ts';
 import { BOMB } from '../shared/math-bomb.ts';
-
-export const WEAPONS = {
-  1: { nameKey: 'weapon.name.stapleGun', color: '#caeb77', skillKey: 'lesson.title.twoNumbers', damage: 18 },
-  2: { nameKey: 'weapon.name.overdraftCannon', color: '#ffac74', skillKey: 'weapon.skill.overdraftCannon', damage: 33 },
-  3: { nameKey: 'weapon.name.compoundInterest', color: '#c8a9ff', skillKey: 'weapon.skill.compoundInterest', damage: 54 },
-} as const;
 
 const EXAMPLE_SECONDS = 5;
 const english = createTranslator(en);
@@ -28,36 +24,35 @@ export type GradedAnswer = { reason: 'correct' } | WrongAnswer;
 export function makeQuestion(
   id: number,
   targetId: number,
-  rank: WeaponRank,
+  weapon: EquippedWeapon,
   time: number,
   random: Random,
-  practice: MathPractice,
+  practice: WeaponPractice,
   previous: readonly string[] = [],
   boss?: MathBossKind,
 ): Question {
-  const { lesson, next } = currentLesson(rank, practice, boss);
-  const correct = practice[lesson.skill] ?? 0;
-  const learning = correct < lesson.correctToAdvance;
+  const lesson = weaponLesson(weapon, boss);
+  const correct = practicedShots(practice, weapon);
+  const learning = correct < INTRO_SHOTS;
   const problem = drawProblem(lesson, correct, random, previous);
   return {
     prompt: {
-      id, targetId, weapon: rank, openedAt: time,
+      id, targetId, weapon, openedAt: time,
       deadline: time + lesson.practiceSeconds + (learning ? EXAMPLE_SECONDS : 0),
       expressions: [problem.solution.expression], hint: problem.hint,
       lesson: {
         skill: lesson.skill,
         label: lesson.label,
         example: learning ? problem.example : undefined,
-        next: next && learning ? { label: next.label, correctNeeded: lesson.correctToAdvance - correct } : undefined,
       },
     },
     solutions: [problem.solution],
   };
 }
 
-export function makeBombQuestion(id: number, rank: WeaponRank, time: number, random: Random, practice: MathPractice,
+export function makeBombQuestion(id: number, loadout: WeaponLoadout, time: number, random: Random, practice: WeaponPractice,
   previous: readonly string[]): Question {
-  const solutions = reviewProblems(rank, practice, random, previous).map(problem => problem.solution);
+  const solutions = bombProblems(loadout, practice, random, previous).map(problem => problem.solution);
   return {
     prompt: {
       id, targetId: null, weapon: 'bomb', openedAt: time, deadline: time + BOMB.time, lesson: null,

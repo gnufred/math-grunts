@@ -8,6 +8,7 @@ import type { ModeRecapView } from './mode-recap.ts';
 import type { FastMathTier, FastMathView, MatchMode } from './fast-math.ts';
 import type { NumberTarget } from './number-target.ts';
 import type { ContractSelection } from './contract-format.ts';
+import type { EquippedWeapon, WeaponKind, WeaponLevel, WeaponLoadout } from './weapons.ts';
 import type { BombBlast, BombChallengeView, BombDrop, BombPickup } from './math-bomb.ts';
 
 export const MAX_PILOTS = 4;
@@ -24,11 +25,10 @@ export const PILOTS = {
 } as const;
 
 export type PilotId = keyof typeof PILOTS;
-export type WeaponRank = 1 | 2 | 3;
 export type WeaponPlatform = 'ship' | 'spacesuit' | 'enemy';
-export type PickupItem = WeaponRank | 'bomb';
-export type MathSkill = 'two-numbers' | 'three-numbers' | 'multiply' | 'multiply-first' | 'parentheses' | 'distribution' | 'difference-of-squares';
-export type ArithmeticOperator = '+' | '−' | '×';
+export type PickupItem = WeaponKind | 'bomb' | 'skip';
+export type MathSkill = 'addition' | 'subtraction' | 'division' | 'compound' | 'two-numbers' | 'three-numbers' | 'multiply' | 'multiply-first' | 'parentheses' | 'distribution' | 'difference-of-squares';
+export type ArithmeticOperator = '+' | '−' | '×' | '÷';
 export type Route = 'bypass' | 'pressure';
 export type EnemyKind = 'auditor' | 'printer' | 'goose' | 'cutlet' | 'repo-tug' | MathBossKind;
 export type Phase = 'lobby' | 'flying' | 'dialogue' | 'won' | 'lost';
@@ -46,7 +46,8 @@ export interface PlayerView {
   roll: number;
   shield: number;
   inSpacesuit: boolean;
-  weapon: WeaponRank;
+  weapons: WeaponLoadout;
+  nextWeapon: WeaponKind;
   bomb: boolean;
   connected: boolean;
   ready: boolean;
@@ -117,9 +118,8 @@ export interface QuestionView {
     skill: MathSkill;
     label: string;
     example?: string;
-    next?: { label: string; correctNeeded: number };
   } | null;
-  weapon: WeaponRank | 'bomb';
+  weapon: EquippedWeapon | 'bomb' | 'fast-math';
   targetId: number | null;
   openedAt: number;
   deadline: number;
@@ -145,12 +145,12 @@ export interface PickupView {
   x: number;
   /** Seconds into the course step. */
   at: number;
-  item: WeaponRank;
+  item: EquippedWeapon | null;
 }
 
 export interface PickupResult {
   stageId: string;
-  gate: PickupView;
+  gate: PickupView & { item: EquippedWeapon };
   /** Absolute race time at the gate plane. */
   at: number;
 }
@@ -222,7 +222,8 @@ export type MathFailureReason = 'wrong-answer' | 'timeout';
 export interface WeaponFire {
   platform: WeaponPlatform;
   at: number;
-  rank?: WeaponRank;
+  rank?: WeaponLevel;
+  weapon?: WeaponKind;
   galleryPower?: GalleryPower;
   origin?: ShieldOrbPosition;
 }
@@ -235,7 +236,7 @@ export interface MathExpressionPart {
 export interface MathStep {
   expression: MathExpressionPart[];
   nextExpression: string;
-  rule: 'parentheses' | 'multiply-first' | 'left-to-right' | null;
+  rule: 'parentheses' | 'multiply-first' | 'divide-first' | 'left-to-right' | null;
   operation: { left: number; operator: ArithmeticOperator; right: number; result: number };
 }
 

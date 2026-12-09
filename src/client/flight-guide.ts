@@ -1,14 +1,14 @@
 import { constrainToTunnel } from '../game/collision.ts';
 import { difficultyAfterChoice, STARTING_DIFFICULTY } from '../game/difficulty.ts';
 import { ROUTE_NAME_KEYS } from '../game/navigation-rooms.ts';
-import { WEAPONS } from '../game/math.ts';
+import { SKIP_GATE_COLOR, WEAPON_DETAILS, weaponDamage, withUpgrade } from '../shared/weapons.ts';
 import { weaponGateFor } from '../game/pickups.ts';
 import { trackDistance } from '../shared/flight-path.ts';
 import { MAX_SHIELD, PILOTS, pilotCanFly, pilotDamageScale } from '../shared/model.ts';
 import type { Difficulty, JunctionView, PickupView, PlayerView, Route, Snapshot, StageView } from '../shared/model.ts';
 import { ORBS_PER_PILOT, SHIELD_ORB_COLOR, SHIELD_PER_ORB } from '../shared/shield-orbs.ts';
 import { railOffsetAt, routeFromSteering, trackLandmarks } from '../shared/track-layout.ts';
-import { pickupIconMarkup } from './pickup-icons.ts';
+import { pickupIconMarkup, weaponLabel } from './pickup-icons.ts';
 import { requireElement } from './dom.ts';
 import { wireLabel, numberLabel, secondsLabel, t } from './locale.ts';
 import { scoreGradeLabel } from './score-hud.ts';
@@ -128,27 +128,29 @@ export class FlightGuide {
   private gates(stage: StageView, self: PlayerView, gates: PickupView[]): void {
     const remaining = gates[0].at - stage.age;
     const key = JSON.stringify([stage.id, gates, self.inSpacesuit]);
-    this.show('gates', key, () => `<div class="route-guide-heading"><span class="guide-caption" data-gate-hint></span>
-      <span class="route-deadline" role="timer">${t('shield.recoveryCountdown')} <strong data-countdown></strong></span></div>
+    this.show('gates', key, () => `<div class="route-guide-heading"><span class="guide-caption">${t('pickup.chooseGate')}</span>
+      <span class="route-deadline" role="timer">${t('pickup.gatesIn')} <strong data-countdown></strong></span></div>
       <div class="guide-grid">${gates.map(gate => this.gateCard(gate, self)).join('')}</div>`);
     const alignedGate = weaponGateFor(gates, self.x);
-    const hint = alignedGate ? t('pickup.aligned', { gear: t(WEAPONS[alignedGate.item].nameKey) }) : t('pickup.chooseGate');
-    setLabel(requireElement(this.root, '[data-gate-hint]'), hint);
     for (const card of this.root.querySelectorAll<HTMLElement>('[data-gate-x]')) {
       const aligned = String(alignedGate?.x === Number(card.dataset.gateX));
-      if (card.dataset.aligned !== aligned) card.dataset.aligned = aligned;
+      if (card.dataset.aligned === aligned) continue;
+      card.dataset.aligned = aligned;
+      card.setAttribute('aria-current', aligned);
     }
     this.countdown(remaining);
   }
 
   private gateCard({ x, item }: PickupView, self: PlayerView): string {
-    const lane = x < 0 ? t('pickup.left') : t('pickup.right');
-    const gear = WEAPONS[item];
-    const title = t('pickup.laneRank', { lane, rank: item });
-    const damage = gear.damage * pilotDamageScale(self.inSpacesuit);
-    const damageLabel = t('weapon.hitDamage', { damage: numberLabel(damage) });
-    return `<div class="guide-item" data-gate-x="${x}" style="--rank:${gear.color}"><i>${title}</i>
-      <b>${pickupIconMarkup(item)}<span>${t(gear.nameKey)}</span></b><span class="guide-stat">${damageLabel}</span>
-      <span>${t(gear.skillKey)}</span></div>`;
+    const lane = t(x === 0 ? 'pickup.center' : x < 0 ? 'pickup.left' : 'pickup.right');
+    if (!item) return `<div class="guide-item" data-gate-x="${x}" style="--rank:${SKIP_GATE_COLOR}">
+      <i>${lane}</i>
+      <b>${pickupIconMarkup('skip')}<span>${t('pickup.keep')}</span></b></div>`;
+    const details = WEAPON_DETAILS[item.kind];
+    const damage = weaponDamage(item, withUpgrade(self.weapons, item)) * pilotDamageScale(self.inSpacesuit);
+    return `<div class="guide-item" data-gate-x="${x}" style="--rank:${details.color}"><i>${lane}</i>
+      <b>${pickupIconMarkup(item.kind)}<span>${weaponLabel(item)}</span></b>
+      <span class="guide-stat">${t('weapon.hitDamage', { damage: numberLabel(damage) })}</span>
+      <span>${t(details.detailKey)}</span></div>`;
   }
 }

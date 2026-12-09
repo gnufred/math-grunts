@@ -5,7 +5,8 @@ import type { MagneticControls } from '../shared/magnetic-track.ts';
 import type { FlightControls } from '../shared/protocol.ts';
 import { Autopilot } from './autopilot.ts';
 import { rollCompetency } from './autopilot-profile.ts';
-import type { MathPractice } from './math-curriculum.ts';
+import { STARTING_LOADOUT, STARTING_WEAPON } from '../shared/weapons.ts';
+import type { WeaponPractice } from './weapon-curriculum.ts';
 import type { QuestionSource, WeaponCycle } from './math-tunnel.ts';
 import { randomFor, seededRandom } from './random.ts';
 
@@ -22,7 +23,7 @@ export interface CrewPilot extends Omit<PlayerView, 'autopilot'> {
   steering: FlightControls;
   raceControls: MagneticControls;
   weaponCycle: WeaponCycle;
-  practice: MathPractice;
+  practice: WeaponPractice;
   questions: QuestionSource;
   touchingWall: boolean;
   wallReadyAt: number;
@@ -38,7 +39,8 @@ export function releasePilotInput(pilot: CrewPilot): void {
 function resetLoadout(pilot: CrewPilot): void {
   releasePilotInput(pilot);
   pilot.shield = MAX_SHIELD;
-  pilot.weapon = 1;
+  pilot.weapons = STARTING_LOADOUT;
+  pilot.nextWeapon = STARTING_WEAPON.kind;
   pilot.roll = 0;
   pilot.inSpacesuit = false;
   pilot.spacesuitSafeUntil = 0;
@@ -145,7 +147,8 @@ export class CrewRoster {
 
   private addSeat(id: string, pilot: PilotId, ready: boolean, reserved: boolean): CrewPilot {
     const seat: CrewPilot = {
-      id, pilot, reserved, x: 0, y: 0, roll: 0, shield: MAX_SHIELD, inSpacesuit: false, spacesuitSafeUntil: 0, weapon: 1, bomb: false,
+      id, pilot, reserved, x: 0, y: 0, roll: 0, shield: MAX_SHIELD, inSpacesuit: false, spacesuitSafeUntil: 0,
+      weapons: STARTING_LOADOUT, nextWeapon: STARTING_WEAPON.kind, bomb: false,
       connected: reserved, ready, fastMathTier: 'basic', steering: NEUTRAL, raceControls: NEUTRAL_RACE,
       weaponCycle: { mode: 'rearming', readyAt: 0 },
       practice: {}, questions: { random: seededRandom(0), previous: [] },

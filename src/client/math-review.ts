@@ -4,8 +4,14 @@ import { MATH_FAILURE_LABELS } from './weapon-feedback.ts';
 import { numberLabel, singular, t } from './locale.ts';
 import { keyShortcuts, primaryKey } from './control-guide.ts';
 
-const STEP_TITLES = { parentheses: t('review.parenthesesFirst'), 'multiply-first': t('lesson.title.multiplyFirst'), 'left-to-right': t('review.leftToRight') };
-const OPERATION_TITLES = { '+': t('review.countForward'), '−': t('review.countBack'), '×': t('review.equalGroups') };
+const STEP_TITLES = {
+  parentheses: t('review.parenthesesFirst'), 'multiply-first': t('lesson.title.multiplyFirst'),
+  'divide-first': t('review.divideFirst'), 'left-to-right': t('review.leftToRight'),
+};
+const OPERATION_TITLES = {
+  '+': t('review.countForward'), '−': t('review.countBack'), '×': t('review.equalGroups'), '÷': t('review.equalShares'),
+};
+const MAX_DRAWN_DOTS = 81;
 
 function numberLine({ operator, left, right, result }: MathStep['operation']): string {
   const forward = operator === '+';
@@ -19,17 +25,55 @@ function numberLine({ operator, left, right, result }: MathStep['operation']): s
   </div>`;
 }
 
-function equalGroups({ left, right }: MathStep['operation']): string {
-  const group = `<span class="review-dot-group" style="--columns:${Math.min(right, 5)}">${'<i></i>'.repeat(right)}</span>`;
-  return `<div class="review-groups" aria-hidden="true">${group.repeat(left)}</div>`;
+function equalGroups(groups: number, size: number): string {
+  const group = `<span class="review-dot-group" style="--columns:${Math.min(size, 5)}">${'<i></i>'.repeat(size)}</span>`;
+  return `<div class="review-groups" aria-hidden="true">${group.repeat(groups)}</div>`;
+}
+
+function showEquation(equation: string): string {
+  return `<div class="review-transformation">${equation}</div>`;
+}
+
+function illustrate(operation: MathStep['operation']): { explanation: string; visual: string } {
+  const { left, operator, right, result } = operation;
+  switch (operator) {
+    case '+':
+    case '−':
+      return {
+        explanation: t(singular(right) ? 'review.numberLine.one' : 'review.numberLine.other',
+          { left, right, direction: t(operator === '+' ? 'direction.right' : 'direction.left'), result }),
+        visual: numberLine(operation),
+      };
+    case '÷':
+      return {
+        explanation: t('review.divisionExample', { left, right, result }),
+        visual: left <= MAX_DRAWN_DOTS && result > 0 ? equalGroups(right, result) :
+          showEquation(`${right} × ${result} = ${left}`),
+      };
+    case '×': {
+      if (result <= MAX_DRAWN_DOTS) return {
+        explanation: t('review.groupsExample', { left, right, result }),
+        visual: left > 0 && right > 0 ? equalGroups(left, right) : showEquation(`${left} × ${right} = 0`),
+      };
+      const factor = Math.max(left, right);
+      const other = Math.min(left, right);
+      const ones = factor % 10;
+      const tens = factor - ones;
+      const first = tens * other;
+      const last = ones * other;
+      return {
+        explanation: t('review.splitProduct', { left: factor, tens, ones, first, last, result }),
+        visual: showEquation(`(${tens} × ${other}) + (${ones} × ${other}) = ${first} + ${last} = ${result}`),
+      };
+    }
+  }
 }
 
 function renderStep(step: MathStep, multipleSteps: boolean): HTMLElement {
   const { operation } = step;
-  const { left, operator, right, result } = operation;
   const item = document.createElement('li');
   const title = document.createElement('strong');
-  title.textContent = step.rule ? STEP_TITLES[step.rule] : OPERATION_TITLES[operator];
+  title.textContent = step.rule ? STEP_TITLES[step.rule] : OPERATION_TITLES[operation.operator];
   item.append(title);
   if (multipleSteps) {
     const equation = document.createElement('div');
@@ -46,12 +90,11 @@ function renderStep(step: MathStep, multipleSteps: boolean): HTMLElement {
     equation.append(` → ${step.nextExpression}`);
     item.append(equation);
   }
-  const explanation = document.createElement('p');
-  const direction = t(operator === '+' ? 'direction.right' : 'direction.left');
-  explanation.textContent = operator === '×' ? t('review.groupsExample', { left, right, result }) :
-    t(singular(right) ? 'review.numberLine.one' : 'review.numberLine.other', { left, right, direction, result });
-  item.append(explanation);
-  item.insertAdjacentHTML('beforeend', operator === '×' ? equalGroups(operation) : numberLine(operation));
+  const { explanation, visual } = illustrate(operation);
+  const paragraph = document.createElement('p');
+  paragraph.textContent = explanation;
+  item.append(paragraph);
+  item.insertAdjacentHTML('beforeend', visual);
   return item;
 }
 

@@ -29,8 +29,8 @@ export type CourseStep = TravelStep | ForkStep | SprintStep | GalleryStep
   | { kind: 'combat'; id: string; label: string; enemy: EnemyKind; escort?: EnemyKind }
   | { kind: 'finish' };
 
-// The longer Sprint and the new mixed room order change comparable Normal times.
-export const COURSE_RECORD_VERSION = 22;
+// The accumulated loadout changes the pace and difficulty of Normal combat.
+export const COURSE_RECORD_VERSION = 23;
 
 function layoutOrder<T>(seed: number, stream: string, variants: readonly T[]): T[] {
   const random = randomFor(seed, stream);

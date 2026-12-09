@@ -15,7 +15,7 @@ A sentient toilet is shooting at your salvage ship. Your cannon needs the answer
 1. Choose **Play solo**, pick a pilot, and select **Start run**. **Normal** sends you from the intake into Magnetic Sprint, then into Seizure Gallery.
 2. Steer with the arrow keys. In the Sprint, hold **W** to boost or **S** to brake. In the Gallery, hold **Space** to fire.
 3. In the Math Tunnel, type your answer and press **Space** to fire. **Space** also advances crew dialogue. Steer left at a junction for an easier passage or right for a tougher one.
-4. Fly through gear gates to equip a weapon. Collect cyan orbs to repair your shield.
+4. Fly left or right at an upgrade stop to add a weapon or raise its level. Stay centered to skip. Collect cyan orbs to repair your shield.
 
 Every run launches all four pilots. Play solo with three autopilots, or bring friends to take up to three of those seats. Open **Meet the crew** above the pilot cards to see their full portraits and ships. Click the current comment for the next one, or pause the three-second rotation to read at your own pace.
 
@@ -88,10 +88,10 @@ If you lose your connection, your autopilot takes over while the others keep fly
 | Boss | Encounter |
 |---|---|
 | **Write-Off Warden** | Crack the vault's sliding armor with math shots after the first junction. Collect the shield cells it vents while you fight. |
-| **Compounding Error** | Fight a spinning calculator in the Math Tunnel. A pilot who has reached grouped expressions with the top weapon practices the distributive property here. |
+| **Compounding Error** | Fight a spinning calculator in the Math Tunnel. Priority level 2 or 3 introduces the distributive property here. |
 | **Foreclosure Tug** | Aim the regular blaster at the tug in the Seizure Gallery. It fires volleys across several heights, vents a shield cell at half health, and can be destroyed before the 18-second pass ends. |
 | **Lien Spider** | Orbit past eight moving claws in the Magnetic Sprint. A claw strike costs speed. A blue cell lands on the wall past the spider, and the first finisher still sets the standings. |
-| **The Divorced Moon** | Break the last boss's split hull in the Math Tunnel. Advanced pilots can meet the difference of squares once they have practiced grouped problems. |
+| **The Divorced Moon** | Break the last boss's split hull in the Math Tunnel. Priority level 2 or 3 introduces the difference of squares here. |
 
 Keep flying while the Write-Off Warden and Compounding Error enter. Their guns and math prompts go live after the reveal. The Divorced Moon gets a held reveal, and the Gallery and Sprint calls play over live flight. The crew draws a bilingual line for each encounter.
 
@@ -112,7 +112,7 @@ The crew wipes when its last piloted ship is lost. With one ship, its breakup le
 - Dodge floating scrap from the intake. Junctions lead through curved passages, short constrictions, and staggered hazards. A harder route adds spinning saws and canisters before pillars, roll gaps, and barriers appear. A Repo Clamp can lunge across a lane in any navigation room.
 - Take all four Pressure Lines to reach the route with red spiky mines. They destroy any ship that touches them, even at full shield. The rest of the crew can keep flying, and each mine stays armed for the next pilot.
 - Each run changes the tunnel layouts, enemy formations, Gallery patrols, and Sprint plates. The room shares one layout for each section, and the next junction offers two layouts different from the one you just flew.
-- Launch with the **Staple Gun**. Bank through the early **Overdraft Cannon** gate for an upgrade, or fly past to keep your gun. During shield recovery after the Write-Off Warden, take the right gate to upgrade one rank, the left gate to go down one rank, or the open middle to keep your gun. Your cockpit shows the gates available to your pilot, with their damage and math skills.
+- Start with **Addition Lv. 1**. The intake and the recovery stretches after the Write-Off Warden and Compounding Error each offer two seeded upgrades. Fly through either side or take **No upgrade** in the center. Each pilot chooses their own.
 - Wrecks and broken boss armor scatter cyan shield orbs into your flight path during combat. Fly through one to repair up to 10 shield. The three-orb allowance per pilot covers the fight and recovery together. The Gallery has its own three-orb allowance, and the spider releases one cell per pilot. Every pilot can use the same orb once.
 - A wall scrape costs 8 shield. Debris hits cost 7 on the easiest tunnel grade and 14 on harder grades. A continuous wall scrape registers once until you pull away. Loose debris shatters when struck. Your ship jolts on impact and the screen edges tint briefly. System reduced motion disables the jolt and edge tint.
 - On the hardest routes, hold a roll to take a cyan gap edge-on, then release to level out. You can climb over the math tunnel gate or orbit around the sprint plates if you miss the line for the gap.
@@ -120,7 +120,7 @@ The crew wipes when its last piloted ship is lost. With one ship, its breakup le
 
 ### Math, damage, and the finish
 
-Enemies keep attacking while you type, and their muzzles glow before a shot. Practice starts with basic addition and subtraction, then progresses through three numbers, multiplication, operation order, and parentheses as your weapon allows.
+Enemies keep attacking while you type, and their muzzles glow before a shot. The cockpit lists the weapons you own and highlights the one firing. Shots cycle through Addition, Subtraction, Multiplication, Division, Compound, and Priority as you collect them. Your first pickup of a type unlocks level 1. Duplicates raise it to level 2 or 3 for tougher questions of the same kind. Every pickup adds damage to your full loadout.
 
 A wrong answer or timeout spends the shot and opens a worked answer. Select **Continue** to return to the weapon. [Math progression](MATH-PROGRESSION.md)
 

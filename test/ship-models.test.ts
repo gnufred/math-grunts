@@ -9,12 +9,13 @@ import { Spacesuit } from '../src/client/ships/spacesuits.ts';
 import { SprintPropulsion } from '../src/client/sprint-propulsion.ts';
 import { PILOTS } from '../src/shared/model.ts';
 import type { PilotId, PlayerView } from '../src/shared/model.ts';
+import { STARTING_LOADOUT } from '../src/shared/weapons.ts';
 
 const pilots = Object.keys(PILOTS) as PilotId[];
 
 function player(pilot: PilotId, facts: Partial<PlayerView> = {}): PlayerView {
   return {
-    id: pilot, pilot, x: 0, y: 0, roll: 0, shield: 100, inSpacesuit: false, weapon: 1, bomb: false,
+    id: pilot, pilot, x: 0, y: 0, roll: 0, shield: 100, inSpacesuit: false, weapons: STARTING_LOADOUT, nextWeapon: 'addition', bomb: false,
     connected: true, ready: true, ...facts,
   };
 }

@@ -1,3 +1,4 @@
+import { FAST_MATH_TIERS } from '../shared/fast-math.ts';
 import { bossIntroHoldsRail } from '../shared/boss-encounters.ts';
 import { trackDistance } from '../shared/flight-path.ts';
 import { galleryMathStation } from '../shared/gallery-math.ts';
@@ -66,15 +67,16 @@ export class Autopilot {
     if (state.bossIntro) return inputs;
     if (state.mathReview) inputs.push({ type: 'continue-math-review', question: state.mathReview.questionId });
     if (state.question) {
-      const shot = this.planAnswer(state.question, state.time, fastMath);
+      const { weapon } = state.question;
+      const rank = fastMath ? FAST_MATH_TIERS[state.fastMathTier].points : typeof weapon === 'object' ? weapon.level : 3;
+      const shot = this.planAnswer(state.question, state.time, rank, fastMath);
       if (shot.values && state.time >= shot.readyAt) inputs.push({ type: 'answer', question: shot.questionId, values: shot.values });
     }
     return inputs;
   }
 
-  private planAnswer(question: QuestionView, time: number, fastMath: boolean): PlannedAnswer {
+  private planAnswer(question: QuestionView, time: number, rank: number, fastMath: boolean): PlannedAnswer {
     if (this.answer?.questionId === question.id) return this.answer;
-    const rank = question.weapon === 'bomb' ? 3 : question.weapon;
     const baseTime = fastMath ? this.profile.quickThink : this.profile.tunnelThink;
     const hesitation = this.random() * (fastMath ? 0.55 : 1.35);
     const readyAt = time + baseTime + (rank - 1) * 0.45 + hesitation + (question.numberTarget ? 0.8 : 0);

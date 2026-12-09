@@ -78,9 +78,9 @@ export function tunnelAutopilot(state: Snapshot, pilot: PlayerView, profile: Fli
       .sort((a, b) => a.station - b.station).at(0);
     if (nearby) aim = nearby;
   }
-  const pickup = stage?.pickups.find(gate => gate.item > pilot.weapon && gate.at > stage.age && gate.at - stage.age <= 1.45);
-  // Commit to the upgrade lane while the row crosses. A repair on the
-  // opposite side can otherwise pull the wingmate into the downgrade gate.
+  const offers = stage?.pickups.filter(gate => gate.item !== null && gate.at > stage.age && gate.at - stage.age <= 1.45) ?? [];
+  const pickup = offers.find(gate => Math.sign(gate.x) === Math.sign(FORMATION[pilot.pilot].x)) ?? offers.at(0);
+  // Choose a steady lane even when the nearest repair orb changes sides.
   if (pickup) aim = { x: pickup.x, y: aim.y };
   return steerAroundDebris(state, pilot, aim, station, speed, profile);
 }

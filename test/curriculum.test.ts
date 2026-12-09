@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LESSONS } from '../src/game/math-curriculum.ts';
-import type { MathPractice } from '../src/game/math-curriculum.ts';
+import { weaponLesson } from '../src/game/weapon-curriculum.ts';
+import { STARTING_LOADOUT, STARTING_WEAPON, WEAPON_LEVELS, WEAPON_ORDER, weaponDamage, withUpgrade } from '../src/shared/weapons.ts';
+import type { EquippedWeapon } from '../src/shared/weapons.ts';
 import { gradeShot, makeBombQuestion, makeQuestion } from '../src/game/math.ts';
 import { BOMB } from '../src/shared/math-bomb.ts';
 import { explainArithmetic, operation } from '../src/game/math-solution.ts';
@@ -10,7 +12,9 @@ import { solve } from './solve.ts';
 
 void test('every lesson produces valid whole-number work and a separate worked example', () => {
   const random = seededRandom(726);
-  for (const lesson of LESSONS) {
+  const weapons = WEAPON_ORDER.flatMap(kind => WEAPON_LEVELS.map(level => weaponLesson({ kind, level })));
+  const bosses = (['compound', 'moon'] as const).map(boss => weaponLesson({ kind: 'priority', level: 2 }, boss));
+  for (const lesson of [...LESSONS, ...weapons, ...bosses]) {
     for (let trial = 0; trial < 80; trial++) {
       const correct = trial % 4;
       const { solution, example } = lesson.generate(random, correct);
@@ -29,7 +33,6 @@ void test('every lesson produces valid whole-number work and a separate worked e
       assert.equal(expression, answer);
       const exampleSteps = example.split(/ → | = /u);
       assert.ok(exampleSteps.every(step => solve(step) === exampleSteps.at(-1)));
-      if (correct < lesson.correctToAdvance) assert.notEqual(solution.expression, exampleSteps[0]);
     }
   }
 });
@@ -47,69 +50,97 @@ void test('worked solutions choose parentheses, multiplication, and then additio
   ]);
 });
 
-void test('an advanced weapon starts at the first unpracticed skill, within its tier', () => {
-  const practice: MathPractice = {};
+void test('weapon levels scale operands and damage while preserving each family', () => {
   const random = seededRandom(517);
-  for (const [index, lesson] of LESSONS.entries()) {
-    for (let attempts = 0; attempts < lesson.correctToAdvance; attempts++) {
-      const question = makeQuestion(index, 1, 3, 10, random, practice);
-      const { prompt } = question;
-      assert.equal(prompt.lesson?.skill, lesson.skill);
-      assert.ok(prompt.lesson.example);
-      assert.equal(prompt.deadline - prompt.openedAt, lesson.practiceSeconds + 5);
-      assert.equal(prompt.lesson.next?.label, LESSONS[index + 1]?.label);
-      assert.equal(gradeShot(question, prompt.expressions.map(solve)).reason, 'correct');
-      assert.deepEqual(gradeShot(question, ['']), { reason: 'wrong-answer', submitted: [null] });
-      assert.ok(!Object.hasOwn(prompt, 'solutions'));
-      practice[lesson.skill] = attempts + 1;
+  for (const level of WEAPON_LEVELS) {
+    for (let trial = 0; trial < 20; trial++) {
+      const expected = new RegExp(`^\\d{${level}} \\+ \\d{${level}}$`, 'u');
+      assert.match(weaponLesson({ kind: 'addition', level }).generate(random, trial).solution.expression, expected);
+      const difference = weaponLesson({ kind: 'subtraction', level }).generate(random, trial).solution;
+      assert.match(difference.expression, /^\d+ − \d+$/u);
+      const product = weaponLesson({ kind: 'multiplication', level }).generate(random, trial).solution;
+      const quotient = weaponLesson({ kind: 'division', level }).generate(random, trial).solution;
+      assert.match(product.expression, /^\d+ × \d+$/u);
+      assert.match(quotient.expression, /^\d+ ÷ \d+$/u);
+      assert.equal(product.steps[0].operation.left >= 10, level >= 2);
+      assert.equal(quotient.steps[0].operation.right >= 10, level === 3);
+      const compound = weaponLesson({ kind: 'compound', level }).generate(random, trial).solution;
+      assert.equal(compound.steps.length, level + 1);
+      assert.doesNotMatch(compound.expression, /[()×÷]/u);
+      const priority = weaponLesson({ kind: 'priority', level }).generate(random, trial).solution;
+      assert.equal(priority.steps[0].rule, 'parentheses');
+      assert.equal(priority.steps.at(-1)?.operation.operator, '×');
     }
   }
-  const regular = makeQuestion(9, 1, 3, 10, random, practice).prompt;
-  assert.equal(regular.lesson?.skill, 'parentheses');
-  assert.equal(regular.lesson.example, undefined);
-  assert.equal(regular.deadline - regular.openedAt, LESSONS[4].practiceSeconds);
-  assert.equal(makeQuestion(10, 1, 1, 10, random, practice).prompt.lesson?.skill, 'two-numbers');
-  assert.equal(makeQuestion(11, 1, 2, 10, random, practice).prompt.lesson?.skill, 'multiply');
+  for (const kind of WEAPON_ORDER) {
+    const [first, second, third] = WEAPON_LEVELS.map(level => {
+      const weapon = { kind, level };
+      return weaponDamage(weapon, withUpgrade(STARTING_LOADOUT, weapon));
+    });
+    assert.ok(first < second && second < third);
+  }
 });
 
-void test('the Math Bomb reviews three familiar problems', () => {
+void test('adding a family strengthens the full rotation without changing an existing weapon level', () => {
+  const loadout = { addition: 2 } as const;
+  const addition = { kind: 'addition', level: 2 } as const;
+  const division = { kind: 'division', level: 1 } as const;
+  const upgraded = withUpgrade(loadout, division);
+  assert.equal(upgraded.addition, addition.level);
+  assert.ok(weaponDamage(addition, upgraded) > weaponDamage(addition, loadout));
+  assert.ok(weaponDamage(division, upgraded) > weaponDamage(addition, loadout));
+});
+
+void test('a new family or level gets its own examples and timer', () => {
   const random = seededRandom(517);
-  const starter = makeBombQuestion(1, 3, 0, random, {}, []).prompt;
+  const practice = { addition: { 1: 2 } };
+  const regular = makeQuestion(1, 1, STARTING_WEAPON, 10, random, practice).prompt;
+  assert.equal(regular.lesson?.example, undefined);
+  for (const weapon of [{ kind: 'addition', level: 2 }, { kind: 'subtraction', level: 1 }] as const) {
+    const lesson = weaponLesson(weapon);
+    const question = makeQuestion(2, 1, weapon, 10, random, practice);
+    const { prompt } = question;
+    assert.deepEqual(prompt.weapon, weapon);
+    assert.ok(prompt.lesson?.example);
+    assert.equal(prompt.deadline - prompt.openedAt, lesson.practiceSeconds + 5);
+    assert.equal(gradeShot(question, prompt.expressions.map(solve)).reason, 'correct');
+    assert.deepEqual(gradeShot(question, ['']), { reason: 'wrong-answer', submitted: [null] });
+    assert.ok(!Object.hasOwn(prompt, 'solutions'));
+  }
+});
+
+void test('the Math Bomb reviews the highest familiar level of each owned family', () => {
+  const random = seededRandom(517);
+  const starter = makeBombQuestion(1, STARTING_LOADOUT, 0, random, {}, []).prompt;
   assert.equal(starter.lesson, null);
   assert.equal(starter.deadline - starter.openedAt, BOMB.time);
   assert.equal(starter.expressions.length, 3);
-  assert.ok(starter.expressions.every(expression => /^\d+ [+−] \d+$/u.test(expression)));
+  assert.ok(starter.expressions.every(expression => /^\d \+ \d$/u.test(expression)));
 
-  const review = makeBombQuestion(2, 3, 0, random, {
-    'two-numbers': 2, 'three-numbers': 2, multiply: 2, 'multiply-first': 2,
+  const review = makeBombQuestion(2, { addition: 3, multiplication: 1, division: 3, priority: 2 }, 0, random, {
+    addition: { 1: 2, 2: 2 }, subtraction: { 2: 2 }, multiplication: { 1: 2 }, division: { 2: 2 },
   }, []);
-  assert.match(review.prompt.expressions[0], /^\d+ [+−] \d+ [+−] \d+$/u);
-  assert.match(review.prompt.expressions[1], /^\d+ × \d+$/u);
-  assert.match(review.prompt.expressions[2], /^\d+ [+−] \d+ × \d+$/u);
+  assert.match(review.prompt.expressions[0], /^\d{2} \+ \d{2}$/u);
+  assert.match(review.prompt.expressions[1], /^\d × \d$/u);
+  assert.match(review.prompt.expressions[2], /^\d{2,3} ÷ \d$/u);
   assert.equal(gradeShot(review, review.prompt.expressions.map(solve)).reason, 'correct');
 });
 
-void test('boss proofs use the same grader and wait for the earlier weapon lessons', () => {
+void test('boss proofs preserve Priority and use the same grader as other shots', () => {
   const random = seededRandom(726);
-  const practice: MathPractice = { 'two-numbers': 2, 'three-numbers': 2, multiply: 2, 'multiply-first': 2, distribution: 1 };
-  assert.equal(makeQuestion(1, 1, 1, 0, random, practice, [], 'compound').prompt.lesson?.skill, 'two-numbers');
-  assert.equal(makeQuestion(1, 1, 3, 0, random, {}, [], 'compound').prompt.lesson?.skill, 'two-numbers');
-  assert.equal(makeQuestion(1, 1, 3, 0, random, practice, [], 'moon').prompt.lesson?.skill, 'parentheses');
+  const beginner: EquippedWeapon = { kind: 'priority', level: 1 };
+  assert.equal(makeQuestion(1, 1, STARTING_WEAPON, 0, random, {}, [], 'compound').prompt.lesson?.skill, 'addition');
+  assert.equal(makeQuestion(1, 1, beginner, 0, random, {}, [], 'moon').prompt.lesson?.skill, 'parentheses');
   for (const [boss, skill] of [['compound', 'distribution'], ['moon', 'difference-of-squares']] as const) {
-    for (let index = 0; index < 24; index++) {
-      const question = makeQuestion(index, 1, 3, 0, random, { ...practice, parentheses: 2 }, [], boss);
-      assert.equal(question.prompt.lesson?.skill, skill);
-      const solution = question.solutions[0];
-      assert.equal(solve(solution.expression), String(solution.answer));
-      assert.equal(gradeShot(question, [String(solution.answer)]).reason, 'correct');
-      assert.equal(solution.steps.at(-1)?.nextExpression, String(solution.answer));
-    }
+    const question = makeQuestion(1, 1, { kind: 'priority', level: 2 }, 0, random, {}, [], boss);
+    assert.equal(question.prompt.lesson?.skill, skill);
+    assert.equal(gradeShot(question, question.prompt.expressions.map(solve)).reason, 'correct');
   }
 });
 void test('a repeated draw retries within the same lesson and keeps the worked answer', () => {
-  const previous = makeQuestion(1, 1, 1, 0, () => 0.1, {});
+  const previous = makeQuestion(1, 1, STARTING_WEAPON, 0, () => 0.1, {});
   const rolls = [0.1, 0.1, 0.7, 0.6];
-  const next = makeQuestion(2, 1, 1, 1, () => rolls.shift() ?? 0.9, {}, previous.prompt.expressions);
+  const next = makeQuestion(2, 1, STARTING_WEAPON, 1, () => rolls.shift() ?? 0.9, {}, previous.prompt.expressions);
   assert.equal(next.prompt.lesson?.skill, previous.prompt.lesson?.skill);
   assert.notDeepEqual(next.prompt.expressions, previous.prompt.expressions);
   assert.equal(next.solutions[0].expression, next.prompt.expressions[0]);

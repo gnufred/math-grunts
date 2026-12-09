@@ -7,7 +7,7 @@ import { REPO_CLAMP_KIND } from '../shared/model.ts';
 import type { DebrisView, EnemyKind } from '../shared/model.ts';
 import { isMathBoss } from '../shared/boss-encounters.ts';
 import { BossHull } from './boss-meshes.ts';
-import { PICKUP_DETAILS } from '../game/pickups.ts';
+import { PICKUP_DETAILS, WEAPON_GATE_REACH } from '../game/pickups.ts';
 import type { PickupItem } from '../shared/model.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
 import { BOMB } from '../shared/math-bomb.ts';
@@ -24,6 +24,7 @@ const ring = new TorusGeometry(1, 0.12, 4, 18);
 const orbRing = new TorusGeometry(1, 0.04, 4, 16);
 const jewel = new OctahedronGeometry(1);
 const stone = new DodecahedronGeometry(1, 0);
+const bombRing = new TorusGeometry(1, 0.037, 4, 14);
 
 function matte(color: string | Color): MeshStandardMaterial {
   return new MeshStandardMaterial({ color, roughness: 0.95, flatShading: true });
@@ -95,23 +96,30 @@ export function enemyMesh(kind: EnemyKind): Group {
 export function pickupMesh(item: PickupItem, showMarkerThroughWingmates = false): Group {
   const wire = glow(PICKUP_DETAILS[item].color);
   const frame = new Group();
-  const outline = part(PICKUP_RINGS[item], wire, 0, 0, 0, 1.43, 1.47, 0.31);
-  if (item === 1) outline.rotation.z = Math.PI / 4;
+  if (item === 'bomb') frame.add(part(bombRing, wire, 0, 0, 0, 1.43, 1.47, 0.31));
+  else addUpgradeFrame(frame, wire, item === 'skip');
   const icon = new Sprite(new SpriteMaterial({
     map: pickupIconTexture(item), transparent: true, depthWrite: false, toneMapped: false, depthTest: !showMarkerThroughWingmates,
   }));
   icon.scale.set(2.18, 2.18, 1);
   if (showMarkerThroughWingmates) icon.renderOrder = 2;
-  frame.add(outline, icon);
+  frame.add(icon);
   return frame;
 }
 
-const PICKUP_RINGS = {
-  1: new TorusGeometry(1.1, 0.03, 4, 4),
-  2: new TorusGeometry(1, 0.035, 4, 6),
-  3: new TorusGeometry(1, 0.035, 4, 3),
-  bomb: new TorusGeometry(1, 0.037, 4, 14),
-};
+function addUpgradeFrame(frame: Group, material: MeshBasicMaterial, skip: boolean): void {
+  const halfWidth = WEAPON_GATE_REACH - 0.09;
+  const height = 2.12;
+  const thickness = skip ? 0.047 : 0.082;
+  for (const x of [-halfWidth, halfWidth]) {
+    frame.add(part(box, material, x, 0.65, 0, thickness, height * 2, thickness));
+  }
+  if (!skip) {
+    for (const y of [0.65 - height, 0.65 + height]) {
+      frame.add(part(box, material, 0, y, 0, halfWidth * 2, thickness, thickness));
+    }
+  }
+}
 
 export function bombPodMesh(): Group {
   const pod = new Group();
