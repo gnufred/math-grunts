@@ -79,7 +79,7 @@ If you lose your connection, your autopilot takes over while the others keep fly
 | **Lien Spider** | Orbit past eight moving claws in the Magnetic Sprint. A claw strike costs speed. A blue cell lands on the wall past the spider, and the first finisher still sets the standings. |
 | **The Divorced Moon** | Break the last boss's split hull in the Math Tunnel. Advanced pilots can meet the difference of squares once they have practiced grouped problems. |
 
-Math bosses get a short, synchronized reveal that holds the contract clock before the guns go live. The crew draws a bilingual line for each encounter. The Gallery and Sprint calls play over live flight.
+Keep flying while the Write-Off Warden and Compounding Error enter. Their guns and math prompts go live after the reveal. The Divorced Moon gets a held reveal, and the Gallery and Sprint calls play over live flight. The crew draws a bilingual line for each encounter.
 
 ### Flying in a spacesuit
 
@@ -110,7 +110,7 @@ A wrong answer or timeout spends the shot and opens a worked answer. Select **Co
 
 A two-second card at each Math Tunnel and Seizure Gallery exit shows the section time and each pilot’s stats. You can steer while the tunnel scrolls, with the contract clock, combat, and hazards held. Magnetic Sprint shows standings during the regroup glide. Fast Math shows the final points briefly in flight before opening its results screen.
 
-The debrief shows flight time, crew totals, and each pilot’s answers, kills, repairs, and ship losses where those stats apply. It also shows each racer’s Sprint result and boosts. The route map traces mode changes, passages, and bosses across five difficulty lanes. Select **Route map** on a small screen to jump to it. Flight time follows the contract clock, which holds during shared pauses, cinematics, and the tunnel and gallery recaps.
+The debrief shows flight time, crew totals, and each pilot’s answers, kills, repairs, and ship losses where those stats apply. It also shows each racer’s Sprint result and boosts. The route map traces mode changes, passages, and bosses across five difficulty lanes. Select **Route map** on a small screen to jump to it. Flight time follows the contract clock, which holds during shared pauses, comms, the Divorced Moon reveal, and the tunnel and gallery recaps.
 
 Use **Review last answer** to open a pending worked solution from the debrief. Cleared Normal runs record a local best for their crew size and course version.
 

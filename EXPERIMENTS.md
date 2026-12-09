@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Moving mid-boss reveals in 16.0.1
+
+The Warden and Compounding Error now spend their reveal time on the shared rail. Their first attack and prompt still use the same delay measured from the end of the reveal. The browser samples the cinematic pose and tunnel station on the same interpolated clock, so the reveal can hand off to combat without a jump. The Divorced Moon still opens on a held rail. Normal's best-time record starts fresh because its two moving approaches add 4.9 seconds to the timed course.
+
+Chromium verified continuous tunnel movement through both solo reveals, including Compounding Error with reduced motion, and the Warden reveal stayed synchronized across two localhost WebSocket seats. All 16 seeded grade-one Normal runs completed with a scripted human and three autopilots. Strict lint, 125 tests on Node 22 and 24, and both production builds passed.
+
 ## Shared four-pilot crew in 16.0.0
 
 The browser and room server already ran the same fixed-step simulation. Optional crew fill changed encounter size, and a connection drop could suspend a cockpit or trigger a wipe. Launch now creates the same four seats for every transport and mode. A seat preserves its position, loadout, math prompt, and scores across controller changes. The controller reads the public cockpit view at 150 ms intervals and uses the ordinary steering and weapon commands. A seeded competency rating changes its reaction time, accuracy, hazard lookahead, and handling.

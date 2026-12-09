@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 16.0.1
+
+- Keep the tunnel moving and steering active through the Write-Off Warden and Compounding Error reveals. Their guns and math prompts start after the reveal.
+- Include the moving approaches in flight time and start a fresh Normal best-time record.
+
 ## 16.0.0
 
 - Every launch fields the same four pilot seats with one to four humans. Autopilots get a seeded competency rating and fly, fight, solve equations, and race through the shared rules.

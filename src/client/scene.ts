@@ -32,7 +32,7 @@ import { MagneticScenery } from './magnetic-scenery.ts';
 import { MineMesh } from './mine-mesh.ts';
 import { SideShooterScene, turnSideCamera } from './side-shooter-scene.ts';
 import { MATH_BOOST_THRUST, observedSprintThrottle, SprintPropulsion } from './sprint-propulsion.ts';
-import { BOSS_INTRO_SECONDS, isMathBoss } from '../shared/boss-encounters.ts';
+import { BOSS_INTRO_SECONDS, bossIntroHoldsRail, isMathBoss } from '../shared/boss-encounters.ts';
 import { BossHull } from './boss-meshes.ts';
 import { SPIDER_CELL_ID } from '../shared/sprint-spider.ts';
 import { shipBreakupSeconds } from './ship-loss.ts';
@@ -279,14 +279,17 @@ export class TunnelScene {
     const section = state?.track.magnetic;
     const sprinting = follow && section ? { follow, station: section.station, contact: magneticRoundness(follow.distance) } : null;
     const intro = state?.bossIntro;
-    const introAge = intro ? intro.age + (state.paused ? 0 : clamp(now - this.introReceivedAt, 0, 0.07)) : 0;
+    const heldIntro = bossIntroHoldsRail(intro?.kind);
+    // Sample a moving reveal on the same interpolated clock as its tunnel and boss model.
+    const introAge = intro ? heldIntro ? intro.age + (state.paused ? 0 : clamp(now - this.introReceivedAt, 0, 0.07)) :
+      Math.max(0, flightTime - (state.time - intro.age)) : 0;
     const reel = intro ? clamp(introAge / intro.duration, 0, 1) : 1;
     const cinematic = intro && !this.reduceMotion.matches ? Math.sin(Math.PI * reel) ** 2 : 0;
     const distance = sprinting ? sprinting.station + sprinting.follow.distance :
       atBay ? 2.2 : trackDistance(flightTime, state.track);
     const speed = state?.phase === 'flying' ? (follow?.speed ?? trackSpeed(flightTime, state.track)) : FORWARD_SPEED;
     const coastSpeed = state?.modeRecap ? FORWARD_SPEED : COMMS_SPEED;
-    const scenerySpeed = held ? coastSpeed * (this.reduceMotion.matches ? 0.5 : 1) : intro ? 2 : speed;
+    const scenerySpeed = held ? coastSpeed * (this.reduceMotion.matches ? 0.5 : 1) : heldIntro ? 2 : speed;
     const boost = follow ? clamp((speed - MAGNETIC_SPEED.cruise) / (MAGNETIC_SPEED.boost - MAGNETIC_SPEED.cruise), 0, 1) :
       clamp((speed / FORWARD_SPEED - 1) / 2.8, 0, 1);
     const magneticRace = state?.phase === 'flying' ? state.magneticRace : null;
@@ -346,7 +349,7 @@ export class TunnelScene {
   private flightTime(now: number, dt: number): number {
     if (!this.state) return 0;
     if (this.state.paused) return this.renderedTime;
-    if (this.state.bossIntro || this.state.modeRecap) {
+    if (bossIntroHoldsRail(this.state.bossIntro?.kind) || this.state.modeRecap) {
       this.renderedTime = this.state.time;
       return this.renderedTime;
     }
@@ -615,12 +618,14 @@ export class TunnelScene {
       const model = this.enemies.get(enemy.id);
       if (!model) continue;
       const { group } = model;
-      const boss = isMathBoss(enemy.kind);
+      const { kind } = enemy;
+      const boss = isMathBoss(kind);
       const reduced = this.reduceMotion.matches;
       const reveal = state.bossIntro?.enemyId === enemy.id;
       const remaining = reveal && !reduced ? (1 - reel) ** 2 : 0;
       const flourish = reveal && !reduced ? Math.sin(Math.PI * reel) : 0;
-      const poseTime = boss ? (reveal ? introAge : time - enemy.spawnedAt + BOSS_INTRO_SECONDS) : time;
+      const bossAge = time - enemy.spawnedAt;
+      const poseTime = boss ? (reveal ? introAge : bossAge + (bossIntroHoldsRail(kind) ? BOSS_INTRO_SECONDS : 0)) : time;
       const { x, y, depth, arrival } = enemyFlightOffset(enemy, time);
       group.position.set(railX(distance + depth, this.marks) + x + remaining * 1.8, FLIGHT_CENTER_Y + y + remaining * 1.4,
         -depth - 16 * remaining - recoilOffset(model.recoil, now, reduced));

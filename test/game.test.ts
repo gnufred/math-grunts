@@ -221,12 +221,24 @@ void test('Race launches into magnetic entry and finishes the room after the sha
 
 void test('Math Challenges keep all four junctions and reach the original final boss', () => {
   const game = start(1, 517, { format: 'math-challenges', grade: 5 });
-  const end = until(game, state => {
+  const mathOnly = (matches: (state: Snapshot) => boolean) => until(game, state => {
     assert.equal(state.flightMode, 'math-tunnel');
     assert.equal(state.sideShooter, null);
     assert.equal(state.magneticRace, null);
-    return state.result !== null;
+    return matches(state);
   });
+  const compound = mathOnly(state => state.bossIntro?.kind === 'compound');
+  game.tick(0.5);
+  const approach = game.snapshot(crew[0]);
+  assert.ok(Math.abs(approach.time - compound.time - 0.5) < 1e-8);
+  assert.equal(approach.bossIntro?.kind, 'compound');
+  assert.equal(approach.question, null);
+  const moon = mathOnly(state => state.bossIntro?.kind === 'moon');
+  game.tick(0.5);
+  const reveal = game.snapshot(crew[0]);
+  assert.equal(reveal.time, moon.time);
+  assert.ok(expectPresent(reveal.bossIntro).age > expectPresent(moon.bossIntro).age);
+  const end = mathOnly(state => state.result !== null);
   const result = expectPresent(end.result);
   const waypoints = expectPresent(result.report).waypoints;
   assert.equal(result.reason, 'complete');
@@ -285,22 +297,36 @@ void test('early weapon upgrades keep the ordered lessons through the new encoun
   ]);
 });
 
-void test('the shared boss reveal holds both clocks, then live shield cells repair each pilot once', () => {
+void test('the Warden reveal moves the shared rail, then live shield cells repair each pilot once', () => {
   const game = start(2);
   const [pilot, wing] = crew;
   const intro = until(game, state => state.bossIntro?.kind === 'warden', { size: 2 });
   assert.deepEqual(intro.bossIntro, game.snapshot(wing).bossIntro);
   assert.equal(intro.question, null);
+  game.command(pilot, { type: 'drive', x: 0, y: 0.25 });
   game.tick(0.7);
   const playing = game.snapshot(pilot);
-  assert.equal(playing.time, intro.time);
-  assert.equal(playing.stage?.age, intro.stage?.age);
-  assert.ok(expectPresent(playing.bossIntro).age >= 0.7);
+  const animated = expectPresent(playing.bossIntro);
+  assert.ok(Math.abs(playing.time - intro.time - 0.7) < 1e-8);
+  assert.ok(Math.abs(animated.age - expectPresent(intro.bossIntro).age - 0.7) < 1e-8);
+  assert.ok(trackDistance(playing.time, playing.track) > trackDistance(intro.time, intro.track) + 7);
+  assert.ok(playing.players[0].y > intro.players[0].y);
+  assert.equal(playing.question, null);
+  assert.equal(game.snapshot(wing).question, null);
+  assert.equal(game.snapshot(wing).time, playing.time);
+  assert.deepEqual(game.snapshot(wing).bossIntro, animated);
+  assert.deepEqual(playing.events, intro.events);
   game.command(pilot, { type: 'set-paused', paused: true });
   const held = game.snapshot(pilot);
   game.tick(8);
   assert.deepEqual(game.snapshot(pilot), held);
   game.command(pilot, { type: 'set-paused', paused: false });
+  game.tick(animated.duration - animated.age + 0.05);
+  const armed = game.snapshot(pilot);
+  assert.equal(armed.bossIntro, undefined);
+  assert.equal(armed.question, null);
+  const duration = ENEMIES.warden.first * DIFFICULTIES[1].combat.interval;
+  assert.ok(Math.abs(expectPresent(armed.enemies.at(0)).attackingIn - (duration - 0.05)) < 1e-8);
   const live = until(game, state => state.stage?.id === 'canteen' && state.players[0].shield < 100,
     { size: 2, answer: false });
   assert.equal(live.bossIntro, undefined);

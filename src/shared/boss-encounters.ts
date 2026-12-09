@@ -25,6 +25,10 @@ export function isMathBoss(kind: string): kind is MathBossKind {
   return kind === 'warden' || kind === 'compound' || kind === 'moon';
 }
 
+export function bossIntroHoldsRail(kind: MathBossKind | undefined): boolean {
+  return kind === 'moon';
+}
+
 export function bossPhase(shield: number, maxShield: number): BossPhase {
   if (shield <= maxShield / 3) return 3;
   return shield <= maxShield * 2 / 3 ? 2 : 1;

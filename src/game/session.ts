@@ -9,7 +9,7 @@ import type {
 import type { FlightControls, GameInput } from '../shared/protocol.ts';
 import { includesMathTunnel } from '../shared/contract-format.ts';
 import type { ContractSelection } from '../shared/contract-format.ts';
-import { BOSS_INTRO_SECONDS, isMathBoss } from '../shared/boss-encounters.ts';
+import { BOSS_INTRO_SECONDS, bossIntroHoldsRail, isMathBoss } from '../shared/boss-encounters.ts';
 import type { BossId, BossIntro } from '../shared/boss-encounters.ts';
 import type { MagneticControls } from '../shared/magnetic-track.ts';
 import { MAGNETIC_SHIP_RADIUS, magneticPoint } from '../shared/magnetic-track.ts';
@@ -403,13 +403,13 @@ export class GameSession {
         continue;
       }
       if (!this.stage) return;
-      if (this.bossIntro) {
-        // Consume wall time on the shared shot. The contract, rail, and
-        // enemy clocks resume at the same instant for every seat.
-        const remaining = this.bossIntro.duration - this.bossIntro.age;
+      const intro = this.bossIntro;
+      if (intro && bossIntroHoldsRail(intro.kind)) {
+        // The Divorced Moon reveal spends wall time before the rail resumes.
+        const remaining = intro.duration - intro.age;
         const spent = Math.min(end - this.time, remaining);
         end -= spent;
-        this.bossIntro = spent >= remaining ? undefined : { ...this.bossIntro, age: this.bossIntro.age + spent };
+        this.bossIntro = spent >= remaining ? undefined : { ...intro, age: intro.age + spent };
         continue;
       }
       // Split ticks at timed decisions so steering in the following stretch
@@ -420,7 +420,7 @@ export class GameSession {
         this.flyMagneticTo(activeEnd);
         continue;
       }
-      const boundary = kind === 'combat' ? activeEnd : this.stageStarted + this.stage.seconds;
+      const boundary = this.stageStarted + (kind === 'combat' ? intro?.duration ?? Infinity : this.stage.seconds);
       // Short deterministic sweeps keep the side-scroller's moving patrols,
       // bolt life and cooldowns consistent across solo and network tick sizes.
       if (kind === 'side') this.flySideTo(Math.min(activeEnd, boundary, this.time + SIDE_TICK));
@@ -451,7 +451,10 @@ export class GameSession {
     if (this.finishIfWiped()) return;
 
     if (this.stage.kind === 'combat') {
-      this.combatTick();
+      const intro = this.bossIntro;
+      // The mid-boss flies into view on the live rail. Open combat once its reveal finishes.
+      if (intro) this.bossIntro = this.time >= this.stageStarted + intro.duration ? undefined : { ...intro, age };
+      if (!this.bossIntro) this.combatTick();
     } else {
       if (previousX) {
         for (const pickup of crossedGates) {
@@ -815,16 +818,22 @@ export class GameSession {
       const formation = next.id === 'inspection' || isMathBoss(next.enemy) ? undefined : randomFor(this.courseSeed, `formation:${next.id}`);
       this.enemies = makeWave(enemies, pilots.map(player => player.id), this.time, tuning, () => ++this.serial, formation);
       const boss = this.enemies.at(0);
+      let readyAt = this.time + 0.45;
       if (boss && isMathBoss(boss.kind)) {
         this.journal.reachBoss(boss.kind, this.time, this.difficulty);
         this.bossIntro = {
           age: 0, duration: BOSS_INTRO_SECONDS, enemyId: boss.id, kind: boss.kind,
           line: bossArrival(boss.kind, randomFor(this.courseSeed, `boss:${boss.kind}:arrival`)),
         };
+        if (!bossIntroHoldsRail(boss.kind)) {
+          // Keep the original warning and weapon timing measured from the end of the moving reveal.
+          readyAt += BOSS_INTRO_SECONDS;
+          for (const enemy of this.enemies) enemy.attackAt += BOSS_INTRO_SECONDS;
+        }
       }
       for (const player of this.players.values()) {
         player.collectedOrbs.clear();
-        if (player.weaponCycle.mode !== 'reviewing') player.weaponCycle = { mode: 'rearming', readyAt: this.time + 0.45 };
+        if (player.weaponCycle.mode !== 'reviewing') player.weaponCycle = { mode: 'rearming', readyAt };
       }
     } else {
       const upcoming = this.remaining.at(0);

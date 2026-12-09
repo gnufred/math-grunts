@@ -1,3 +1,4 @@
+import { bossIntroHoldsRail } from '../shared/boss-encounters.ts';
 import { trackDistance } from '../shared/flight-path.ts';
 import { pilotCanFly } from '../shared/model.ts';
 import type { AutopilotCompetency, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
@@ -50,7 +51,7 @@ export class Autopilot {
     if (state.dialogue || (state.modeRecap && state.flightMode !== 'fast-math')) {
       return [{ type: 'drive', ...tunnelAutopilot(state, pilot, this.profile) }];
     }
-    if (state.phase !== 'flying' || state.bossIntro || state.modeRecap) return [];
+    if (state.phase !== 'flying' || bossIntroHoldsRail(state.bossIntro?.kind) || state.modeRecap) return [];
     if (state.flightMode === 'magnetic-sprint') {
       return [{ type: 'race-drive', ...sprintAutopilot(state, pilot, this.profile, this.sprintLane(state)) }];
     }
@@ -61,6 +62,7 @@ export class Autopilot {
 
     const fastMath = state.flightMode === 'fast-math';
     const inputs: GameInput[] = fastMath ? [] : [{ type: 'drive', ...tunnelAutopilot(state, pilot, this.profile) }];
+    if (state.bossIntro) return inputs;
     if (state.mathReview) inputs.push({ type: 'continue-math-review', question: state.mathReview.questionId });
     if (state.question && this.wantsBomb(state, pilot)) {
       inputs.push({ type: 'arm' });

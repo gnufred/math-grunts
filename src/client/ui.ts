@@ -10,7 +10,7 @@ import type { FastMathTier } from '../shared/fast-math.ts';
 import { SPACESUIT_DAMAGE_SCALE, clamp, PILOTS, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
 import type { FlightMode, GameEvent, PickupResult, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
 import { obstacleHalfSize } from '../shared/obstacles.ts';
-import { BOSS_NAME_KEYS, isMathBoss } from '../shared/boss-encounters.ts';
+import { BOSS_NAME_KEYS, bossIntroHoldsRail, isMathBoss } from '../shared/boss-encounters.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
 import { pilotHull } from '../shared/ship-roll.ts';
 import { APP_VERSION, REPOSITORY_URL } from '../shared/version.ts';
@@ -654,7 +654,7 @@ export class CockpitUI {
       this.crewBay.draw(now);
       return;
     }
-    const advancing = state.phase === 'flying' && !state.paused && !state.bossIntro && !state.modeRecap;
+    const advancing = state.phase === 'flying' && !state.paused && !bossIntroHoldsRail(state.bossIntro?.kind) && !state.modeRecap;
     const estimate = state.time + clamp((now - this.updatedAt) / 1000, 0, 0.1);
     // Steering and answer acknowledgements can repeat a simulation timestamp.
     // Interpolate between ticks without stepping the visible clock backward.
