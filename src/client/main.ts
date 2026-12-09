@@ -6,6 +6,7 @@ import type { Snapshot, Steering } from '../shared/model.ts';
 import { CueAudio } from './audio.ts';
 import { DamageFeedback } from './damage-feedback.ts';
 import { TunnelScene } from './scene.ts';
+import { newShipLosses, shipBreakupSeconds } from './ship-loss.ts';
 import { onlineConnection, readSeat, soloConnection } from './transport.ts';
 import type { GameConnection } from './transport.ts';
 import { CockpitUI } from './ui.ts';
@@ -19,6 +20,7 @@ let connection: GameConnection | null = null;
 let state: Snapshot | null = null;
 let scene: TunnelScene | null = null;
 let lastCueEvent = 0;
+let breakupUntil = 0;
 const audio = new CueAudio();
 const damage = new DamageFeedback();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -52,10 +54,20 @@ try {
 }
 
 function update(snapshot: Snapshot): void {
+  const now = performance.now();
+  const losses = newShipLosses(state, snapshot);
+  const localLoss = losses.find(loss => loss.id === snapshot.selfId);
+  const focus = localLoss ?? (snapshot.result?.reason === 'wipe' ? losses[0] : undefined);
   const samePilot = state?.runId === snapshot.runId && state?.selfId === snapshot.selfId;
   if (state?.phase !== snapshot.phase && snapshot.phase === 'flying') lastTransmission = 0;
   if (!samePilot) {
     lastCueEvent = 0;
+    breakupUntil = 0;
+    damage.clear();
+  }
+  if (focus && scene) {
+    // Let the breakup finish before exposing the results and restart control.
+    breakupUntil = now + shipBreakupSeconds(reduceMotion.matches) * 1000;
     damage.clear();
   }
   const magneticPhase = snapshot.phase === 'flying' ? snapshot.magneticRace?.phase : undefined;
@@ -63,20 +75,20 @@ function update(snapshot: Snapshot): void {
     if (magneticPhase === 'racing' || magneticPhase === 'regroup') audio.sprint(magneticPhase);
   }
   state = snapshot;
-  ui.render(snapshot);
-  scene?.update(snapshot);
-  const now = performance.now();
+  scene?.update(snapshot, losses, focus?.id);
+  ui.render(snapshot, now < breakupUntil);
   for (const event of snapshot.events) {
     if (event.id > lastCueEvent) {
       lastCueEvent = event.id;
       const pickupAt = event.pickup?.at ?? event.shieldPickup?.at;
       if (pickupAt !== undefined && (snapshot.phase !== 'flying' || snapshot.time - pickupAt > PICKUP_CUE_MAX_AGE)) continue;
-      if (samePilot && !reduceMotion.matches && event.type === 'impact' && event.targetId === snapshot.selfId && (event.amount ?? 0) > 0) {
+      if (samePilot && !localLoss && !reduceMotion.matches && event.type === 'impact' && event.targetId === snapshot.selfId && (event.amount ?? 0) > 0) {
         damage.hit(now);
       }
       audio.cue(event, snapshot.selfId);
     }
   }
+  if (losses.length) audio.shipDestroyed(Boolean(localLoss));
 }
 
 const callbacks = {
@@ -99,6 +111,7 @@ function leave(): void {
   connection?.close();
   connection = null;
   state = null;
+  breakupUntil = 0;
   damage.clear();
   if (location.search) history.replaceState(null, '', location.pathname);
   ui.status('');
@@ -157,7 +170,7 @@ function action(name: string, value?: string): void {
       send({ type: 'arm' });
       break;
     case 'repeat':
-      if (state?.hostId !== state?.selfId) return;
+      if (!ui.resultVisible || state?.hostId !== state?.selfId) return;
       send({ type: 'lobby' });
       if (!state?.online) send({ type: 'start' });
       break;
@@ -335,6 +348,10 @@ function draw(now: number): void {
     lastTint = tint;
   }
   scene?.draw(now, shake);
+  if (breakupUntil && now >= breakupUntil) {
+    breakupUntil = 0;
+    ui.render(state);
+  }
   requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);

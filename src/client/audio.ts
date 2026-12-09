@@ -30,6 +30,11 @@ export class CueAudio {
     else this.tone(520, 396, 0.32, 'sine', 0.13);
   }
 
+  shipDestroyed(local: boolean): void {
+    this.tone(94, 29, 0.64, 'triangle', local ? 0.25 : 0.11);
+    this.tone(51, 24, 0.37, 'sawtooth', local ? 0.12 : 0.045);
+  }
+
   private tone(from: number, to: number, length: number, type: OscillatorType, amount: number): void {
     const context = this.context;
     if (this.muted || !context || context.state !== 'running') return;

@@ -10,6 +10,7 @@ import { FORWARD_SPEED, trackDistance, trackSpeed } from '../src/shared/flight-p
 import { MAGNETIC_FINISH, MAGNETIC_LENGTH, MAGNETIC_RESULTS_SECONDS } from '../src/shared/magnetic-track.ts';
 import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../src/shared/shield-orbs.ts';
 import { bombBackblastFor } from '../src/client/weapon-feedback.ts';
+import { newShipLosses } from '../src/client/ship-loss.ts';
 import { solve } from './solve.ts';
 
 const crew = ['one', 'two', 'three', 'four'];
@@ -537,7 +538,8 @@ test('a fatal backblast reports the actual shield loss and keeps the cause on th
     game.command(crew[0], { type: 'continue-math-review', question: low.mathReview.questionId });
   }
   game.command(crew[0], { type: 'arm' });
-  const armed = game.snapshot(crew[0]).question;
+  const beforeBlast = game.snapshot(crew[0]);
+  const armed = beforeBlast.question;
   assert.equal(armed?.weapon, 'bomb');
   game.command(crew[0], { type: 'answer', question: armed!.id, values: ['-999', '-999', '-999'] });
   const lost = game.snapshot(crew[0]);
@@ -548,6 +550,10 @@ test('a fatal backblast reports the actual shield loss and keeps the cause on th
   assert.equal(bombBackblastFor(lost, index)?.shieldLoss, low.players[0].shield);
   assert.equal(lost.mathReview?.shieldLost, low.players[0].shield);
   assert.equal(lost.mathReview?.questionId, armed!.id);
+  const down = lost.events.find(event => event.type === 'down' && event.targetId === crew[0])!;
+  assert.deepEqual(newShipLosses(beforeBlast, lost), [{ id: crew[0], seed: down.id }]);
+  assert.deepEqual(newShipLosses(lost, lost), []);
+  assert.deepEqual(newShipLosses(null, lost), []);
   game.command(crew[0], { type: 'continue-math-review', question: armed!.id });
   const afterReview = game.snapshot(crew[0]);
   assert.equal(afterReview.mathReview, null);

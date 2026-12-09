@@ -27,6 +27,7 @@ These are the current gameplay rules to preserve as the game evolves.
 - Read the math progression before adding a question family or changing weapon difficulty. Keep prerequisite order and problem generators in `src/game/math-curriculum.ts`. [MATH-PROGRESSION.md](MATH-PROGRESSION.md)
 - Build each practice problem from an arithmetic expression. `src/game/math-solution.ts` works through it once to produce both the graded answer and the visual steps. The session sends the worked solution only to the pilot who missed the shot. The cockpit renders those steps in `src/client/math-review.ts`.
 - Keep damage feedback local to the pilot who took the hit. `src/client/damage-feedback.ts` controls the hull jolt and the single, rate-limited edge tint. Honor reduced motion for both effects and keep the damage message and shield readout available.
+- Play hull breakups on newly observed zero-shield transitions in `src/client/ship-breakups.ts`. Hold the results panel during the final explosion. Keep the simulation and the surviving pilots on their regular timelines, and make any pending worked answer available from the wipe screen.
 - Keep the hull and tunnel visible around the combat console. `src/client/flight-guide.ts` handles the next actionable flight cue. It uses the same lane reach and entrance geometry that the session checks.
 - Keep keyboard input, focus, HUD, WebGL, audio, and cosmetic motion in `src/client/`. The asset and gameplay source map is in [README.md](README.md).
 

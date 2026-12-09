@@ -7,6 +7,7 @@ import type { Texture } from 'three';
 import { seededRandom } from '../game/random.ts';
 import type { DebrisImpact } from '../shared/model.ts';
 import { DebrisShards } from './debris-shards.ts';
+import { ShipBreakups } from './ship-breakups.ts';
 
 type BurstColor = 'fire' | 'backblast' | 'math';
 
@@ -20,6 +21,7 @@ const RING = new TorusGeometry(1, 0.042, 4, 18);
 const FLARE = new OctahedronGeometry(1);
 const PICKUP_TRAVEL = 0.48;
 const PICKUP_MOUNT = new Vector3(0, 0.44, 1.02);
+const WRECK_FIRE = ['#ffc482', '#ee874b', '#a94b32', '#b87854'];
 
 interface Spark {
   origin: Vector3;
@@ -54,6 +56,7 @@ export class FlightEffects {
   private readonly pulses: Pulse[] = [];
   private readonly transfers: GearTransfer[] = [];
   private readonly debrisShards = new DebrisShards();
+  private readonly shipBreakups = new ShipBreakups();
   private readonly positions = new Float32BufferAttribute(new Float32Array(MAX_SPARKS * 3), 3).setUsage(DynamicDrawUsage);
   private readonly colors = new Float32BufferAttribute(new Float32Array(MAX_SPARKS * 3), 3).setUsage(DynamicDrawUsage);
   private readonly points = new BufferGeometry();
@@ -67,7 +70,7 @@ export class FlightEffects {
       size: 0.22, vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false,
     }));
     this.sparkField.frustumCulled = false;
-    this.group.add(this.sparkField, this.debrisShards.mesh);
+    this.group.add(this.sparkField, this.debrisShards.mesh, this.shipBreakups.group);
   }
 
   beam(from: Vector3, to: Vector3, color: string, time: number, faint = false): void {
@@ -104,6 +107,19 @@ export class FlightEffects {
     this.burst(contact, 0.8, ['#fff0c8', '#ffbc73', '#b87854', '#855038'], time, seed);
   }
 
+  destroyShip(hull: Group, time: number, seed: number, reducedMotion: boolean): Vector3 {
+    const origin = this.shipBreakups.start(hull, time, seed, reducedMotion);
+    const core = origin.clone().add(new Vector3(0, 0.48, 0.42));
+    this.burst(core, reducedMotion ? 2.5 : 5.4, WRECK_FIRE, time, seed);
+    if (!reducedMotion) {
+      this.pulse(core, 4.65, '#df673c', time + 0.04, 0.67, 0.64, true);
+      const engine = origin.clone().add(new Vector3(0.5, 0.7, -1.1));
+      this.burst(engine, 2.7, WRECK_FIRE, time + 0.18, seed + 1);
+      this.pulse(core, 7.3, '#cc7549', time + 0.07, 0.92, 0.45, false);
+    }
+    return origin;
+  }
+
   transferPickup(origin: Vector3, ship: Vector3, texture: Texture, color: string, time: number): void {
     const icon = new Sprite(new SpriteMaterial({
       map: texture, transparent: true, depthWrite: false, toneMapped: false,
@@ -121,6 +137,7 @@ export class FlightEffects {
 
   draw(time: number, distance: number): void {
     this.debrisShards.draw(time, distance);
+    this.shipBreakups.draw(time);
     this.drawTransfers(time);
     let active = 0;
     let retained = 0;
@@ -162,6 +179,7 @@ export class FlightEffects {
 
   clear(): void {
     this.debrisShards.clear();
+    this.shipBreakups.clear();
     this.sparks.length = 0;
     this.points.setDrawRange(0, 0);
     this.pulses.forEach(pulse => this.disposePulse(pulse));

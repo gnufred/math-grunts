@@ -192,12 +192,14 @@ function uiTemplate(): string {
       </div>
     </section>
 
+    <p id="breakup-status" class="visually-hidden" role="status"></p>
     <section id="result" class="result heavy-panel" aria-live="polite" hidden>
       <p id="result-kicker" class="eyebrow"></p>
       <h2 id="result-heading"></h2>
       <p id="result-cause" class="result-cause" hidden></p>
       <strong id="result-time" class="result-time"></strong>
       <div id="result-stats" class="result-stats"></div>
+      <button type="button" class="text-button result-review" id="result-review" hidden>Review last answer</button>
       <div class="result-actions">
         <button type="button" data-action="leave" class="text-button" id="result-leave">Exit to launch bay</button>
         <button type="button" id="result-action" data-action="repeat" class="primary">Run again <kbd>Enter</kbd></button>
@@ -222,6 +224,7 @@ export class CockpitUI {
   private dialogueId: number | null = null;
   private lobbyKey = '';
   private resultId: string | null = null;
+  private resultReviewOpen = false;
   private previousRun: string | null = null;
   private lastEvent = 0;
   private feedbackUntil = 0;
@@ -238,6 +241,11 @@ export class CockpitUI {
     this.mathReview = new MathReviewPanel(this.get('math-review'), actions.continueMathReview);
     this.flightGuide = new FlightGuide(this.get('stage-guide'));
     this.magneticHud = new MagneticHud(this.get('magnetic-hud'));
+    this.get('result-review').addEventListener('click', () => {
+      if (!this.state?.mathReview || !this.resultVisible) return;
+      this.resultReviewOpen = true;
+      this.render(this.state);
+    });
     root.addEventListener('pointerdown', event => {
       if (this.questionId !== null && event.target instanceof Element && !event.target.closest('input, button, label')) {
         event.preventDefault();
@@ -295,6 +303,7 @@ export class CockpitUI {
   get bayVisible(): boolean { return !this.get('bay').hidden && this.get('join-box').hidden; }
   get joinVisible(): boolean { return !this.get('join-box').hidden; }
   get mathReviewVisible(): boolean { return this.mathReview.visible; }
+  get resultVisible(): boolean { return !this.get('result').hidden; }
 
   continueMathReview(): void { this.mathReview.continue(); }
 
@@ -348,13 +357,15 @@ export class CockpitUI {
     button.innerHTML = muted ? 'Sound <b>off</b>' : 'Sound <b>on</b>';
   }
 
-  render(state: Snapshot | null): void {
+  render(state: Snapshot | null, showingBreakup = false): void {
+    if (this.state?.runId !== state?.runId || !state?.mathReview) this.resultReviewOpen = false;
     this.state = state;
     this.updatedAt = performance.now();
     const phase = state?.phase ?? 'bay';
     let view = phase === 'lobby' && state?.online ? 'lobby' : 'bay';
     if (phase === 'flying' || phase === 'dialogue') view = 'flight';
     if (phase === 'won' || phase === 'lost') view = 'result';
+    if (showingBreakup) view = 'wreck';
     this.root.dataset.view = view;
     this.root.dataset.phase = phase;
     this.root.dataset.stage = state?.stage?.id ?? '';
@@ -375,7 +386,8 @@ export class CockpitUI {
       this.get('bay').inert = false;
     }
     const channel = this.get('channel').lastElementChild;
-    if (channel) channel.textContent = state?.online ? `CREW ${state.code}` : (view === 'flight' ? 'SOLO RUN' : 'LAUNCH BAY');
+    const soloRun = view === 'flight' || view === 'wreck';
+    if (channel) channel.textContent = state?.online ? `CREW ${state.code}` : (soloRun ? 'SOLO RUN' : 'LAUNCH BAY');
 
     if (view === 'bay') {
       const best = previousBest(1);
@@ -384,11 +396,12 @@ export class CockpitUI {
     if (state && view === 'lobby') this.renderLobby(state);
     if (state && view === 'flight') this.renderFlight(state);
     else this.flightGuide.hide();
-    this.magneticHud.render(state);
+    this.setText('breakup-status', showingBreakup ? 'Ship destroyed' : '');
+    this.magneticHud.render(view === 'flight' ? state : null);
     this.renderEvents(state);
-    this.renderMath(phase === 'flying' ? state?.question ?? null : null);
+    this.renderMath(view === 'flight' && phase === 'flying' ? state?.question ?? null : null);
     this.renderDialogue(view === 'flight' ? state : null);
-    this.renderMathReview(state);
+    this.renderMathReview(showingBreakup ? null : state);
     this.get('result').hidden = view !== 'result' || this.mathReviewVisible;
     if (state && view === 'result') this.renderResult(state);
   }
@@ -577,7 +590,8 @@ export class CockpitUI {
   private renderMathReview(state: Snapshot | null): void {
     const review = state?.mathReview ?? null;
     if (state?.phase === 'won' || state?.phase === 'lost') {
-      this.mathReview.render(review, 'results');
+      const context = state.result?.reason === 'wipe' && !this.resultReviewOpen ? 'hidden' : 'results';
+      this.mathReview.render(review, context);
     } else if (state?.phase === 'flying' && !state.magneticRace && review) {
       const alive = state.players.some(player => player.id === state.selfId && player.shield > 0);
       const context = state.enemies.length ? 'combat' : 'flight';
@@ -616,6 +630,7 @@ export class CockpitUI {
     const won = result.reason === 'complete';
     if (state.runId !== this.resultId) {
       this.resultId = state.runId;
+      this.get('result').dataset.reason = result.reason;
       const previous = previousBest(result.crewSize);
       const record = won && (previous === null || previous > result.time);
       if (record) saveBest(result.crewSize, result.time);
@@ -632,6 +647,7 @@ export class CockpitUI {
         <span>Correct shots <b>${result.correct} / ${result.attempted}</b></span><span>Contacts cleared <b>${result.kills}</b></span>`;
     }
     const primary = this.get<HTMLButtonElement>('result-action');
+    this.get('result-review').hidden = result.reason !== 'wipe' || !state.mathReview;
     primary.disabled = state.online && state.hostId !== state.selfId;
     const text = primary.disabled ? 'Waiting for the host' : state.online ? 'Return crew to bay <kbd>Enter</kbd>' : 'Run again <kbd>Enter</kbd>';
     if (primary.innerHTML !== text) primary.innerHTML = text;

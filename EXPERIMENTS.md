@@ -1,5 +1,13 @@
 # MATH GRUNTS experiment log
 
+## Crew wipe
+
+The zero-shield snapshot used to remove the hull and dim the tunnel in the same frame. The renderer now transfers the existing hull parts to the breakup effect at their last drawn positions. The pieces tumble through a localized fireball and shockwave. The client gives the final blast 1.65 seconds before showing the results and makes pending worked answers available through **Review last answer**.
+
+The loss animation is keyed to a newly observed shield drop to zero. A cockpit reconnecting to a finished room can show the results immediately. A two-pilot WebSocket run on one machine verified that the surviving pilot could steer through the first explosion and that both cockpits held the results until the final breakup.
+
+Chromium verified the solo wipe, the worked answer on the results screen, and a fresh run after the blast. A reduced-motion mobile run kept the wreck in frame, with a shorter breakup, gentler fragments, and no screen tint.
+
 ## Magnetic Sprint
 
 The final route choice supplies the sprint grade, so all five layouts are reachable in the contract. The easiest layout leaves the starting arc clear. Tougher layouts add plates and widen the existing ones. Impacts briefly limit speed while leaving the shield budget for combat. Co-op ranks the pilots at the first finish crossing. An automatic turnout then covers each pilot's remaining distance during the three-second standings.

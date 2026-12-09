@@ -64,6 +64,8 @@ A wrong answer or timeout spends the shot and opens a worked answer. Follow the 
 
 The Math Bomb is spent when its three problems open. Get all three right in 18 seconds to deal 70 damage to every enemy. A wrong or late answer costs each active pilot up to 25 shield. The pilot who armed the bomb can review all three worked answers. Each crewmate sees their own damage by the shield bars.
 
+When a pilot runs out of shield, their ship explodes and breaks apart. After the last pilot's explosion, **Crew wiped** shows the result. If you have a pending math review, use **Review last answer** on that screen.
+
 The active stopwatch counts up to a five-minute cutoff, including shield recovery. During crew dialogue the walls and lights keep passing the cockpit, and upcoming routes come into view after flight resumes. Race position, enemies, damage, and the stopwatch hold while pilots steer within the current section. In a room, each living pilot can ready the next line, with automatic advance after 18 seconds. Finish with one pilot alive to set a local best for that crew size and course version. A wipe starts a fresh run with fresh math and a new draw from the story exchanges.
 
 ## Shipyard

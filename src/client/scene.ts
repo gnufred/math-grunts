@@ -26,6 +26,8 @@ import { pickupIconTexture } from './pickup-icons.ts';
 import { placeShieldOrb, ShieldOrbLayer } from './shield-orb-layer.ts';
 import { MagneticMotion } from './magnetic-motion.ts';
 import { MagneticField, MagneticScenery } from './magnetic-scenery.ts';
+import { shipBreakupSeconds } from './ship-loss.ts';
+import type { ShipLoss } from './ship-loss.ts';
 
 const PREVIEW_X = 3.8;
 const DUST_COUNT = 34;
@@ -101,6 +103,7 @@ export class TunnelScene {
   private renderedTime = 0;
   private lastEvent = 0;
   private lastRun: string | null = null;
+  private wreckFocus: { point: Vector3; until: number } | null = null;
   private selection = 0;
   private baseFov = 65;
   private dustDistance = 0;
@@ -133,13 +136,14 @@ export class TunnelScene {
     this.selection = index;
   }
 
-  update(state: Snapshot | null): void {
+  update(state: Snapshot | null, losses: readonly ShipLoss[] = [], focusId?: string): void {
     const now = performance.now() / 1000;
     const run = state?.runId ?? null;
     const newRun = run !== this.lastRun;
     if (newRun) {
       this.lastRun = run;
       this.lastEvent = 0;
+      this.wreckFocus = null;
       this.renderedTime = state?.time ?? 0;
       this.sceneryOffset = 0;
       this.track.setSceneryOffset(0);
@@ -189,6 +193,7 @@ export class TunnelScene {
         this.enemies.delete(id);
       }
     }
+    if (state) for (const loss of losses) this.breakShip(state, loss, now, loss.id === focusId);
     this.syncShips(state);
     this.syncPickups(state, now);
     this.shieldOrbs.sync(state?.shieldOrbs ?? []);
@@ -279,8 +284,15 @@ export class TunnelScene {
     // Frame the wall contact below the hull, with room for the sprint HUD.
     const aim = magneticPoint(angle, 3.8);
     this.camera.position.set(center + orbit.x * contact, y + (orbit.y - y) * contact, 11.6);
-    this.gaze.lerp(new Vector3(atBay ? 0 : center + (ahead - center) * 0.69 + aim.x * contact,
-      0.68 + (aim.y - 0.68) * contact, -24), 1 - Math.exp(-7 * dt));
+    const target = new Vector3(atBay ? 0 : center + (ahead - center) * 0.69 + aim.x * contact,
+      0.68 + (aim.y - 0.68) * contact, -24);
+    if (this.wreckFocus && now >= this.wreckFocus.until) this.wreckFocus = null;
+    if (this.wreckFocus) {
+      target.copy(this.wreckFocus.point);
+      target.y += 0.4;
+    }
+    const cameraEase = this.wreckFocus && this.reduceMotion.matches ? 1 : 1 - Math.exp(-7 * dt);
+    this.gaze.lerp(target, cameraEase);
     const roll = this.reduceMotion.matches ? 0 : angleBetween(0, angle) * contact;
     this.camera.up.set(-Math.sin(roll), Math.cos(roll), 0);
     this.camera.lookAt(this.gaze);
@@ -349,6 +361,21 @@ export class TunnelScene {
       }
     }
     this.canvas.dataset.ships = String(this.ships.size);
+  }
+
+  private breakShip(state: Snapshot, loss: ShipLoss, time: number, focus: boolean): void {
+    let hull = this.ships.get(loss.id)?.hull;
+    if (!hull) {
+      const player = state.players.find(member => member.id === loss.id);
+      if (!player) return;
+      // A room may publish a reconnect and a fatal hit in the same snapshot.
+      hull = shipMesh(player.pilot);
+      const distance = trackDistance(state.time, state.track);
+      hull.position.set(railX(distance, this.marks) + player.x, FLIGHT_CENTER_Y + player.y, 0);
+    }
+    const reduced = this.reduceMotion.matches;
+    const point = this.effects.destroyShip(hull, time, loss.seed, reduced);
+    if (focus) this.wreckFocus = { point, until: time + shipBreakupSeconds(reduced) };
   }
 
   private addShip(id: string, pilot: PilotId, rail: number, x: number, y: number, parent: Group | Scene, escortSlot?: number): void {
@@ -600,7 +627,7 @@ export class TunnelScene {
     }
     if (event.type === 'impact' && target && !event.debrisImpact) {
       if (enemy) this.effects.beam(enemy, target, '#f18882', time);
-      if (event.targetId !== this.state?.selfId) {
+      if (event.targetId !== this.state?.selfId && this.state?.players.some(player => player.id === event.targetId && player.shield > 0)) {
         const strength = event.source === 'wall' ? 0.85 : event.source === 'debris' ? 1.6 : enemy ? 1.25 : 2.65;
         this.effects.burst(target, strength, event.source === 'bomb' ? 'backblast' : 'fire', time, event.id);
       }
