@@ -24,15 +24,17 @@ export function routeFromSteering(x: number): Route {
 }
 
 export interface JunctionLandmark {
-  id: string;
-  route: Route | null;
-  passages: JunctionView['passages'];
-  approach: number;
-  split: number;
-  merge: number;
+  readonly id: string;
+  readonly route: Route | null;
+  readonly passages: JunctionView['passages'];
+  readonly approach: number;
+  readonly split: number;
+  readonly merge: number;
 }
 
 export type Landmarks = readonly JunctionLandmark[];
+const EMPTY_LANDMARKS: Landmarks = [];
+const landmarksByTrack = new WeakMap<TrackView['junctions'], Landmarks>();
 
 export interface ChannelProfile {
   x: number;
@@ -41,12 +43,20 @@ export interface ChannelProfile {
 }
 
 export function trackLandmarks(track?: TrackView): Landmarks {
-  return (track?.junctions ?? []).map(junction => ({
+  const junctions = track?.junctions;
+  if (!junctions?.length) return EMPTY_LANDMARKS;
+  const cached = landmarksByTrack.get(junctions);
+  if (cached) return cached;
+  // The session replaces the junction list when a fork opens or locks. Race
+  // ticks between those changes can reuse the same surveyed stations.
+  const marks = junctions.map(junction => ({
     id: junction.id, route: junction.route, passages: junction.passages,
     approach: trackDistance(junction.lockAt, track),
     split: trackDistance(junction.splitAt, track),
     merge: trackDistance(junction.mergeAt, track),
   }));
+  landmarksByTrack.set(junctions, marks);
+  return marks;
 }
 
 function ease(value: number): number {

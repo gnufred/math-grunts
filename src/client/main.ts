@@ -78,10 +78,11 @@ const callbacks = {
   state: update,
   status: (text: string) => ui.status(text),
   error: (text: string) => ui.status(text, true),
+  joined: () => ui.allowAnswerRetry(),
 };
 
-function send(input: GameInput): void {
-  connection?.command(input);
+function send(input: GameInput): boolean {
+  return connection?.command(input) ?? false;
 }
 
 function openOnline(request: RoomRequest): void {

@@ -17,7 +17,7 @@ import { CREW_ROOMS_AVAILABLE, portraitUrl, SITE_BASE } from './site.ts';
 
 export interface UiActions {
   action: (name: string, value?: string) => void;
-  answer: (question: number, values: string[]) => void;
+  answer: (question: number, values: string[]) => boolean;
   continueMathReview: (question: number) => void;
   lane: (index: number) => void;
 }
@@ -255,11 +255,12 @@ export class CockpitUI {
     });
     this.get<HTMLFormElement>('math-form').addEventListener('submit', event => {
       event.preventDefault();
+      const question = this.questionId;
+      const fire = this.get<HTMLButtonElement>('math-submit');
+      if (question === null || fire.disabled) return;
       const values = [...this.get('equations').querySelectorAll('input')].map(input => input.value);
-      if (this.questionId !== null) {
-        this.get<HTMLButtonElement>('math-submit').disabled = true;
-        this.actions.answer(this.questionId, values);
-      }
+      // Solo can already have rendered the next state before sending returns.
+      if (this.actions.answer(question, values) && this.questionId === question) fire.disabled = true;
     });
     this.get('equations').addEventListener('focusin', event => {
       if (event.target instanceof HTMLInputElement) this.lastAnswer = event.target;
@@ -292,6 +293,16 @@ export class CockpitUI {
   get mathReviewVisible(): boolean { return this.mathReview.visible; }
 
   continueMathReview(): void { this.mathReview.continue(); }
+
+  allowAnswerRetry(): void {
+    // A resumed socket can bring back the same question with the same input.
+    if (this.questionId !== null) this.get<HTMLButtonElement>('math-submit').disabled = false;
+  }
+
+  private setText(id: string, value: string): void {
+    const element = this.get(id);
+    if (element.textContent !== value) element.textContent = value;
+  }
 
   setLane(index: number): void {
     this.selected = clamp(index, 0, modes.length - 1);
@@ -375,13 +386,15 @@ export class CockpitUI {
     const state = this.state;
     if (!state || state.phase === 'lobby') return;
     const time = state.time + (state.phase === 'flying' ? Math.min((now - this.updatedAt) / 1000, 0.1) : 0);
-    if (!this.get('flight').hidden) this.get('race-time').textContent = timecode(Math.min(time, RUN_LIMIT));
+    if (!this.get('flight').hidden) this.setText('race-time', timecode(Math.min(time, RUN_LIMIT)));
     const question = state.question;
     if (question && !this.get('math').hidden) {
       const left = Math.max(0, question.deadline - time);
       this.get('math-fill').style.setProperty('--time-left', String(clamp(left / (question.deadline - question.openedAt), 0, 1)));
-      this.get('math-time').textContent = `${left.toFixed(1)}s`;
-      this.get('math').dataset.urgent = String(left < 2);
+      this.setText('math-time', `${left.toFixed(1)}s`);
+      const math = this.get('math');
+      const urgent = String(left < 2);
+      if (math.dataset.urgent !== urgent) math.dataset.urgent = urgent;
     }
     if (this.feedbackUntil && now > this.feedbackUntil) {
       this.get('flight-feedback').textContent = '';
@@ -393,7 +406,7 @@ export class CockpitUI {
 
   private renderLobby(state: Snapshot): void {
     const key = JSON.stringify([state.selfId, state.hostId, state.players.map(player => [player.pilot, player.id, player.connected, player.ready])]);
-    this.get('room-code').textContent = state.code;
+    this.setText('room-code', state.code ?? '');
     if (this.lobbyKey === key) return;
     this.lobbyKey = key;
     const self = state.players.find(player => player.id === state.selfId);
@@ -425,9 +438,9 @@ export class CockpitUI {
     if (!self) return;
     const stage = state.stage?.label ?? 'Sewage Intake';
     const route = state.route ? ROUTE_NAMES[state.route] : '';
-    this.get('stage-label').textContent = stage;
-    this.get('race-route').textContent = state.phase === 'dialogue' ? 'Clock held · Crew comms' :
-      route && route !== stage ? `${route} · 5:00 cutoff` : '5:00 cutoff';
+    this.setText('stage-label', stage);
+    this.setText('race-route', state.phase === 'dialogue' ? 'Clock held · Crew comms' :
+      route && route !== stage ? `${route} · 5:00 cutoff` : '5:00 cutoff');
     this.root.dataset.shield = String(self.shield);
     const weapon = WEAPONS[self.weapon];
     const weaponLabel = this.get('weapon-label');
@@ -479,12 +492,12 @@ export class CockpitUI {
     const root = this.get('target-card');
     root.hidden = !enemy || state.phase !== 'flying';
     if (enemy) {
-      this.get('target-label').textContent = enemy.kind === 'moon' ? 'SECTOR BOSS' : 'AUTO TARGET';
-      this.get('target-name').textContent = ENEMIES[enemy.kind].name;
+      this.setText('target-label', enemy.kind === 'moon' ? 'SECTOR BOSS' : 'AUTO TARGET');
+      this.setText('target-name', ENEMIES[enemy.kind].name);
       this.get('target-fill').style.setProperty('--shield', String(enemy.shield / enemy.maxShield));
       const shields = `${enemy.shield} / ${enemy.maxShield} shield`;
       const detail = enemy.phase === 2 ? 'Linked shields' : state.enemies.length > 1 ? `${state.enemies.length} contacts` : '';
-      this.get('target-status').textContent = detail ? `${shields} · ${detail}` : shields;
+      this.setText('target-status', detail ? `${shields} · ${detail}` : shields);
     }
     const warning = state.enemies.some(target => target.targetIds.includes(self.id) && target.attackingIn <= 1.4);
     const obstacle = state.debris.find(object => {

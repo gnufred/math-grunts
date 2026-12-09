@@ -128,7 +128,6 @@ export class TunnelScene {
 
   update(state: Snapshot | null): void {
     const now = performance.now() / 1000;
-    this.marks = trackLandmarks(state?.track);
     const run = state?.runId ?? null;
     const newRun = run !== this.lastRun;
     if (newRun) {
@@ -139,6 +138,14 @@ export class TunnelScene {
       this.track.setSceneryOffset(0);
       this.effects.clear();
       this.clearPickups();
+    }
+    const previousFork = this.state?.track.junctions.at(-1);
+    const fork = state?.track.junctions.at(-1);
+    // Older forks are fixed. The newest fork changes when it appears or
+    // locks, even though each WebSocket packet contains a fresh track object.
+    if (newRun || previousFork?.id !== fork?.id || previousFork?.route !== fork?.route) {
+      this.marks = trackLandmarks(state?.track);
+      this.track.setTrack(this.marks);
     }
     const wasComms = this.state?.phase === 'dialogue';
     if (state?.phase === 'dialogue' && (!wasComms || newRun)) {
@@ -155,7 +162,6 @@ export class TunnelScene {
     }
     if (this.state?.time !== state?.time || this.state?.phase !== state?.phase) this.receivedAt = now;
     this.state = state;
-    this.track.setTrack(this.marks);
     this.syncEnemies(state);
     // Keep the previous model positions until this packet's bursts have an
     // origin, even when the last enemy also advanced the stage.

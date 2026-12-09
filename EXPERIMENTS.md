@@ -1,5 +1,15 @@
 # MATH GRUNTS experiment log
 
+## Simulation and transport review
+
+An interrupted submission could leave Fire disabled after reconnecting to the same seat. Chromium reproduced it by dropping the answer during a local connection close. The cockpit now waits for the transport to accept a send before disabling the button. A room acknowledgment clears that pending state while keeping the typed answer. Saved seats are checked against the room code and token formats before opening a connection.
+
+Idle room ticks used to update the revision and send the full snapshot. Each seat now receives the current revision when it changes, and a reconnect always receives a fresh snapshot. In the local WebSocket benchmark, a stationary lobby went from 20 updates and 11,793 payload bytes per second after joining to zero.
+
+The simulation now reuses surveyed stations while the junction list is unchanged, and the renderer refreshes its landmarks when a fork opens or locks. Straight wall checks share the inset octagon and its vertices. In a local Node microbenchmark with 160,000 calls per sample, median wall-check time dropped from 103.06 to 34.42 milliseconds. Repeated lookups of one four-junction track dropped from 106.05 to 1.79 milliseconds. A separate comparison matched 57,102 wall and mouth collision results exactly against 0.11.0.
+
+Three regression tests cover retrying a shot after a room acknowledgment, refreshing the rail when a fork locks, and keeping lobby and results revisions stable. All 61 tests and both production builds passed. Chromium confirmed that Fire accepted the original typed answer after reconnecting. The solo run finished in 83.60 seconds. A two-pilot WebSocket run on one machine cleared all four harder passages and finished in 79.88 seconds.
+
 ## Flight and cockpit polish
 
 The baseline Chromium runs cleared the boss in 83.55 seconds solo and 79.93 seconds in a local two-pilot WebSocket room. Two things got in the way during those runs. The weapon prompt covered most of the hull, and the gate guide asked pilots to line up while a pillar was still ahead. At 1088 by 680, the regular prompt started at y=375. The shorter console starts at about y=510, below the hull, with its input and Fire in one row. On wider screens, the Math Bomb groups its three answers side by side to keep the panel lower as well.

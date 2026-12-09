@@ -696,6 +696,22 @@ test('a neutral ship leaves all orbs behind when the route guide opens', () => {
   assert.ok(!fork.events.some(event => event.shieldPickup));
 });
 
+test('idle ticks do not produce new lobby or results snapshots', () => {
+  const game = new GameSession();
+  game.addPlayer(crew[0]);
+  const bay = game.snapshot(crew[0]);
+  game.tick(1);
+  assert.deepEqual(game.snapshot(crew[0]), bay);
+
+  game.command(crew[0], { type: 'start' });
+  const briefing = game.snapshot(crew[0]);
+  game.tick(0.1);
+  assert.ok(game.snapshot(crew[0]).revision > briefing.revision);
+  const results = until(game, snap => snap.phase === 'won');
+  game.tick(5);
+  assert.deepEqual(game.snapshot(crew[0]), results);
+});
+
 test('shield loss can wipe the crew, and the five-minute active clock is a hard cutoff', () => {
   const lost = until(start(1), snap => snap.phase === 'lost', { answer: false });
   assert.equal(lost.result?.reason, 'wipe');

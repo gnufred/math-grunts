@@ -46,6 +46,16 @@ function junctionAt(id: string, start: number, route: Route | null) {
   return { id, lockAt, splitAt, mergeAt: splitAt + BRANCH_SECONDS, route, passages };
 }
 
+test('locking a previously surveyed fork replaces the old centered rail', () => {
+  const fork = junctionAt('first', 10, null);
+  const preview: TrackView = { junctions: [fork] };
+  const split = trackDistance(fork.splitAt, preview);
+  assert.equal(railX(split, trackLandmarks(preview)), 0);
+  const locked: TrackView = { junctions: [{ ...fork, route: 'pressure' }] };
+  assert.equal(railX(split, trackLandmarks(locked)), MOUTH_OFFSET);
+  assert.equal(railX(split, trackLandmarks(preview)), 0);
+});
+
 test('repeated approaches accelerate smoothly and later junctions never move earlier track stations', () => {
   const start = 10;
   const first = junctionAt('first', start, 'pressure');

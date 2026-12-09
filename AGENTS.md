@@ -42,6 +42,7 @@ These are the current gameplay rules to preserve as the game evolves.
 ## How we iterate
 
 - Use Node.js 22.18 or newer. Run `npm ci` to install dependencies and `npm run dev` to play locally. Run `npm test` for the shared rules and `npm run build` for the type check and production bundle.
+- Keep the automated suite small and focused. Add tests for hard-to-reproduce behavior and for bugs we fixed that could return. Cover routine behavior with existing tests or a short playthrough, and exercise regressions through the same entry points players use.
 - The GitHub Pages build uses Vite's `pages` mode for solo play and Shipyard. Use the configured base path for browser assets and links. Keep WebSocket testing on the Node build. [Pages workflow](.github/workflows/pages.yml)
 - Verify the changed behavior in the browser when the cockpit or controls change. Check solo and a WebSocket room when a change touches shared gameplay or networking. Record whether multiplayer testing used one machine or separate networks.
 - Write comments that explain the reason for a meaningful choice near the code. Use [EXPERIMENTS.md](EXPERIMENTS.md) to record what was tried, what failed, what changed, and how it was verified.

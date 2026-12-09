@@ -37,22 +37,22 @@ export interface Steering {
 }
 
 export interface PassageView {
-  mouthWidth: number;
-  width: number;
-  hazardLabel: string;
+  readonly mouthWidth: number;
+  readonly width: number;
+  readonly hazardLabel: string;
 }
 
 export interface JunctionView {
-  id: string;
-  lockAt: number;
-  splitAt: number;
-  mergeAt: number;
-  route: Route | null;
-  passages: Record<Route, PassageView>;
+  readonly id: string;
+  readonly lockAt: number;
+  readonly splitAt: number;
+  readonly mergeAt: number;
+  readonly route: Route | null;
+  readonly passages: Readonly<Record<Route, PassageView>>;
 }
 
 export interface TrackView {
-  junctions: readonly JunctionView[];
+  readonly junctions: readonly JunctionView[];
 }
 
 export interface EnemyView {

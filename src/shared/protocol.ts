@@ -25,6 +25,7 @@ export type ServerMessage =
   | { type: 'error'; message: string };
 
 export const CODE_PATTERN = /^[A-Z0-9]{6}$/;
+export const SEAT_TOKEN_PATTERN = /^[a-f0-9]{48}$/;
 
 function axis(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 1;
@@ -53,7 +54,7 @@ export function parseClientMessage(json: string): ClientMessage | null {
       break;
     case 'resume':
       if (typeof message.code === 'string' && CODE_PATTERN.test(message.code) &&
-          typeof message.token === 'string' && /^[a-f0-9]{48}$/.test(message.token)) {
+          typeof message.token === 'string' && SEAT_TOKEN_PATTERN.test(message.token)) {
         return { type: 'resume', code: message.code, token: message.token, protocol };
       }
       break;

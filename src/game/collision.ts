@@ -2,7 +2,7 @@ import { clamp } from '../shared/model.ts';
 import type { DebrisImpact, DebrisView, Steering } from '../shared/model.ts';
 import { obstacleHalfSize } from '../shared/obstacles.ts';
 import { FLIGHT_CENTER_Y, flightSection, profileX, railX, TUNNEL_POINTS } from '../shared/track-layout.ts';
-import type { Landmarks } from '../shared/track-layout.ts';
+import type { ChannelProfile, Landmarks } from '../shared/track-layout.ts';
 
 export const WALL_DAMAGE = 8;
 export const DEBRIS_DAMAGE = 14;
@@ -35,13 +35,8 @@ function nearestOnEdge(point: Steering, start: Steering, end: Steering): Steerin
   return { x: start.x + x * along, y: start.y + y * along };
 }
 
-// Use the renderer's octagon, including the flared junctions. Insetting each
-// face by the hull's support radius makes contact match the bevels as well as
-// the ceiling and the side panels. Pick the closest legal point on a scrape.
-export function constrainToTunnel(point: Steering, distance: number, marks: Landmarks) {
-  const { profile } = flightSection(distance, marks);
-  const section = { ...profile, x: profile.x - railX(distance, marks) };
-  const planes = TUNNEL_POINTS.map(([fromX, fromY], index) => {
+function insetWallPlanes(section: ChannelProfile): Plane[] {
+  return TUNNEL_POINTS.map(([fromX, fromY], index) => {
     const [toX, toY] = TUNNEL_POINTS[(index + 1) % TUNNEL_POINTS.length];
     const edgeX = profileX(section, fromX);
     const tangentialX = profileX(section, toX) - edgeX;
@@ -55,11 +50,28 @@ export function constrainToTunnel(point: Steering, distance: number, marks: Land
         Math.hypot(normalX * HULL.x, normalY * HULL.y),
     };
   });
-  const clearance = Math.min(...planes.map(plane => plane.x * point.x + plane.y * point.y - plane.threshold));
+}
+
+function wallCorners(planes: readonly Plane[]): Steering[] {
+  return planes.map((plane, index) => intersection(plane, planes[(index + 1) % planes.length]));
+}
+
+const STRAIGHT_PLANES = insetWallPlanes({ x: 0, width: 1, spread: 0 });
+const STRAIGHT_CORNERS = wallCorners(STRAIGHT_PLANES);
+
+// Inset the renderer's octagon by the hull radius. Most stations share the
+// straight profile, so rebuild the boundary only where a passage changes it.
+export function constrainToTunnel(point: Steering, distance: number, marks: Landmarks) {
+  const { profile } = flightSection(distance, marks);
+  const x = profile.x - railX(distance, marks);
+  const straight = x === 0 && profile.width === 1 && profile.spread === 0;
+  const planes = straight ? STRAIGHT_PLANES : insetWallPlanes({ x, width: profile.width, spread: profile.spread });
+  let clearance = Infinity;
+  for (const plane of planes) clearance = Math.min(clearance, plane.x * point.x + plane.y * point.y - plane.threshold);
   if (clearance >= -1e-8) return { position: point, hit: false, clearance };
 
-  const vertices = planes.map((plane, index) => intersection(plane, planes[(index + 1) % planes.length]));
-  let position = vertices[0];
+  const vertices = straight ? STRAIGHT_CORNERS : wallCorners(planes);
+  let position = { ...vertices[0] };
   let best = Infinity;
   for (const [index, start] of vertices.entries()) {
     const candidate = nearestOnEdge(point, start, vertices[(index + 1) % vertices.length]);

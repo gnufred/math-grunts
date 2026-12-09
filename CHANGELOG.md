@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 0.11.1
+
+- Fire becomes available again if the room reconnects with the same question after an interrupted submission. The typed answer stays in the field.
+- Rooms publish state changes, the flight simulation reuses surveyed track geometry, and the cockpit updates labels when their values change.
+
 ## 0.11.0
 
 - The shorter combat console sits below the ship. The equation, answer field, and Fire button share a row, with the timer and worked example close at hand. The three Math Bomb problems sit side by side on wider screens.

@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { TestContext } from 'node:test';
+import { onlineConnection, readSeat } from '../src/client/transport.ts';
+import type { GameInput } from '../src/shared/protocol.ts';
+import { PROTOCOL_VERSION } from '../src/shared/version.ts';
+
+function replaceGlobal(t: TestContext, name: string, value: unknown): void {
+  const original = Object.getOwnPropertyDescriptor(globalThis, name);
+  Object.defineProperty(globalThis, name, { configurable: true, value });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, name, original);
+    else Reflect.deleteProperty(globalThis, name);
+  });
+}
+
+test('an interrupted shot can be retried after the room acknowledges the resumed seat', t => {
+  const sockets: RoomSocket[] = [];
+  const pending: (() => void)[] = [];
+  class RoomSocket extends EventTarget {
+    static readonly OPEN = 1;
+    readyState = 0;
+    readonly sent: unknown[] = [];
+
+    constructor() {
+      super();
+      sockets.push(this);
+    }
+
+    open(): void {
+      this.readyState = RoomSocket.OPEN;
+      this.dispatchEvent(new Event('open'));
+    }
+
+    send(json: string): void { this.sent.push(JSON.parse(json)); }
+
+    receive(message: object): void {
+      this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message) }));
+    }
+
+    close(): void {
+      this.readyState = 3;
+      this.dispatchEvent(Object.assign(new Event('close'), { code: 1000 }));
+    }
+  }
+
+  let saved: string | null = '{"code":"ABC234"}';
+  replaceGlobal(t, 'sessionStorage', {
+    getItem: () => saved,
+    setItem: (_key: string, value: string) => { saved = value; },
+    removeItem: () => { saved = null; },
+  });
+  replaceGlobal(t, 'location', { href: 'http://localhost/' });
+  replaceGlobal(t, 'window', {
+    setTimeout(callback: () => void) { return pending.push(callback); },
+    clearTimeout() { pending.length = 0; },
+  });
+  replaceGlobal(t, 'WebSocket', RoomSocket);
+  assert.equal(readSeat(), null);
+
+  const seat = { code: 'ABC234', token: 'a'.repeat(48) };
+  const joined = { type: 'joined', ...seat, playerId: 'pilot', protocol: PROTOCOL_VERSION };
+  const shot = { type: 'answer', question: 17, values: ['5'] } satisfies GameInput;
+  let acknowledgments = 0;
+  const connection = onlineConnection({ type: 'create' }, {
+    state() {}, status() {}, error: assert.fail,
+    joined: () => { acknowledgments++; },
+  });
+  try {
+    sockets[0].open();
+    assert.equal(connection.command(shot), false);
+    sockets[0].receive(joined);
+    assert.deepEqual(readSeat(), seat);
+    assert.equal(connection.command(shot), true);
+    sockets[0].close();
+    assert.equal(connection.command(shot), false);
+
+    const reconnect = pending.shift();
+    assert.ok(reconnect);
+    reconnect();
+    sockets[1].open();
+    assert.deepEqual(sockets[1].sent, [{ type: 'resume', ...seat, protocol: PROTOCOL_VERSION }]);
+    assert.equal(connection.command(shot), false);
+    sockets[1].receive(joined);
+    assert.equal(acknowledgments, 2);
+    assert.equal(connection.command(shot), true);
+    assert.deepEqual(sockets[1].sent.at(-1), shot);
+  } finally {
+    connection.close();
+  }
+});

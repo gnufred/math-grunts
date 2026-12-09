@@ -17,6 +17,7 @@ interface Seat {
   token: string;
   socket: WebSocket | null;
   leftAt: number;
+  sentRevision: number;
 }
 
 interface Room {
@@ -32,6 +33,16 @@ interface Connection {
 
 function send(socket: WebSocket, message: ServerMessage): void {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+}
+
+function sendState(game: GameSession, seat: Seat): void {
+  const socket = seat.socket;
+  const revision = game.stateRevision;
+  // Leave the revision pending when the socket is backed up. The next tick
+  // can send the latest snapshot once the queue drains.
+  if (!socket || socket.readyState !== WebSocket.OPEN || socket.bufferedAmount >= STATE_LIMIT || seat.sentRevision === revision) return;
+  send(socket, { type: 'state', state: game.snapshot(seat.id) });
+  seat.sentRevision = revision;
 }
 
 function sameOrigin(request: IncomingMessage): boolean {
@@ -59,10 +70,11 @@ export function attachRooms(http: Server): () => void {
     const previous = seat.socket;
     seat.socket = socket;
     seat.leftAt = 0;
+    seat.sentRevision = -1;
     room.game.setConnected(seat.id, true);
     previous?.close(4001, 'Reconnected elsewhere');
     send(socket, { type: 'joined', code: room.code, token: seat.token, playerId: seat.id, protocol: PROTOCOL_VERSION });
-    send(socket, { type: 'state', state: room.game.snapshot(seat.id) });
+    sendState(room.game, seat);
     return { room, seat };
   }
 
@@ -72,7 +84,7 @@ export function attachRooms(http: Server): () => void {
       send(socket, { type: 'error', message: room.game.phase === 'lobby' ? 'This crew is full.' : 'This crew is already on a run.' });
       return;
     }
-    const seat: Seat = { id, token: randomBytes(24).toString('hex'), socket: null, leftAt: 0 };
+    const seat: Seat = { id, token: randomBytes(24).toString('hex'), socket: null, leftAt: 0, sentRevision: -1 };
     room.seats.set(seat.token, seat);
     return attach(socket, room, seat);
   }
@@ -140,9 +152,9 @@ export function attachRooms(http: Server): () => void {
       if (seats.some(seat => seat.socket)) {
         room.game.tick(delta);
         for (const [token, seat] of room.seats) {
-          if (seat.socket && seat.socket.bufferedAmount < STATE_LIMIT) {
-            send(seat.socket, { type: 'state', state: room.game.snapshot(seat.id) });
-          } else if (!seat.socket && wallTime - seat.leftAt >= LOBBY_SEAT_GRACE && room.game.pruneLobbyPlayer(seat.id)) {
+          if (seat.socket) {
+            sendState(room.game, seat);
+          } else if (wallTime - seat.leftAt >= LOBBY_SEAT_GRACE && room.game.pruneLobbyPlayer(seat.id)) {
             room.seats.delete(token);
           }
         }

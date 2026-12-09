@@ -1,5 +1,6 @@
 import { GameSession } from '../game/session.ts';
 import type { Snapshot } from '../shared/model.ts';
+import { CODE_PATTERN, SEAT_TOKEN_PATTERN } from '../shared/protocol.ts';
 import type { GameInput, RoomRequest, ServerMessage } from '../shared/protocol.ts';
 import { APP_VERSION, PROTOCOL_VERSION } from '../shared/version.ts';
 
@@ -7,25 +8,26 @@ export interface ConnectionCallbacks {
   state: (snapshot: Snapshot) => void;
   status: (text: string) => void;
   error: (text: string) => void;
+  joined?: () => void;
 }
 
 export interface GameConnection {
-  command: (input: GameInput) => void;
+  command: (input: GameInput) => boolean;
   close: () => void;
 }
 
-interface RoomIdentity {
-  code: string;
-  token: string;
-  playerId: string;
-}
+type RoomIdentity = Pick<Extract<RoomRequest, { type: 'resume' }>, 'code' | 'token'>;
 
 const SEAT_KEY = 'math-grunts:seat';
 
 export function readSeat(): RoomIdentity | null {
   try {
     const data = sessionStorage.getItem(SEAT_KEY);
-    return data ? JSON.parse(data) as RoomIdentity : null;
+    const stored: unknown = data ? JSON.parse(data) : null;
+    if (!stored || typeof stored !== 'object') return null;
+    const { code, token } = stored as Partial<RoomIdentity>;
+    if (typeof code !== 'string' || !CODE_PATTERN.test(code) || typeof token !== 'string' || !SEAT_TOKEN_PATTERN.test(token)) return null;
+    return { code, token };
   } catch { return null; }
 }
 
@@ -40,21 +42,33 @@ export function soloConnection(callbacks: ConnectionCallbacks): GameConnection {
   const game = new GameSession();
   game.addPlayer('local');
   let latest = performance.now();
+  let sentRevision = -1;
+  let closed = false;
+  const publish = () => {
+    if (sentRevision === game.stateRevision) return;
+    sentRevision = game.stateRevision;
+    callbacks.state(game.snapshot('local'));
+  };
   const timer = window.setInterval(() => {
     const now = performance.now();
     game.tick(Math.min((now - latest) / 1000, 0.25));
     latest = now;
-    callbacks.state(game.snapshot('local'));
+    publish();
   }, 50);
   game.command('local', { type: 'start' });
-  callbacks.state(game.snapshot('local'));
+  publish();
   return {
     command(input) {
+      if (closed) return false;
       const error = game.command('local', input);
       if (error) callbacks.error(error);
-      callbacks.state(game.snapshot('local'));
+      publish();
+      return true;
     },
-    close() { window.clearInterval(timer); },
+    close() {
+      closed = true;
+      window.clearInterval(timer);
+    },
   };
 }
 
@@ -64,7 +78,7 @@ export function onlineConnection(request: RoomRequest, callbacks: ConnectionCall
   let joining = true;
   let retryTimer = 0;
   let retries = 0;
-  let identity: RoomIdentity | null = request.type === 'resume' ? readSeat() : null;
+  let identity: RoomIdentity | null = request.type === 'resume' ? request : null;
 
   function connect(): void {
     if (closed) return;
@@ -75,6 +89,7 @@ export function onlineConnection(request: RoomRequest, callbacks: ConnectionCall
     socket = current;
     joining = true;
     current.addEventListener('open', () => {
+      if (closed || current !== socket) return;
       const room = identity ? { type: 'resume', code: identity.code, token: identity.token } : request;
       current.send(JSON.stringify({ ...room, protocol: PROTOCOL_VERSION }));
     });
@@ -92,10 +107,11 @@ export function onlineConnection(request: RoomRequest, callbacks: ConnectionCall
           callbacks.error(`Start the MATH GRUNTS v${APP_VERSION} server to join this crew.`);
           return;
         }
-        identity = { code: message.code, token: message.token, playerId: message.playerId };
+        identity = { code: message.code, token: message.token };
         storeSeat(identity);
         retries = 0;
         joining = false;
+        callbacks.joined?.();
         callbacks.status('');
       } else if (message.type === 'state') {
         callbacks.state(message.state);
@@ -130,7 +146,9 @@ export function onlineConnection(request: RoomRequest, callbacks: ConnectionCall
   connect();
   return {
     command(input) {
-      if (socket?.readyState === WebSocket.OPEN && identity) socket.send(JSON.stringify(input));
+      if (closed || joining || !identity || socket?.readyState !== WebSocket.OPEN) return false;
+      socket.send(JSON.stringify(input));
+      return true;
     },
     close() {
       closed = true;

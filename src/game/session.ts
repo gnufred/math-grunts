@@ -142,6 +142,10 @@ export class GameSession {
     return this.connectedPlayers()[0]?.id ?? '';
   }
 
+  get stateRevision(): number {
+    return this.revision;
+  }
+
   private get leaderId(): string {
     const candidates = this.phase === 'lobby' ? this.connectedPlayers() : this.livingPlayers();
     return candidates.find(player => player.pilot === 'vesper')?.id ?? candidates[0]?.id ?? this.hostId;
@@ -193,8 +197,8 @@ export class GameSession {
 
   tick(delta: number): void {
     if (!Number.isFinite(delta) || delta <= 0) return;
-    this.revision++;
     if (this.phase === 'dialogue' && this.dialogue) {
+      this.revision++;
       // Move pilots across the current section using real elapsed time. The
       // race clock is held, so steering here advances neither hazards nor guns.
       this.movePilots(delta);
@@ -204,6 +208,7 @@ export class GameSession {
     }
     if (this.phase !== 'flying' || !this.stage) return;
 
+    this.revision++;
     const end = Math.min(this.time + delta, RUN_LIMIT);
     while (this.phase === 'flying' && this.stage && this.time < end) {
       // Split ticks at timed decisions so steering in the following stretch
