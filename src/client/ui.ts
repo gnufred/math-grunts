@@ -10,6 +10,7 @@ import { obstacleHalfSize } from '../shared/obstacles.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
 import { APP_VERSION } from '../shared/version.ts';
 import { CrewShields } from './crew-shields.ts';
+import { CrewReactions, crewReactionMarkup } from './crew-reactions.ts';
 import { bombBackblastFor, MATH_FAILURE_LABELS, PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
 import { pickupIconMarkup } from './pickup-icons.ts';
 import { MathReviewPanel } from './math-review.ts';
@@ -137,6 +138,7 @@ function uiTemplate(): string {
         <p id="stage-label" class="eyebrow">${t('Sewage Intake')}</p>
         <strong id="race-time" class="race-time">00:00.00</strong>
         <span id="race-route" class="race-route">${t('5:00 cutoff')}</span>
+        <p id="incoming" class="incoming" role="status" hidden></p>
       </div>
 
       <aside class="left-stack">
@@ -164,7 +166,6 @@ function uiTemplate(): string {
         <div class="target-track"><span id="target-fill"></span></div>
         <span id="target-status"></span>
       </aside>
-      <div id="incoming" class="incoming" role="status" hidden>${t('Incoming fire')}</div>
       <div id="stage-guide" class="stage-guide" hidden></div>
       ${magneticHudMarkup}
       ${sideShooterHudMarkup}
@@ -208,6 +209,7 @@ function uiTemplate(): string {
       </div>
     </section>
 
+    ${crewReactionMarkup}
     <aside id="pause-indicator" class="pause-indicator heavy-panel" role="status" hidden>
       <strong>${t('Game paused')}</strong>
       <p id="pause-note"></p>
@@ -245,6 +247,7 @@ export class CockpitUI {
   private readonly flightGuide: FlightGuide;
   private readonly crewBay: CrewBay;
   private readonly crewShields: CrewShields;
+  private readonly crewReactions: CrewReactions;
   private readonly magneticHud: MagneticHud;
   private readonly sideHud: SideShooterHud;
   private state: Snapshot | null = null;
@@ -277,6 +280,7 @@ export class CockpitUI {
     this.flightGuide = new FlightGuide(this.get('stage-guide'));
     this.crewBay = new CrewBay(this.get('lobby'));
     this.crewShields = new CrewShields(this.get('crew-shields'));
+    this.crewReactions = new CrewReactions(this.get('crew-reaction'));
     this.magneticHud = new MagneticHud(this.get('magnetic-hud'));
     this.sideHud = new SideShooterHud(this.get('side-hud'));
     this.get('game-menu', HTMLDialogElement).addEventListener('cancel', event => {
@@ -537,6 +541,7 @@ export class CockpitUI {
     }
     if (this.pickupUntil && now >= this.pickupUntil) this.clearPickup();
     if (this.backblastUntil && now >= this.backblastUntil) this.clearBackblast();
+    this.crewReactions.frame(now, state.result?.reason === 'wipe');
   }
 
   private renderFlight(state: Snapshot): void {
@@ -576,6 +581,16 @@ export class CockpitUI {
     else this.flightGuide.render(state, self);
   }
 
+  private mineAhead(state: Snapshot, pilotTime: number): boolean {
+    const race = state.magneticRace;
+    if (race) {
+      const racer = race.racers.find(entry => entry.id === state.selfId);
+      return Boolean(racer && race.phase !== 'regroup' && state.track.magnetic?.obstacles.some(obstacle =>
+        obstacle.kind === 'mine' && obstacle.distance >= racer.distance - 2 && obstacle.distance <= racer.distance + 90));
+    }
+    return state.debris.some(obstacle => obstacle.kind === 'mine' && obstacle.at >= pilotTime - 0.14 && obstacle.at <= pilotTime + 1.9);
+  }
+
   private renderTarget(state: Snapshot, self: PlayerView): void {
     const enemy = state.enemies.find(target => target.id === state.question?.targetId) ??
       state.enemies.find(target => target.targetIds.includes(self.id)) ?? state.enemies.at(0);
@@ -595,6 +610,7 @@ export class CockpitUI {
     const lead = state.sideShooter?.pilots.find(pose => pose.id === self.id)?.lead ?? 0;
     const pilotTime = state.time + lead / FORWARD_SPEED;
     const obstacle = state.debris.find(object => {
+      if (object.kind === 'mine') return false;
       const secondsAhead = object.at - pilotTime;
       if (object.kind === 'roll-gate') return secondsAhead >= -0.15 && secondsAhead <= 2.1;
       if (secondsAhead < 0 || secondsAhead > 1.7) return false;
@@ -602,14 +618,17 @@ export class CockpitUI {
       return Math.abs(object.x - self.x) <= size.x + 1.36 && Math.abs(object.y - self.y) <= size.y + 0.43;
     });
     const incoming = this.get('incoming');
+    const mine = this.mineAhead(state, pilotTime);
     let cue = '';
-    if (warning) cue = t('Incoming fire');
+    if (mine) cue = t('Red mines · Instant ship loss');
+    else if (warning) cue = t('Incoming fire');
     else if (obstacle?.kind === 'roll-gate') cue = t('Aim for the cyan gap and roll');
     else if (obstacle?.kind === 'beam') cue = obstacle.y > 1.5 ? t('Duck under the barrier') : t('Climb over the barrier');
     else if (obstacle?.kind === 'pillar') cue = t('Steer around the pillar');
     else if (obstacle?.kind === 'canister') cue = obstacle.y > 1 ? t('Duck under the canister') : t('Climb over the canister');
     else if (obstacle) cue = t('Debris ahead');
     incoming.hidden = state.phase !== 'flying' || self.shield <= 0 || !cue;
+    incoming.dataset.mine = mine ? 'true' : '';
     if (incoming.textContent !== cue) incoming.textContent = cue;
   }
 
@@ -745,12 +764,18 @@ export class CockpitUI {
       this.feedbackUntil = 0;
       this.clearPickup();
       this.clearBackblast();
+      this.crewReactions.clear();
     }
     if (this.backblastUntil && state?.phase !== 'flying') this.clearBackblast();
     if (!state) return;
     for (const [index, event] of state.events.entries()) {
       if (event.id > this.lastEvent) {
         this.lastEvent = event.id;
+        if (event.reaction && state.time - event.reaction.at <= 3.5) {
+          const pilot = state.players.find(member => member.id === event.targetId);
+          if (pilot) this.crewReactions.enqueue(event.reaction.line, t(event.source === 'mine' ? '{name} hit a mine' :
+            '{name} went down', { name: PILOTS[pilot.pilot].name }));
+        }
         if (state.phase === 'flying') {
           this.renderCrewBackblast(state, index);
           if (event.actorId === state.selfId && event.pickup && state.time - event.pickup.at <= PICKUP_CUE_MAX_AGE) {
@@ -815,7 +840,7 @@ export class CockpitUI {
     this.get('bomb-backblast').textContent = '';
   }
 
-  private feedback(event: GameEvent, { selfId, players }: Snapshot): void {
+  private feedback(event: GameEvent, { selfId }: Snapshot): void {
     let text = '';
     let bad = false;
     if (event.type === 'shot' && event.actorId === selfId) {
@@ -823,14 +848,10 @@ export class CockpitUI {
     } else if (event.type === 'destroy' && event.actorId === selfId) {
       text = event.enemyKind ? t('{enemy} cleared', { enemy: t(ENEMIES[event.enemyKind].name) }) : localize(event.text ?? '');
     } else if (event.type === 'impact' && event.targetId === selfId) {
-      const cause = t(event.source === 'wall' ? 'Wall scrape' : event.source === 'debris' ? 'Debris impact' :
+      const cause = t(event.source === 'mine' ? 'Mine strike' : event.source === 'wall' ? 'Wall scrape' : event.source === 'debris' ? 'Debris impact' :
         event.source === 'bomb' ? 'Bomb backblast' : 'Enemy hit');
       const amount = event.amount === undefined ? t('Shield hit') : t('−{points} shield', { points: event.amount });
       text = `${cause} · ${amount}`;
-      bad = true;
-    } else if (event.type === 'down') {
-      const pilot = players.find(member => member.id === event.targetId);
-      text = pilot ? t('{name} went down', { name: PILOTS[pilot.pilot].name }) : localize(event.text ?? '');
       bad = true;
     } else if (event.type === 'route') {
       text = event.route ? t('{route} locked', { route: t(ROUTE_NAMES[event.route]) }) : localize(event.text ?? '');

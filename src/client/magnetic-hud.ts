@@ -65,8 +65,9 @@ export class MagneticHud {
       return;
     }
 
-    const me = race.racers.find(racer => racer.id === state.selfId);
-    const rivals = race.racers.filter(racer => state.players.some(player => player.id === racer.id && player.connected));
+    const rivals = race.racers.filter(racer => state.players.some(player =>
+      player.id === racer.id && player.connected && player.shield > 0));
+    const me = rivals.find(racer => racer.id === state.selfId);
     const place = me ? 1 + rivals.filter(racer => racer.distance > me.distance + 1e-6).length : 0;
     const progress = magneticProgress(me?.distance ?? Math.max(0, ...rivals.map(racer => racer.distance)));
     const entry = race.phase === 'entry';
@@ -126,7 +127,7 @@ export class MagneticHud {
       const name = document.createElement('strong');
       name.textContent = pilot.name + (row.id === state.selfId ? t(' · You') : '');
       const progress = document.createElement('span');
-      progress.textContent = row.place === null ? t('Offline') :
+      progress.textContent = row.place === null ? t(player.shield === 0 ? 'Ship destroyed' : 'Offline') :
         row.place === 1 ? t('Finished') : `${Math.floor(magneticProgress(row.distance) * 100)}%`;
       item.append(place, name, progress);
       entries.push(item);

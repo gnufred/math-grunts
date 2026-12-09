@@ -6,10 +6,11 @@ import { DIFFICULTIES } from '../src/game/difficulty.ts';
 import { ENEMIES } from '../src/game/encounter.ts';
 import { planGallery } from '../src/game/side-shooter.ts';
 import { randomFor } from '../src/game/random.ts';
+import { clamp } from '../src/shared/model.ts';
 import type { ShieldOrb, Snapshot, Steering } from '../src/shared/model.ts';
 import { DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
 import { FORWARD_SPEED, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
-import { MAGNETIC_FINISH, MAGNETIC_LENGTH, MAGNETIC_RESULTS_SECONDS } from '../src/shared/magnetic-track.ts';
+import { angleBetween, MAGNETIC_FINISH, MAGNETIC_LENGTH, MAGNETIC_RESULTS_SECONDS } from '../src/shared/magnetic-track.ts';
 import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../src/shared/shield-orbs.ts';
 import { SIDE_SECONDS } from '../src/shared/side-shooter.ts';
 import { bombBackblastFor } from '../src/client/weapon-feedback.ts';
@@ -49,11 +50,13 @@ function steer(game: GameSession, id: string, x: number, y?: number, roll?: -1 |
 type FlightPose = Steering & { roll?: -1 | 0 | 1 };
 
 function until(game: GameSession, predicate: (snap: Snapshot) => boolean,
-  options: { size?: number; x?: number; answer?: boolean; pace?: number; pose?: (snap: Snapshot) => FlightPose } = {}): Snapshot {
+  options: { size?: number; x?: number; answer?: boolean; pace?: number; pose?: (snap: Snapshot) => FlightPose;
+    avoidSprintMines?: boolean } = {}): Snapshot {
   const size = options.size ?? 1;
   for (let step = 0; step < 6400; step++) {
     const snapshot = game.snapshot(crew[0]);
     if (predicate(snapshot)) return snapshot;
+    if (snapshot.result) assert.fail(`Run ended in ${snapshot.stage?.id ?? 'flight'} (${snapshot.result.reason}).`);
     if (snapshot.dialogue) clearDialogue(game, size);
     if (options.answer !== false) {
       for (const id of crew.slice(0, size)) {
@@ -64,7 +67,15 @@ function until(game: GameSession, predicate: (snap: Snapshot) => boolean,
       }
     }
     const pose = options.pose?.(snapshot);
-    if (pose) for (const id of crew.slice(0, size)) steer(game, id, pose.x, pose.y, pose.roll);
+    if (options.avoidSprintMines && snapshot.magneticRace?.phase === 'racing') {
+      const mines = snapshot.track.magnetic?.obstacles.filter(obstacle => obstacle.kind === 'mine') ?? [];
+      const lanes = [0.82, -0.82, 1.52, -1.52, 2.26, -2.26, Math.PI].filter(lane =>
+        mines.every(mine => Math.abs(angleBetween(lane, mine.angle)) > 0.55));
+      for (const [index, racer] of snapshot.magneticRace.racers.entries()) {
+        const lane = lanes[index % lanes.length];
+        game.command(racer.id, { type: 'race-drive', turn: clamp(angleBetween(racer.angle, lane) * 8, -1, 1), throttle: 1 });
+      }
+    } else if (pose) for (const id of crew.slice(0, size)) steer(game, id, pose.x, pose.y, pose.roll);
     else if (options.x !== undefined) for (const id of crew.slice(0, size)) steer(game, id, options.x);
     game.tick(0.05);
   }
@@ -74,8 +85,13 @@ function until(game: GameSession, predicate: (snap: Snapshot) => boolean,
 function flyHardRoutes(state: Snapshot, choices = 'RRRR'): FlightPose {
   const stage = state.stage;
   if (stage?.kind === 'fork') return { x: choices[state.track.junctions.length - 1] === 'R' ? 1.65 : -1.65, y: 0 };
+  if (stage?.kind === 'side') {
+    const mine = state.debris.find(item => item.kind === 'mine' && state.time > item.at - 1.0 && state.time < item.at + 0.6);
+    return { x: 0, y: mine ? (mine.y > 0.3 ? -1.3 : 2.0) : 0 };
+  }
   if (stage?.kind !== 'travel') return { x: 0, y: 0 };
   const obstacle = state.debris.find(item => state.time < item.at + 0.20);
+  if (obstacle?.kind === 'mine') return { x: 0, y: obstacle.y < 0 ? 1.7 : 0 };
   if (obstacle?.kind === 'roll-gate') return { x: 0, y: 0, roll: state.time > obstacle.at - 0.65 ? -1 : 0 };
   if (obstacle?.kind === 'pillar') return { x: -Math.sign(obstacle.x) * 2, y: 0 };
   if (obstacle?.kind === 'canister') return { x: 0, y: obstacle.y > 1 ? -0.75 : 2.3 };
@@ -112,7 +128,7 @@ void test('early weapon upgrades keep the ordered lessons through the linked bos
   const game = start(1);
   const skills = [];
   for (let index = 0; index < 9; index++) {
-    const state = until(game, snap => snap.question !== null, { pose: flyHardRoutes, answer: false });
+    const state = until(game, snap => snap.question !== null, { pose: flyHardRoutes, avoidSprintMines: true, answer: false });
     const question = expectPresent(state.question, 'Expected a question for the active weapon');
     skills.push(question.lesson?.skill);
     if (index === 0) {
@@ -658,7 +674,8 @@ void test('a fatal backblast reports the actual shield loss and keeps the cause 
 void test('a solo and four-pilot crew can finish a full course and reset run gear', () => {
   for (const size of [1, 4]) {
     const game = start(size);
-    const boss = until(game, snap => snap.stage?.id === 'joint-property' && snap.enemies.length > 0, { size, pose: flyHardRoutes });
+    const boss = until(game, snap => snap.stage?.id === 'joint-property' && snap.enemies.length > 0,
+      { size, pose: flyHardRoutes, avoidSprintMines: true });
     assert.equal(boss.enemies.length, 1);
     assert.equal(boss.enemies[0].maxShield, Math.round(145 * size * DIFFICULTIES[5].combat.shield));
     assert.deepEqual(boss.track.junctions.map(junction => junction.passages.pressure.mouthWidth),
@@ -729,6 +746,56 @@ void test('the crew sprints independently, locks the same standings, and rolls o
   assert.ok(game.snapshot(crew[0]).players[0].y > ready.players[0].y);
 });
 
+void test('the hardest route can destroy one pilot on contact in any mode while the crew shares the radio reaction', () => {
+  const [pilot, wing] = crew;
+  for (const mode of ['math-tunnel', 'side-shooter', 'magnetic-sprint'] as const) {
+    const game = start(2);
+    const entry = until(game, state => mode === 'math-tunnel' ? state.stage?.id === 'property-junction-pressure' :
+      state.flightMode === mode, { size: 2, pose: flyHardRoutes });
+    const mine = mode === 'magnetic-sprint' ?
+      expectPresent(entry.track.magnetic?.obstacles.find(obstacle => obstacle.kind === 'mine')) :
+      expectPresent(entry.debris.find(obstacle => obstacle.kind === 'mine'));
+
+    let before = entry;
+    for (let frame = 0; frame < 180; frame++) {
+      before = game.snapshot(pilot);
+      if ('angle' in mine) {
+        for (const racer of expectPresent(before.magneticRace).racers) {
+          const target = racer.id === pilot ? mine.angle : mine.angle - 1.1;
+          game.command(racer.id, { type: 'race-drive', turn: clamp(angleBetween(racer.angle, target) * 8, -1, 1), throttle: 1 });
+        }
+      } else {
+        steer(game, pilot, mine.x, mine.y);
+        steer(game, wing, 0, 2.2);
+      }
+      game.tick(0.05);
+      if (game.snapshot(pilot).players[0].shield === 0) break;
+    }
+
+    const struck = game.snapshot(pilot);
+    assert.equal(struck.phase, 'flying', mode);
+    assert.equal(struck.players[0].shield, 0, mode);
+    assert.ok(struck.players[1].shield > 0, mode);
+    const impact = expectPresent(struck.events.find(event => event.type === 'impact' && event.source === 'mine'), mode);
+    assert.equal(impact.amount, before.players[0].shield, mode);
+    assert.equal(impact.targetId, pilot);
+    const down = expectPresent(struck.events.find(event => event.type === 'down' && event.targetId === pilot));
+    const { line } = expectPresent(down.reaction);
+    assert.equal(line.speaker, struck.players[1].pilot);
+    assert.notEqual(line.text, line.textFr);
+    assert.deepEqual(game.snapshot(wing).events.find(event => event.id === down.id), down);
+    game.tick(0.12);
+    assert.ok(game.snapshot(wing).time > struck.time);
+
+    if (mode === 'magnetic-sprint') {
+      const finish = until(game, state => state.magneticRace?.phase === 'regroup', { size: 2, avoidSprintMines: true });
+      assert.deepEqual(finish.magneticRace?.standings.map(({ id, place }) => ({ id, place })), [
+        { id: wing, place: 1 }, { id: pilot, place: null },
+      ]);
+    }
+  }
+});
+
 void test('a short blaster tap shared over the gallery clears a patrol and both pilots can collect its drop', () => {
   const game = start(2);
   const [host, guest] = crew;
@@ -771,9 +838,9 @@ void test('a short blaster tap shared over the gallery clears a patrol and both 
     assert.ok(pickup.restored > 0);
     assert.equal(pickup.orbId, hit.shieldOrbs[0].id);
   }
-  const next = until(game, state => state.stage?.id === 'maintenance-junction', { size: 2 });
+  const next = until(game, state => state.magneticRace !== null, { size: 2 });
   assert.ok(Math.abs((next.time - expectPresent(next.stage).age) - (entryTime + SIDE_SECONDS)) < 1e-8);
-  assert.equal(next.flightMode, 'math-tunnel');
+  assert.equal(next.flightMode, 'magnetic-sprint');
   assert.equal(next.sideShooter, null);
   assert.deepEqual(next.shieldOrbs, []);
 });
@@ -781,7 +848,7 @@ void test('a short blaster tap shared over the gallery clears a patrol and both 
 void test('gallery bolts damage a pilot in their lane and higher-grade debris uses the shared shatter', () => {
   const game = start(1);
   const [pilot] = crew;
-  const entry = until(game, state => state.flightMode === 'side-shooter', { pose: flyHardRoutes });
+  const entry = until(game, state => state.flightMode === 'side-shooter', { pose: snap => flyHardRoutes(snap, 'RRLR') });
   const scrap = entry.debris.find(obstacle => obstacle.kind === 'scrap');
   assert.ok(scrap);
   const armed = until(game, state => Boolean(state.sideShooter?.bolts.some(bolt => bolt.hostile)));
@@ -815,6 +882,10 @@ void test('all three gallery layouts can be drawn and keep their patrol and obst
     assert.deepEqual(easier.debris, []);
     assert.equal(easier.patrols.length, 6);
     openingKinds.add(easier.patrols.map(row => row.kind).join(','));
+    for (const grade of [1, 2, 3, 4, 5] as const) {
+      const mines = planGallery(grade, 1, randomFor(seed, 'seizure-gallery')).debris.filter(item => item.kind === 'mine');
+      assert.equal(mines.length, grade === 5 ? 3 : 0);
+    }
   }
   assert.equal(openingKinds.size, 3);
 });

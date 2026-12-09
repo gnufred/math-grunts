@@ -7,9 +7,11 @@ import {
   MAGNETIC_START, magneticPlateArcs, magneticPoint,
 } from '../shared/magnetic-track.ts';
 import type { MagneticObstacle, MagneticSection } from '../shared/magnetic-track.ts';
+import { MINE_RADIUS } from '../shared/obstacles.ts';
 import { profileX, TUNNEL_POINTS } from '../shared/track-layout.ts';
 import type { ChannelProfile } from '../shared/track-layout.ts';
-import { isMesh } from './release-model.ts';
+import { isMesh, releaseModel } from './release-model.ts';
+import { MineMesh } from './mine-mesh.ts';
 
 const SUBDIVISIONS = 8;
 const RAILS = TUNNEL_POINTS.flatMap(([x, y], facet) => {
@@ -86,6 +88,12 @@ function hazardPlate({ angle, halfArc }: Pick<MagneticObstacle, 'angle' | 'halfA
 }
 
 function obstacleMesh(obstacle: MagneticObstacle): Group {
+  if (obstacle.kind === 'mine') {
+    const mine = new MineMesh(MINE_RADIUS, obstacle.angle);
+    const { x, y } = magneticPoint(obstacle.angle, MAGNETIC_SHIP_RADIUS);
+    mine.position.set(x, y, 0);
+    return mine;
+  }
   if (obstacle.slotHalfArc === undefined) return hazardPlate(obstacle);
   const group = new Group();
   for (const plate of magneticPlateArcs(obstacle)) group.add(hazardPlate(plate));
@@ -118,7 +126,8 @@ export class MagneticScenery {
     if (section?.station === this.station) return;
     this.station = section?.station;
     for (const fixture of this.fixtures) {
-      fixture.group.traverse(model => { if (isMesh(model)) model.geometry.dispose(); });
+      if (fixture.group instanceof MineMesh) releaseModel(fixture.group);
+      else fixture.group.traverse(model => { if (isMesh(model)) model.geometry.dispose(); });
     }
     this.group.clear();
     this.fixtures = section ? [
@@ -129,13 +138,14 @@ export class MagneticScenery {
     for (const fixture of this.fixtures) this.group.add(fixture.group);
   }
 
-  draw(distance: number): void {
+  draw(distance: number, time: number, reducedMotion: boolean): void {
     if (this.station === undefined) return;
     const local = distance - this.station;
     for (const fixture of this.fixtures) {
       const z = local - fixture.distance;
       fixture.group.position.z = z;
       fixture.group.visible = z < 24 && z > -145;
+      if (fixture.group.visible && fixture.group instanceof MineMesh) fixture.group.pulse(time, reducedMotion);
     }
   }
 }

@@ -34,6 +34,7 @@ interface MagneticArc {
 
 export interface MagneticObstacle extends MagneticArc {
   readonly distance: number;
+  readonly kind?: 'mine';
   readonly slotHalfArc?: number;
 }
 

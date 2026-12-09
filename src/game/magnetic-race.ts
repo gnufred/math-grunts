@@ -1,13 +1,14 @@
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import {
   angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_FINISH, MAGNETIC_LENGTH, MAGNETIC_PLATE_HALF_DEPTH, MAGNETIC_RESULTS_SECONDS,
-  MAGNETIC_SPEED, MAGNETIC_START, magneticPlateArcs, magneticSlotHullArc,
+  MAGNETIC_SHIP_RADIUS, MAGNETIC_SPEED, MAGNETIC_START, magneticPlateArcs, magneticSlotHullArc,
 } from '../shared/magnetic-track.ts';
 import type {
   MagneticControls, MagneticObstacle, MagneticRacerView, MagneticRaceView, MagneticStanding,
 } from '../shared/magnetic-track.ts';
 import { clamp } from '../shared/model.ts';
 import type { PlayerView } from '../shared/model.ts';
+import { MINE_RADIUS } from '../shared/obstacles.ts';
 import { advanceRoll, FLIGHT_HULL, hullRadius, ROLL_GATE_HULL, sweptHull } from '../shared/ship-roll.ts';
 import type { RollDirection } from '../shared/ship-roll.ts';
 import type { Difficulty } from './difficulty.ts';
@@ -29,6 +30,7 @@ const REBOUND_DECAY = 7.6;
 const CONTACT_EPSILON = 1e-8;
 
 type ReportImpact = (pilot: string, opponent?: string) => void;
+type ReportMine = (pilot: string, raceAge: number) => void;
 
 type PlatePosition = readonly [fromStart: number, angle: number];
 interface SprintPlate {
@@ -50,10 +52,16 @@ const HAZARDS: readonly SprintPlate[] = [
   { grade: 5, halfArc: 1.35, slotHalfArc: 0.326, positions: [[281, -0.78], [287, 0.53], [278, 0.7]] },
 ];
 
+const MINE_ROWS = [
+  { fromStart: 65, angles: [0.09, -0.15, 0.18] },
+  { fromStart: 146, angles: [-1.46, 1.03, -1.85] },
+  { fromStart: 264, angles: [2.26, 3.04, 0.76] },
+] as const;
+
 export function magneticObstacles(difficulty: Difficulty, random: Random): MagneticObstacle[] {
   const layout = integer(random, 0, HAZARDS[0].positions.length - 1);
   const side = random() < 0.5 ? -1 : 1;
-  return HAZARDS.flatMap(({ positions, halfArc, grade, slotHalfArc }) => {
+  const plates = HAZARDS.flatMap(({ positions, halfArc, grade, slotHalfArc }) => {
     const [fromStart, lane] = positions[layout];
     // Sample all rows before filtering. The same seed keeps the lower-grade
     // plates in place when a higher grade adds more of them.
@@ -65,6 +73,12 @@ export function magneticObstacles(difficulty: Difficulty, random: Random): Magne
       ...(slotHalfArc === undefined ? {} : { slotHalfArc: slotHalfArc - (difficulty - grade) * 0.014 }),
     }];
   });
+  if (difficulty < 5) return plates;
+  const mines = MINE_ROWS.map(({ fromStart, angles }): MagneticObstacle => ({
+    kind: 'mine', distance: MAGNETIC_START + fromStart + (random() - 0.5) * 3.2,
+    angle: side * (angles[layout] + (random() - 0.5) * 0.18), halfArc: MINE_RADIUS / MAGNETIC_SHIP_RADIUS,
+  }));
+  return [...plates, ...mines].sort((a, b) => a.distance - b.distance);
 }
 
 interface Pace {
@@ -154,8 +168,10 @@ function glide(start: Pace, end: Pace, age: number, duration: number): Pace {
 }
 
 export class MagneticRace {
-  private readonly obstacles: readonly MagneticObstacle[];
+  private readonly plates: readonly MagneticObstacle[];
+  private readonly mines: readonly MagneticObstacle[];
   private readonly racers: Racer[];
+  private readonly mineLosses = new Set<string>();
   private touching = new Set<number>();
   private age = 0;
   private phaseAge = 0;
@@ -164,7 +180,8 @@ export class MagneticRace {
   phase: MagneticRaceView['phase'] = 'entry';
 
   constructor(pilots: readonly Pick<PlayerView, 'id' | 'roll'>[], obstacles: readonly MagneticObstacle[]) {
-    this.obstacles = obstacles;
+    this.plates = obstacles.filter(obstacle => obstacle.kind !== 'mine');
+    this.mines = obstacles.filter(obstacle => obstacle.kind === 'mine');
     this.racers = pilots.map(({ id, roll }, slot) => ({
       id, slot, roll, angle: GRID_ANGLES[slot], distance: 0, speed: FORWARD_SPEED,
       penaltyUntil: 0, orbitRebound: 0, impacts: new Set(),
@@ -189,7 +206,8 @@ export class MagneticRace {
     return this.racers.map(({ id, slot }) => ({ id, x: FORMATION_X[slot] }));
   }
 
-  advance(delta: number, drivers: ReadonlyMap<string, MagneticControls>, hit: ReportImpact): number {
+  advance(delta: number, drivers: ReadonlyMap<string, MagneticControls>, hit: ReportImpact, hitMine?: ReportMine): number {
+    const active = new Map([...drivers].filter(([id]) => !this.mineLosses.has(id)));
     let remaining = delta;
     while (remaining > 0 && !this.done) {
       const phase = this.phase;
@@ -197,8 +215,9 @@ export class MagneticRace {
       const step = Math.min(remaining, boundary - this.phaseAge, phase === 'racing' ? MAX_STEP : Infinity);
       let advanced = step;
       let finished = false;
+      const hadDrivers = active.size > 0;
       if (phase === 'racing') {
-        ({ advanced, finished } = this.flyTogether(step, drivers, hit));
+        ({ advanced, finished } = this.flyTogether(step, active, hit, hitMine));
         this.elapsed += advanced;
       }
       this.age += advanced;
@@ -210,19 +229,20 @@ export class MagneticRace {
           this.phaseAge, MAGNETIC_ENTRY_SECONDS);
         for (const racer of this.racers) {
           Object.assign(racer, pace);
-          racer.roll = advanceRoll(racer.roll, drivers.get(racer.id)?.roll, advanced);
+          racer.roll = advanceRoll(racer.roll, active.get(racer.id)?.roll, advanced);
         }
         if (this.phaseAge >= MAGNETIC_ENTRY_SECONDS) {
           this.phase = 'racing';
           this.phaseAge = 0;
         }
-      } else if (finished) this.beginRegroup(drivers);
+      } else if (hadDrivers && active.size === 0) break;
+      else if (finished) this.beginRegroup(active);
       else if (phase === 'regroup') this.regroup();
     }
     return delta - remaining;
   }
 
-  private flyTogether(delta: number, drivers: ReadonlyMap<string, MagneticControls>, hit: ReportImpact) {
+  private flyTogether(delta: number, drivers: Map<string, MagneticControls>, hit: ReportImpact, hitMine?: ReportMine) {
     const reboundTime = -Math.expm1(-REBOUND_DECAY * delta) / REBOUND_DECAY;
     const moves: RaceMove[] = this.racers.flatMap(racer => {
       const controls = drivers.get(racer.id);
@@ -246,7 +266,8 @@ export class MagneticRace {
     for (const move of moves) {
       finish = Math.min(finish, (MAGNETIC_FINISH - move.racer.distance) / move.distance);
     }
-    const { fraction, contacts } = this.sweepCrew(moves, delta, Math.min(1, finish));
+    const crew = this.sweepCrew(moves, delta, Math.min(1, finish));
+    const { fraction, losses } = this.sweepMines(moves, delta, crew.fraction);
     const advanced = delta * fraction;
     const reboundRemaining = Math.exp(-REBOUND_DECAY * advanced);
     for (const { racer, speed, distance, turn, rollDirection } of moves) {
@@ -254,7 +275,7 @@ export class MagneticRace {
       racer.distance = Math.min(MAGNETIC_FINISH, before + distance * fraction);
       racer.speed += (speed - racer.speed) * fraction;
       const sweep = { distance: before, forward: distance, angle: racer.angle, turn, roll: racer.roll, rollDirection, delta, fraction };
-      const obstacle = this.obstacles.find(candidate => !racer.impacts.has(candidate.distance) && clipsPlate(candidate, sweep));
+      const obstacle = this.plates.find(candidate => !racer.impacts.has(candidate.distance) && clipsPlate(candidate, sweep));
       if (obstacle) {
         racer.impacts.add(obstacle.distance);
         racer.speed = Math.min(racer.speed * 0.60, MAGNETIC_SPEED.brake);
@@ -265,8 +286,41 @@ export class MagneticRace {
       racer.orbitRebound *= reboundRemaining;
       racer.roll = advanceRoll(racer.roll, rollDirection, advanced);
     }
-    this.bumpCrew(contacts, this.elapsed + advanced, hit);
-    return { advanced, finished: finish <= fraction };
+    for (const id of losses) {
+      this.mineLosses.add(id);
+      drivers.delete(id);
+      hitMine?.(id, this.age + advanced);
+    }
+    if (crew.fraction <= fraction + CONTACT_EPSILON) {
+      const contacts = losses.size ? crew.contacts.filter(({ first, second }) => drivers.has(first.id) && drivers.has(second.id)) :
+        crew.contacts;
+      this.bumpCrew(contacts, this.elapsed + advanced, hit);
+    }
+    const finished = finish <= fraction && moves.some(({ racer }) =>
+      drivers.has(racer.id) && racer.distance >= MAGNETIC_FINISH - FINISH_EPSILON);
+    return { advanced, finished };
+  }
+
+  private sweepMines(moves: readonly RaceMove[], delta: number, limit: number) {
+    const losses = new Set<string>();
+    let fraction = limit;
+    if (!this.mines.length) return { fraction, losses };
+    for (const { racer, distance, turn, rollDirection } of moves) {
+      const hull = sweptHull(FLIGHT_HULL, racer.roll, advanceRoll(racer.roll, rollDirection, delta * limit));
+      const depth = MINE_RADIUS + hull.z;
+      for (const mine of this.mines) {
+        const arc = mine.halfArc + hull.x / MAGNETIC_SHIP_RADIUS;
+        const angle = angleBetween(mine.angle, racer.angle);
+        const when = contactFraction(angle / arc, (racer.distance - mine.distance) / depth, turn / arc, distance / depth);
+        if (when === null || when > limit || when > fraction + CONTACT_EPSILON) continue;
+        // Freeze all ships at the first contact so the removed pilot cannot
+        // bump another ship or win later in the same server tick.
+        if (when < fraction - CONTACT_EPSILON) losses.clear();
+        fraction = Math.min(fraction, when);
+        losses.add(racer.id);
+      }
+    }
+    return { fraction, losses };
   }
 
   private sweepCrew(moves: readonly RaceMove[], delta: number, limit: number): { fraction: number; contacts: CrewContact[] } {

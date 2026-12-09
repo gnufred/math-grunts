@@ -1,5 +1,6 @@
 import { BRANCH_SECONDS, MERGE_EXIT_SECONDS, PORTAL_AFTER_DECISION } from '../shared/flight-path.ts';
 import type { DebrisPlacement, EnemyKind, PassageView, PickupView, Route } from '../shared/model.ts';
+import { MINE_RADIUS } from '../shared/obstacles.ts';
 import { SIDE_SECONDS } from '../shared/side-shooter.ts';
 import { TUNNEL_HALF_WIDTH } from '../shared/track-layout.ts';
 import { DIFFICULTIES, difficultyAfterChoice } from './difficulty.ts';
@@ -18,7 +19,7 @@ export type CourseStep = TravelStep | ForkStep
   | { kind: 'finish' };
 
 // Solo and crew records can move independently when their times stop being comparable.
-export const COURSE_RECORD_VERSION = { solo: 7, crew: 8 } as const;
+export const COURSE_RECORD_VERSION = { solo: 8, crew: 9 } as const;
 
 // Keep the story encounters in place. Swap which of the two regular patrols
 // leads each later inspection so the same enemy cannot lead both.
@@ -35,11 +36,12 @@ export function planContract(random: Random): CourseStep[] {
     { kind: 'dialogue', beat: 'salvage' },
     { kind: 'fork', id: 'salvage-junction', label: 'Salvage Junction', bomb: true },
     { kind: 'combat', id: 'impound', label: 'Impound Patrol', enemy: impound, escort: arbitration },
-    { kind: 'side', id: 'seizure-gallery', label: 'Seizure Gallery', seconds: SIDE_SECONDS },
     { kind: 'fork', id: 'maintenance-junction', label: 'Maintenance Junction' },
     { kind: 'combat', id: 'arbitration', label: 'Arbitration Detail', enemy: arbitration, escort: impound },
     { kind: 'dialogue', beat: 'boss' },
     { kind: 'fork', id: 'property-junction', label: 'Joint Property Junction' },
+    // Both minigames inherit the final choice, so each can reach grade five.
+    { kind: 'side', id: 'seizure-gallery', label: 'Seizure Gallery', seconds: SIDE_SECONDS },
     { kind: 'magnetic', id: 'magnetic-sprint', label: 'Magnetic Sprint' },
     { kind: 'combat', id: 'joint-property', label: 'Joint Property', enemy: 'moon' },
     { kind: 'dialogue', beat: 'exit' },
@@ -70,7 +72,8 @@ type PassagePattern = (typeof PASSAGE_LAYOUTS)[number];
 type PassageLayout = PassagePattern['id'];
 const FIXED_HAZARD_TIMES = { 'roll-gate': 3.87, 'floor-beam': 4.62, 'ceiling-beam': 5.38 };
 
-function placeHazard(hazard: Hazard, layout: PassagePattern, side: number, width: number, difficulty: Difficulty, random: Random): DebrisPlacement {
+function placeHazard(hazard: Exclude<Hazard, 'mines'>, layout: PassagePattern, side: number, width: number, difficulty: Difficulty,
+  random: Random): DebrisPlacement {
   const approach = PORTAL_AFTER_DECISION + (random() - 0.5) * 0.17;
   const offset = (random() - 0.5) * 0.44;
   if (hazard === 'scrap' || hazard === 'canister') {
@@ -100,12 +103,24 @@ function placeHazard(hazard: Hazard, layout: PassagePattern, side: number, width
   }
 }
 
+function passageMines(side: number, random: Random): DebrisPlacement[] {
+  // Keep the mines between existing obstacles. The high mine leaves the
+  // center lane and its roll-gate approach open.
+  return [
+    { kind: 'mine', radius: MINE_RADIUS, at: PORTAL_AFTER_DECISION + 0.62,
+      x: side * (0.32 + random() * 0.40), y: -0.48 },
+    { kind: 'mine', radius: MINE_RADIUS, at: PORTAL_AFTER_DECISION + 3.28,
+      x: -side * (1.3 + random() * 0.60), y: 3.32 },
+  ];
+}
+
 export function planPassage(fork: ForkStep, current: Difficulty, route: Route, random: Random,
   layout = pick(random, PASSAGE_LAYOUTS)): PassagePlan {
   const difficulty = difficultyAfterChoice(current, route);
   const { mouthWidth, width, hazardLabel, hazards } = DIFFICULTIES[difficulty];
   const side = random() < 0.5 ? -1 : 1;
-  const debris = hazards.map(hazard => placeHazard(hazard, layout, side, width, difficulty, random)).sort((a, b) => a.at - b.at);
+  const debris = hazards.flatMap(hazard => hazard === 'mines' ? passageMines(side, random) :
+    [placeHazard(hazard, layout, side, width, difficulty, random)]).sort((a, b) => a.at - b.at);
   const at = PORTAL_AFTER_DECISION + (difficulty >= 4 ? 6.10 + layout.gearShift * 0.3 : 5.02 + layout.gearShift);
   const pickups: PickupView[] = [
     { x: -layout.gearLane, at, item: 1 }, { x: layout.gearLane, at, item: difficulty >= 2 ? 3 : 2 },

@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Lethal mines and ship-loss comms in 4.0.0
+
+The original Seizure Gallery opened after two route decisions, when the route could only reach grade 3. It now follows the fourth junction and hands off to the Magnetic Sprint. The Gallery cutaway continues through shared tunnel cells until the cylinder starts to round out. The spiked mine uses the same radius in all three modes. Its core light pulses once a second and holds steady with reduced motion. A hit removes all of that pilot's remaining shield and the mine stays live for the other pilots.
+
+The first browser pass showed the mine warning overlapping the obstacle cue at narrow widths. Both now use the same alert below the clock. The mobile radio card sits beside the shield roster in flight and above the debrief after a wipe. Each loss selects one of ten English and French lines on the room's own reaction stream. Crewmates can continue flying and answering questions through the reaction.
+
+All 86 tests passed on Node 22.18 and 24. Chromium verified a solo Gallery mine strike, ship breakup, the crew wipe, and a clean return to the bay. Two Chromium clients on one machine flew the hardest route in two live WebSocket runs. They verified a full-shield loss in each mode, a survivor continuing after a teammate's loss, and matching reactions in English and French. The sprint regression test also covers two pilots striking the same mine in a single large simulation tick. Strict lint, the package and Pages builds, and the npm archive check passed.
+
 ## Bilingual content warning in 3.1.1
 
 The launch bay and direct crew invitations show the same **18+** notice with language tags for both lines. The first layout pushed the language selector below the fold on a short phone, so compact screens use tighter launch spacing. Chromium verified that the warning and selector fit at 320 × 568, that both lines stay visible after switching languages, and that the notice appears on direct invitations. All 84 tests and both production builds passed.

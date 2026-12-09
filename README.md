@@ -4,7 +4,7 @@ A browser speedrun roguelike for one to four salvage pilots. Do arithmetic while
 
 ## Play or host a crew
 
-Choose **English** or **Français** from **Language** in the launch bay before joining or starting a run. The game remembers your choice in the browser. A 3.1.0 or newer room server lets each pilot read the same conversations in their own language.
+Choose **English** or **Français** from **Language** in the launch bay before joining or starting a run. The game remembers your choice in the browser. Each pilot can read the same crew conversations in their own language.
 
 The public browser build includes solo play and Shipyard. Open the crew bay, choose one of the four pilots, and select **Launch solo**. [Play MATH GRUNTS](https://gnufred.dev/math-grunts/)
 
@@ -22,13 +22,13 @@ The server binds to `127.0.0.1:5173` by default. Set `MG_HOST` and `MG_PORT` to 
 
 ## Fly the contract
 
-Defeat the Divorced Moon and reach the salvage exit with at least one pilot alive. The stopwatch runs during flight and both minigames, with a five-minute cutoff. Crew dialogue holds the clock, enemies, and pickups while you can still steer. Press **Space** to continue a portrait. Each living pilot readies the line in a room, with automatic advance after 18 seconds.
+Defeat the Divorced Moon and reach the salvage exit with at least one pilot alive. The stopwatch runs during flight and both minigames, with a five-minute cutoff. Story conversations hold the clock, enemies, and pickups while you can still steer. Press **Space** to continue a portrait. Each living pilot readies the line in a room, with automatic advance after 18 seconds. When a ship is lost, a crewmate reacts over the radio while the run continues.
 
 | Flight mode | How to play |
 |---|---|
 | **Math Tunnel** | Steer with the arrow keys and hold **A / D** to roll left or right. Type the answer and press **Space** or **Enter** to fire at the selected enemy. At four junctions, the leader can steer left for an easier passage or right for a harder one. |
-| **Seizure Gallery** | After Impound Patrol, the camera swings to the side for 18 seconds. Steer with the arrows and hold **Space** to fire. Dodge orange shots and collect cyan shield orbs from wrecks. The squad returns to the tunnel at the end of the pass. |
-| **Magnetic Sprint** | After the final junction, orbit the circular wall with **← / →**, boost with **W**, brake with **S**, and roll with **A / D**. Bumping another pilot slows both ships. The first finisher locks the standings, then the squad reforms for the boss. |
+| **Seizure Gallery** | After the final junction, the camera swings to the side for 18 seconds. Steer with the arrows and hold **Space** to fire. Dodge orange shots and collect cyan shield orbs from wrecks. |
+| **Magnetic Sprint** | The rail curves into the sprint after the Gallery. Orbit the circular wall with **← / →**, boost with **W**, brake with **S**, and roll with **A / D**. Bumping another pilot slows both ships. The first finisher locks the standings, then the squad reforms for the boss. |
 
 Press **Esc** or select **Menu** to return to the launch bay. The current squad leader can pause or resume for everyone. In co-op, a pilot can leave while the others keep flying. The control guide covers keyboard focus, controller buttons, and the touch layout. [Controls](KEYBOARD.md)
 
@@ -37,6 +37,7 @@ Refreshing or reconnecting in the same tab reclaims your pilot seat while the ro
 ### Routes and repairs
 
 - At each junction, the route leader has 3.25 seconds to choose for the crew. Vesper leads when available, even if another pilot hosts. A centered leader takes the Flood Bypass. The selected mouth arrives 4.5 seconds after the choice opens. Harder passages tighten the entrance, add obstacles, and toughen the next encounter. Each choice carries into the next section.
+- Take all four Pressure Lines to reach the route with red spiky mines. They destroy any ship that touches them, even at full shield. The rest of the crew can keep flying, and each mine stays armed for the next pilot.
 - Each run changes the tunnel layouts, gear rows, enemy formations, gallery patrol routes, and sprint plate placement. The room shares one layout for each section, and the next junction offers two layouts different from the one you just flew.
 - Gear gates show their lane, damage, and math skills. Fly through the lane to equip a weapon or stow a Math Bomb. Use the countdown and alignment cue to line up before the crossing.
 - Cyan orbs repair up to 10 shield each, with a limit of three per pilot per recovery stretch or gallery pass. Math encounters give the squad 3.25 seconds to collect once the wave clears. In the gallery, collect drops as you fly past. Every pilot can use the same orb once.

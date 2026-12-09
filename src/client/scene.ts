@@ -27,6 +27,7 @@ import { pickupIconTexture } from './pickup-icons.ts';
 import { placeShieldOrb, ShieldOrbLayer } from './shield-orb-layer.ts';
 import { MagneticMotion } from './magnetic-motion.ts';
 import { MagneticField, MagneticScenery } from './magnetic-scenery.ts';
+import { MineMesh } from './mine-mesh.ts';
 import { SideShooterScene, turnSideCamera } from './side-shooter-scene.ts';
 import { shipBreakupSeconds } from './ship-loss.ts';
 import type { ShipLoss } from './ship-loss.ts';
@@ -229,8 +230,10 @@ export class TunnelScene {
     const comms = state?.phase === 'dialogue';
     const flightTime = this.flightTime(now, dt);
     const racers = this.magneticMotion.sample(now);
-    const follow = racers.find(racer => racer.id === state?.selfId && state.players.some(player => player.id === racer.id && player.connected)) ??
-      racers.find(racer => racer.id === state?.leaderId) ?? racers.at(0);
+    const me = state?.players.find(player => player.id === state.selfId && player.connected);
+    const holdWreck = this.wreckFocus && now < this.wreckFocus.until;
+    const localRacer = me && (me.shield > 0 || holdWreck) ? racers.find(racer => racer.id === me.id) : undefined;
+    const follow = localRacer ?? racers.find(racer => racer.id === state?.leaderId) ?? racers.at(0);
     const section = state?.track.magnetic;
     const sprinting = follow && section ? { follow, station: section.station, contact: magneticRoundness(follow.distance) } : null;
     const distance = sprinting ? sprinting.station + sprinting.follow.distance :
@@ -256,7 +259,7 @@ export class TunnelScene {
       this.commsTrack.draw(distance + this.sceneryOffset);
     } else {
       this.track.draw(distance);
-      this.magneticScenery.draw(distance);
+      this.magneticScenery.draw(distance, flightTime, this.reduceMotion.matches);
     }
     this.dustDistance += scenerySpeed * dt;
     this.drawDust(center, (atBay ? 0.035 : comms ? 0.25 : 0.32) * (1 - 0.7 * sideMix), boost);
@@ -610,7 +613,8 @@ export class TunnelScene {
       if (!group) continue;
       const { station } = obstacle;
       group.position.set(obstacle.x + railX(station, this.marks), FLIGHT_CENTER_Y + obstacle.y, distance - station);
-      if ('radius' in obstacle) group.rotation.set(obstacle.id + time * 0.26, obstacle.id * 0.7 + time * 0.29, obstacle.id * 0.5);
+      if (group instanceof MineMesh) group.pulse(time, this.reduceMotion.matches);
+      else if ('radius' in obstacle) group.rotation.set(obstacle.id + time * 0.26, obstacle.id * 0.7 + time * 0.29, obstacle.id * 0.5);
     }
   }
 

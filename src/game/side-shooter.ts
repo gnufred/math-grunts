@@ -1,6 +1,7 @@
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import { clamp } from '../shared/model.ts';
 import type { DebrisPlacement, EnemyKind, Steering } from '../shared/model.ts';
+import { MINE_RADIUS } from '../shared/obstacles.ts';
 import { BLASTER_SPEED, HOSTILE_BOLT_SPEED, SIDE_PATROL_SPEED, SIDE_SECONDS, SIDE_TURN_SECONDS, sideTurnBlend } from '../shared/side-shooter.ts';
 import type { SideBoltView, SideEnemyView, SidePoint, SideShooterView } from '../shared/side-shooter.ts';
 import { closestContact } from './collision.ts';
@@ -117,7 +118,15 @@ export function planGallery(difficulty: Difficulty, crewSize: number, random: Ra
   if (difficulty >= 2) debris.push({ kind: 'scrap', x: 0, y: scrapHigh ? 2.05 : -1.45, at: 5.2 + shift, radius: 0.81 });
   if (difficulty >= 3) debris.push({ kind: 'canister', x: 0, y: scrapHigh ? -1.4 : 2.2, at: 8.15 + shift, radius: 0.93 });
   if (difficulty >= 4) debris.push({ kind: 'beam', x: 0, y: -1.7, at: 11.5 + shift, halfSize: { x: 9.5, y: 0.95, z: 0.66 } });
-  if (difficulty >= 5) debris.push({ kind: 'beam', x: 0, y: 3.7, at: 13.2 + shift, halfSize: { x: 9.5, y: 1.4, z: 0.66 } });
+  if (difficulty === 5) {
+    debris.push(
+      { kind: 'beam', x: 0, y: 3.7, at: 13.2 + shift, halfSize: { x: 9.5, y: 1.4, z: 0.66 } },
+      { kind: 'mine', x: 0, y: 0.12, at: 3.65 + shift * 0.5, radius: MINE_RADIUS },
+      { kind: 'mine', x: 0, y: scrapHigh ? 2.45 : -1.05, at: 9.62 + shift, radius: MINE_RADIUS },
+      { kind: 'mine', x: 0, y: 0.62, at: 14.66 - shift * 0.5, radius: MINE_RADIUS },
+    );
+    debris.sort((a, b) => a.at - b.at);
+  }
   return {
     patrols: patrols.map((row, index) => index === 0 ? row : { ...row,
       at: row.at + (random() - 0.5) * 0.28, y: row.y + (random() - 0.5) * 0.20,

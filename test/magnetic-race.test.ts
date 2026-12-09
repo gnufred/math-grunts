@@ -14,7 +14,8 @@ void test('the route grades keep earlier magnetic plates and make later layouts 
   for (const roll of [0.15, 0.52, 0.75]) {
     const layouts = grades.map(grade => magneticObstacles(grade, () => roll));
     startingLines.add(layouts[0][0].distance);
-    assert.deepEqual(layouts.map(layout => layout.length), [2, 3, 5, 6, 7]);
+    assert.deepEqual(layouts.map(layout => layout.filter(obstacle => obstacle.kind !== 'mine').length), [2, 3, 5, 6, 7]);
+    assert.deepEqual(layouts.map(layout => layout.filter(obstacle => obstacle.kind === 'mine').length), [0, 0, 0, 0, 3]);
     assert.deepEqual(layouts.map(layout => layout.filter(plate => plate.slotHalfArc !== undefined).length), [0, 0, 0, 1, 2]);
     assert.ok(layouts[0].every(plate => Math.abs(plate.angle) > plate.halfArc + 1.0));
     for (const [index, layout] of layouts.slice(0, -1).entries()) {
@@ -26,6 +27,23 @@ void test('the route grades keep earlier magnetic plates and make later layouts 
     }
   }
   assert.equal(startingLines.size, 3);
+});
+
+void test('a large sprint tick still destroys both pilots who touch one mine together and stops a wipe at contact', () => {
+  const race = new MagneticRace(lineUp('one', 'two'), [
+    { kind: 'mine', distance: MAGNETIC_START + 55, angle: -0.255, halfArc: 0.175 },
+  ]);
+  const drivers = new Map([
+    ['one', { turn: 0, throttle: 1 }], ['two', { turn: 0, throttle: 1 }],
+  ]);
+  const losses: { id: string; at: number }[] = [];
+  const spent = race.advance(20, drivers, () => assert.fail('A mine is not a speed penalty.'),
+    (id, at) => { losses.push({ id, at }); });
+  assert.deepEqual(losses.map(loss => loss.id), ['one', 'two']);
+  assert.equal(losses[0].at, losses[1].at);
+  assert.ok(Math.abs(spent - losses[0].at) < 1e-8);
+  assert.ok(spent < 3);
+  assert.deepEqual(race.view().standings, []);
 });
 
 void test('a swept magnetic impact catches the wrapped angle once and slows only that ship', () => {

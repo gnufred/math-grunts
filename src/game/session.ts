@@ -34,6 +34,7 @@ import { pick, randomFor, seededRandom } from './random.ts';
 import type { Random } from './random.ts';
 import { getExchange, JOBS } from './story.ts';
 import type { Job, StoryBeat } from './story.ts';
+import { crewLossReaction } from './story/crew-loss.ts';
 
 const DIALOGUE_AUTO_ADVANCE = 18;
 const MAX_EVENTS = 32;
@@ -80,6 +81,8 @@ export class GameSession {
   private paused = false;
   private readonly newSeed: () => number;
   private storyRandom: Random = seededRandom(0);
+  private reactionRandom: Random = seededRandom(0);
+  private lastReaction: StoryLine | undefined;
   private dropRandom: Random = seededRandom(0);
   private courseSeed = 0;
   private job: Job = JOBS[0];
@@ -326,8 +329,14 @@ export class GameSession {
     if (this.finishIfWiped()) return;
     const drivers = new Map(this.livingPlayers().map(player => [player.id, player.raceControls]));
     const phase = race.phase;
-    const spent = race.advance(end - this.time, drivers, (actorId, targetId) => { this.emit({ type: 'race-bump', actorId, targetId }); });
-    this.time = race.done ? this.time + spent : end;
+    const spent = race.advance(end - this.time, drivers,
+      (actorId, targetId) => { this.emit({ type: 'race-bump', actorId, targetId }); },
+      (id, age) => {
+        const pilot = this.players.get(id);
+        if (pilot) this.damagePilot(pilot, MAX_SHIELD, 'mine', {}, section.startAt + age);
+      });
+    this.time = Math.min(end, this.time + spent);
+    if (this.finishIfWiped()) return;
     if (this.time >= RUN_LIMIT) {
       this.finish('limit');
       return;
@@ -431,6 +440,8 @@ export class GameSession {
     // Keep dialogue on its own stream so another math attempt can't change
     // the story we already committed to for this run.
     this.storyRandom = seededRandom(seed ^ 0x85ebca6b);
+    this.reactionRandom = randomFor(seed, 'crew-loss');
+    this.lastReaction = undefined;
     this.courseSeed = seed;
     this.job = pick(this.storyRandom, JOBS);
     this.runId = crypto.randomUUID();
@@ -536,9 +547,13 @@ export class GameSession {
         if (player.weaponCycle.mode !== 'reviewing') player.weaponCycle = { mode: 'rearming', readyAt: this.time + 0.45 };
       }
     } else {
-      // Survey the entrance while it is still ahead of the squad, so the
-      // cylinder is already part of the track when the ships reach it.
-      if (this.remaining[0]?.kind === 'magnetic') this.surveyMagneticSection(this.time + next.seconds);
+      const upcoming = this.remaining.at(0);
+      if (upcoming?.kind === 'side') {
+        // Survey both camera turnouts before the last branch rejoins the trunk.
+        const start = this.time + next.seconds;
+        this.surveySideGallery(start);
+        if (this.remaining.at(1)?.kind === 'magnetic') this.surveyMagneticSection(start + upcoming.seconds);
+      }
       this.placeDebris(next.debris ?? []);
     }
   }
@@ -629,6 +644,10 @@ export class GameSession {
         if (player.debrisHits.has(obstacle.id)) continue;
         const point = debrisContact(from, to, obstacle, marks, beforeRoll, player.roll);
         if (!point) continue;
+        if (obstacle.kind === 'mine') {
+          this.damagePilot(player, MAX_SHIELD, 'mine');
+          break;
+        }
         player.debrisHits.add(obstacle.id);
         const shatters = 'radius' in obstacle && !shattered.has(obstacle.id);
         if (shatters) shattered.add(obstacle.id);
@@ -807,8 +826,6 @@ export class GameSession {
     this.retireUnfiredShots();
     this.stage = { kind: 'recovery', id: `recovery-${encounterId}`, label: 'Shield Recovery', seconds: RECOVERY_SECONDS };
     this.stageStarted = this.time;
-    // Load the gallery walls before the camera starts its turn.
-    if (this.remaining[0]?.kind === 'side') this.surveySideGallery(this.time + RECOVERY_SECONDS);
   }
 
   private beginMathReview(player: Player, question: Question, failedAnswer: FailedAnswer): void {
@@ -837,17 +854,19 @@ export class GameSession {
   }
 
   private damagePilot(player: Player, damage: number, source: ImpactSource,
-    details: Pick<GameEvent, 'enemyId' | 'debrisImpact'> = {}): void {
+    details: Pick<GameEvent, 'enemyId' | 'debrisImpact'> = {}, at = this.time): void {
     if (player.shield <= 0) return;
     const actual = Math.min(player.shield, damage);
     player.shield -= actual;
     this.emit({ type: 'impact', targetId: player.id, source, amount: actual, ...details });
-    if (player.shield === 0) {
-      if (player.weaponCycle.mode === 'answering') player.weaponCycle = { mode: 'rearming', readyAt: this.time };
-      player.steering = NEUTRAL;
-      this.sideShooter?.releaseFire(player.id);
-      this.emit({ type: 'down', targetId: player.id, text: `${PILOTS[player.pilot].name} went down` });
-    }
+    if (player.shield > 0) return;
+    if (player.weaponCycle.mode === 'answering') player.weaponCycle = { mode: 'rearming', readyAt: at };
+    player.steering = NEUTRAL;
+    this.sideShooter?.releaseFire(player.id);
+    const survivors = this.livingPlayers().map(member => member.pilot);
+    const line = crewLossReaction(player.pilot, survivors, this.lastReaction, this.reactionRandom);
+    this.lastReaction = line;
+    this.emit({ type: 'down', targetId: player.id, source, reaction: { at, line } });
   }
 
   private damageEnemy(enemy: Enemy, amount: number, actorId: string): void {

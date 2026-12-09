@@ -2,6 +2,13 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 4.0.0
+
+- Dodge red pulsating mines on the hardest route in the Math Tunnel, Seizure Gallery, and Magnetic Sprint. Contact destroys the ship at any shield level.
+- Fly the Seizure Gallery after the final junction, then enter the Magnetic Sprint. Both use the grade set by the final route choice.
+- Read one of ten crew reactions to ship losses. Each cockpit gets the same reaction in its chosen language while surviving pilots keep flying.
+- The new course has fresh local best-time slots. Multiplayer clients and room servers use protocol revision 14.
+
 ## 3.1.1
 
 - The launch bay and crew invitation form display an **18+** notice in English and French for strong language and mature themes.

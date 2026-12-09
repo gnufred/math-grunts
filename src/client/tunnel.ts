@@ -128,16 +128,19 @@ function skin(span: Pick<ChannelSpan, 'channel' | 'start' | 'end'>, origin: numb
     const to = magnetic === undefined ? 0 : magneticRoundness(end - magnetic);
     const blend = (from + to) / 2;
     const frame = magnetic === undefined ? framePoint : roundedFrame;
-    const gallery = magnetic === undefined && overlapsGallery(start, end, galleryStation);
+    // The Gallery cutaway can share a cell with the Sprint's flat entrance.
+    // Keep it open until the cylinder itself starts rounding out.
+    const gallery = blend === 0 && overlapsGallery(start, end, galleryStation);
     for (let side = 0; side < facets; side++) {
+      const wall = Math.floor(side * TUNNEL_POINTS.length / facets);
       // Remove only the camera-facing skin and ribs. The physical collision
       // planes stay intact, with floor and ceiling visible from the side.
-      if (gallery && side >= 1 && side <= 3) continue;
+      if (gallery && wall >= 1 && wall <= 3) continue;
       const next = (side + 1) % facets;
       const tone = tones[Math.floor(side * tones.length / facets)];
       tint.copy(trimPass ? trim : tone);
       if (blend > 0) tint.lerp(trimPass ? MAGNETIC_RIB : MAGNETIC_PANELS[Math.floor(side / 3) % 4], blend);
-      if (gallery) tint.copy(trimPass ? GALLERY_RIB : GALLERY_PANELS[side % 4]);
+      if (gallery) tint.copy(trimPass ? GALLERY_RIB : GALLERY_PANELS[wall % 4]);
       quad(positions, colors, tint,
         frame(side, front, za, inset, from), frame(next, front, za, inset, from),
         frame(next, back, zb, inset, to), frame(side, back, zb, inset, to));

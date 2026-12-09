@@ -153,7 +153,7 @@ export type DebrisPlacement = {
   x: number;
   y: number;
 } & (
-  { kind: 'scrap' | 'canister'; radius: number } |
+  { kind: 'scrap' | 'canister' | 'mine'; radius: number } |
   { kind: 'pillar' | 'beam'; halfSize: ObstacleHalfSize } |
   { kind: 'roll-gate'; halfSize: ObstacleHalfSize; halfGap: number }
 );
@@ -171,7 +171,7 @@ export interface DebrisImpact {
   shatters: boolean;
 }
 
-export type ImpactSource = 'enemy' | 'bomb' | 'wall' | 'debris';
+export type ImpactSource = 'enemy' | 'bomb' | 'wall' | 'debris' | 'mine';
 export type MathFailureReason = 'wrong-answer' | 'timeout';
 
 export interface MathExpressionPart {
@@ -224,6 +224,7 @@ export interface GameEvent {
   hitPosition?: ShieldOrbPosition;
   wreckPosition?: ShieldOrbPosition;
   debrisImpact?: DebrisImpact;
+  reaction?: { at: number; line: StoryLine };
   text?: string;
 }
 
