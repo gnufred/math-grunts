@@ -44,7 +44,7 @@ Choose **Host a room** from the launch bay. Share a link with **Copy invite**, o
 
 The server binds to `127.0.0.1:5173` by default. Set `MG_HOST` and `MG_PORT` to choose another address or port. Friends need a server address they can reach. The browser build and WebSocket endpoint share one origin. For an HTTPS reverse proxy, enable WebSocket upgrades and preserve the original `Host` header. The package is also available as `@gnufred/math-grunts` to accounts with access. [GitHub Packages npm registry guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry)
 
-Each pilot can choose **English** or **Français** from **Language** in the launch bay. The game remembers your choice, and everyone can read the same crew conversation in their own language.
+Each pilot can choose **English** or **Français** from **Language** in the launch bay. The game remembers your choice. Everyone advances through the same portraits together, and easter eggs can use different jokes in each language.
 
 ## Flight reference
 
@@ -55,7 +55,7 @@ Autopilots fly, shoot, and take damage through the same simulation as human pilo
 
 The host can fill open seats with autopilots at launch, including in Fast Math. Seats held for reconnecting pilots stay reserved.
 
-In Normal and Math Challenges, defeat the Divorced Moon and reach the salvage exit with at least one piloted ship. The stopwatch runs during active flight, with a five-minute cutoff for the contract. Story conversations hold the clock, enemies, and pickups while you can still steer. Each living human pilot selects **Continue** to ready the line. Runs with two or more human pilots can also advance after 18 seconds. When a ship is lost, a crewmate reacts over the radio.
+In Normal and Math Challenges, defeat the Divorced Moon and reach the salvage exit with at least one piloted ship. The stopwatch runs during active flight, with a five-minute cutoff for the contract. Story conversations hold the clock, enemies, and pickups while you can still steer. Each connected human pilot who can fly selects **Continue** to ready the shared line. Runs launched with two or more humans can also advance a line after 18 seconds. If you reconnect, you see the current line, and the room remembers any **Continue** it accepted for that line. When a ship is lost, a crewmate reacts over the radio.
 
 | Flight mode | How to play |
 |---|---|

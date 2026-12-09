@@ -427,6 +427,50 @@ void test('both easter egg moments play a seeded bilingual exchange on the share
   }
 });
 
+void test('reconnecting to the same dialogue card keeps Continue and an offline pilot can catch up', () => {
+  const [host, guest] = crew;
+  const game = start(2);
+  const aside = until(game, state => state.stage?.id === 'intake' && state.phase === 'dialogue', { size: 2 });
+  const first = expectPresent(aside.dialogue);
+  game.command(guest, { type: 'advance', dialogue: first.id });
+  assert.ok(game.snapshot(guest).dialogue?.advanced);
+
+  game.setConnected(guest, false);
+  game.tick(0.25);
+  assert.equal(game.snapshot(host).dialogue?.total, 1);
+  assert.equal(game.snapshot(host).dialogue?.ready, 0);
+  game.setConnected(guest, true);
+  assert.equal(game.snapshot(guest).dialogue?.id, first.id);
+  assert.equal(game.snapshot(guest).dialogue?.advanced, true);
+  assert.equal(game.snapshot(host).dialogue?.ready, 1);
+
+  game.command(host, { type: 'advance', dialogue: first.id });
+  const second = expectPresent(game.snapshot(host).dialogue);
+  assert.equal(second.index, 1);
+  game.command(guest, { type: 'advance', dialogue: first.id });
+  assert.equal(game.snapshot(guest).dialogue?.ready, 0);
+
+  game.command(host, { type: 'advance', dialogue: second.id });
+  game.setConnected(guest, false);
+  game.tick(0.05);
+  const third = expectPresent(game.snapshot(host).dialogue);
+  assert.equal(third.index, 2);
+  game.setConnected(guest, true);
+  assert.equal(third.ready, 0);
+  assert.equal(third.advanced, false);
+  assert.deepEqual(game.snapshot(guest).dialogue, { ...third, total: 2 });
+
+  game.tick(17.9);
+  assert.equal(game.snapshot(guest).dialogue?.id, third.id);
+  game.tick(0.11);
+  for (const id of [host, guest]) {
+    const resumed = game.snapshot(id);
+    assert.equal(resumed.dialogue, null);
+    assert.equal(resumed.stage?.id, 'inspection');
+    assert.equal(resumed.time, aside.time);
+  }
+});
+
 void test('dialogue steering respects the walls and wall damage resumes with the race', () => {
   const game = start(1);
   game.command(crew[0], { type: 'drive', x: 1, y: 0 });

@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Multiplayer dialogue reconnects in 14.3.1
+
+Disconnecting used to clear a pilot's accepted Continue. The acknowledgement now lasts until the room advances the card. The room counts only connected flying pilots toward readiness, so a returning pilot sees the current portrait and can catch up if the crew advanced while they were away.
+
+A regression checked both reconnect cases, a delayed Continue for an earlier card, and the room timeout. In Chromium, an English desktop pilot and a French touch pilot on one local WebSocket server shared the briefing and easter egg portrait order through two socket drops and the 18-second timeout. Solo dialogue waited for Space. All 121 tests passed on Node 22.18 and 24, along with strict lint, the package and archive check, and the Pages build.
+
 ## Crew easter eggs in 14.3.0
 
 Fan discussions supplied premises such as a docking waltz, an autopilot that aims through a star, and a toaster looking for customers. Programmer boards supplied familiar puzzles and office frustrations, from mismatched counts and debugging ducks to Minitel service bills and the méthode R.A.C.H.E. The crew exchanges use original dialogue. [Elite Dangerous docking discussion](https://www.reddit.com/r/EliteDangerous/comments/kl8ene/) · [Outer Wilds player discussion](https://www.reddit.com/r/outerwilds/comments/1m2wc9o/) · [Red Dwarf fan discussion](https://www.reddit.com/r/RedDwarf/comments/1dpnbcq/) · [AskProgramming jokes](https://www.reddit.com/r/AskProgramming/comments/1nwvzcf/) · [ProgrammerHumor debugging duck](https://www.reddit.com/r/ProgrammerHumor/comments/t6omgv/) · [Minitel recollections](https://www.reddit.com/r/FranceDetendue/comments/19etn05/) · [LinuxFr on the méthode R.A.C.H.E.](https://linuxfr.org/news/le-retour-de-la-methode-r-a-c-h-e) · [Developpez.net developer humor](https://www.developpez.net/forums/i984823/club-professionnels-informatique/actualites/vos-blagues-developpeur-favorites/)

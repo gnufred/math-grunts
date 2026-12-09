@@ -199,7 +199,6 @@ export class GameSession {
     this.sideShooter?.releaseFire(id);
     if (!connected) {
       player.ready = false;
-      this.dialogue?.ready.delete(id);
       if (!this.fastMath && (this.phase === 'flying' || this.phase === 'dialogue')) this.finishIfWiped();
     }
     this.revision++;
@@ -972,6 +971,7 @@ export class GameSession {
   }
 
   private dialogueReady(): boolean {
+    // Keep a pilot's Continue for the current card across a reconnect. Only connected pilots count toward the advance.
     const living = this.flyingPilots();
     return living.length > 0 && living.every(player => this.dialogue?.ready.has(player.id));
   }
