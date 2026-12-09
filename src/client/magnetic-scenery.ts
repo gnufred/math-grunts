@@ -1,6 +1,5 @@
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, DoubleSide, Float32BufferAttribute, Group,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry,
+  BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
 } from 'three';
 import {
   MAGNETIC_ACCENT, MAGNETIC_CENTER_Y, MAGNETIC_FINISH, MAGNETIC_PLATE_HALF_DEPTH, MAGNETIC_RADIUS, MAGNETIC_SHIP_RADIUS,
@@ -163,39 +162,5 @@ export class MagneticScenery {
       fixture.group.visible = z < 24 && z > -145;
       if (fixture.group.visible && fixture.group instanceof MineMesh) fixture.group.pulse(time, reducedMotion);
     }
-  }
-}
-
-const FIELD_RING = new RingGeometry(0.61, 0.69, 24);
-const FIELD_STRAND = new BoxGeometry(0.07, 1, 0.11);
-
-export class MagneticField {
-  readonly group = new Group();
-  private readonly light = new MeshBasicMaterial({
-    color: MAGNETIC_ACCENT, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
-  });
-
-  constructor(composited: boolean) {
-    // The wingmate compositor reads depth before blending the completed hull.
-    this.light.depthWrite = composited;
-    const contact = new Mesh(FIELD_RING, this.light);
-    contact.rotation.x = -Math.PI / 2;
-    contact.scale.set(1.63, 2.08, 1);
-    contact.position.y = MAGNETIC_SHIP_RADIUS - MAGNETIC_RADIUS + 0.24;
-    this.group.add(contact);
-    for (const side of [-1, 1]) {
-      for (const offset of [-0.44, 0.44]) {
-        const strand = new Mesh(FIELD_STRAND, this.light);
-        strand.position.set(side * 0.66, -0.68, offset);
-        strand.rotation.z = side * 0.58;
-        strand.scale.y = 0.88;
-        this.group.add(strand);
-      }
-    }
-  }
-
-  draw(contact: number, time: number, reduced: boolean): void {
-    this.group.visible = contact > 0.025;
-    this.light.opacity = contact * (reduced ? 0.58 : 0.62 + Math.sin(time * 10) * 0.11);
   }
 }

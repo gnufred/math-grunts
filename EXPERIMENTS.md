@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Magnetic Sprint field in 14.4.1
+
+The old cyan bars ended at a ring that floated above the wall. The new arcs start inside the hull, carry a pulse into the cylinder, and spread it across the wall as a ripple. The hull ends follow the rolling model, while the wall ends follow the orbit. Strength blends in before the start and out through the turnout. Spacesuits use a smaller footprint, and reduced motion holds the pulse steady.
+
+The first pass pooled too much light when the crew bunched up. Shorter arcs, a tighter footprint, and dimmer wingmate fields made the ships easier to read. The field draws against world depth in a separate pass from translucent hulls, so wall ribs and hazards can occlude the light.
+
+Chrome verified the entry and turnout fades, roll and ceiling contact, pause, and reduced motion. A two-client WebSocket race on one machine verified the guest's field through a grade 5 mine ejection, including the compact field on both clients. All 121 tests passed on Node 22 and 24, as did strict lint, the package and archive check, and the Pages build.
+
 ## Wrench and crew portraits in 14.4.0
 
 Wrench keeps the mechanic's rescue history, dry delivery, and salvage tug. The new cockpit portrait established the monkey's face and uniform before the full-body art was generated. Vesper holds a slate, Tali carries her racing helmet, Wrench leans into a maintenance step, and General folds his arms. Each image was checked against its cockpit reference, including close inspection of the visible fingers and grips.

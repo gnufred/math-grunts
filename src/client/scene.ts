@@ -27,7 +27,8 @@ import { PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
 import { pickupIconTexture } from './pickup-icons.ts';
 import { placeShieldOrb, ShieldOrbLayer } from './shield-orb-layer.ts';
 import { MagneticMotion } from './magnetic-motion.ts';
-import { MagneticField, MagneticScenery } from './magnetic-scenery.ts';
+import { MagneticField } from './magnetic-field.ts';
+import { MagneticScenery } from './magnetic-scenery.ts';
 import { MineMesh } from './mine-mesh.ts';
 import { SideShooterScene, turnSideCamera } from './side-shooter-scene.ts';
 import { MATH_BOOST_THRUST, observedSprintThrottle, SprintPropulsion } from './sprint-propulsion.ts';
@@ -93,6 +94,11 @@ function flightHull(pilot: PilotId, inSpacesuit: boolean, composited: boolean): 
   const propulsion = new SprintPropulsion(hull, inSpacesuit, composited);
   hull.add(propulsion);
   return { hull, propulsion };
+}
+
+function releaseShip(ship: Ship): void {
+  if (ship.field) releaseModel(ship.field);
+  releaseModel(ship.group);
 }
 
 function holdsCourseRail(state: Snapshot | null): boolean {
@@ -434,7 +440,7 @@ export class TunnelScene {
     }
     for (const [id, model] of this.ships) {
       if (!ids.has(id)) {
-        releaseModel(model.group);
+        releaseShip(model);
         this.ships.delete(id);
       }
     }
@@ -474,7 +480,7 @@ export class TunnelScene {
       }
       return;
     }
-    if (current) releaseModel(current.group);
+    if (current) releaseShip(current);
     const model = flightHull(pilot, inSpacesuit, composited);
     const group = new Group().add(model.hull);
     group.position.set(rail + x, y, 0);
@@ -483,7 +489,7 @@ export class TunnelScene {
   }
 
   private drawShips(state: Snapshot, distance: number, speed: number, now: number, dt: number, shake: number, sideMix: number): void {
-    for (const ship of this.ships.values()) if (ship.field) ship.field.group.visible = false;
+    for (const ship of this.ships.values()) if (ship.field) ship.field.visible = false;
     const ease = 1 - Math.exp(-(state.sideShooter ? 29 : 13) * dt);
     for (const player of state.players) {
       const ship = this.ships.get(player.id);
@@ -515,11 +521,14 @@ export class TunnelScene {
     for (const player of state.players) {
       const ship = this.ships.get(player.id);
       const racer = racers.find(candidate => candidate.id === player.id);
-      if (!ship || !racer) continue;
-      const contact = this.positionMagneticShip(ship, entry, follow.distance, racer.distance, racer.angle,
-        player.x, FLIGHT_CENTER_Y + player.y, now);
+      if (!ship) continue;
+      if (!racer) {
+        if (ship.field) ship.field.visible = false;
+        continue;
+      }
+      const contact = this.positionMagneticShip(ship, player, entry, follow.distance, racer);
       ship.roll = racer.roll;
-      // The pad and camera follow the orbit. Only the hull rolls and lifts
+      // The wall contact and camera follow the orbit. Only the hull rolls and lifts
       // inward to leave room for the wing nearest the curved wall.
       ship.hull.position.set(0, (MAGNETIC_SHIP_RADIUS - magneticHullRadius(ship.roll, player.inSpacesuit)) * contact, 0);
       ship.hull.rotation.z = ship.roll;
@@ -531,24 +540,27 @@ export class TunnelScene {
         ship.hull.position.y += Math.abs(shake) * 0.10;
         ship.hull.rotation.z -= shake * 0.13;
       }
+      if (!ship.field) {
+        // Draw the field against world depth for both seats. The translucent
+        // wingmate pass composites the hull alone, without darkening its glow.
+        ship.field = new MagneticField(local ? 1 : 0.54);
+        this.scene.add(ship.field);
+      }
+      ship.field.draw(ship.group, ship.hull, contact, now, this.reduceMotion.matches, player.inSpacesuit);
     }
   }
 
-  private positionMagneticShip(ship: Ship, entry: number, observer: number, distance: number, angle: number,
-    freeX: number, freeY: number, now: number): number {
+  private positionMagneticShip(ship: Ship, player: { x: number; y: number }, entry: number, observer: number,
+    { angle, distance }: MagneticRacerView): number {
     const contact = magneticRoundness(distance);
     const rail = railX(entry + distance, this.marks);
     const point = magneticPoint(angle, MAGNETIC_SHIP_RADIUS);
-    ship.localX = freeX + (point.x - freeX) * contact;
+    const freeY = FLIGHT_CENTER_Y + player.y;
+    ship.localX = player.x + (point.x - player.x) * contact;
     const model = ship.group;
     model.position.set(rail + ship.localX, freeY + (point.y - freeY) * contact, observer - distance);
     model.rotation.set(0, 0, angleBetween(0, angle) * contact);
     ship.heading = model.position.x;
-    if (!ship.field && contact > 0.025) {
-      ship.field = new MagneticField(model.parent === this.wingmates.ships);
-      model.add(ship.field.group);
-    }
-    ship.field?.draw(contact, now, this.reduceMotion.matches);
     return contact;
   }
 

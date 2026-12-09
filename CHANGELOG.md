@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 14.4.1
+
+- Give Magnetic Sprint a pulsing field that arcs from each ship or spacesuit into the curved tunnel wall.
+
 ## 14.4.0
 
 - Recast the salvage mechanic as Wrench the monkey and update his cockpit portrait. Give all four crew members new full-body poses.
