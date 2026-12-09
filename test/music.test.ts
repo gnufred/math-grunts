@@ -18,6 +18,20 @@ void test('the seven flight cues share a downbeat grid and contain melodic and d
   }
 });
 
+void test('Magnet Run establishes the kick and backbeat before a short sprint can end', async () => {
+  const cue = readMidiScore(await readFile(new URL('../music/tracks/sprint.mid', import.meta.url)));
+  assert.ok(cue.barSeconds);
+  const beat = cue.barSeconds / 4;
+  const openingDrums = cue.notes.filter(note => note.percussion && note.at < 7.5 * beat);
+  const onsets = (pitches: number[]) => openingDrums.filter(note => pitches.includes(note.pitch)).map(note => note.at / beat);
+  const kick = onsets([35, 36]);
+  const backbeat = onsets([38, 39, 40]);
+  assert.equal(kick.length, 8);
+  assert.equal(backbeat.length, 4);
+  assert.ok(kick.every((time, index) => Math.abs(time - index) < 1e-8));
+  assert.ok(backbeat.every((time, index) => Math.abs(time - (index * 2 + 1)) < 1e-8));
+});
+
 void test('MIDI edits preserve channel instruments and velocity across a tempo change and use the explicit loop end', () => {
   const bytes = writeMidi({
     header: { format: 1, numTracks: 2, ticksPerBeat: 480 },

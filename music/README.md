@@ -1,33 +1,40 @@
 # MATH GRUNTS MIDI score
 
-Import the files in [`tracks/`](tracks/) into your DAW with their tempo map. They are editable Standard MIDI Format 1 files with individual tracks for lead, chords, bass, answer, and drums. In-game, open **Music Garage** beside **Junk Yard** to hear the browser mix or download individual files.
+Open **Music Garage** beside **Junk Yard** to audition the same synth mix used in flight. Download the MIDI there or import the files in [tracks/](tracks/) into a DAW. Each Standard MIDI Format 1 file has separate lead, chords, bass, answer, and percussion tracks.
 
-## What plays where
+## Cue map
 
 | File | Cue | Bars | Arrangement |
 | --- | --- | ---: | --- |
-| `bay.mid` | After Hours | 16 | Launch bay and crew selection. Electric keys, a walking bass, and a half-time kit. |
-| `tunnel.mid` | Ledger in Motion | 16 | Math Tunnel. A sparse mallet lead, muted strings, and room around the math prompts. |
-| `gallery.mid` | Seizure Shift | 16 | Side shooter. Offbeat chords, a breakbeat, and a rising saw lead. |
-| `sprint.mid` | Magnet Run | 12 | Magnetic Sprint. Four-on-the-floor, octave bass, and the hook in the opening bar. |
-| `fast.mid` | Carry the One | 12 | Fast Math. Marimba and keys trade short phrases over a syncopated bass. |
-| `boss.mid` | Final Notice | 16 | Math bosses. Brass, low pedal notes, and staggered snare and tom accents. |
-| `debrief.mid` | Off the Clock | 8 | Results. Electric keys bring back the crew phrase over a softer kit. |
+| `bay.mid` | After Hours | 16 | Electric piano plays the crew theme over a half-time kit and a rounded bass. A brighter bridge returns to D minor. |
+| `tunnel.mid` | Ledger in Motion | 16 | A low pulse and a vibraphone line with space between phrases for the math console and comms. |
+| `gallery.mid` | Seizure Shift | 16 | A short synth riff over a breakbeat, with brass answers and a higher bridge before the riff returns. |
+| `sprint.mid` | Magnet Run | 12 | Quarter-note kick, offbeat octave bass, and a square lead that states the theme in the first bar. |
+| `fast.mid` | Carry the One | 12 | Mallet calls and replies over a light arcade beat. |
+| `boss.mid` | Final Notice | 16 | Low brass and floor toms, with a higher brass reply before the return to D minor. |
+| `debrief.mid` | Off the Clock | 8 | Electric piano and a soft rim click bring the theme back down to a quiet finish. |
 
-## Working in a DAW
+## Editing the score
 
-1. Import all tracks at **144 BPM, 4/4**. The pitch center is **D Dorian**. The recurring melody starts **D–F–E–A**. All cues open on D minor harmony so the next cue can come in under the current one.
-2. Keep the loop at bar 1 and the end marker at the beginning of the bar after the last complete measure. Export with the `LOOP_END` MIDI marker when possible. The player falls back to the last MIDI event when a DAW omits that marker. Leave room for releases around the end of each phrase.
-3. Use separate channels for simultaneous instruments and General MIDI channel 10 for percussion. The browser reads note lengths, velocities, tempo, time signatures, program changes, channel volume (CC7), and pan (CC10). Rendered patches come from the game's small synth palette. For DAW-specific automation or pedals, print the musical changes into the note data before exporting to the game.
-4. Replace the matching `.mid` and audition it in Music Garage. Check the first two bars of the race cue since a quick sprint can end before the second half of the song. In a mixed run, check the handoffs into Gallery, Sprint, and the next Math Tunnel section.
+- The cues share **144 BPM, 4/4** and open on D minor. The recurring figure is **D–F–E–A**. Quiet cues feel half as fast because the main backbeat lands on beat 3. Busier cues use beats 2 and 4.
+- The [arrangements](arrangements.mjs) give each bar its harmony, melody, and any reply or fill. Motifs recur with a deliberate change at the end of the phrase. The [grooves](grooves.mjs) hold the bass, chord, and drum patterns. Position and length are in sixteenths, with step 0 at the downbeat.
+- Keep the bass and kick clear first. Set the snare or clap accents, then write a short melody over that groove. Repeat the idea before changing its ending. Give an answer part the space left by the main phrase. [Ableton’s backbeat lesson](https://learningmusic.ableton.com/make-beats/backbeats.html) · [Open Music Theory on phrase forms](https://viva.pressbooks.pub/openmusictheory/chapter/hybrid-phrase-level-forms/)
+- Export with separate instrument channels and General MIDI channel 10 for percussion. Mark the start at bar 1 and place `LOOP_END` on the next downbeat after the final complete bar. Without that marker, the player uses the last MIDI event. The browser reads note lengths, velocities, tempo, time signatures, programs, channel volume (CC7), and pan (CC10). Print sustain-pedal or other DAW-specific automation into the notes for the browser.
+- Run `npm run music:compose -- sprint` to recreate one cue or `npm run music:compose` for all seven. This overwrites the selected files. If you replace a cue by hand, keep the DAW session and use its exported MIDI as that cue’s source.
 
-The game's built-in Web Audio synth renders its own voices into a loop buffer and wraps the release tail into the start of the loop. Normal gameplay brings the next cue in on the outgoing downbeat with a short crossfade. A cue with tempo or meter changes still plays, with a timed fade when there is no fixed bar grid. The Garage switches tracks as soon as the new cue is ready. The volume slider is shared with the game, and the score ducks under comms, worked answers, and pause.
+## Auditioning
 
-The original note arrangements live in [`arrangements.mjs`](arrangements.mjs). Run `npm run music:compose -- sprint` to regenerate the race cue, or `npm run music:compose` to recreate all seven. The command overwrites the selected files. If you replace one in a DAW, keep your DAW session and the exported MIDI as the source for that cue.
+Play the first four bars in the Music Garage, then check the loop with the volume set to your cockpit level. For the Sprint, check that the hook matters in the first few seconds. Play the handoffs into Gallery, Sprint, and the next Math Tunnel in a mixed run. The player eases out the outgoing cue just before the bar line and brings in the next cue on the downbeat. Garage selections crossfade as soon as the cue is ready. Both use the built-in synth, so the exact timbre can differ in a DAW.
 
-## Score references
+A preview rendered by the game can separate a writing issue from a playback issue. If the beat feels muddy, compare the drum and bass parts alone. Check that the melody and reply leave each other space. A full mix should leave room for shield, hit, and math feedback.
 
-- *Star Fox 64*. Koji Kondo and Hajime Wakai's score gave us a model for using a recurring crew theme across different stage textures. The fan sequencing notes for Corneria show how lead brass, low strings, percussion, and echo can occupy separate parts. We applied that division of roles to the boss cue and wrote a different melody and harmony. [Sound of Lylat album credits](https://squareenixmusic.com/albums/l/lylatwars.shtml) · [Koji Kondo interview](https://www.loc.gov/static/programs/national-recording-preservation-board/documents/koji-kondo-interview.pdf) · [King Meteor’s sequencing notes](https://www.vgmusic.com/file/6682de5bd3c86e276d9066e7b70c165e.html)
-- *Gradius V*. Hitoshi Sakimoto's electronic approach to a shooter informed the Gallery's low, syncopated bass and tightly recurring percussion. [Sakimoto interview](https://gaming.moe/?p=21) · [Soundtrack analysis](https://www.squareenixmusic.com/reviews/dave/gradius5.shtml)
+## Free MIDI candidates
 
-The seven arrangements are original project assets under the repository's [GPL-3.0-only license](../LICENSE). The MIDI reader and writer use [midi-file](https://github.com/carter-thaxton/midi-file), which is MIT-licensed.
+| Source | Where it might fit | License and files |
+| --- | --- | --- |
+| HydroGene’s original chiptune pack | Action stages or a boss cue | CC0. The author provides 18 looping tracks and a MIDI archive. [HydroGene](https://hydrogene.itch.io/high-quality-8-bit-musics) |
+| Bitcade Free Music Pack Vol. 1 | Battle or boss music with brighter FM textures | CC BY 4.0 with credit. The pack provides WAV and MIDI, including 160 BPM Battle and 170 BPM Boss loops. [Bitcade Audio](https://schniersky.itch.io/bitcade-free-music-pack) |
+
+If a candidate fits an individual scene, check its first bar, loop, and gameplay handoff with the game’s synth. Keep the creator’s license and credit with the files.
+
+The seven shipped cues are original project assets under the repository’s [GPL-3.0-only license](../LICENSE). The MIDI reader and writer use [midi-file](https://github.com/carter-thaxton/midi-file), which is MIT-licensed.

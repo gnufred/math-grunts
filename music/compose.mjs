@@ -7,10 +7,10 @@ import { arrange, arrangements, BEATS_PER_BAR, BPM } from './arrangements.mjs';
 
 const TICKS_PER_BEAT = 480;
 const PARTS = [
-  { channel: 0, name: 'Lead', pan: 67 },
-  { channel: 1, name: 'Chords', pan: 49 },
+  { channel: 0, name: 'Lead', pan: 66 },
+  { channel: 1, name: 'Chords', pan: 54 },
   { channel: 2, name: 'Bass', pan: 64 },
-  { channel: 3, name: 'Answer', pan: 82 },
+  { channel: 3, name: 'Answer', pan: 76 },
   { channel: 9, name: 'Drums', pan: 64 },
 ];
 
@@ -60,7 +60,7 @@ if (requested.some(id => !Object.hasOwn(arrangements, id))) {
 await mkdir(output, { recursive: true });
 for (const [id, score] of Object.entries(arrangements)) {
   if (requested.length && !requested.includes(id)) continue;
-  const endTick = score.harmony.length * BEATS_PER_BAR * TICKS_PER_BEAT;
+  const endTick = score.bars.length * BEATS_PER_BAR * TICKS_PER_BEAT;
   const parts = PARTS.map((settings, index) => part(settings, score.instruments[index], score.levels[index], endTick));
   arrange(score, parts);
   const tempo = withDeltas([
@@ -73,5 +73,5 @@ for (const [id, score] of Object.entries(arrangements)) {
   ]);
   const bytes = writeMidi({ header: { format: 1, ticksPerBeat: TICKS_PER_BEAT }, tracks: [tempo, ...parts.map(p => p.finish())] });
   await writeFile(new URL(`${id}.mid`, output), Uint8Array.from(bytes));
-  log(`${id}.mid  ${score.harmony.length} bars  ${bytes.length} bytes`);
+  log(`${id}.mid  ${score.bars.length} bars  ${bytes.length} bytes`);
 }

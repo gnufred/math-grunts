@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 21.2.0
+
+- Rewrite all seven MIDI cues with defined grooves, returning themes, and distinct arrangements for the bay, flight modes, bosses, and debrief.
+- Revoice the browser synth and drum kit. Ease the outgoing cue out before the next downbeat so the transition has a single drum attack.
+- Document the composition workflow, the DAW handoff, and two free MIDI sources worth auditioning.
+
 ## 21.1.2
 
 - Give crew comments six seconds before rotating in Meet the Crew.

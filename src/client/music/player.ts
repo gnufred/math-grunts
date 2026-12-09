@@ -7,7 +7,9 @@ import type { MusicId } from './score-cues.ts';
 const PREF = 'math-grunts:music-volume';
 const DEFAULT_VOLUME = 0.70;
 const CACHE_CUES = 4;
-const HANDOFF_SECONDS = .32;
+const HANDOFF_SECONDS = .22;
+const DOWNBEAT_RELEASE = .055;
+const DOWNBEAT_ATTACK = .010;
 
 export function musicVolume(): number {
   try {
@@ -161,8 +163,9 @@ export class MusicPlayer {
       const now = context.currentTime;
       const outgoing = this.playingAt(now);
       const soon = now + .035;
-      const at = outgoing && onBar ? nextMusicBar(soon, outgoing.at, outgoing.cue.barSeconds) : soon;
-      const duration = outgoing ? HANDOFF_SECONDS : .12;
+      const grid = onBar ? outgoing?.cue.barSeconds ?? null : null;
+      const at = outgoing ? nextMusicBar(soon, outgoing.at, grid) : soon;
+      const duration = grid ? DOWNBEAT_ATTACK : outgoing ? HANDOFF_SECONDS : .12;
       const gain = context.createGain();
       gain.gain.value = 0;
       gain.gain.setTargetAtTime(1, at, duration / 5);
@@ -175,7 +178,11 @@ export class MusicPlayer {
       source.onended = () => { source.disconnect(); gain.disconnect(); };
       source.start(at);
       this.queued = { id, cue, at, gain, source };
-      if (outgoing) this.retire(outgoing, at, duration);
+      if (outgoing) {
+        // Fade into the outgoing bar line so only the incoming kick lands on it.
+        const fadeFrom = grid ? Math.max(now, at - DOWNBEAT_RELEASE) : at;
+        this.retire(outgoing, fadeFrom, grid ? at - fadeFrom : duration);
+      }
       return true;
     } catch (error) {
       if (generation === this.generation) {

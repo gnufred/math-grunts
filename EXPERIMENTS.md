@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## MIDI score rewrite in 21.2.0
+
+The first score placed bass, drums, and replies on several different subdivisions. A fixed 124 ms echo also repeated every pitched attack, including the bass. The new score pairs each bar’s melody with its harmony, gives the kick and snare clear accents, and repeats short motifs before varying their endings. The browser voices use their own attacks and releases with room for the lead and percussion.
+
+Chromium rendered all seven loops with peaks at or below 0.68 and a maximum loop seam step below 0.002. A seeded mixed run selected the tunnel, boss, Gallery, Sprint, final boss, and debrief cues on bar lines. The previous cue began fading 55 ms before each measured handoff. Fast Math launched on its own downbeat, and Music Garage played all seven cues and downloaded the new race MIDI. The before-and-after race preview is level-matched so the groove is easier to compare.
+
 ## Crew comment timing in 21.1.2
 
 Six seconds gives players three more seconds to read each Meet the Crew comment. The progress bar also drives the rotation. Chromium verified automatic advance, hover pause, a fresh countdown after a click, and French touch playback with reduced motion.
