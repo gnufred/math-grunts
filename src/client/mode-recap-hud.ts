@@ -47,7 +47,7 @@ function contentFor(state: Snapshot): RecapContent | null {
 
   const race = state.magneticRace;
   if (race?.phase !== 'regroup' || race.phaseAge >= MODE_RECAP_SECONDS) return null;
-  const total = state.track.magnetic?.mathGates.length ?? 0;
+  const total = state.track.magneticSections?.at(-1)?.mathGates.length ?? 0;
   const rows = race.standings.flatMap(row => {
     const player = state.players.find(member => member.id === row.id);
     if (!player) return [];

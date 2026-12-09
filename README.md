@@ -26,11 +26,11 @@ Use **Mode** in the Crew Bay. The host can switch to or from Fast Math. The squa
 |---|---|
 | **Normal · Mixed modes** | A 13-room route through the Math Tunnel, Seizure Gallery, and Magnetic Sprint. |
 | **Math Challenges** | 11 rooms with four junctions, weapon pickups, and math bosses, through the Divorced Moon and the salvage exit. |
-| **Race** | Start at magnetic lock and race through the Magnetic Sprint. The first finisher locks standings, then a short regroup leads to the debrief. |
-| **Side Shooter** | Start at the Seizure Gallery entrance and survive the 18-second blaster run. |
+| **Race** | Run five Magnetic Sprints. The first finisher locks each room’s standings, and the crew regroups between races. |
+| **Side Shooter** | Survive five 18-second blaster rooms in the Seizure Gallery, with fresh patrols and equation pickups in each. |
 | **Fast Math** | Clear a personal board of 18 targets for points in a 60-second round. |
 
-Race and Side Shooter offer all five difficulty grades in the Crew Bay. Each uses the same hazards, bosses, controls, and math bonuses as its section of Normal. The selected format and practice difficulty stay in the Crew Bay between runs.
+Standalone Race and Side Shooter start at grade 1 and raise the difficulty by one after each room. Your shields and squad score carry forward. The debrief opens after room 5, and the Crew Bay remembers your selected format for the next run.
 
 ### Squad scoring
 
@@ -122,7 +122,7 @@ A wrong answer or timeout spends the shot and opens a worked answer. Select **Co
 
 One wreck per compatible run can drop a Math Bomb pod. Fly through it to collect the bomb. The first human pilot to reach it gets it. Press **B** in the Math Tunnel or Seizure Gallery to hold the fight and start the three-answer fuse. The course resumes after your answer or the 18-second fuse. From a ship, a correct answer set deals 70 damage to every live enemy, including bosses. A miss or timeout costs each ship up to 25 shield.
 
-A two-second scoreboard at the bottom of the cockpit shows each pilot’s stats as the next mode begins. Flight, controls, and the clock keep running through the handoff. Magnetic Sprint shows standings during the regroup glide. Fast Math and completed contracts open their results screens as soon as the round or run ends.
+A two-second scoreboard at the bottom of the cockpit shows each pilot’s stats as the next mode or Gallery room begins. Flight, controls, and the clock keep running through the handoff. Magnetic Sprint shows standings during each regroup glide. Fast Math and completed contracts open their results screens as soon as the round or run ends.
 
 The debrief shows the squad score, flight time, and each pilot’s damage, repairs, and other stats for the modes flown. The route map shows what each room contributed, alongside its grade, mode, bosses, and elapsed course time. It marks the room where a wipe or cutoff ended the run. Select **Route map** on a small screen to jump to it. Flight time follows the contract clock, which holds during shared pauses, comms, and the Divorced Moon reveal.
 

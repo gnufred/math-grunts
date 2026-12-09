@@ -1,6 +1,6 @@
 import { Color } from 'three';
 import { difficultyAfterChoice, STARTING_DIFFICULTY } from '../game/difficulty.ts';
-import { includesMathTunnel } from '../shared/contract-format.ts';
+import { CONTRACT_GRADES, includesMathTunnel } from '../shared/contract-format.ts';
 import { FORWARD_SPEED, trackDistance } from '../shared/flight-path.ts';
 import { MAGNETIC_LENGTH } from '../shared/magnetic-track.ts';
 import { clamp } from '../shared/model.ts';
@@ -124,6 +124,16 @@ interface RailCue {
   readonly style: TunnelStyle;
 }
 
+interface ScenerySection {
+  readonly station: number;
+  readonly grade: Difficulty;
+}
+
+function sameSections(before: readonly ScenerySection[], after: readonly ScenerySection[]): boolean {
+  return before.length === after.length && before.every((section, index) =>
+    section.station === after[index].station && section.grade === after[index].grade);
+}
+
 interface BranchCues {
   readonly split: number;
   readonly merge: number;
@@ -144,10 +154,9 @@ const BRANCH_EXIT_RAMP = 29;
 
 export class TunnelScenery {
   private mode: SceneryMode = 'mixed';
-  private initialGrade: Difficulty = STARTING_DIFFICULTY;
   private marks: Landmarks = NO_LANDMARKS;
-  private sprintAt?: number;
-  private galleryAt?: number;
+  private sprints: readonly ScenerySection[] = [];
+  private galleries: readonly ScenerySection[] = [];
   private egressAt?: number;
   private rail: RailCue[] = [ENTRY];
   private branches: BranchCues[] = [];
@@ -157,20 +166,18 @@ export class TunnelScenery {
   sync(state: SceneryState | null, marks: Landmarks): number {
     const active = state && state.phase !== 'lobby' ? state : null;
     const mode = active?.matchMode === 'fast-math' ? 'fast-math' : active?.contract.format ?? 'mixed';
-    const grade = active && (mode === 'race' || mode === 'side-shooter') ? active.contract.grade : STARTING_DIFFICULTY;
-    const sprintAt = active?.track.magnetic?.station;
-    const galleryAt = active?.track.sideGallery?.station;
+    const sprints = active?.track.magneticSections ?? [];
+    const galleries = active?.track.sideGalleries ?? [];
     const egressAt = active?.stage?.id === 'egress' ?
       // The stage age and clock come from the same tick. Round away floating
       // point noise so the final backdrop doesn't rebuild every frame.
       Math.round(trackDistance(active.time - active.stage.age, active.track) * 100) / 100 : undefined;
-    if (mode === this.mode && grade === this.initialGrade && marks === this.marks &&
-      sprintAt === this.sprintAt && galleryAt === this.galleryAt && egressAt === this.egressAt) return Infinity;
+    if (mode === this.mode && marks === this.marks && egressAt === this.egressAt &&
+      sameSections(this.sprints, sprints) && sameSections(this.galleries, galleries)) return Infinity;
     this.mode = mode;
-    this.initialGrade = grade;
     this.marks = marks;
-    this.sprintAt = sprintAt;
-    this.galleryAt = galleryAt;
+    this.sprints = sprints;
+    this.galleries = galleries;
     this.egressAt = egressAt;
 
     const previous = this.rail;
@@ -198,7 +205,7 @@ export class TunnelScenery {
 
   private survey(): void {
     const mode = this.mode;
-    let grade = this.initialGrade;
+    let grade: Difficulty = STARTING_DIFFICULTY;
     const start: Sector = mode === 'race' ? 'sprint' : mode === 'side-shooter' ? 'gallery' :
       mode === 'fast-math' ? 'fast-math' : 'intake';
     const rail: RailCue[] = [{ station: -Infinity, ramp: 0, style: tunnelStyle(start, grade) }];
@@ -221,12 +228,20 @@ export class TunnelScenery {
       }
     }
 
-    if (this.sprintAt !== undefined) {
-      if (mode !== 'race') rail.push({ station: this.sprintAt - 14, ramp: 42, style: tunnelStyle('sprint', grade) });
-      rail.push({ station: this.sprintAt + MAGNETIC_LENGTH - 24, ramp: 38,
-        style: tunnelStyle(mode === 'race' ? 'egress' : 'property', grade) });
-    } else if (mode === 'side-shooter' && this.galleryAt !== undefined) {
-      rail.push({ station: this.galleryAt + SIDE_SECONDS * FORWARD_SPEED - 24, ramp: 47, style: tunnelStyle('egress', grade) });
+    if (mode === 'race' || mode === 'side-shooter') {
+      const sections = mode === 'race' ? this.sprints : this.galleries;
+      const length = mode === 'race' ? MAGNETIC_LENGTH : SIDE_SECONDS * FORWARD_SPEED;
+      for (const room of sections.slice(1)) {
+        rail.push({ station: room.station, ramp: 38, style: tunnelStyle(start, room.grade) });
+      }
+      const last = sections.at(-1);
+      if (last && last.grade === CONTRACT_GRADES.at(-1)) {
+        rail.push({ station: last.station + length - 24, ramp: 38, style: tunnelStyle('egress', last.grade) });
+      }
+    } else if (this.sprints[0]) {
+      const { station } = this.sprints[0];
+      rail.push({ station: station - 14, ramp: 42, style: tunnelStyle('sprint', grade) });
+      rail.push({ station: station + MAGNETIC_LENGTH - 24, ramp: 38, style: tunnelStyle('property', grade) });
     }
     if (this.egressAt !== undefined) rail.push({ station: this.egressAt, ramp: 31, style: tunnelStyle('egress', grade) });
     this.rail = rail;

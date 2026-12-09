@@ -27,7 +27,7 @@ import { ROUTE_NAME_KEYS } from './navigation-rooms.ts';
 import { CourseRoute } from './course-route.ts';
 import type { FlightPoint } from './collision.ts';
 import { advanceRailCrew } from './rail-flight.ts';
-import { DIFFICULTIES, STARTING_DIFFICULTY } from './difficulty.ts';
+import { DIFFICULTIES } from './difficulty.ts';
 import { ENEMIES, enemyPhase, hitEnemy, makeWave, tickEnemies, viewEnemy } from './encounter.ts';
 import type { Enemy } from './encounter.ts';
 import { MagneticRace } from './magnetic-race.ts';
@@ -101,7 +101,7 @@ export class GameSession {
   phase: Phase = 'lobby';
   private paused = false;
   private matchMode: MatchMode = 'salvage';
-  private contract: ContractSelection = { format: 'mixed', grade: STARTING_DIFFICULTY };
+  private contract: ContractSelection = { format: 'mixed' };
   private fastMath: FastMathMatch | null = null;
   private modeRecap: ModeRecapView | undefined;
   private readonly newSeed: () => number;
@@ -219,15 +219,11 @@ export class GameSession {
           this.crew.resetReady();
         }
         break;
-      case 'contract-format':
-      case 'contract-grade': {
+      case 'contract-format': {
         if (this.phase !== 'lobby' || this.matchMode !== 'salvage') break;
         if (id !== this.leaderId) return 'room.error.leaderSetsContract';
-        const { format, grade } = this.contract;
-        const next = input.type === 'contract-format' ? { format: input.format, grade } : { format, grade: input.grade };
-        if (input.type === 'contract-grade' && includesMathTunnel(format)) break;
-        if (next.format === format && next.grade === grade) break;
-        this.contract = next;
+        if (input.format === this.contract.format) break;
+        this.contract = { format: input.format };
         this.crew.resetReady();
         break;
       }
@@ -406,7 +402,7 @@ export class GameSession {
 
   private flyMagneticTo(end: number): void {
     const race = this.magneticRace;
-    const section = this.course.track.magnetic;
+    const section = this.course.track.magneticSections?.at(-1);
     if (!race || !section) throw new Error('Magnetic stage is missing its race or track section.');
     if (this.finishIfWiped()) return;
     const drivers = new Map(this.crew.flying().map(player => [player.id, player.raceControls]));
@@ -584,8 +580,7 @@ export class GameSession {
     this.crew.launch(seed, fastMath);
     this.revision += this.crew.size - occupied;
     const crew = this.crew.flight;
-    this.resetRun(new CourseRoute(seed, fastMath || mathTunnel ? STARTING_DIFFICULTY : this.contract.grade),
-      new RunJournal(crew, countRooms(plan)));
+    this.resetRun(new CourseRoute(seed), new RunJournal(crew, countRooms(plan)));
     if (!fastMath) this.bombWreck = bombWreckStage(seed, this.contract.format);
     // Keep dialogue on its own stream so another math attempt can't change
     // the story we already committed to for this run.
@@ -598,7 +593,7 @@ export class GameSession {
       this.fastMath = new FastMathMatch(crew.map(({ id, pilot, fastMathTier }) => ({ id, pilot, tier: fastMathTier })), seed, () => ++this.serial);
       this.phase = 'flying';
     } else {
-      if (mathTunnel) this.journal.enterMode('math-tunnel', this.time, this.course.grade);
+      if (mathTunnel) this.journal.enterSection('math-tunnel', this.time, this.course.grade);
       this.nextStep();
     }
   }
@@ -668,15 +663,18 @@ export class GameSession {
     }
     const mode = courseMode(next.kind);
     const previousMode = this.journal.mode;
+    const roomGrade = next.kind === 'side' || next.kind === 'magnetic' ? next.grade : undefined;
+    if (roomGrade !== undefined) this.course.setRoomGrade(roomGrade);
+    const startsSection = previousMode !== mode || roomGrade !== undefined;
     // Capture the completed section before the journal starts counting the next one.
     // Flight reaches the next mode at this same station and time.
-    if (previousMode !== mode && (previousMode === 'math-tunnel' || previousMode === 'side-shooter')) {
+    if (startsSection && (previousMode === 'math-tunnel' || previousMode === 'side-shooter')) {
       this.modeRecap = { mode: previousMode, endedAt: this.time, stats: this.journal.sectionStats(this.time) };
     }
     this.stage = next.kind === 'fork' ? { ...next, seconds: JUNCTION_SECONDS } : next;
     this.stageStarted = this.time;
     this.phase = 'flying';
-    this.journal.enterMode(mode, this.time, this.course.grade);
+    if (startsSection) this.journal.enterSection(mode, this.time, this.course.grade);
     if (boundary === 'room') {
       this.journal.scoring.open({ id: next.id, label: next.label, mode, grade: this.course.grade }, this.time);
     }
@@ -701,6 +699,7 @@ export class GameSession {
     }, math);
     for (const pilot of pilots) {
       releasePilotInput(pilot);
+      pilot.controller?.resetIntent();
       pilot.collectedOrbs.clear();
     }
     if (section.spider) this.announceBoss('spider', this.time);
@@ -753,9 +752,10 @@ export class GameSession {
     const gallery = this.course.galleryAt(this.time);
     const pilots = this.crew.flying();
     const layout = planGallery(this.course.grade, pilots.filter(pilot => pilot.shield > 0).length,
-      randomFor(this.course.seed, 'seizure-gallery'));
+      randomFor(this.course.seed, stageId));
     const nextId = () => ++this.serial;
-    const math = planGalleryMath(gallery.station, layout.debris, randomFor(this.course.seed, 'gallery-math'), nextId);
+    const mathStream = stageId === 'seizure-gallery' ? 'gallery-math' : `gallery-math:${stageId}`;
+    const math = planGalleryMath(gallery.station, layout.debris, randomFor(this.course.seed, mathStream), nextId);
     this.sideShooter = new SideShooter(gallery.station, pilots, this.course.grade, layout, nextId, math);
     for (const pilot of pilots) {
       pilot.steering = NEUTRAL;

@@ -117,17 +117,16 @@ export class Autopilot {
   private sprintLane(state: Snapshot): number | undefined {
     const cue = state.magneticRace?.mathCue;
     if (!cue || cue.kind === 'missed') return;
+    const gate = state.track.magneticSections?.at(-1)?.mathGates.find(gate => gate.distance === cue.distance);
     if (cue.kind === 'remember' && this.sprintAnswer?.station !== cue.distance) {
       const solved = trySolve(cue.expression);
-      const lanes = state.track.magnetic?.mathGates.find(gate => gate.distance === cue.distance)?.lanes;
       const answer = solved === undefined ? undefined : Number(solved);
       const choice = answer === undefined || this.random() < this.profile.accuracy ? answer :
-        lanes?.find(lane => lane.value !== answer)?.value;
+        gate?.lanes.find(lane => lane.value !== answer)?.value;
       this.sprintAnswer = { station: cue.distance, choice };
     }
     if (cue.kind !== 'choose' || this.sprintAnswer?.station !== cue.distance) return;
     const { choice } = this.sprintAnswer;
-    return state.track.magnetic?.mathGates.find(gate => gate.distance === cue.distance)
-      ?.lanes.find(lane => lane.value === choice)?.angle;
+    return gate?.lanes.find(lane => lane.value === choice)?.angle;
   }
 }

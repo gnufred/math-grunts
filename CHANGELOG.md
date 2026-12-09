@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 23.0.0
+
+- Standalone Side Shooter and Race run five rooms from difficulty 1 through 5. Shields and score carry forward, and clearing room 5 opens the debrief.
+- Each room gets a fresh layout, with grade lighting, per-room scores, and the existing Gallery recaps or Sprint standings during the transition.
+- Multiplayer protocol 30 shares the full sequence of minigame entrances and turnouts. Update both the browser and the room server.
+
 ## 22.1.1
 
 - Closing Sound or the game menu restores flight controls, Continue, or the active math answer.

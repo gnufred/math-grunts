@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GameSession } from '../src/game/session.ts';
 import { countRooms, planContract } from '../src/game/course.ts';
-import type { ContractSelection } from '../src/shared/contract-format.ts';
+import type { ContractFormat } from '../src/shared/contract-format.ts';
 import { WEAPONS } from '../src/game/math.ts';
 import { BOMB } from '../src/shared/math-bomb.ts';
 import { bombPodContact } from '../src/game/math-bomb.ts';
@@ -33,13 +33,10 @@ import { solve } from './solve.ts';
 const crew = ['one', 'two', 'three', 'four'];
 const INTAKE_HIT = Math.round(ENEMIES.auditor.damage * DIFFICULTIES[1].combat.damage);
 
-function start(size: number, seed = 517, contract?: ContractSelection): GameSession {
+function start(size: number, seed = 517, format?: ContractFormat): GameSession {
   const game = new GameSession({ code: size > 1 ? 'ABC234' : undefined, seed: () => seed });
   for (const id of crew.slice(0, size)) assert.ok(game.addPlayer(id));
-  if (contract) {
-    game.command(crew[0], { type: 'contract-format', format: contract.format });
-    game.command(crew[0], { type: 'contract-grade', grade: contract.grade });
-  }
+  if (format) game.command(crew[0], { type: 'contract-format', format });
   for (const id of crew.slice(1, size)) game.command(id, { type: 'ready' });
   assert.equal(game.command(crew[0], { type: 'start' }), undefined);
   return game;
@@ -86,7 +83,7 @@ function until(game: GameSession, predicate: (snap: Snapshot) => boolean,
     }
     const pose = options.pose?.(snapshot);
     if (options.avoidSprintMines && snapshot.magneticRace?.phase === 'racing') {
-      const mines = snapshot.track.magnetic?.obstacles.filter(obstacle => obstacle.kind === 'mine') ?? [];
+      const mines = snapshot.track.magneticSections?.at(-1)?.obstacles.filter(obstacle => obstacle.kind === 'mine') ?? [];
       const lanes = [0.82, -0.82, 1.52, -1.52, 2.26, -2.26, Math.PI].filter(lane =>
         mines.every(mine => Math.abs(angleBetween(lane, mine.angle)) > 0.55));
       for (const [index, racer] of snapshot.magneticRace.racers.entries()) {
@@ -123,7 +120,7 @@ function flyHardRoutes(state: Snapshot, choices = 'RRRR'): FlightPose {
   return { x: gear && stage.age < gear.at + 0.04 ? gear.x : 0, y: 0 };
 }
 
-void test('the leader can prepare the same grade-five Gallery in a room', () => {
+void test('the leader selects the Gallery and its first layout matches Normal at grade one', () => {
   const [host, guest] = crew;
   const game = new GameSession({ code: 'ABC234', seed: () => 517 });
   assert.ok(game.addPlayer(host));
@@ -134,10 +131,8 @@ void test('the leader can prepare the same grade-five Gallery in a room', () => 
   assert.equal(game.snapshot(host).leaderId, guest);
   assert.equal(game.command(host, { type: 'contract-format', format: 'side-shooter' }), 'room.error.leaderSetsContract');
   assert.equal(game.command(guest, { type: 'contract-format', format: 'side-shooter' }), undefined);
-  assert.equal(game.command(host, { type: 'contract-grade', grade: 4 }), 'room.error.leaderSetsContract');
-  assert.equal(game.command(guest, { type: 'contract-grade', grade: 5 }), undefined);
   assert.equal(game.command(host, { type: 'start' }), 'room.error.crewNotReady');
-  assert.deepEqual(game.snapshot(host).contract, { format: 'side-shooter', grade: 5 });
+  assert.deepEqual(game.snapshot(host).contract, { format: 'side-shooter' });
   game.command(guest, { type: 'ready' });
   assert.equal(game.command(host, { type: 'start' }), undefined);
   const gallery = game.snapshot(host);
@@ -146,12 +141,15 @@ void test('the leader can prepare the same grade-five Gallery in a room', () => 
   assert.equal(gallery.dialogue, null);
   assert.equal(gallery.question, null);
   assert.deepEqual(expectPresent(gallery.sideShooter).mathRows, game.snapshot(guest).sideShooter?.mathRows);
-  assert.ok(gallery.debris.some(item => item.kind === 'mine'));
+  assert.equal(gallery.score?.current?.grade, 1);
+  assert.equal(gallery.score.roomCount, 5);
+  assert.ok(!gallery.debris.some(item => item.kind === 'mine'));
 
   const mixed = start(2);
-  const approach = until(mixed, state => Boolean(state.sideShooter), { size: 2, pose: flyHardRoutes });
+  const approach = until(mixed, state => Boolean(state.sideShooter), { size: 2, pose: state => flyHardRoutes(state, 'LLLL') });
+  assert.equal(approach.score?.current?.grade, 1);
   const normalize = (state: Snapshot) => {
-    const station = expectPresent(state.track.sideGallery).station;
+    const station = expectPresent(state.track.sideGalleries?.at(-1)).station;
     return expectPresent(state.sideShooter).mathRows.map(row => ({
       distance: Math.round(row.station - station),
       cells: row.cells.map(({ y, text }) => ({ y, text })),
@@ -168,39 +166,68 @@ void test('the leader can prepare the same grade-five Gallery in a room', () => 
   assert.equal(game.snapshot(host).contract.format, 'side-shooter');
 });
 
-void test('a standalone Gallery keeps firing and goes straight to its debrief before returning to the same selection', () => {
+void test('a standalone Gallery banks each room, advances to grade five, and restarts at grade one', () => {
   const [pilot] = crew;
-  const game = start(1, 517, { format: 'side-shooter', grade: 1 });
+  const game = start(1, 517, 'side-shooter');
   game.command(pilot, { type: 'blaster', firing: true });
   const encounter = until(game, state => Boolean(state.sideShooter?.enemies.some(enemy => enemy.kind === 'repo-tug')));
   const tug = expectPresent(encounter.sideShooter?.enemies.find(enemy => enemy.kind === 'repo-tug'));
   assert.equal(tug.maxShield, 2 * Math.round(ENEMIES['repo-tug'].shield * 1.9));
-  const done = until(game, state => state.phase === 'won');
+  let done = encounter;
+  for (const grade of [1, 2, 3, 4, 5]) {
+    const opening = expectPresent(done.score);
+    assert.equal(opening.current?.number, grade);
+    assert.equal(opening.current.grade, grade);
+    assert.equal(opening.completed, grade - 1);
+    assert.equal(done.debris.some(obstacle => obstacle.kind === 'mine'), grade === 5);
+    game.command(pilot, { type: 'blaster', firing: true });
+    done = until(game, state => state.phase === 'won' || (state.score?.completed ?? 0) >= grade, { pose: flyHardRoutes });
+    if (grade < 5) {
+      assert.equal(done.phase, 'flying');
+      assert.equal(done.result, null);
+      assert.equal(done.sideShooter?.kills, 0);
+      assert.equal(done.modeRecap?.mode, 'side-shooter');
+      assert.equal(done.modeRecap.stats.seconds, SIDE_SECONDS);
+      assert.equal(done.modeRecap.stats.points, expectPresent(done.score).total - opening.total + opening.current.points);
+    }
+  }
   assert.equal(done.modeRecap, undefined);
   assert.equal(done.question, null);
   const result = expectPresent(done.result);
   assert.equal(result.reason, 'complete');
-  assert.equal(result.time, SIDE_SECONDS);
+  assert.equal(result.time, SIDE_SECONDS * 5);
   assert.ok(result.kills > 0);
   const { waypoints, score, damageDealt, damageTaken } = expectPresent(result.report);
-  const galleryScore = expectPresent(score.rooms[0]);
-  assert.equal(score.completed, 1);
-  assert.equal(score.roomCount, 1);
+  assert.equal(score.completed, 5);
+  assert.equal(score.roomCount, 5);
+  assert.equal(new Set(score.rooms.map(room => room.id)).size, 5);
   assert.ok(damageDealt > 0);
-  assert.deepEqual(galleryScore.basis, { kind: 'damage', dealt: damageDealt, taken: damageTaken });
-  assert.equal(score.total, galleryScore.points);
-  assert.equal(score.total, Math.round(damageDealt - damageTaken));
-  assert.deepEqual(waypoints.flatMap(waypoint => waypoint.kind === 'mode' ? [waypoint.mode] : []), ['side-shooter']);
+  const damage = score.rooms.map(room => {
+    assert.equal(room.mode, 'side-shooter');
+    assert.equal(room.cleared, true);
+    assert.equal(room.points, roomPoints(room.basis, room.grade));
+    assert.equal(room.basis.kind, 'damage');
+    return room.basis;
+  });
+  assert.equal(damage.reduce((total, room) => total + room.dealt, 0), damageDealt);
+  assert.equal(damage.reduce((total, room) => total + room.taken, 0), damageTaken);
+  assert.equal(score.total, score.rooms.reduce((total, room) => total + room.points, 0));
+  assert.deepEqual(waypoints.flatMap(waypoint => waypoint.kind === 'mode' ? [waypoint.grade] : []), [1, 2, 3, 4, 5]);
+  assert.deepEqual(done.track.sideGalleries?.map(room => room.station),
+    [0, 1, 2, 3, 4].map(index => index * SIDE_SECONDS * FORWARD_SPEED));
   assert.ok(waypoints.some(waypoint => waypoint.kind === 'boss' && waypoint.boss === 'repo-tug'));
   game.command(pilot, { type: 'lobby' });
-  assert.deepEqual(game.snapshot(pilot).contract, { format: 'side-shooter', grade: 1 });
+  assert.deepEqual(game.snapshot(pilot).contract, { format: 'side-shooter' });
   assert.equal(game.command(pilot, { type: 'start' }), undefined);
-  assert.equal(game.snapshot(pilot).sideShooter?.kills, 0);
+  const restarted = game.snapshot(pilot);
+  assert.equal(restarted.sideShooter?.kills, 0);
+  assert.equal(restarted.score?.current?.grade, 1);
+  assert.equal(restarted.track.sideGalleries?.length, 1);
 });
 
 void test('the opening Gallery patrol can still be hit after the pilot takes time to line up', () => {
   const [pilot] = crew;
-  const game = start(4, 517, { format: 'side-shooter', grade: 1 });
+  const game = start(4, 517, 'side-shooter');
   const entry = until(game, state => Boolean(state.sideShooter?.enemies.length));
   const openingPatrol = expectPresent(entry.sideShooter?.enemies[0]);
 
@@ -215,49 +242,60 @@ void test('the opening Gallery patrol can still be hit after the pilot takes tim
   assert.ok(game.snapshot(pilot).events.some(event => event.type === 'destroy' && event.enemyId === openingPatrol.id));
 });
 
-void test('Race launches into magnetic entry and finishes the room after the shared regroup', () => {
-  const game = start(2, 517, { format: 'race', grade: 5 });
+void test('Race regroups through five connected rooms with a shared score for each finish', () => {
+  const game = start(2, 517, 'race');
   const [host, guest] = crew;
-  const entry = game.snapshot(host);
-  assert.equal(entry.flightMode, 'magnetic-sprint');
-  assert.equal(entry.magneticRace?.phase, 'entry');
-  const section = expectPresent(entry.track.magnetic);
-  assert.equal(section.station, 0);
-  assert.ok(section.obstacles.some(obstacle => obstacle.kind === 'mine'));
-  assert.ok(section.obstacles.some(obstacle => obstacle.slotHalfArc !== undefined));
-  assert.equal(section.mathGates.length, 2);
-  const regroup = until(game, state => state.magneticRace?.phase === 'regroup', { size: 2, avoidSprintMines: true });
-  assert.equal(regroup.question, null);
-  const { standings, elapsed } = expectPresent(regroup.magneticRace);
-  const liveScore = expectPresent(regroup.score);
-  const sprint = expectPresent(liveScore.current);
-  assert.deepEqual(sprint.basis, { kind: 'sprint', firstFinishSeconds: elapsed });
-  assert.equal(sprint.grade, 5);
-  assert.equal(sprint.points, roomPoints(sprint.basis, 5));
-  assert.ok(sprint.points > 0 && elapsed < regroup.time);
-  assert.deepEqual(game.snapshot(guest).score, liveScore);
-  assert.equal(standings.at(0)?.place, 1);
-  assert.deepEqual(game.snapshot(guest).magneticRace?.standings, standings);
-  game.tick(MAGNETIC_RESULTS_SECONDS / 2);
-  assert.deepEqual(game.snapshot(host).score, liveScore);
-  game.tick(MAGNETIC_RESULTS_SECONDS / 2);
-  const result = expectPresent(game.snapshot(host).result);
+  let entry = game.snapshot(host);
+  const points = [];
+  for (const grade of [1, 2, 3, 4, 5]) {
+    assert.equal(entry.flightMode, 'magnetic-sprint');
+    assert.equal(entry.magneticRace?.phase, 'entry');
+    const section = expectPresent(entry.track.magneticSections?.at(-1));
+    assert.equal(section.grade, grade);
+    assert.equal(entry.score?.current?.number, grade);
+    assert.equal(entry.score.current.grade, grade);
+    assert.equal(entry.result, null);
+    assert.ok(Math.abs(section.station - (grade - 1) * MAGNETIC_LENGTH) < 1e-8);
+    assert.equal(section.obstacles.some(obstacle => obstacle.kind === 'mine'), grade === 5);
+    if (grade === 5) assert.ok(section.obstacles.some(obstacle => obstacle.slotHalfArc !== undefined));
+    assert.equal(section.mathGates.length, 2);
+    const regroup = until(game, state => state.magneticRace?.phase === 'regroup', { size: 2, avoidSprintMines: true });
+    assert.equal(regroup.question, null);
+    const { standings, elapsed } = expectPresent(regroup.magneticRace);
+    const liveScore = expectPresent(regroup.score);
+    const sprint = expectPresent(liveScore.current);
+    assert.deepEqual(sprint.basis, { kind: 'sprint', firstFinishSeconds: elapsed });
+    assert.equal(sprint.points, roomPoints(sprint.basis, section.grade));
+    assert.ok(sprint.points > 0 && elapsed < regroup.time - section.startAt);
+    points.push(sprint.points);
+    assert.deepEqual(game.snapshot(guest).score, liveScore);
+    assert.equal(standings.at(0)?.place, 1);
+    assert.deepEqual(game.snapshot(guest).magneticRace?.standings, standings);
+    game.tick(MAGNETIC_RESULTS_SECONDS / 2);
+    assert.deepEqual(game.snapshot(host).score, liveScore);
+    entry = until(game, state => state.phase === 'won' || (state.score?.completed ?? 0) >= grade, { size: 2 });
+  }
+  const result = expectPresent(entry.result);
   assert.equal(result.reason, 'complete');
   assert.deepEqual(game.snapshot(guest).result, result);
   const { waypoints, score } = expectPresent(result.report);
-  assert.equal(score.total, sprint.points);
-  assert.equal(score.completed, 1);
-  assert.deepEqual(score.rooms[0].basis, sprint.basis);
-  assert.deepEqual(waypoints.at(0), { kind: 'mode', mode: 'magnetic-sprint', at: 0, grade: 5 });
+  assert.equal(score.completed, 5);
+  assert.equal(score.roomCount, 5);
+  assert.deepEqual(score.rooms.map(room => room.points), points);
+  assert.equal(score.total, points.reduce((total, value) => total + value, 0));
+  assert.deepEqual(waypoints.flatMap(waypoint => waypoint.kind === 'mode' ? [waypoint.grade] : []), [1, 2, 3, 4, 5]);
   assert.ok(waypoints.some(waypoint =>
     waypoint.kind === 'boss' && waypoint.boss === 'spider' && waypoint.resolution?.outcome === 'passed'));
-  assert.equal(trackDistance(result.time, game.snapshot(host).track), MAGNETIC_LENGTH);
+  assert.equal(entry.track.magneticSections?.length, 5);
+  assert.ok(Math.abs(trackDistance(result.time, entry.track) - MAGNETIC_LENGTH * 5) < 1e-8);
 });
 
 void test('room counts ignore the seeded position of dialogue and room points scale across all five grades', () => {
   for (const seed of [1, 3, 517, 5509]) {
     assert.equal(countRooms(planContract(seed)), 13);
     assert.equal(countRooms(planContract(seed, 'math-challenges')), 11);
+    assert.equal(countRooms(planContract(seed, 'race')), 5);
+    assert.equal(countRooms(planContract(seed, 'side-shooter')), 5);
   }
   assert.deepEqual(([1, 2, 3, 4, 5] as const).map(scoreMultiplier), [1, 1.25, 1.5, 1.75, 2]);
   assert.equal(roomPoints({ kind: 'damage', dealt: 4, taken: 5 }, 3), -2);
@@ -268,7 +306,7 @@ void test('room counts ignore the seeded position of dialogue and room points sc
 });
 
 void test('Math Challenges keep all four junctions and reach the original final boss', () => {
-  const game = start(1, 517, { format: 'math-challenges', grade: 5 });
+  const game = start(1, 517, 'math-challenges');
   const mathOnly = (matches: (state: Snapshot) => boolean) => until(game, state => {
     assert.equal(state.flightMode, 'math-tunnel');
     assert.equal(state.sideShooter, null);
@@ -490,7 +528,7 @@ void test('both easter egg moments play a seeded bilingual exchange on the share
     { seed: 11, moment: 'impound', before: 'salvage-junction-bypass', after: 'impound', format: 'math-challenges' },
   ] as const;
   for (const { seed, moment, before, after, format } of cases) {
-    const game = start(2, seed, { format, grade: 1 });
+    const game = start(2, seed, format);
     const lines = getEasterEgg(randomFor(seed, `easter-egg:${moment}`));
     const aside = until(game, state => state.dialogue?.text === lines[0].text, { size: 2, x: 0 });
     assert.equal(aside.phase, 'dialogue');
@@ -1041,7 +1079,7 @@ void test('a successful Math Bomb damages a tunnel boss and scores the damage on
 });
 
 void test('the standalone Gallery suspends blasters and applies the bomb to live patrols and its boss', () => {
-  const game = start(4, 517, { format: 'side-shooter', grade: 1 });
+  const game = start(4, 517, 'side-shooter');
   game.command(crew[0], { type: 'blaster', firing: true });
   const stocked = recoverBomb(game, 4, state => state.players.some(pilot => pilot.bomb));
   const [bomber] = stocked.players.filter(pilot => pilot.bomb);
@@ -1076,7 +1114,7 @@ void test('the standalone Gallery suspends blasters and applies the bomb to live
 
 void test('an autopilot crossing the dropped pod leaves it in play for humans', () => {
   const [host, guest] = crew;
-  const game = start(2, 1, { format: 'side-shooter', grade: 1 });
+  const game = start(2, 1, 'side-shooter');
   game.command(guest, { type: 'blaster', firing: true });
   let before = until(game, state => {
     if (state.bombDrop) return true;
@@ -1185,7 +1223,7 @@ void test('a solo and four-pilot crew can finish a full course and reset run gea
     assert.equal(galleryEntry.flightMode, 'side-shooter');
     assert.ok(galleryEntry.sideShooter);
     assert.ok(galleryEntry.time - opening.endedAt < 0.051);
-    assert.equal(trackDistance(opening.endedAt, galleryEntry.track), galleryEntry.track.sideGallery?.station);
+    assert.equal(trackDistance(opening.endedAt, galleryEntry.track), galleryEntry.track.sideGalleries?.at(-1)?.station);
     assert.ok(opening.stats.correct > 0);
     assert.equal(galleryEntry.question, null);
     for (const id of crew.slice(1, size)) assert.deepEqual(game.snapshot(id).modeRecap, opening);
@@ -1207,7 +1245,7 @@ void test('a solo and four-pilot crew can finish a full course and reset run gea
     assert.equal(sprintEntry.flightMode, 'magnetic-sprint');
     assert.equal(sprintEntry.magneticRace?.phase, 'entry');
     assert.equal(sprintEntry.sideShooter, null);
-    assert.equal(sprintEntry.track.magnetic?.startAt, gallery.endedAt);
+    assert.equal(sprintEntry.track.magneticSections?.at(-1)?.startAt, gallery.endedAt);
     assert.equal(gallery.stats.attempted, 0);
     assert.ok(Math.abs(gallery.stats.seconds - SIDE_SECONDS) < 1e-8);
     const boss = until(game, snap => snap.stage?.id === 'joint-property' && snap.enemies.length > 0,
@@ -1268,12 +1306,12 @@ void test('a solo and four-pilot crew can finish a full course and reset run gea
 void test('the crew sprints independently, locks the same standings, and rolls out at one station', () => {
   const game = start(2);
   const approach = until(game, snap => snap.stage?.id === 'property-junction-bypass', { size: 2 });
-  const section = expectPresent(approach.track.magnetic);
+  const section = expectPresent(approach.track.magneticSections?.at(-1));
   assert.ok(section.station > trackDistance(approach.time, approach.track));
   assert.equal(section.obstacles.length, 2);
   game.command(crew[0], { type: 'race-drive', turn: 0, throttle: -1 });
   const entry = until(game, snap => snap.magneticRace?.phase === 'entry', { size: 2 });
-  assert.equal(entry.track.magnetic, section);
+  assert.equal(entry.track.magneticSections?.at(-1), section);
   assert.ok(Math.abs(trackDistance(section.startAt, entry.track) - section.station) < 1e-9);
   assert.equal(entry.question, null);
   const launched = until(game, snap => snap.magneticRace?.phase === 'racing', { size: 2 });
@@ -1317,7 +1355,7 @@ void test('the crew sprints independently, locks the same standings, and rolls o
   assert.ok(reforming.racers[1].distance > MAGNETIC_FINISH);
   const fight = until(game, snap => snap.stage?.id === 'joint-property', { size: 2 });
   assert.equal(fight.magneticRace, null);
-  const exit = expectPresent(fight.track.magnetic?.exitAt, 'Expected a station to rejoin the tunnel');
+  const exit = expectPresent(fight.track.magneticSections?.at(-1)?.exitAt, 'Expected a station to rejoin the tunnel');
   assert.ok(Math.abs(trackDistance(exit, fight.track) - (section.station + MAGNETIC_LENGTH)) < 1e-8);
   assert.equal(trackSpeed(exit, fight.track), FORWARD_SPEED);
   const ready = until(game, snap => snap.question !== null, { size: 2, answer: false });
@@ -1333,7 +1371,7 @@ void test('a mine ejects its pilot in all three modes and the crew shares the ra
     const entry = until(game, state => mode === 'math-tunnel' ? state.stage?.id === 'property-junction-pressure' :
       state.flightMode === mode, { size: 2, pose: flyHardRoutes });
     const mine = mode === 'magnetic-sprint' ?
-      expectPresent(entry.track.magnetic?.obstacles.find(obstacle => obstacle.kind === 'mine')) :
+      expectPresent(entry.track.magneticSections?.at(-1)?.obstacles.find(obstacle => obstacle.kind === 'mine')) :
       expectPresent(entry.debris.find(obstacle => obstacle.kind === 'mine'));
 
     let before = entry;
@@ -1641,8 +1679,9 @@ void test('Gallery shots keep the power and body scale they had at launch', () =
 });
 
 void test('gallery bolts damage a pilot in their lane and higher-grade debris uses the shared shatter', () => {
-  const contract = { format: 'side-shooter', grade: 3 } as const;
-  const game = start(4, 517, contract);
+  const game = start(4, 517, 'side-shooter');
+  const thirdRoom = (state: Snapshot) => state.score?.current?.grade === 3;
+  const opening = until(game, thirdRoom);
   const [pilot] = crew;
   const armed = until(game, state => Boolean(state.sideShooter?.bolts.some(bolt => bolt.platform === 'enemy')));
   const bolt = expectPresent(armed.sideShooter?.bolts.find(projectile => projectile.platform === 'enemy'));
@@ -1650,19 +1689,20 @@ void test('gallery bolts damage a pilot in their lane and higher-grade debris us
   assert.equal(fire.platform, 'enemy');
   assert.ok(fire.origin);
   const hitByBolt = (state: Snapshot) => state.events.find(event => event.type === 'impact' &&
-    event.source === 'enemy' && event.targetId === pilot);
+    event.source === 'enemy' && event.targetId === pilot && (event.fire?.at ?? 0) > opening.time);
   const underFire = until(game, state => Boolean(hitByBolt(state)), { pose: () => ({ x: 0, y: bolt.y }) });
   const hit = expectPresent(hitByBolt(underFire));
   assert.ok(expectPresent(hit.amount) > 0);
   assert.equal(hit.fire?.platform, 'enemy');
   assert.ok(hit.hitPosition);
-  const taken = underFire.players.reduce((total, member) => total + MAX_SHIELD - member.shield, 0);
+  const taken = underFire.players.reduce((total, member) => total + pilotIn(opening, member.id).shield - member.shield, 0);
   const galleryRoom = expectPresent(underFire.score?.current);
   assert.deepEqual(galleryRoom.basis, { kind: 'damage', dealt: 0, taken });
   assert.equal(galleryRoom.points, -Math.round(taken * 1.5));
 
-  const debrisRun = start(4, 517, contract);
-  const scrap = expectPresent(debrisRun.snapshot(pilot).debris.find(obstacle => obstacle.kind === 'scrap'));
+  const debrisRun = start(4, 517, 'side-shooter');
+  const debrisOpening = until(debrisRun, thirdRoom);
+  const scrap = expectPresent(debrisOpening.debris.find(obstacle => obstacle.kind === 'scrap'));
   const debrisHit = until(debrisRun, state => state.events.some(event => event.debrisImpact?.obstacle.id === scrap.id),
     { pose: () => ({ x: 0, y: scrap.y }) });
   assert.equal(debrisHit.events.find(event => event.debrisImpact?.obstacle.id === scrap.id)?.amount, DEBRIS_DAMAGE);
@@ -1738,8 +1778,8 @@ void test('a crew shares its seeded layouts and a missed shot cannot reroll the 
       }
       return snap.magneticRace?.phase === 'entry';
     }, { size: 2, pose: snap => flyHardRoutes(snap, 'RRLR') });
-    const sprint = expectPresent(entry.track.magnetic).obstacles;
-    assert.deepEqual(game.snapshot(crew[1]).track.magnetic?.obstacles, sprint);
+    const sprint = expectPresent(entry.track.magneticSections?.at(-1)).obstacles;
+    assert.deepEqual(game.snapshot(crew[1]).track.magneticSections?.at(-1)?.obstacles, sprint);
     return { tunnel: layouts.get('junction-pressure'), wave: layouts.get('impound'), gallery: layouts.get('seizure-gallery'), sprint };
   }
 

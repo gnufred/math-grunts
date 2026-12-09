@@ -103,7 +103,7 @@ export function galleryAutopilot(state: Snapshot, pilot: PlayerView, profile: Fl
 
 export function sprintAutopilot(state: Snapshot, pilot: PlayerView, profile: FlightProfile, equationAngle?: number): MagneticControls {
   const race = state.magneticRace;
-  const track = state.track.magnetic;
+  const track = state.track.magneticSections?.at(-1);
   const racer = race?.racers.find(candidate => candidate.id === pilot.id);
   if (!race || !racer || !track || race.phase !== 'racing') return { turn: 0, throttle: 0 };
   const nativeAngle = FORMATION[pilot.pilot].angle;

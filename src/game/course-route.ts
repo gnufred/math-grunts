@@ -22,20 +22,21 @@ interface SprintSurvey {
 export class CourseRoute {
   readonly seed: number;
   private survey: TrackView = { junctions: [] };
-  private difficulty: Difficulty;
+  private difficulty: Difficulty = STARTING_DIFFICULTY;
   private choice: Route | null = null;
   private previous: PassagePlan['layout'] | undefined;
   private choices: Record<Route, PassagePlan> | null = null;
   private sprintMath: readonly SprintMathPlan[] = [];
 
-  constructor(seed = 0, grade: Difficulty = STARTING_DIFFICULTY) {
+  constructor(seed = 0) {
     this.seed = seed;
-    this.difficulty = grade;
   }
 
   get track(): TrackView { return this.survey; }
   get grade(): Difficulty { return this.difficulty; }
   get lastChoice(): Route | null { return this.choice; }
+
+  setRoomGrade(grade: Difficulty): void { this.difficulty = grade; }
 
   openFork(fork: ForkStep, at: number): void {
     const choices = planJunction(fork, this.difficulty, this.previous, this.seed);
@@ -62,31 +63,37 @@ export class CourseRoute {
   }
 
   galleryAt(startAt: number): SideGallery {
-    if (this.survey.sideGallery) return this.survey.sideGallery;
-    const sideGallery = { station: trackDistance(startAt, this.survey) };
-    this.survey = { ...this.survey, sideGallery };
-    return sideGallery;
+    const galleries = this.survey.sideGalleries ?? [];
+    const latest = galleries.at(-1);
+    if (latest?.startAt === startAt) return latest;
+    const gallery = { startAt, station: trackDistance(startAt, this.survey), grade: this.difficulty };
+    this.survey = { ...this.survey, sideGalleries: [...galleries, gallery] };
+    return gallery;
   }
 
   sprintAt(startAt: number): SprintSurvey {
-    if (this.survey.magnetic) return { section: this.survey.magnetic, math: this.sprintMath };
+    const sections = this.survey.magneticSections ?? [];
+    const latest = sections.at(-1);
+    if (latest?.exitAt === null) return { section: latest, math: this.sprintMath };
     const station = trackDistance(startAt, this.survey);
-    const spider = planSprintSpider(this.difficulty, randomFor(this.seed, 'sprint-spider'));
-    const math = planSprintMath(randomFor(this.seed, 'sprint-math'));
+    const variation = sections.length ? `:${sections.length + 1}` : '';
+    const spider = planSprintSpider(this.difficulty, randomFor(this.seed, `sprint-spider${variation}`));
+    const math = planSprintMath(randomFor(this.seed, `sprint-math${variation}`));
     // The leg rows take the place of ordinary plates. Keep the red mines and
     // the later roll gates on the authored grade lines.
-    const obstacles = magneticObstacles(this.difficulty, randomFor(this.seed, 'magnetic-sprint'))
+    const obstacles = magneticObstacles(this.difficulty, randomFor(this.seed, `magnetic-sprint${variation}`))
       .filter(obstacle => obstacle.kind === 'mine' || obstacle.slotHalfArc !== undefined ||
         obstacle.distance < spider.distance - 26 || obstacle.distance > spider.cell.distance + 4);
-    const section = { startAt, station, exitAt: null, obstacles, spider, mathGates: math.map(plan => plan.gate) };
+    const section = { startAt, station, exitAt: null, grade: this.difficulty, obstacles, spider, mathGates: math.map(plan => plan.gate) };
     this.sprintMath = math;
-    this.survey = { ...this.survey, magnetic: section };
+    this.survey = { ...this.survey, magneticSections: [...sections, section] };
     return { section, math };
   }
 
   joinSprintExit(exitAt: number): void {
-    const magnetic = this.survey.magnetic;
-    if (!magnetic) throw new Error('Expected a surveyed Sprint at the turnout.');
-    this.survey = { ...this.survey, magnetic: { ...magnetic, exitAt } };
+    const sections = this.survey.magneticSections;
+    const latest = sections?.at(-1);
+    if (!sections || latest?.exitAt !== null) throw new Error('Expected an open Sprint at the turnout.');
+    this.survey = { ...this.survey, magneticSections: [...sections.slice(0, -1), { ...latest, exitAt }] };
   }
 }

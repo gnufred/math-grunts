@@ -60,7 +60,7 @@ void test('comms lights scroll while the race holds and keep their positions on 
 void test('both lane palettes meet the shared rail and only the locked grade follows the squad', () => {
   const scenery = new TunnelScenery();
   const state = {
-    phase: 'flying', time: 0, stage: null, matchMode: 'salvage', contract: { format: 'mixed', grade: 1 },
+    phase: 'flying', time: 0, stage: null, matchMode: 'salvage', contract: { format: 'mixed' },
   } as const;
   const route = [null, 'pressure', 'bypass', 'pressure'] as const;
   const ids = ['junction', 'salvage-junction', 'maintenance-junction', 'property-junction'];

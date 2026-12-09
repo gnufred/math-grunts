@@ -36,11 +36,12 @@ export function trackDistance(time: number, track?: TrackView): number {
   for (const junction of track?.junctions ?? []) {
     distance += gainedDistance(time, junction.splitAt, JUNCTION) + gainedDistance(time, junction.mergeAt, MERGE);
   }
-  const magnetic = track?.magnetic;
-  if (magnetic?.exitAt != null && time >= magnetic.exitAt) {
-    // Inside the sprint each ship has its own station. After the turnout,
-    // replace the ordinary rail distance with the length they actually flew.
-    distance += MAGNETIC_LENGTH - (magnetic.exitAt - magnetic.startAt) * FORWARD_SPEED;
+  // Each completed Sprint replaces its elapsed cruise distance with the
+  // full cylinder length. Keep earlier turnouts when another Sprint starts.
+  for (const section of track?.magneticSections ?? []) {
+    if (section.exitAt !== null && time >= section.exitAt) {
+      distance += MAGNETIC_LENGTH - (section.exitAt - section.startAt) * FORWARD_SPEED;
+    }
   }
   return distance;
 }

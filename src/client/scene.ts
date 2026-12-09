@@ -219,11 +219,17 @@ export class TunnelScene {
       this.marks = trackLandmarks(state?.track);
       this.track.setTrack(this.marks);
     }
-    this.track.setMagneticSection(state?.track.magnetic?.station);
-    this.track.setSideGallery(state?.track.sideGallery?.station);
+    const sprints = state?.track.magneticSections ?? [];
+    const section = sprints.at(-1);
+    this.track.setMagneticSections(sprints.map(sprint => sprint.station));
+    this.track.setSideGalleries(state?.track.sideGalleries?.map(gallery => gallery.station) ?? []);
     this.track.refreshScenery(this.appearance.sync(state, this.marks));
     this.sideScene.sync(state?.sideShooter ?? null);
-    this.magneticScenery.sync(state?.track.magnetic);
+    this.magneticScenery.sync(section);
+    if (state?.magneticRace && section && section.station !== this.state?.track.magneticSections?.at(-1)?.station) {
+      this.magneticMotion.sync(null, now);
+      this.renderedTime = section.startAt;
+    }
     this.magneticMotion.sync(state?.magneticRace ?? null, now);
     const wasHeld = holdsCourseRail(this.state);
     const held = holdsCourseRail(state);
@@ -287,7 +293,7 @@ export class TunnelScene {
     const holdWreck = this.wreckFocus && now < this.wreckFocus.until;
     const localRacer = me && (pilotCanFly(me) || holdWreck) ? racers.find(racer => racer.id === me.id) : undefined;
     const follow = localRacer ?? racers.find(racer => racer.id === state?.leaderId) ?? racers.at(0);
-    const section = state?.track.magnetic;
+    const section = state?.track.magneticSections?.at(-1);
     const sprinting = follow && section ? { follow, station: section.station, contact: magneticRoundness(follow.distance) } : null;
     const intro = state?.bossIntro;
     const heldIntro = bossIntroHoldsRail(intro?.kind);
@@ -374,7 +380,7 @@ export class TunnelScene {
     const lock = this.state.track.junctions.findLast(junction => junction.route === null)?.lockAt ?? Infinity;
     // The local rail can move independently through the sprint. On the way
     // out, anchor the regular camera to the exact shared turnout station.
-    const exit = this.state.track.magnetic?.exitAt;
+    const exit = this.state.track.magneticSections?.at(-1)?.exitAt;
     if (!this.state.magneticRace && exit != null) this.renderedTime = Math.max(exit, this.renderedTime);
     const estimate = Math.min(lock, this.state.time + clamp(now - this.receivedAt, 0, 0.085) - FEED_DELAY);
     const gap = Math.max(0, estimate - this.renderedTime);

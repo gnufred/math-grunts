@@ -2,7 +2,6 @@ import { createInterface } from 'node:readline';
 import { stdin, stderr } from 'node:process';
 import { isatty } from 'node:tty';
 import { parseArgs } from 'node:util';
-import { isContractGrade } from '../src/shared/contract-format.ts';
 import { parseClientMessage } from '../src/shared/protocol.ts';
 import type { Snapshot } from '../src/shared/model.ts';
 import { CHECKPOINTS, MODES, SessionPlaytest, validCrewSize } from './playtest/session.ts';
@@ -15,7 +14,6 @@ const HELP = `Usage
 Options
   --seed N        Run seed (default 517)
   --pilots N      Scripted human seats (1–4, default 1)
-  --grade N       Starting grade for Race or Gallery (1–5)
   --route NAME    Fork choice for the leader (bypass or pressure)
   --until NAME    Advance to a checkpoint (default result)
   --interactive   Read playtest commands from the terminal or stdin
@@ -23,7 +21,7 @@ Options
   --help          Show this help
 
 Checkpoints
-  ${CHECKPOINTS}, stage:ID
+  ${CHECKPOINTS}, room:N, stage:ID
 
 Interactive commands
   status          Show the current cockpit
@@ -39,7 +37,6 @@ const COMMANDS = 'status, go NAME, step SECONDS, answer VALUES, send JSON, event
 const args = {
   seed: { type: 'string' },
   pilots: { type: 'string' },
-  grade: { type: 'string' },
   route: { type: 'string' },
   until: { type: 'string' },
   interactive: { type: 'boolean', short: 'i' },
@@ -157,11 +154,9 @@ try {
     if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error('Seed takes an integer from 0 to 4294967295.');
     const humanCount = Number(values.pilots ?? 1);
     if (!validCrewSize(humanCount)) throw new Error('Pilots takes an integer from 1 to 4.');
-    const grade = Number(values.grade ?? 1);
-    if (!isContractGrade(grade)) throw new Error('Grade takes an integer from 1 to 5.');
     const route = values.route ?? 'bypass';
     if (route !== 'bypass' && route !== 'pressure') throw new Error('Route takes bypass or pressure.');
-    const game = new SessionPlaytest({ mode, seed, humanCount, grade, route });
+    const game = new SessionPlaytest({ mode, seed, humanCount, route });
     if (values.until || !values.interactive) game.go(values.until ?? 'result');
     if (values.interactive) await interact(game, Boolean(values.json));
     else write(cockpit(game.status()), Boolean(values.json));

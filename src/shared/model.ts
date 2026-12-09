@@ -89,8 +89,8 @@ export interface JunctionView {
 
 export interface TrackView {
   readonly junctions: readonly JunctionView[];
-  readonly magnetic?: MagneticSection;
-  readonly sideGallery?: SideGallery;
+  readonly magneticSections?: readonly MagneticSection[];
+  readonly sideGalleries?: readonly SideGallery[];
 }
 
 export interface EnemyView {

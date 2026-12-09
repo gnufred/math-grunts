@@ -78,7 +78,7 @@ export class MagneticHud {
           break;
         case 'choose': {
           label = t('sprintMath.choose');
-          const gate = state.track.magnetic?.mathGates.find(gate => gate.distance === cue.distance);
+          const gate = state.track.magneticSections?.at(-1)?.mathGates.find(gate => gate.distance === cue.distance);
           const aligned = gate && sprintMathLane(gate, racer.angle);
           if (aligned) detail = t('sprintMath.lane', { value: numberLabel(aligned.value) });
           if (gate) lanes = gate.lanes.map(lane => {
@@ -117,7 +117,7 @@ export class MagneticHud {
   }
 
   private showSpider(state: Snapshot, distance: number | undefined, inSpacesuit: boolean): void {
-    const spider = state.track.magnetic?.spider;
+    const spider = state.track.magneticSections?.at(-1)?.spider;
     const start = spider?.legs.at(0);
     const end = spider?.legs.at(-1);
     const label = this.get('magnetic-spider');
@@ -134,7 +134,7 @@ export class MagneticHud {
 
   private showSlot(state: Snapshot, racer: { angle: number; distance: number; roll: number } | undefined, inSpacesuit: boolean): void {
     const clearDepth = MAGNETIC_PLATE_HALF_DEPTH + pilotHull(inSpacesuit, ROLL_GATE_HULL).z;
-    const slot = racer && state.track.magnetic?.obstacles.find(obstacle =>
+    const slot = racer && state.track.magneticSections?.at(-1)?.obstacles.find(obstacle =>
       obstacle.slotHalfArc !== undefined && obstacle.distance >= racer.distance - clearDepth);
     const visible = Boolean(racer && slot && slot.distance - racer.distance < 78);
     const label = this.get('magnetic-slot');

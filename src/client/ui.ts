@@ -704,7 +704,7 @@ export class CockpitUI {
     const race = state.magneticRace;
     if (race) {
       const racer = race.racers.find(entry => entry.id === state.selfId);
-      return Boolean(racer && race.phase !== 'regroup' && state.track.magnetic?.obstacles.some(obstacle =>
+      return Boolean(racer && race.phase !== 'regroup' && state.track.magneticSections?.at(-1)?.obstacles.some(obstacle =>
         obstacle.kind === 'mine' && obstacle.distance >= racer.distance - 2 && obstacle.distance <= racer.distance + 90));
     }
     return state.debris.some(obstacle => obstacle.kind === 'mine' && obstacle.at >= pilotTime - 0.14 && obstacle.at <= pilotTime + 1.9);

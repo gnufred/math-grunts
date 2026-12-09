@@ -1,6 +1,6 @@
 import { FORWARD_SPEED } from './flight-path.ts';
 import { clamp } from './model.ts';
-import type { EnemyKind, WeaponPlatform } from './model.ts';
+import type { Difficulty, EnemyKind, WeaponPlatform } from './model.ts';
 import type { GalleryMathRow, GalleryPower } from './gallery-math.ts';
 
 export const SIDE_SECONDS = 18;
@@ -12,7 +12,9 @@ export const HOSTILE_BOLT_SPEED = -9.5;
 export const SIDE_PATROL_SPEED = FORWARD_SPEED - 4.2;
 
 export interface SideGallery {
-  station: number;
+  readonly startAt: number;
+  readonly station: number;
+  readonly grade: Difficulty;
 }
 
 export interface SidePoint {

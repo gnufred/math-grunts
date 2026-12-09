@@ -41,8 +41,7 @@ export class RunJournal {
 
   get mode(): SteeringMode | undefined { return this.currentMode; }
 
-  enterMode(mode: SteeringMode, at: number, grade: Difficulty): void {
-    if (mode === this.currentMode) return;
+  enterSection(mode: SteeringMode, at: number, grade: Difficulty): void {
     this.currentMode = mode;
     this.modeStartedAt = at;
     this.modeStartedScore = this.scoring.total;

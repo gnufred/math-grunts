@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GameSession } from '../src/game/session.ts';
 import { SessionLoop } from '../src/game/session-loop.ts';
+import { SessionPlaytest } from '../scripts/playtest/session.ts';
 import type { ContractFormat } from '../src/shared/contract-format.ts';
-import { MAX_SHIELD, PILOTS } from '../src/shared/model.ts';
+import { clamp, MAX_SHIELD, PILOTS } from '../src/shared/model.ts';
+import { SIDE_SECONDS } from '../src/shared/side-shooter.ts';
 import { expectPresent } from './expect-present.ts';
 
 const ids = ['host', 'guest', 'third', 'fourth'];
@@ -77,7 +79,7 @@ void test('a reserved pilot flies on autopilot through launch, reconnects in pla
   assert.ok(game.snapshot(host).players.find(player => player.id === guest)?.autopilot);
   assert.equal(game.setConnected(guest, true), false);
 
-  game.tick(16);
+  game.tick(SIDE_SECONDS * 5);
   const report = expectPresent(game.snapshot(host).result?.report);
   assert.equal(report.pilots.length, 4);
   assert.ok(report.pilots.some(pilot => pilot.id === reserved && pilot.kills > 0));
@@ -163,28 +165,33 @@ void test('an unplugged racer follows the same track and comes back to the same 
   const driving = racer();
   assert.ok(game.setConnected(guest, true));
   assert.deepEqual(racer(), driving);
-  game.tick(20);
+  game.tick(120);
   const rows = expectPresent(game.snapshot(guest).result?.report?.pilots);
   assert.ok(rows.every(row => row.sprint?.place));
 });
 
 void test('a human can eject in local play when autopilots still have ships', () => {
-  const game = new GameSession({ seed });
-  game.addPlayer(host);
-  game.command(host, { type: 'contract-format', format: 'side-shooter' });
-  game.command(host, { type: 'contract-grade', grade: 5 });
-  game.command(host, { type: 'start' });
-  game.tick(4.5);
-  const state = game.snapshot(host);
-  const me = expectPresent(state.players.find(player => player.id === host));
+  const game = new SessionPlaytest({ mode: 'gallery', seed: seed(), humanCount: 1, route: 'bypass' });
+  game.go('room:5');
+  const opening = game.status();
+  const self = opening.selfId;
+  const mine = expectPresent(opening.debris.find(obstacle => obstacle.kind === 'mine'));
+  const local = () => expectPresent(game.status().players.find(player => player.id === self));
+  assert.ok(local().shield > 0);
+  while (local().shield > 0 && game.status().time < mine.at + 0.5) {
+    game.send({ type: 'drive', x: 0, y: clamp((mine.y - local().y) * 3, -1, 1) });
+    game.step(0.05);
+  }
+  const state = game.status();
+  const me = local();
   assert.equal(me.shield, 0);
   assert.equal(me.inSpacesuit, true);
   assert.equal(state.result, null);
   assert.ok(state.players.some(player => player.autopilot && player.shield > 0));
-  game.command(host, { type: 'blaster', firing: true });
-  assert.ok(state.events.some(event => event.type === 'down' && event.targetId === host && event.source === 'mine'));
-  game.tick(0.35);
-  assert.ok(game.snapshot(host).events.some(event => event.type === 'blaster' && event.actorId === host && event.fire?.platform === 'spacesuit'));
+  game.send({ type: 'blaster', firing: true });
+  assert.ok(state.events.some(event => event.type === 'down' && event.targetId === self && event.source === 'mine'));
+  game.step(0.35);
+  assert.ok(game.status().events.some(event => event.type === 'blaster' && event.actorId === self && event.fire?.platform === 'spacesuit'));
 });
 
 void test('autopilots play their own Fast Math boards with accurate attempts and no leaked shots', () => {

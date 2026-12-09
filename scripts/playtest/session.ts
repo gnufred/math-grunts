@@ -4,7 +4,7 @@ import { autopilotProfile } from '../../src/game/autopilot-profile.ts';
 import { GameSession } from '../../src/game/session.ts';
 import { SESSION_STEP_MS, SessionLoop } from '../../src/game/session-loop.ts';
 import type { ContractFormat } from '../../src/shared/contract-format.ts';
-import type { Difficulty, QuestionView, Route, Snapshot } from '../../src/shared/model.ts';
+import type { QuestionView, Route, Snapshot } from '../../src/shared/model.ts';
 import { clamp, MAX_PILOTS, RUN_LIMIT } from '../../src/shared/model.ts';
 import { parseClientMessage } from '../../src/shared/protocol.ts';
 import type { GameInput } from '../../src/shared/protocol.ts';
@@ -45,7 +45,6 @@ interface PlaytestSelection {
   mode: Mode;
   seed: number;
   humanCount: number;
-  grade: Difficulty;
   route: Route;
 }
 
@@ -55,8 +54,12 @@ function isMarker(name: string): name is keyof typeof MARKERS {
 
 function checkpoint(name: string): (state: Snapshot) => boolean {
   if (isMarker(name)) return MARKERS[name];
+  if (/^room:[1-9][0-9]*$/u.test(name)) {
+    const room = Number(name.slice(5));
+    return state => state.score?.current?.number === room;
+  }
   if (/^stage:[a-z0-9-]+$/u.test(name)) return state => state.stage?.id === name.slice(6);
-  throw new Error(`Unknown checkpoint "${name}". Use ${CHECKPOINTS} or stage:ID.`);
+  throw new Error(`Unknown checkpoint "${name}". Use ${CHECKPOINTS}, room:N, or stage:ID.`);
 }
 
 export function solvePrompt(question: QuestionView): string[] {
@@ -73,7 +76,7 @@ export class SessionPlaytest {
   private readonly route: Route;
   private now = 0;
 
-  constructor({ mode, seed, humanCount, grade, route }: PlaytestSelection) {
+  constructor({ mode, seed, humanCount, route }: PlaytestSelection) {
     this.game = new GameSession({ seed: () => seed, code: humanCount > 1 ? 'QA2345' : undefined });
     this.loop = new SessionLoop(this.game, this.now);
     this.seats = Array.from({ length: humanCount }, (_, index) => `seat-${index + 1}`);
@@ -83,10 +86,7 @@ export class SessionPlaytest {
     }
     const format = MODES[mode];
     if (format === 'fast-math') this.send({ type: 'match-mode', mode: format });
-    else {
-      this.send({ type: 'contract-format', format });
-      if (format === 'race' || format === 'side-shooter') this.send({ type: 'contract-grade', grade });
-    }
+    else this.send({ type: 'contract-format', format });
   }
 
   status(): Snapshot { return this.game.snapshot(this.seats[0]); }

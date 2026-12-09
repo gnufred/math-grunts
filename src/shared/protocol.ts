@@ -1,10 +1,10 @@
 import { isPilot } from './model.ts';
-import type { Difficulty, PilotId, Snapshot, Steering } from './model.ts';
+import type { PilotId, Snapshot, Steering } from './model.ts';
 import type { MagneticControls } from './magnetic-track.ts';
 import type { RollDirection } from './ship-roll.ts';
 import { isFastMathTier, isMatchMode } from './fast-math.ts';
 import type { FastMathTier, MatchMode } from './fast-math.ts';
-import { isContractFormat, isContractGrade } from './contract-format.ts';
+import { isContractFormat } from './contract-format.ts';
 import type { ContractFormat } from './contract-format.ts';
 
 export interface FlightControls extends Steering {
@@ -15,7 +15,6 @@ export type GameInput =
   | { type: 'pilot'; pilot: PilotId }
   | { type: 'match-mode'; mode: MatchMode }
   | { type: 'contract-format'; format: ContractFormat }
-  | { type: 'contract-grade'; grade: Difficulty }
   | { type: 'fast-math-tier'; tier: FastMathTier }
   | { type: 'ready' }
   | { type: 'start' }
@@ -131,9 +130,6 @@ export function parseClientMessage(json: string): ClientMessage | null {
       break;
     case 'contract-format':
       if (isContractFormat(message.format)) return { type: 'contract-format', format: message.format };
-      break;
-    case 'contract-grade':
-      if (isContractGrade(message.grade)) return { type: 'contract-grade', grade: message.grade };
       break;
     case 'fast-math-tier':
       if (isFastMathTier(message.tier)) return { type: 'fast-math-tier', tier: message.tier };

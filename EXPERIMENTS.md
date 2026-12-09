@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Five-room Side Shooter and Race in 23.0.0
+
+The standalone schedules open at grade 1 and advance through grade 5 using the existing Gallery and Sprint simulations. Room transitions bank the score and keep pilot shields. Gallery power starts at level 3 in each new room. The track keeps every minigame entrance and completed Sprint turnout so each room follows the previous one along the same rail.
+
+All 48 seeded runs across the two formats and one, two, or four scripted human seats cleared five rooms. Another 32 seeded Normal and Math Challenges runs matched their previous results. In Chromium, two localhost rooms with four WebSocket seats each reached the shared debrief. The four camera handoffs kept forward motion in each mode. The Gallery took 90 seconds of flight time, and the tested Sprint contract took 57.82 seconds. A Sprint seat dropped and resumed during room 3. The Crew Bay and cockpit were checked in English and in French at 320 pixels.
+
 ## Cockpit focus and MIDI retries in 22.1.1
 
 Chromium reproduced Space reopening Sound or the game menu after close. The dialog had returned focus to its button during Gallery flight or crew dialogue. Closing either overlay now passes focus back to the current cockpit control. Keyboard, controller, and answer handling share the same check for open modal dialogs.

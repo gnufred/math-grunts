@@ -1,6 +1,7 @@
 import { wireText } from '../shared/i18n/wire-text.ts';
+import { CONTRACT_GRADES, includesMathTunnel } from '../shared/contract-format.ts';
 import type { ContractFormat } from '../shared/contract-format.ts';
-import type { DebrisPlacement, EnemyKind, PickupView } from '../shared/model.ts';
+import type { DebrisPlacement, Difficulty, EnemyKind, PickupView } from '../shared/model.ts';
 import { SIDE_SECONDS } from '../shared/side-shooter.ts';
 import { planIntake } from './navigation-rooms.ts';
 import { randomFor } from './random.ts';
@@ -12,8 +13,8 @@ export type CourseStep = TravelStep | ForkStep
   | { kind: 'dialogue'; beat: StoryBeat }
   | { kind: 'dialogue'; beat: 'easter-egg'; id: string }
   | { kind: 'combat'; id: string; label: string; enemy: EnemyKind; escort?: EnemyKind }
-  | { kind: 'magnetic'; id: string; label: string }
-  | { kind: 'side'; id: string; label: string; seconds: number }
+  | { kind: 'magnetic'; id: string; label: string; grade?: Difficulty }
+  | { kind: 'side'; id: string; label: string; seconds: number; grade?: Difficulty }
   | { kind: 'finish' };
 
 // The wider weapon choice and bomb interrupt change which timed routes are comparable.
@@ -29,9 +30,12 @@ export function countRooms(steps: readonly CourseStep[]): number {
 }
 
 export function planContract(seed: number, format: ContractFormat = 'mixed'): CourseStep[] {
-  // A standalone run schedules the same stage the mixed contract does.
-  if (format === 'race') return [SPRINT];
-  if (format === 'side-shooter') return [GALLERY];
+  if (!includesMathTunnel(format)) {
+    const room = format === 'race' ? SPRINT : GALLERY;
+    // The opening room keeps its original seed and checkpoint. Later
+    // rooms get their own layouts and explicitly set the next grade.
+    return CONTRACT_GRADES.map(grade => ({ ...room, id: grade === 1 ? room.id : `${room.id}-${grade}`, grade }));
+  }
 
   const random = randomFor(seed, 'contract');
   // The seed swaps the patrol lead with the enforcer guarding Compounding Error on higher grades.

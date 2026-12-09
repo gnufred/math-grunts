@@ -1,6 +1,6 @@
 import './crew-dossier.css';
 import { MAX_PILOTS, PILOTS, RUN_LIMIT } from '../shared/model.ts';
-import { CONTRACT_GRADES, includesMathTunnel } from '../shared/contract-format.ts';
+import { CONTRACT_GRADES } from '../shared/contract-format.ts';
 import { CREW_MODES, crewModeInputs, currentCrewMode } from './crew-mode.ts';
 import type { CrewMode } from './crew-mode.ts';
 import type { PilotId, Snapshot } from '../shared/model.ts';
@@ -14,7 +14,6 @@ import { t } from './locale.ts';
 import { FAST_MATH_MISS_DAMAGE, FAST_MATH_SECONDS, FAST_MATH_TARGETS, FAST_MATH_TIERS } from '../shared/fast-math.ts';
 import type { FastMathTier } from '../shared/fast-math.ts';
 import { fastMathTierName } from './fast-math-hud.ts';
-import { scoreGradeLabel } from './score-hud.ts';
 
 const PILOT_IDS = Object.keys(PILOTS) as PilotId[];
 const MODE_LABELS = {
@@ -25,8 +24,8 @@ const MODE_LABELS = {
 const MODE_GOALS = {
   mixed: t('contract.mixedGoal', { minutes: RUN_LIMIT / 60 }),
   'math-challenges': t('contract.mathGoal', { minutes: RUN_LIMIT / 60 }),
-  race: t('contract.raceGoal'),
-  'side-shooter': t('contract.sideGoal'),
+  race: t('contract.raceGoal', { rooms: CONTRACT_GRADES.length }),
+  'side-shooter': t('contract.sideGoal', { rooms: CONTRACT_GRADES.length }),
 } as const;
 const TIER_DETAILS = {
   basic: 'fastMath.tierBasicDetail', standard: 'fastMath.tierStandardDetail', expert: 'fastMath.tierExpertDetail',
@@ -61,11 +60,6 @@ export const crewBayMarkup = `
         <label>${t('fastMath.gameMode')}
           <select id="lobby-match-mode" aria-describedby="lobby-mode-goal lobby-contract-owner">
             ${CREW_MODES.map(mode => `<option value="${mode}">${t(MODE_LABELS[mode])}</option>`).join('')}
-          </select>
-        </label>
-        <label id="lobby-contract-grade-option" hidden>${t('contract.practiceGrade')}
-          <select id="lobby-contract-grade" aria-describedby="lobby-contract-owner">
-            ${CONTRACT_GRADES.map(grade => `<option value="${grade}">${scoreGradeLabel(grade)}</option>`).join('')}
           </select>
         </label>
         <label id="lobby-tier-option" hidden>${t('fastMath.difficulty')}
@@ -104,7 +98,6 @@ export class CrewBay {
   private readonly picker: HTMLElement;
   private readonly previewCanvas: HTMLCanvasElement;
   private readonly mode: HTMLSelectElement;
-  private readonly grade: HTMLSelectElement;
   private readonly tier: HTMLSelectElement;
   private readonly dossier: CrewDossier;
   private readonly cards: {
@@ -119,10 +112,8 @@ export class CrewBay {
     this.picker = requireElement(root, '.pilot-picker');
     this.previewCanvas = requireElement(root, '.pilot-previews', HTMLCanvasElement);
     this.mode = requireElement(root, '#lobby-match-mode', HTMLSelectElement);
-    this.grade = requireElement(root, '#lobby-contract-grade', HTMLSelectElement);
     this.tier = requireElement(root, '#lobby-fast-math-tier', HTMLSelectElement);
     this.mode.addEventListener('change', () => { onOption('crew-mode', this.mode.value); });
-    this.grade.addEventListener('change', () => { onOption('contract-grade', this.grade.value); });
     this.tier.addEventListener('change', () => { onOption('fast-math-tier', this.tier.value); });
     this.cards = PILOT_IDS.map(pilot => {
       const button = requireElement(root, `[data-value="${pilot}"]`, HTMLButtonElement);
@@ -154,10 +145,6 @@ export class CrewBay {
     this.mode.disabled = !canChangeMode;
     this.mode.value = choice;
     const leader = state.leaderId === state.selfId;
-    const mathTunnel = includesMathTunnel(state.contract.format);
-    this.grade.disabled = !leader;
-    this.grade.value = String(state.contract.grade);
-    this.get('lobby-contract-grade-option').hidden = fastMath || mathTunnel;
     const owner = this.get('lobby-contract-owner');
     owner.hidden = (fastMath && host) || (!fastMath && leader);
     owner.textContent = t(fastMath ? 'bay.hostChoosesMode' : 'contract.leaderSelects');

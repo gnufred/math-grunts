@@ -1,4 +1,5 @@
 import { clamp } from './model.ts';
+import type { Difficulty } from './model.ts';
 import { hullRadius, pilotHull, ROLL_GATE_HULL } from './ship-roll.ts';
 import type { RollDirection } from './ship-roll.ts';
 import type { SprintMathCue, SprintMathGate } from './sprint-math.ts';
@@ -20,6 +21,7 @@ export interface MagneticSection {
   readonly startAt: number;
   readonly station: number;
   readonly exitAt: number | null;
+  readonly grade: Difficulty;
   readonly obstacles: readonly MagneticObstacle[];
   readonly mathGates: readonly SprintMathGate[];
   readonly spider?: SprintSpider;

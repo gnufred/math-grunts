@@ -90,12 +90,17 @@ function magneticRail(profile: ChannelProfile, side: number, z: number, edge: nu
   return [flatX + (round.x + profile.x - flatX) * blend, -2.927 + (round.y + 2.927) * blend, z];
 }
 
-function overlapsMagnetic(start: number, end: number, station: number | undefined): station is number {
-  return station !== undefined && start < station + MAGNETIC_LENGTH && end > station;
+function overlapsMagnetic(start: number, end: number, station: number): boolean {
+  return start < station + MAGNETIC_LENGTH && end > station;
 }
 
-function overlapsGallery(start: number, end: number, station: number | undefined): station is number {
-  return station !== undefined && start < station + SIDE_SECONDS * FORWARD_SPEED + 27 && end > station - 23;
+function overlapsGallery(start: number, end: number, station: number): boolean {
+  return start < station + SIDE_SECONDS * FORWARD_SPEED + 27 && end > station - 23;
+}
+
+function roundnessAt(station: number, sprints: readonly number[]): number {
+  const start = sprints.find(start => overlapsMagnetic(station, station, start));
+  return start === undefined ? 0 : magneticRoundness(station - start);
 }
 
 function addFixture(batches: FixtureBatches, material: Material, color: Color, position: Frame, size: Frame, rotation = 0): void {
@@ -150,10 +155,11 @@ function litPanel(tint: Color, sample: TunnelLight, lamp: Color, wall: number, w
 
 function skin(span: Pick<ChannelSpan, 'start' | 'end'>, origin: number, offset: number,
   profileAt: (station: number) => ChannelProfile, lightAt: LightAt, scenery: SceneryCell[],
-  magnetic?: number, galleryStation?: number): Mesh {
+  sprints: readonly number[], galleries: readonly number[]): Mesh {
   const positions: number[] = [];
   const colors: number[] = [];
-  const facets = magnetic === undefined ? TUNNEL_POINTS.length : ROUND_FACETS;
+  const facets = sprints.length ? ROUND_FACETS : TUNNEL_POINTS.length;
+  const frame = sprints.length ? roundedFrame : framePoint;
   const frontTint = new Color();
   const backTint = new Color();
   const frontLamp = new Color();
@@ -172,12 +178,11 @@ function skin(span: Pick<ChannelSpan, 'start' | 'end'>, origin: number, offset: 
     const backWash = washAt(end);
     const za = origin - start;
     const zb = origin - end;
-    const from = magnetic === undefined ? 0 : magneticRoundness(start - magnetic);
-    const to = magnetic === undefined ? 0 : magneticRoundness(end - magnetic);
-    const frame = magnetic === undefined ? framePoint : roundedFrame;
+    const from = roundnessAt(start, sprints);
+    const to = roundnessAt(end, sprints);
     // The Gallery cutaway can share a cell with the Sprint's flat entrance.
     // Keep it open until the cylinder itself starts rounding out.
-    const gallery = from + to === 0 && overlapsGallery(start, end, galleryStation);
+    const gallery = from + to === 0 && galleries.some(station => overlapsGallery(start, end, station));
     for (let side = 0; side < facets; side++) {
       const wall = Math.floor(side * TUNNEL_POINTS.length / facets);
       // Remove only the camera-facing skin and ribs. The physical collision
@@ -215,8 +220,8 @@ function skin(span: Pick<ChannelSpan, 'start' | 'end'>, origin: number, offset: 
   return new Mesh(geometry, bodyMaterial);
 }
 
-function createCell(index: number, marks: Landmarks, offset: number, appearance: TunnelScenery, corridor?: Corridor,
-  magnetic?: number, gallery?: number): Cell {
+function createCell(index: number, marks: Landmarks, offset: number, appearance: TunnelScenery,
+  sprints: readonly number[], galleries: readonly number[], corridor?: Corridor): Cell {
   const station = index * CELL_LENGTH;
   const group = new Group();
   const fixtures: FixtureBatches = new Map();
@@ -225,10 +230,10 @@ function createCell(index: number, marks: Landmarks, offset: number, appearance:
     const profileAt = (at: number) => corridor?.profile ?? ('junction' in span ?
       passageProfile(span.channel, at, span.junction) : trunkProfile(at, marks));
     const scenery = sceneryCells(span, offset);
-    const round = span.channel === 'trunk' && overlapsMagnetic(span.start, span.end, magnetic) ? magnetic : undefined;
-    const cutaway = span.channel === 'trunk' ? gallery : undefined;
+    const round = span.channel === 'trunk' ? sprints.filter(station => overlapsMagnetic(span.start, span.end, station)) : [];
+    const cutaways = span.channel === 'trunk' ? galleries.filter(station => overlapsGallery(span.start, span.end, station)) : [];
     const lightAt = (at: number) => appearance.lightAt(corridor?.station ?? at, span.channel);
-    group.add(skin(span, station, offset, profileAt, lightAt, scenery, round, cutaway));
+    group.add(skin(span, station, offset, profileAt, lightAt, scenery, round, cutaways));
     const channelId = span.channel === 'trunk' ? 71 : span.channel === 'bypass' ? 31 : 87;
     for (const cell of scenery) {
       const random = seededRandom(Math.imul(cell.index, 4567) + channelId);
@@ -238,17 +243,18 @@ function createCell(index: number, marks: Landmarks, offset: number, appearance:
       if (at >= span.start && at < span.end) {
         const lamp = lightColor(new Color(), sample, 'lamp');
         const profile = profileAt(at);
-        const blend = round === undefined ? 0 : magneticRoundness(at - round);
-        if (blend === 0 && overlapsGallery(at, at, cutaway)) addGalleryFixtures(fixtures, profile, station - at, style, lamp);
-        else addRailLamps(fixtures, profile, station - at, blend, style, lamp, false);
+        const blend = roundnessAt(at, round);
+        if (blend === 0 && cutaways.some(start => overlapsGallery(at, at, start))) {
+          addGalleryFixtures(fixtures, profile, station - at, style, lamp);
+        } else addRailLamps(fixtures, profile, station - at, blend, style, lamp, false);
       }
       const markerColor = lightColor(new Color(), sample, 'lamp').multiplyScalar(0.43 + 0.055 * style.grade);
       for (const position of MARKERS_BY_GRADE[style.grade]) {
         const crossing = cell.start + position;
         if (crossing < span.start || crossing >= span.end) continue;
         const profile = profileAt(crossing);
-        const blend = round === undefined ? 0 : magneticRoundness(crossing - round);
-        if (blend === 0 && overlapsGallery(crossing, crossing, cutaway)) {
+        const blend = roundnessAt(crossing, round);
+        if (blend === 0 && cutaways.some(start => overlapsGallery(crossing, crossing, start))) {
           addFixture(fixtures, tinyLamp, markerColor, [profileX(profile, -9.49), 3.32, station - crossing], [0.09, 0.13, 0.62]);
         } else addRailLamps(fixtures, profile, station - crossing, blend, style, markerColor, true);
       }
@@ -319,8 +325,8 @@ export class TunnelTrack {
   private geometryKeys: string[] = [];
   private corridor?: Corridor;
   private sceneryOffset = 0;
-  private magneticStation?: number;
-  private galleryStation?: number;
+  private sprintStations: readonly number[] = [];
+  private galleryStations: readonly number[] = [];
 
   constructor(appearance = new TunnelScenery()) {
     this.appearance = appearance;
@@ -351,26 +357,27 @@ export class TunnelTrack {
     }
   }
 
-  setMagneticSection(station: number | undefined): void {
-    if (station === this.magneticStation) return;
-    for (const [index, cell] of this.cells) {
-      const end = cell.station + CELL_LENGTH;
-      if (!overlapsMagnetic(cell.station, end, station) && !overlapsMagnetic(cell.station, end, this.magneticStation)) continue;
-      freeCell(cell);
-      this.cells.delete(index);
-    }
-    this.magneticStation = station;
+  setMagneticSections(stations: readonly number[]): void {
+    this.sprintStations = this.updateSections(this.sprintStations, stations, overlapsMagnetic);
   }
 
-  setSideGallery(station: number | undefined): void {
-    if (station === this.galleryStation) return;
+  setSideGalleries(stations: readonly number[]): void {
+    this.galleryStations = this.updateSections(this.galleryStations, stations, overlapsGallery);
+  }
+
+  private updateSections(before: readonly number[], next: readonly number[],
+    overlaps: (start: number, end: number, station: number) => boolean): readonly number[] {
+    if (before.length === next.length && before.every((station, index) => station === next[index])) return before;
+    // Keep cells behind the latest room intact as the camera travels across
+    // the boundary. Only changed entrances and exits need new geometry.
+    const changed = [...before.filter(station => !next.includes(station)), ...next.filter(station => !before.includes(station))];
     for (const [index, cell] of this.cells) {
       const end = cell.station + CELL_LENGTH;
-      if (!overlapsGallery(cell.station, end, station) && !overlapsGallery(cell.station, end, this.galleryStation)) continue;
+      if (!changed.some(station => overlaps(cell.station, end, station))) continue;
       freeCell(cell);
       this.cells.delete(index);
     }
-    this.galleryStation = station;
+    return next;
   }
 
   setTrack(next: Landmarks): void {
@@ -405,7 +412,7 @@ export class TunnelTrack {
     for (let index = first; index <= last; index++) {
       let cell = this.cells.get(index);
       if (!cell) {
-        cell = createCell(index, this.marks, this.sceneryOffset, this.appearance, this.corridor, this.magneticStation, this.galleryStation);
+        cell = createCell(index, this.marks, this.sceneryOffset, this.appearance, this.sprintStations, this.galleryStations, this.corridor);
         this.cells.set(index, cell);
         this.group.add(cell.group);
       }

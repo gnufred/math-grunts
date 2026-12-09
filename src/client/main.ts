@@ -7,7 +7,6 @@ import type { GameInput, RoomRequest } from '../shared/protocol.ts';
 import { clamp, isPilot, pilotCanFly } from '../shared/model.ts';
 import type { Snapshot, Steering, SteeringMode } from '../shared/model.ts';
 import { isFastMathTier } from '../shared/fast-math.ts';
-import { isContractGrade } from '../shared/contract-format.ts';
 import { crewModeInputs } from './crew-mode.ts';
 import type { RollDirection } from '../shared/ship-roll.ts';
 import { CueAudio } from './audio.ts';
@@ -113,7 +112,8 @@ function update(snapshot: Snapshot): void {
   const focus = snapshot.result?.reason === 'wipe' ? localLoss ?? losses[0] : self?.inSpacesuit ? undefined : localLoss;
   const samePilot = state?.runId === snapshot.runId && state.selfId === snapshot.selfId;
   if (state?.phase !== snapshot.phase && snapshot.phase === 'flying') lastTransmission = 0;
-  if (state?.flightMode !== snapshot.flightMode) {
+  const enteringGallery = snapshot.flightMode === 'side-shooter' && state?.stage?.id !== snapshot.stage?.id;
+  if (state?.flightMode !== snapshot.flightMode || enteringGallery) {
     sentFire = false;
     lastFireTransmission = 0;
     if (snapshot.flightMode !== 'side-shooter') {
@@ -242,11 +242,6 @@ function action(name: string, value?: string): void {
     case 'crew-mode':
       if (state?.phase === 'lobby') for (const input of crewModeInputs(state, value)) send(input);
       break;
-    case 'contract-grade': {
-      const grade = Number(value);
-      if (isContractGrade(grade)) send({ type: 'contract-grade', grade });
-      break;
-    }
     case 'fast-math-tier':
       if (isFastMathTier(value)) send({ type: 'fast-math-tier', tier: value });
       break;

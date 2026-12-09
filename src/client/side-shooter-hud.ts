@@ -83,7 +83,9 @@ export class SideShooterHud {
     const alive = Boolean(self && pilotCanFly(self));
     this.repair.hidden = !self || self.shield <= 0 || self.shield >= MAX_SHIELD || !state.shieldOrbs.length;
     const closing = age >= SIDE_SECONDS - SIDE_TURN_SECONDS;
-    const exitCue = state.contract.format === 'side-shooter' ? 'gallery.finalApproach' : 'gallery.returning';
+    const moreRooms = state.score && state.score.completed + 1 < state.score.roomCount;
+    const exitCue = state.contract.format === 'side-shooter' ?
+      (moreRooms ? 'gallery.nextRoom' : 'gallery.finalApproach') : 'gallery.returning';
     const status = !alive ? t('gallery.spectating') : closing ? t(exitCue) :
       age < SIDE_TURN_SECONDS ? t('gallery.entering') : t('gallery.live');
     const kills = t('gallery.clearedCount', { count: side.kills });
