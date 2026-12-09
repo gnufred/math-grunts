@@ -1,0 +1,52 @@
+.launch-deck { display: grid; gap: 7px; width: min(100%, 416px); }
+.launch-deck .mode-deck { width: 100%; }
+.campaign-levels {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
+  padding: 0; margin: 0; list-style: none;
+}
+.campaign-current { grid-column: 1 / -1; }
+.campaign-current button { width: 100%; }
+.campaign-name { display: grid; gap: 3px; }
+.campaign-number { font: 800 .72rem/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.campaign-name strong { font-size: clamp(1.02rem, 3.9vw, 1.28rem); line-height: 1.12; }
+.campaign-play { display: flex; align-items: center; gap: 7px; font-size: .88rem; }
+.campaign-upcoming {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap;
+  padding: 9px 13px; border: 1px solid var(--line); border-radius: 4px; background: #211b24eb;
+  color: var(--muted); font-size: .82rem;
+}
+.campaign-upcoming .campaign-number { color: var(--paper); }
+
+.cockpit[data-view="opening"] .screen-tone {
+  background: linear-gradient(0deg, #130f19dc, transparent 33%, transparent 76%, #15111a9c);
+}
+.dialogue[data-opening="true"] {
+  grid-template-columns: minmax(0, 1fr); bottom: max(20px, 5%); inset-inline: var(--edge);
+  transform: none; width: auto; max-width: 720px; margin-inline: auto;
+  border: 0; border-top: 2px solid #d3ef8370;
+  background: #16121ce8;
+}
+.dialogue[data-opening="true"] .talk-content {
+  display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: end;
+  gap: 6px 16px; padding: 14px 16px;
+}
+.dialogue[data-opening="true"] .talk-header { grid-column: 1 / -1; }
+.dialogue[data-opening="true"] .talk-header strong {
+  color: var(--lime); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase;
+}
+.dialogue[data-opening="true"] .talk-content p {
+  color: var(--paper); font-size: clamp(1.06rem, 3vw, 1.48rem); font-weight: 720; line-height: 1.2;
+  text-wrap: pretty; align-self: center;
+}
+.dialogue[data-opening="true"] .talk-content button { margin: 0; white-space: nowrap; }
+
+@media (max-width: 530px) {
+  .campaign-upcoming { padding: 8px 9px; }
+  .campaign-play { font-size: .79rem; }
+  .dialogue[data-opening="true"] .talk-content { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 12px; }
+  .dialogue[data-opening="true"] .talk-content button { justify-self: end; }
+}
+
+@media (pointer: coarse) {
+  .dialogue[data-opening="true"] .talk-content button kbd { display: none; }
+}

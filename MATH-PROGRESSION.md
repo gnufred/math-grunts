@@ -17,7 +17,7 @@ The What Works Clearinghouse recommends systematic practice, clear math language
 | Compound | `8 + 4 − 2` | `15 + 8 − 4 + 12` | `70 + 25 − 12 + 30 − 6` |
 | Priority | `(2 + 3) × 4` | `5 × (11 − 4)` | `(23 + 16) × 8` |
 
-Every pilot starts with Addition level 1. Both Normal and Math Challenges have three upgrade stops, in the intake and during shield recovery after the Write-Off Warden and Compounding Error. The left and right gates each offer a different weapon family, drawn from the run seed. Stay in the **No upgrade** lane in the center to keep your current arsenal. A family at its cap gives way to another eligible offer.
+Every pilot starts with Addition level 1. Level 1 and Math Challenges have three upgrade stops, in the intake and during shield recovery after the Write-Off Warden and Compounding Error. The left and right gates each offer a different weapon family, drawn from the run seed. Stay in the **No upgrade** lane in the center to keep your current arsenal. A family at its cap gives way to another eligible offer.
 
 Each pilot collects their own equipment for the run. The first pickup of a family unlocks it at level 1, and repeats increase that family's level. The cockpit lists your current arsenal in the order above. The most recent pickup fires first, then questions cycle through all installed weapons. Reconnecting restores your loadout and practice.
 

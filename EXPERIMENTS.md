@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Level 1 crew opening in 28.1.0
+
+All four pilots run along a salvage gantry before the intake. The first portrait-width framing put the outer runners against the edges. Moving the camera back on narrow screens keeps their silhouettes clear above the mission card. The run cycle plants feet in deck space during contact. A reduced-motion setting holds the camera and crew in one pose.
+
+The on-foot briefing uses the room's dialogue clock. It holds the ships in launch formation and starts the intake with the flight clock at zero. Sixteen paired runs against 28.0.0 matched the room plans and clear or wipe outcomes. Some solo times shifted by up to one second and scores by up to 32 points with the new launch formation. The four-pilot comparisons matched their earlier times and scores.
+
+Chromium verified the English desktop and French 320-pixel launch screens, automatic finish, Space skip, reduced motion, and steering at the intake. Two Chromium seats on a localhost WebSocket room saw the same briefing age. Both had to vote before the intro skipped, and both received the same first intake frame. Strict lint, 142 tests, the package archive, and the Pages build passed.
+
 ## Off the Clock in 27.0.2
 
 The debrief cue used a second kick an eighth note after the rim click and held a pad close to the piano’s register. The revision pairs the downbeat kick and beat-three rim click with bass accents. Lower chord voicings give the piano space, and two short vibraphone replies sit in the rests. The dominant leads into a held D minor triad before the loop repeats.

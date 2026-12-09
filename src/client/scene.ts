@@ -17,6 +17,7 @@ import { bombPodMesh, debrisMesh, enemyMesh, pickupMesh } from './meshes.ts';
 import { releaseModel } from './release-model.ts';
 import { shipMesh } from './ships/models.ts';
 import { Spacesuit, SPACESUIT_MUZZLE } from './ships/spacesuits.ts';
+import { CrewLaunchScene } from './opening/crew-launch-scene.ts';
 import { FORWARD_SPEED, trackDistance, trackSpeed } from '../shared/flight-path.ts';
 import { flightSection, FLIGHT_CENTER_Y, railX, trackLandmarks } from '../shared/track-layout.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
@@ -110,7 +111,7 @@ function releaseShip(ship: Ship): void {
 }
 
 function holdsCourseRail(state: Snapshot | null): boolean {
-  return state?.phase === 'dialogue';
+  return state?.phase === 'dialogue' && !state.dialogue?.opening;
 }
 
 export class TunnelScene {
@@ -151,6 +152,9 @@ export class TunnelScene {
   private marks: Landmarks = [];
   private receivedAt = 0;
   private lastFrame = 0;
+  private launchScene?: CrewLaunchScene;
+  private launchReceivedAt = 0;
+  private launchAge = 0;
   private introReceivedAt = 0;
   private needsDraw = true;
   private renderedTime = 0;
@@ -206,6 +210,7 @@ export class TunnelScene {
       this.lastEvent = 0;
       this.wreckFocus = null;
       this.renderedTime = state?.time ?? 0;
+      this.launchAge = 0;
       this.sprintLens = 0;
       this.sceneryOffset = 0;
       this.track.setSceneryOffset(0);
@@ -259,6 +264,9 @@ export class TunnelScene {
       this.receivedAt = now;
     }
     if (this.state?.bossIntro?.age !== state?.bossIntro?.age || this.state?.paused !== state?.paused) this.introReceivedAt = now;
+    if (this.state?.dialogue?.opening?.age !== state?.dialogue?.opening?.age || this.state?.paused !== state?.paused) {
+      this.launchReceivedAt = now;
+    }
     if (state?.bombChallenge && !this.state?.bombChallenge) this.effects.cancelPickupTransfer(pickupIconTexture('bomb'));
     this.state = state;
     this.fastMathTarget.visible = false;
@@ -295,6 +303,17 @@ export class TunnelScene {
     const now = milliseconds / 1000;
     const dt = this.lastFrame ? clamp(now - this.lastFrame, 0, 0.075) : 1 / 60;
     this.lastFrame = now;
+    const launch = state?.dialogue?.opening;
+    if (launch) {
+      this.launchScene ??= new CrewLaunchScene();
+      const elapsed = launch.age + (state.paused ? 0 : clamp(now - this.launchReceivedAt, 0, 0.075));
+      this.launchAge = state.paused ? launch.age : Math.min(launch.duration, Math.max(this.launchAge, elapsed));
+      this.launchScene.draw(this.renderer, this.camera.aspect, this.launchAge, this.reduceMotion.matches);
+      const level = String(launch.level);
+      if (this.canvas.dataset.opening !== level) this.canvas.dataset.opening = level;
+      return;
+    }
+    if (this.canvas.dataset.opening) delete this.canvas.dataset.opening;
     const atBay = !state || state.phase === 'lobby';
     const held = holdsCourseRail(state);
     const flightTime = this.flightTime(now, dt);

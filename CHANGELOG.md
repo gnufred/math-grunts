@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 28.1.0
+
+- Play the mixed contract as **Level 1 · Salvage Run**. The launch bay previews the two upcoming campaign levels in English and French.
+- Run across the gantry with Vesper, Tali, Wrench, and General in an original low-poly opening. The crew gets one fixed briefing before the flight clock starts. Use **Space** or **Skip intro** to skip with the squad.
+
 ## 28.0.0
 
 - Ship the room scoring, Math Bomb, and six accumulating math weapon families introduced since the 19.0.0 public release.

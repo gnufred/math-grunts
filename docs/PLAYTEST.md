@@ -10,7 +10,7 @@ npm run --silent qa -- race --pilots 2 --until room:5 --json
 npm run --silent qa -- fast-math --until tiles --json
 ```
 
-The default seed is 517. Use `--seed` and share the seed, mode, pilot count, and checkpoint when recording a repro. `--pilots` selects scripted human seats, with autopilots flying the rest of the crew. Use `room:N` to reach a room by its number. In Normal, room 2 is the Sprint and room 3 is the Gallery. Standalone Gallery and Race advance one grade per room. Use `--route pressure` to progress through the harder branches in Normal or Math Challenges. Run `npm run --silent qa -- --help` for marker names and options.
+The default seed is 517. Use `--seed` and share the seed, mode, pilot count, and checkpoint when recording a repro. `--pilots` selects scripted human seats, with autopilots flying the rest of the crew. Use `room:N` to reach a room by its number. The CLI calls Level 1 `normal`. Room 2 is the Sprint and room 3 is the Gallery. Standalone Gallery and Race advance one grade per room. Use `--route pressure` to progress through the harder branches in Normal or Math Challenges. Run `npm run --silent qa -- --help` for marker names and options.
 
 ## Check scoring in each mode
 

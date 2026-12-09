@@ -6,6 +6,7 @@ To make Up dive and Down climb, enable **Invert vertical controls** on the **Mat
 
 ## Keyboard behavior
 
+- Press **Space** or choose **Skip intro** to skip the on-foot Level 1 briefing. Co-op moves into the intake when everyone skips or the brief animation ends.
 - In the Math Tunnel, steering and roll stay available while a portrait, answer field, or worked answer is open. Enter an integer in each answer field. The forward and backward focus shortcuts stay within the fields while a problem is open.
 - Submit and Continue are separate presses. If a submission opens a worked answer, read the steps and use Continue to return to the weapon. In co-op, each pilot dismisses their own worked answer and readies the shared crew portrait.
 - Press **B** or choose **Use Math Bomb** after flying through a bomb pod in the Math Tunnel or Seizure Gallery. This immediately opens the three answers. The current fight holds while the fuse runs, and the crew can still steer. Enter or Space moves to the next empty field. Once all three are filled, either key submits the bomb.

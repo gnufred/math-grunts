@@ -95,6 +95,7 @@ void test('local and socket-style loops share combat and comms when a human flie
     const session = new GameSession({ code, seed });
     session.addPlayer(host);
     session.command(host, { type: 'pilot', pilot: 'tali' });
+    session.command(host, { type: 'contract-format', format: 'math-challenges' });
     session.command(host, { type: 'start' });
     return new SessionLoop(session, 0);
   };

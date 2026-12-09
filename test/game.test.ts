@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { GameSession } from '../src/game/session.ts';
 import { countRooms, planContract } from '../src/game/course.ts';
 import type { ContractFormat } from '../src/shared/contract-format.ts';
+import { LEVEL_ONE_OPENING_SECONDS } from '../src/shared/campaign.ts';
 import { STARTING_LOADOUT, STARTING_WEAPON, weaponDamage, withUpgrade } from '../src/shared/weapons.ts';
 import { WEAPON_GATE_REACH } from '../src/game/pickups.ts';
 import { BOMB } from '../src/shared/math-bomb.ts';
@@ -566,8 +567,47 @@ void test('a pilot can keep reviewing while their teammate clears the wave and f
   assert.equal(game.snapshot(crew[1]).question?.lesson?.skill, missed.lesson?.skill);
 });
 
+void test('the Level 1 briefing is shared, fixed across seeds, and opens an unspent intake', () => {
+  const [host, wing] = crew;
+  const game = start(2);
+  const opening = game.snapshot(host);
+  const line = expectPresent(opening.dialogue);
+  assert.equal(line.length, 1);
+  assert.deepEqual(line.opening, { level: 1, duration: LEVEL_ONE_OPENING_SECONDS, age: 0 });
+  assert.deepEqual(game.snapshot(wing).dialogue, line);
+  const differentSeed = expectPresent(start(1, 42).snapshot(host).dialogue);
+  assert.equal(differentSeed.text, line.text);
+  assert.equal(differentSeed.textFr, line.textFr);
+  game.command(host, { type: 'advance', dialogue: line.id });
+  game.command(host, { type: 'drive', x: 1, y: 1 });
+  game.tick(2);
+  const waiting = game.snapshot(wing);
+  assert.equal(waiting.time, 0);
+  assert.equal(waiting.stage, null);
+  assert.deepEqual(waiting.players, opening.players);
+  const sharedBriefing = expectPresent(waiting.dialogue);
+  assert.ok(Math.abs(expectPresent(sharedBriefing.opening).age - 2) < 1e-8);
+  assert.equal(sharedBriefing.ready, 1);
+  assert.equal(sharedBriefing.advanced, false);
+  game.command(wing, { type: 'advance', dialogue: line.id });
+  const intake = game.snapshot(host);
+  assert.equal(intake.phase, 'flying');
+  assert.equal(intake.stage?.id, 'intake');
+  assert.equal(intake.time, 0);
+  assert.equal(intake.dialogue, null);
+  assert.equal(intake.score?.completed, 0);
+  assert.deepEqual(game.snapshot(wing).stage, intake.stage);
+
+  const unskipped = start(1);
+  unskipped.tick(LEVEL_ONE_OPENING_SECONDS - 0.05);
+  assert.equal(unskipped.snapshot(host).phase, 'dialogue');
+  unskipped.tick(0.05);
+  assert.equal(unskipped.snapshot(host).stage?.id, 'intake');
+  assert.ok(unskipped.snapshot(host).time < 1e-8);
+});
+
 void test('one synced conversation holds course time while the crew steers on both axes', () => {
-  const game = start(4);
+  const game = start(4, 517, 'math-challenges');
   const before = game.snapshot(crew[0]);
   const first = before.dialogue;
   assert.ok(first);
@@ -591,7 +631,7 @@ void test('one synced conversation holds course time while the crew steers on bo
   const flying = game.snapshot(crew[0]);
   assert.equal(flying.time, 0.5);
   assert.ok(flying.players[0].x > talking.players[0].x);
-  const different = new Set([11, 42, 289, 561, 5509].map(seed => start(1, seed).snapshot(crew[0]).dialogue?.text));
+  const different = new Set([11, 42, 289, 561, 5509].map(seed => start(1, seed, 'math-challenges').snapshot(crew[0]).dialogue?.text));
   assert.ok(different.size >= 3);
 });
 
@@ -674,7 +714,7 @@ void test('reconnecting to the same dialogue card keeps Continue and an offline 
 });
 
 void test('dialogue steering respects the walls and wall damage resumes with the race', () => {
-  const game = start(1);
+  const game = start(1, 517, 'math-challenges');
   game.command(crew[0], { type: 'drive', x: 1, y: 0 });
   game.tick(2);
   const talking = game.snapshot(crew[0]);

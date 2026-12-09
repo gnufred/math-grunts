@@ -41,6 +41,7 @@ import {
 } from './locale.ts';
 import { escapeHtml } from './dom.ts';
 import { renderRunDebrief, runDebriefMarkup } from './run-debrief.ts';
+import { campaignMarkup, levelLabel } from './campaign.ts';
 
 export interface UiActions {
   action: (name: string, value?: string) => void;
@@ -50,12 +51,9 @@ export interface UiActions {
   soundVolume: (channel: SoundChannel, level: number) => void;
 }
 
-const modes = [
-  { action: 'solo', name: t('launch.solo') },
-  ...(CREW_ROOMS_AVAILABLE ? [
-    { action: 'create', name: t('launch.createCrew') },
-    { action: 'join', name: t('launch.joinCrew') },
-  ] : []),
+const onlineModes = [
+  { action: 'create', name: t('launch.createCrew') },
+  { action: 'join', name: t('launch.joinCrew') },
 ];
 const BEST_TIME_KEY = `math-grunts:best:course-${COURSE_RECORD_VERSION}`;
 const BACKFIRE_BEFORE_REVIEW_MS = 700;
@@ -104,10 +102,13 @@ function uiTemplate(): string {
           <h1>MATH<br><em>GRUNTS</em></h1>
           <p class="tagline">${t('launch.tagline')}</p>
         </div>
-        <div class="mode-deck" role="group" aria-label="${t('launch.title')}">
-          ${modes.map(({ action, name }) => `<button type="button" class="mode-card" data-action="${action}">
-            <span>${name}</span>${primaryKey('confirm')}
-          </button>`).join('')}
+        <div class="launch-deck">
+          ${campaignMarkup}
+          ${CREW_ROOMS_AVAILABLE ? `<div class="mode-deck" role="group" aria-label="${t('launch.online')}">
+            ${onlineModes.map(({ action, name }) => `<button type="button" class="mode-card" data-action="${action}">
+              <span>${name}</span>${primaryKey('confirm')}
+            </button>`).join('')}
+          </div>` : ''}
         </div>
         ${contentWarning}
       </div>
@@ -444,7 +445,7 @@ export class CockpitUI {
   }
 
   setLane(index: number): void {
-    this.selected = clamp(index, 0, modes.length - 1);
+    this.selected = clamp(index, 0, this.launchCards.length - 1);
     this.launchCards.forEach((card, index) => { card.dataset.selected = String(index === this.selected); });
     this.actions.lane(this.selected);
   }
@@ -453,7 +454,7 @@ export class CockpitUI {
     this.setLane(this.selected + direction);
     this.launchCards[this.selected].focus({ preventScroll: true });
   }
-  chooseLane(): void { this.actions.action(modes[this.selected].action); }
+  chooseLane(): void { this.launchCards[this.selected].click(); }
 
   showJoin(code = ''): void {
     if (this.joinVisible) return;
@@ -502,8 +503,9 @@ export class CockpitUI {
     if (state && bomb?.pilotId === state.selfId && !previous?.bombChallenge) this.clearPickup();
     this.state = state;
     const phase = state?.phase ?? 'bay';
+    const opening = state?.dialogue?.opening;
     let view = phase === 'lobby' ? 'lobby' : 'bay';
-    if (phase === 'flying' || phase === 'dialogue') view = 'flight';
+    if (phase === 'flying' || phase === 'dialogue') view = opening ? 'opening' : 'flight';
     if (phase === 'won' || phase === 'lost') view = 'result';
     if (showingBreakup) view = 'wreck';
     this.root.dataset.view = view;
@@ -545,7 +547,7 @@ export class CockpitUI {
     this.math.render(question, self?.inSpacesuit ?? false, self?.weapons, state?.fastMath ? state.fastMathTier : undefined, Boolean(bomber));
     this.get('bomb-hold').hidden = !bomber;
     if (bomber) this.setText('bomb-hold-speaker', t('bomb.heldBy', { name: PILOTS[bomber.pilot].name }));
-    this.renderDialogue(view === 'flight' ? state : null);
+    this.renderDialogue(view === 'flight' || view === 'opening' ? state : null);
     this.renderMathReview(showingBreakup || state?.bossIntro || bomb ? null : state);
     this.renderBossIntro(view === 'flight' ? state : null);
     const resultPanel = this.get('result');
@@ -559,6 +561,9 @@ export class CockpitUI {
     this.modeRecapHud.render(view === 'flight' ? state : null);
     if (revealResult) resultPanel.focus({ preventScroll: true });
     if (wasPaused && !state?.paused && view === 'flight') this.restoreFlightFocus();
+    if (previous?.dialogue?.opening && view === 'flight' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.get('world').animate([{ opacity: 0.42 }, { opacity: 1 }], { duration: 230, easing: 'ease-out' });
+    }
   }
 
   private placeCrewReaction(inFlight: boolean, inWipeDebrief: boolean): void {
@@ -817,19 +822,26 @@ export class CockpitUI {
       this.dialogueId = null;
       return;
     }
-    if (this.dialogueId !== dialogue.id) {
+    const opening = dialogue.opening;
+    const newCard = this.dialogueId !== dialogue.id;
+    if (newCard) {
       this.dialogueId = dialogue.id;
       const pilot = PILOTS[dialogue.speaker];
+      box.dataset.opening = String(Boolean(opening));
+      box.setAttribute('aria-label', t(opening ? 'campaign.briefing' : 'comms.ariaLabel'));
       box.style.setProperty('--speaker', pilot.color);
-      this.get('talk-portrait', HTMLImageElement).src = portraitUrl(dialogue.speaker);
-      this.get('talk-speaker').textContent = pilot.name;
+      const portrait = this.get('talk-portrait', HTMLImageElement);
+      portrait.hidden = Boolean(opening);
+      if (!opening) portrait.src = portraitUrl(dialogue.speaker);
+      this.get('talk-speaker').textContent = opening ? `${levelLabel(opening.level)} · ${t('campaign.salvage')}` : pilot.name;
       this.get('talk-line').textContent = storyText(dialogue);
     }
     const button = this.get('talk-advance', HTMLButtonElement);
     button.disabled = dialogue.advanced;
     const text = dialogue.advanced ? t('comms.readyCount', { ready: dialogue.ready, total: dialogue.total }) :
-      `${t('common.continue')} ${primaryKey('continue')}`;
+      `${t(opening ? 'campaign.skip' : 'common.continue')} ${primaryKey('continue')}`;
     if (button.innerHTML !== text) button.innerHTML = text;
+    if (newCard && opening && !dialogue.advanced && !this.flightFocusBlocked()) button.focus({ preventScroll: true });
   }
 
   private renderBossIntro(state: Snapshot | null): void {

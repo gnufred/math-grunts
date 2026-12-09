@@ -9,6 +9,8 @@ import type {
 import type { GameInput } from '../shared/protocol.ts';
 import { includesMathTunnel } from '../shared/contract-format.ts';
 import type { ContractSelection } from '../shared/contract-format.ts';
+import { LEVEL_ONE, LEVEL_ONE_OPENING_SECONDS } from '../shared/campaign.ts';
+import { LEVEL_ONE_BRIEFING } from './story/launch.ts';
 import { BOSS_INTRO_SECONDS, bossIntroHoldsRail, isMathBoss } from '../shared/boss-encounters.ts';
 import type { BossId, BossIntro } from '../shared/boss-encounters.ts';
 import { MAGNETIC_LENGTH, MAGNETIC_RESULTS_SECONDS, MAGNETIC_SHIP_RADIUS, magneticPoint } from '../shared/magnetic-track.ts';
@@ -76,6 +78,7 @@ interface Dialogue {
   index: number;
   waited: number;
   ready: Set<string>;
+  opening: boolean;
 }
 
 interface ActiveBomb {
@@ -199,7 +202,7 @@ export class GameSession {
     this.revision++;
     switch (input.type) {
       case 'drive': {
-        if (this.magneticRace) break;
+        if (this.magneticRace || this.dialogue?.opening) break;
         const x = clamp(input.x, -1, 1);
         const y = clamp(input.y, -1, 1);
         const length = Math.max(1, Math.hypot(x, y));
@@ -311,11 +314,12 @@ export class GameSession {
   private advanceSimulation(delta: number): void {
     if (this.phase === 'dialogue' && this.dialogue) {
       this.revision++;
-      // Move pilots across the current section using real elapsed time. The
-      // race clock is held, so steering here advances neither hazards nor guns.
-      this.movePilots(delta);
+      // Radio leaves steering live on the held rail. The crew boards their
+      // ships at the end of the opening, with launch formation intact.
+      if (!this.dialogue.opening) this.movePilots(delta);
       this.dialogue.waited += delta;
-      if (this.dialogueReady() || this.dialogue.waited >= DIALOGUE_AUTO_ADVANCE) this.advanceDialogue();
+      const duration = this.dialogue.opening ? LEVEL_ONE_OPENING_SECONDS : DIALOGUE_AUTO_ADVANCE;
+      if (this.dialogueReady() || this.dialogue.waited + 1e-8 >= duration) this.advanceDialogue();
       return;
     }
     if (this.phase !== 'flying') return;
@@ -688,7 +692,9 @@ export class GameSession {
     if (next.kind === 'dialogue') {
       const lines = next.beat === 'easter-egg' ? getEasterEgg(randomFor(this.course.seed, `easter-egg:${next.id}`)) :
         getExchange(next.beat, this.job, this.course.lastChoice, this.storyRandom);
-      this.beginDialogue(lines);
+      // Draw the launch exchange so the same seed still picks the later story cards.
+      const opening = next.beat === 'launch' && this.contract.format === LEVEL_ONE.format;
+      this.beginDialogue(opening ? [LEVEL_ONE_BRIEFING] : lines, opening);
       return;
     }
     const mode = courseMode(next.kind);
@@ -826,12 +832,12 @@ export class GameSession {
     if (contacts && this.bombDrop && this.time > previousTime) this.collectBombPod(this.bombDrop, previousTime, contacts);
   }
 
-  private beginDialogue(lines: StoryLine[]): void {
+  private beginDialogue(lines: StoryLine[], opening: boolean): void {
     this.phase = 'dialogue';
     this.retireUnfiredShots();
     this.dialogue = {
       id: ++this.serial, lines,
-      index: 0, waited: 0, ready: new Set(),
+      index: 0, waited: 0, ready: new Set(), opening,
     };
   }
 
@@ -856,11 +862,12 @@ export class GameSession {
 
   private dialogueFor(id: string): DialogueView | null {
     if (!this.dialogue) return null;
-    const { lines, index, ready } = this.dialogue;
+    const { lines, index, ready, opening, waited } = this.dialogue;
     const readers = this.crew.connected();
     return {
       ...lines[index], id: this.dialogue.id, index, length: lines.length,
       ready: readers.filter(player => ready.has(player.id)).length, total: readers.length, advanced: ready.has(id),
+      ...(opening ? { opening: { level: LEVEL_ONE.number, age: waited, duration: LEVEL_ONE_OPENING_SECONDS } } : {}),
     };
   }
 

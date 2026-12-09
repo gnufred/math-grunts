@@ -12,7 +12,7 @@ A sentient toilet is shooting at your salvage ship. Your cannon needs the answer
 
 ## Your first run
 
-1. Choose **Play solo**, pick a pilot, and select **Start run**. **Normal** sends you from the intake into Magnetic Sprint, then into Seizure Gallery.
+1. Choose **Level 1 · Salvage Run**, pick a pilot, and select **Start run**. Watch the crew cross the gantry or press **Space** to skip. The level starts at the intake, then sends you into Magnetic Sprint and Seizure Gallery.
 2. Steer with the arrow keys. In the Sprint, hold **W** to boost or **S** to brake. In the Gallery, hold **Space** to fire.
 3. In the Math Tunnel, type your answer and press **Space** to fire. **Space** also advances crew dialogue. Steer left at a junction for an easier passage or right for a tougher one.
 4. Fly left or right at an upgrade stop to add a weapon or raise its level. Stay centered to skip. Collect cyan orbs to repair your shield.
@@ -21,11 +21,11 @@ Every run launches all four pilots. Play solo with three autopilots, or bring fr
 
 ## Fly the contract
 
-Use **Mode** in the Crew Bay. The host can switch to or from Fast Math. The squad leader can choose which salvage route to fly. A human flying Vesper leads when available, and the host leads the bay otherwise.
+The launch bay shows the three campaign levels. Level 1 is playable, and Levels 2 and 3 are marked **Upcoming**. Use **Mode** in the Crew Bay to choose a standalone mode. The host can switch to or from Fast Math. The squad leader can choose which salvage route to fly. A human flying Vesper leads when available, and the host leads the bay otherwise.
 
 | Mode | What you fly |
 |---|---|
-| **Normal · Mixed modes** | 13 rooms. Race and fly the Gallery at grade 1 before the first Math Tunnel fight. |
+| **Level 1 · Salvage Run** | 13 rooms. Race and fly the Gallery at grade 1 before the first Math Tunnel fight. |
 | **Math Challenges** | 11 rooms with four junctions, weapon pickups, and math bosses, through the Divorced Moon and the salvage exit. |
 | **Race** | Run five Magnetic Sprints through a continuous cylinder. The first finisher locks each room’s standings as the crew glides to the next start. |
 | **Side Shooter** | Survive five 18-second blaster rooms with fresh patrols and equation pickups in each. The camera stays side-on during the firing break between rooms. |
@@ -65,15 +65,15 @@ Each pilot can choose **English** or **Français** from **Language** in the laun
 <details>
 <summary>Route choices, weapons, boss encounters, and repairs</summary>
 
-Autopilots steer, answer, shoot, and race alongside you. Each draws a competency rating from 1 to 5 per run, affecting reaction time, accuracy, and handling. Look for the rating by the pilot’s name. The human squad leader controls routes and shared pause. Normal tracks one best time per browser across solo and room runs.
+Autopilots steer, answer, shoot, and race alongside you. Each draws a competency rating from 1 to 5 per run, affecting reaction time, accuracy, and handling. Look for the rating by the pilot’s name. The human squad leader controls routes and shared pause. Level 1 tracks one best time per browser across solo and room runs.
 
-In Normal and Math Challenges, defeat the Divorced Moon and reach the salvage exit with at least one intact ship. The stopwatch runs during active flight, with a five-minute cutoff for the contract. Story conversations hold the clock, enemies, and pickups while you can still steer. The shared line advances when each connected human selects **Continue** or after 18 seconds. If you reconnect, you see the current line, and the room remembers any **Continue** it accepted for that line. When a ship is lost, a crewmate reacts over the radio.
+In Level 1 and Math Challenges, defeat the Divorced Moon and reach the salvage exit with at least one intact ship. The stopwatch runs during active flight, with a five-minute cutoff for the contract. The Level 1 briefing finishes automatically or once every connected pilot selects **Skip intro**. Story conversations hold the clock, enemies, and pickups while you can still steer. The shared line advances when each connected human selects **Continue** or after 18 seconds. If you reconnect, you see the current line, and the room remembers any **Continue** it accepted for that line. When a ship is lost, a crewmate reacts over the radio.
 
 | Flight mode | How to play |
 |---|---|
 | **Math Tunnel** | Steer and roll through the tunnel. Submit a correct answer to fire at the selected enemy. At four junctions, the leader can steer left for an easier passage or right for a harder one. |
-| **Seizure Gallery** | After the final junction, the camera swings to the side for 18 seconds. Steer and hold fire to clear the patrol. Dodge light-blue shots and collect cyan shield orbs from wrecks. |
-| **Magnetic Sprint** | The rail curves into the sprint after the Gallery. Orbit the circular wall, boost on the straights, and brake or roll past obstacles. Bumping another pilot slows both ships. The first finisher locks the standings, then the squad reforms for the boss. |
+| **Seizure Gallery** | After the opening Sprint, the camera swings to the side for 18 seconds. Steer and hold fire to clear the patrol. Dodge light-blue shots and collect cyan shield orbs from wrecks. |
+| **Magnetic Sprint** | The rail curves into the Sprint after the intake. Orbit the circular wall, boost on the straights, and brake or roll past obstacles. Bumping another pilot slows both ships. The first finisher locks the standings, then the crew regroups for the Gallery. |
 
 The Seizure Gallery has two optional pairs of equation cells. Each pair shows one small sum with two possible results. Fly into the true equality to gain one blaster level, fly into the false one to lose a level, or slip between the cells. Power starts at level 3 and ranges from 1 to 5. Each pilot makes their own choices, and Gallery power expires at the exit.
 
@@ -130,7 +130,7 @@ A two-second scoreboard at the bottom of the cockpit shows each pilot’s stats 
 
 The debrief shows the squad score, flight time, and each pilot’s damage, repairs, and other stats for the modes flown. The route map shows what each room contributed, alongside its grade, mode, bosses, and elapsed course time. It marks the room where a wipe or cutoff ended the run. Select **Route map** on a small screen to jump to it. Flight time follows the contract clock, which holds during shared pauses, comms, and the Divorced Moon reveal.
 
-Use **Review last answer** to open a pending worked solution from the debrief. Cleared Normal runs record a local best for the current course version.
+Use **Review last answer** to open a pending worked solution from the debrief. Cleared Level 1 runs record a local best for the current course version.
 
 </details>
 
