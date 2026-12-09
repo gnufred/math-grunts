@@ -170,6 +170,23 @@ void test('a standalone Gallery keeps firing and its recap before returning to t
   assert.equal(game.snapshot(pilot).sideShooter?.kills, 0);
 });
 
+void test('the opening Gallery patrol can still be hit after the pilot takes time to line up', () => {
+  const [pilot] = crew;
+  const game = start(1, 517, { format: 'side-shooter', grade: 1 });
+  const entry = until(game, state => Boolean(state.sideShooter?.enemies.length));
+  const openingPatrol = expectPresent(entry.sideShooter?.enemies[0]);
+
+  game.tick(3.4);
+  const before = game.snapshot(pilot);
+  const target = expectPresent(before.sideShooter?.enemies.find(enemy => enemy.id === openingPatrol.id));
+  assert.ok(target.station > trackDistance(before.time, before.track));
+
+  game.command(pilot, { type: 'blaster', firing: true });
+  game.command(pilot, { type: 'blaster', firing: false });
+  game.tick(0.35);
+  assert.ok(game.snapshot(pilot).events.some(event => event.type === 'destroy' && event.enemyId === openingPatrol.id));
+});
+
 void test('Race launches into magnetic entry and finishes the room after the shared regroup', () => {
   const game = start(2, 517, { format: 'race', grade: 5 });
   const [host, guest] = crew;

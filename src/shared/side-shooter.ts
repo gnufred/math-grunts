@@ -1,3 +1,4 @@
+import { FORWARD_SPEED } from './flight-path.ts';
 import { clamp } from './model.ts';
 import type { EnemyKind, WeaponPlatform } from './model.ts';
 import type { GalleryMathRow, GalleryPower } from './gallery-math.ts';
@@ -6,7 +7,8 @@ export const SIDE_SECONDS = 18;
 export const SIDE_TURN_SECONDS = 1.25;
 export const BLASTER_SPEED = 47;
 export const HOSTILE_BOLT_SPEED = -9.5;
-export const SIDE_PATROL_SPEED = 4.6;
+// Patrols fly along the rail. The speed difference is how fast they close on a cruising pilot.
+export const SIDE_PATROL_SPEED = FORWARD_SPEED - 4.2;
 
 export interface SideGallery {
   station: number;

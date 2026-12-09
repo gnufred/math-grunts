@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Gallery patrol pacing in 14.2.3
+
+The opening patrol used to pass a centered ship 2.66 seconds after spawning. The Gallery now defines patrol speed from a closing rate of 4.2 units per second, giving the pilot 4.05 seconds to line up before that flyby. The simulation and the renderer share the speed. A delayed-shot regression failed with the earlier pacing and passed after the change.
+
+Chromium measured both builds and verified that a late Space tap destroyed the opening patrol in solo. The solo debrief recorded the 18-second pass. In a grade-five WebSocket room on one machine, both clients drew the same slower approach and the host reached the Repo Tug. All 118 tests passed on Node 22.18 and 24, along with strict lint, the package and archive check, and the Pages build.
+
 ## Live wreck pickups in 14.2.2
 
 Regular Math Tunnel drops used to match the squad's forward speed until recovery. Each wreck now scatters its orbs from a fixed rail station, so the squad can fly through them as the fight continues. Collision and WebGL use the same position calculation. The regression test checks a live repair, independent collection per pilot, and the shared pickup allowance across combat and recovery.
