@@ -1,6 +1,6 @@
 import { GameSession } from '../game/session.ts';
 import type { Snapshot } from '../shared/model.ts';
-import { CODE_PATTERN, SEAT_TOKEN_PATTERN } from '../shared/protocol.ts';
+import { CODE_PATTERN, ROOM_LEAVE_CODE, SEAT_REPLACED_CODE, SEAT_TOKEN_PATTERN } from '../shared/protocol.ts';
 import type { GameInput, RoomRequest, ServerMessage } from '../shared/protocol.ts';
 import { APP_VERSION, PROTOCOL_VERSION } from '../shared/version.ts';
 
@@ -128,7 +128,7 @@ export function onlineConnection(request: RoomRequest, callbacks: ConnectionCall
     });
     current.addEventListener('close', event => {
       if (closed || current !== socket) return;
-      if (event.code === 4001) {
+      if (event.code === SEAT_REPLACED_CODE) {
         callbacks.error('This pilot is active in another tab.');
         return;
       }
@@ -153,7 +153,7 @@ export function onlineConnection(request: RoomRequest, callbacks: ConnectionCall
     close() {
       closed = true;
       window.clearTimeout(retryTimer);
-      socket?.close();
+      socket?.close(ROOM_LEAVE_CODE);
       storeSeat(null);
     },
   };

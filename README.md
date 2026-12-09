@@ -30,6 +30,8 @@ Defeat the Divorced Moon and reach the salvage exit with at least one pilot aliv
 
 Press **Esc** or select **Menu** to return to the launch bay. The current squad leader can pause or resume for everyone. In co-op, a pilot can leave while the others keep flying. The control guide covers keyboard focus, controller buttons, and the touch layout. [Controls](KEYBOARD.md)
 
+Refreshing or reconnecting in the same tab reclaims your pilot seat while the room still has it reserved. Returning to the launch bay releases your seat when the crew is in its lobby.
+
 ### Routes and repairs
 
 - At each junction, the route leader has 3.25 seconds to choose for the crew. Vesper leads when available, even if another pilot hosts. A centered leader takes the Flood Bypass. The selected mouth arrives 4.5 seconds after the choice opens. Harder passages tighten the entrance, add obstacles, and toughen the next encounter. Each choice carries into the next section.

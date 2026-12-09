@@ -35,6 +35,8 @@ export type ServerMessage =
 
 export const CODE_PATTERN = /^[A-Z0-9]{6}$/;
 export const SEAT_TOKEN_PATTERN = /^[a-f0-9]{48}$/;
+export const ROOM_LEAVE_CODE = 4000;
+export const SEAT_REPLACED_CODE = 4001;
 
 function axis(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 1;

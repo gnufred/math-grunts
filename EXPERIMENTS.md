@@ -2,6 +2,16 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Room exits and reconnects in 3.0.1
+
+On the installed 3.0.0 build, leaving a full crew in Chromium cleared the local seat token. The room still reserved the seat for a reconnect, so a replacement was rejected. The patched client uses a dedicated WebSocket close code for a menu exit. The room revokes that seat and releases it in the lobby. A pilot who leaves mid-run remains in the current run's records through the debrief.
+
+Four separate WebSocket clients on one machine cleared the installed 3.0.0 contract in 110.64 seconds. They held the first portrait for the last pilot, kept a worked answer private, transferred shared pause when the leader disconnected, and restored that pilot's review and shields on reconnect. A Gallery pilot stopped firing during a real socket drop and fired again on reconnect. The crew shared the grade 5 sprint layout, recorded a collision between pilots, and agreed on the standings and final results.
+
+On the patched build, a fresh pilot joined immediately after a Chromium player left a full lobby. Two Chromium tabs also followed an invite link, readied up, transferred pause, and restored the same seat and worked answer after navigation. A separate socket drop kept the typed retry in its field and sent one correct shot to the room on reconnect.
+
+The patched four-client run finished in 110.62 seconds with matching results. It rejected a fifth pilot and a new join attempt after launch. A departing pilot remained in the debrief, then a replacement joined the returning lobby and launched a fresh four-pilot run. All 82 automated tests and both production builds passed.
+
 ## Seeded course variety in 2.4.1
 
 The gallery used one spawn schedule and Magnetic Sprint only mirrored a single set of plates. The tunnel changed obstacle coordinates within one layout. Each mode now has three layouts with different timing and placement. The gallery patrols climb and dive along the same paths used by projectile collision. Math waves vary their formations and later leads. Junction previews exclude the last flown pattern and offer two distinct alternatives.

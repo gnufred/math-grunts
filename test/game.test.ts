@@ -84,6 +84,29 @@ function flyHardRoutes(state: Snapshot, choices = 'RRRR'): FlightPose {
   return { x: gear && stage.age < gear.at + 0.04 ? gear.x : 0, y: 0 };
 }
 
+test('leaving releases the seat immediately in the bay and after an active run', () => {
+  const game = new GameSession({ code: 'ABC234', seed: () => 517 });
+  for (const id of crew) assert.ok(game.addPlayer(id));
+  assert.equal(game.addPlayer('replacement'), false);
+
+  game.leavePlayer(crew[3]);
+  assert.ok(game.addPlayer('replacement'));
+  for (const id of [...crew.slice(1, 3), 'replacement']) game.command(id, { type: 'ready' });
+  assert.equal(game.command(crew[0], { type: 'start' }), undefined);
+  game.leavePlayer('replacement');
+  assert.ok(game.snapshot(crew[0]).players.some(player => player.id === 'replacement' && !player.connected));
+  assert.equal(game.setConnected('replacement', true), false);
+  assert.equal(game.addPlayer('next'), false);
+
+  game.setConnected(crew[2], false);
+  const done = until(game, snap => snap.phase === 'lost', { size: 2, answer: false });
+  assert.equal(done.result?.crewSize, 4);
+  game.command(crew[0], { type: 'lobby' });
+  assert.ok(game.addPlayer('next'));
+  assert.equal(game.setConnected(crew[2], true), true);
+  assert.deepEqual(game.snapshot(crew[0]).players.map(player => player.id), [...crew.slice(0, 3), 'next']);
+});
+
 test('early weapon upgrades keep the ordered lessons through the linked boss', () => {
   const game = start(1);
   const skills = [];

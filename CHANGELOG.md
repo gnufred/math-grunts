@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 3.0.1
+
+- Returning to the launch bay frees your pilot slot as soon as the crew is in its lobby. A refresh or dropped connection still lets you reclaim the same seat.
+
 ## 3.0.0
 
 - Fly through the Math Tunnel, the side-view Seizure Gallery, and the Magnetic Sprint. Each mode draws from three layouts with different hazards, patrols, or gear placement. Everyone in a crew shares the generated course.

@@ -2,7 +2,7 @@ import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import type { IncomingMessage, Server } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { GameSession } from '../src/game/session.ts';
-import { parseClientMessage } from '../src/shared/protocol.ts';
+import { parseClientMessage, ROOM_LEAVE_CODE, SEAT_REPLACED_CODE } from '../src/shared/protocol.ts';
 import type { ClientMessage, ServerMessage } from '../src/shared/protocol.ts';
 import { APP_VERSION, PROTOCOL_VERSION } from '../src/shared/version.ts';
 
@@ -72,7 +72,7 @@ export function attachRooms(http: Server): () => void {
     seat.leftAt = 0;
     seat.sentRevision = -1;
     room.game.setConnected(seat.id, true);
-    previous?.close(4001, 'Reconnected elsewhere');
+    previous?.close(SEAT_REPLACED_CODE, 'Reconnected elsewhere');
     send(socket, { type: 'joined', code: room.code, token: seat.token, playerId: seat.id, protocol: PROTOCOL_VERSION });
     sendState(room.game, seat);
     return { room, seat };
@@ -124,9 +124,14 @@ export function attachRooms(http: Server): () => void {
       const error = connection.room.game.command(connection.seat.id, message);
       if (error) send(socket, { type: 'error', message: error });
     });
-    socket.on('close', () => {
+    socket.on('close', code => {
       if (!connection || connection.seat.socket !== socket) return;
       connection.seat.socket = null;
+      if (code === ROOM_LEAVE_CODE) {
+        connection.room.seats.delete(connection.seat.token);
+        connection.room.game.leavePlayer(connection.seat.id);
+        return;
+      }
       connection.seat.leftAt = Date.now();
       connection.room.game.setConnected(connection.seat.id, false);
     });

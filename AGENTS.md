@@ -20,6 +20,7 @@ MATH GRUNTS is a browser speedrun roguelike for one to four salvage pilots. The 
 ## Where changes belong
 
 - Keep gameplay rules in `src/game/` so solo and co-op use the same simulation. In multiplayer, `server/rooms.ts` runs `src/game/session.ts` and sends authoritative snapshots. Room inputs and validation are in `src/shared/protocol.ts`. Keep camera and HUD state in the client.
+- Treat the shared room-leave close code as a deliberate exit. Revoke that seat's token and make the seat available in the lobby. Keep the departed pilot in active-run snapshots through the debrief. A refresh or network drop holds a seat for reconnecting.
 - Use `src/client/crew-bay.ts` for preflight in both modes. Solo starts in the lobby and uses the same pilot and launch commands as co-op. The crew bay's `src/client/ships/ship-previews.ts` draws the flight hulls through one shared WebGL renderer.
 - `src/client/crew-dossier.ts` presents the biographies, full-body artwork, and local crew commentary. Reuse the crew bay's canvas and flight hulls. Dossier navigation leaves the selected seat alone, and a room launch closes the dossier.
 - Tune the five grades in `src/game/difficulty.ts`. `src/game/course.ts` defines the contract, draws two distinct layouts per junction, and excludes the passage the crew just flew. Keep placement variation clear of the grade 1 center line and center the roll gates on the straight between bends. Use `src/shared/track-layout.ts` for the wall geometry and `src/shared/obstacles.ts` for hazard bounds shared by rendering and collision.

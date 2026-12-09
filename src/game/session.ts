@@ -75,6 +75,7 @@ interface SessionOptions {
 export class GameSession {
   readonly code: string | null;
   private readonly players = new Map<string, Player>();
+  private readonly departed = new Set<string>();
   phase: Phase = 'lobby';
   private paused = false;
   private readonly newSeed: () => number;
@@ -129,7 +130,7 @@ export class GameSession {
 
   setConnected(id: string, connected: boolean): boolean {
     const player = this.players.get(id);
-    if (!player) return false;
+    if (!player || (connected && this.departed.has(id))) return false;
     player.connected = connected;
     player.steering = NEUTRAL;
     player.raceControls = NEUTRAL_RACE;
@@ -141,6 +142,13 @@ export class GameSession {
     }
     this.revision++;
     return true;
+  }
+
+  leavePlayer(id: string): void {
+    if (!this.setConnected(id, false)) return;
+    // Keep an active run's pilot in its snapshots and standings. The bay can
+    // drop that pilot as soon as the crew returns and allow a fresh join.
+    if (!this.pruneLobbyPlayer(id)) this.departed.add(id);
   }
 
   pruneLobbyPlayer(id: string): boolean {
@@ -456,6 +464,8 @@ export class GameSession {
 
   private returnToBay(): void {
     this.phase = 'lobby';
+    for (const id of this.departed) this.players.delete(id);
+    this.departed.clear();
     this.runId = null;
     this.result = null;
     this.stage = null;

@@ -4,6 +4,7 @@ import type { TestContext } from 'node:test';
 import { onlineConnection, readSeat, soloConnection } from '../src/client/transport.ts';
 import type { Snapshot } from '../src/shared/model.ts';
 import type { GameInput } from '../src/shared/protocol.ts';
+import { ROOM_LEAVE_CODE } from '../src/shared/protocol.ts';
 import { PROTOCOL_VERSION } from '../src/shared/version.ts';
 
 function replaceGlobal(t: TestContext, name: string, value: unknown): void {
@@ -44,6 +45,7 @@ test('an interrupted shot can be retried after the room acknowledges the resumed
   class RoomSocket extends EventTarget {
     static readonly OPEN = 1;
     readyState = 0;
+    closeCode: number | undefined;
     readonly sent: unknown[] = [];
 
     constructor() {
@@ -62,9 +64,10 @@ test('an interrupted shot can be retried after the room acknowledges the resumed
       this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message) }));
     }
 
-    close(): void {
+    close(code = 1000): void {
+      this.closeCode = code;
       this.readyState = 3;
-      this.dispatchEvent(Object.assign(new Event('close'), { code: 1000 }));
+      this.dispatchEvent(Object.assign(new Event('close'), { code }));
     }
   }
 
@@ -112,4 +115,6 @@ test('an interrupted shot can be retried after the room acknowledges the resumed
   } finally {
     connection.close();
   }
+  assert.equal(sockets[1].closeCode, ROOM_LEAVE_CODE);
+  assert.equal(readSeat(), null);
 });
