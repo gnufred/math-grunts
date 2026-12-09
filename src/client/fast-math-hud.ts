@@ -58,15 +58,20 @@ export const fastMathResultMarkup = `
     </div>
   </section>`;
 
-function scoreRows(scores: readonly FastMathScore[], selfId: string, final: boolean): string {
+function pilotName(score: FastMathScore, state: Snapshot): string {
+  const pilot = PILOTS[score.pilot].name;
+  return state.players.some(player => player.id === score.id && player.autopilot) ? `${pilot} · ${t('roster.autopilot')}` : pilot;
+}
+
+function scoreRows(scores: readonly FastMathScore[], state: Snapshot, final: boolean): string {
   return scores.map(score => {
-    const own = score.id === selfId;
+    const own = score.id === state.selfId;
     const status = final || score.status !== 'solving' ? t(STATUS_LABELS[score.status]) : fastMathTierName(score.tier);
     const detail = final ? `${fastMathTierName(score.tier)} · ${status} · ${t('fastMath.progress', { cleared: score.cleared, total: FAST_MATH_TARGETS })}` : status;
     const place = score.place === null ? '' : `#${score.place}`;
     return `<li data-self="${String(own)}">
       ${final && scores.length > 1 ? `<b class="fast-math-place">${place}</b>` : ''}
-      <span><strong>${PILOTS[score.pilot].name}${own ? t('roster.youSuffix') : ''}</strong><small>${detail}</small></span>
+      <span><strong>${escapeHtml(pilotName(score, state))}${own ? t('roster.youSuffix') : ''}</strong><small>${detail}</small></span>
       <b class="fast-math-points">${fastMathPoints(score.points)}</b>
     </li>`;
   }).join('');
@@ -122,7 +127,7 @@ export class FastMathHud {
     status.hidden = self.status === 'solving';
     const statusText = status.hidden ? '' : `${t(STATUS_LABELS[self.status])} · ${t('fastMath.waiting')}`;
     if (status.textContent !== statusText) status.textContent = statusText;
-    const rows = scoreRows(match.scores, state.selfId, false);
+    const rows = scoreRows(match.scores, state, false);
     if (this.liveRows !== rows) {
       this.liveScores.innerHTML = rows;
       this.liveRows = rows;
@@ -139,7 +144,7 @@ export class FastMathHud {
 
   private renderResult(state: Snapshot, match: FastMathView): void {
     const competitive = match.scores.length > 1;
-    const winners = match.scores.filter(score => score.place === 1).map(score => PILOTS[score.pilot].name);
+    const winners = match.scores.filter(score => score.place === 1).map(score => pilotName(score, state));
     const self = match.scores.find(score => score.id === state.selfId);
     const title = competitive ? winners.length > 1 ? t('fastMath.sharedWin', { names: winnerList.format(winners) }) :
       winners[0] ? t('fastMath.winner', { name: winners[0] }) : t('fastMath.noWinner') :
@@ -147,7 +152,7 @@ export class FastMathHud {
     requireElement(this.result, '#fast-math-result-kicker').textContent = t(competitive ? 'fastMath.rankedResult' : 'fastMath.practiceResult');
     requireElement(this.result, '#fast-math-title').textContent = title;
     requireElement(this.result, '#fast-math-result-time').textContent = timecode(state.time);
-    this.finalScores.innerHTML = scoreRows(match.scores, state.selfId, true);
+    this.finalScores.innerHTML = scoreRows(match.scores, state, true);
     requireElement(this.result, '#fast-math-review').hidden = !state.mathReview;
     this.again.disabled = state.online && state.hostId !== state.selfId;
     const label = this.again.disabled ? t('debrief.waitForHost') : t(state.online ? 'debrief.returnCrewToBay' : 'debrief.runAgain');

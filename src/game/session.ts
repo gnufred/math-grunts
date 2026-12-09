@@ -49,6 +49,7 @@ import type { Job, StoryBeat } from './story.ts';
 import { crewLossReaction } from './story/crew-loss.ts';
 import { bossArrival, bossVent } from './story/encounter-bosses.ts';
 import { RunJournal } from './run-journal.ts';
+import { Autopilot, AUTOPILOT_UPDATE_SECONDS } from './autopilot.ts';
 import { FastMathMatch } from './fast-math.ts';
 import { FAST_MATH_TIERS } from '../shared/fast-math.ts';
 import type { FastMathTier, MatchMode } from '../shared/fast-math.ts';
@@ -91,6 +92,7 @@ interface Dialogue {
 interface SessionOptions {
   code?: string;
   seed?: () => number;
+  autopilotCrew?: boolean;
 }
 
 function courseMode(kind: ActiveStage['kind']): SteeringMode {
@@ -105,6 +107,9 @@ export class GameSession {
   readonly code: string | null;
   private readonly players = new Map<string, Player>();
   private readonly departed = new Set<string>();
+  private readonly autopilots = new Map<string, Autopilot>();
+  private readonly autopilotSettings: Record<MatchMode, boolean>;
+  private autopilotUpdateIn = 0;
   phase: Phase = 'lobby';
   private paused = false;
   private matchMode: MatchMode = 'salvage';
@@ -146,6 +151,7 @@ export class GameSession {
 
   constructor(options: SessionOptions = {}) {
     this.code = options.code ?? null;
+    this.autopilotSettings = { salvage: options.autopilotCrew ?? false, 'fast-math': false };
     this.newSeed = options.seed ?? (() => crypto.getRandomValues(new Uint32Array(1))[0]);
   }
 
@@ -154,20 +160,38 @@ export class GameSession {
     const used = new Set([...this.players.values()].map(player => player.pilot));
     const pilot = (Object.keys(PILOTS) as PilotId[]).find(candidate => !used.has(candidate));
     if (!pilot) return false;
+    this.addSeat(id, pilot, this.players.size === 0);
+    return true;
+  }
+
+  private addSeat(id: string, pilot: PilotId, ready: boolean, autopilot?: true): void {
     this.players.set(id, {
-      id, pilot, x: 0, y: 0, roll: 0, shield: MAX_SHIELD, inSpacesuit: false, spacesuitSafeUntil: 0, weapon: 1, bomb: false, armed: false,
-      connected: true, ready: this.players.size === 0, fastMathTier: 'basic', steering: NEUTRAL, raceControls: NEUTRAL_RACE,
+      id, pilot, autopilot, x: 0, y: 0, roll: 0, shield: MAX_SHIELD, inSpacesuit: false, spacesuitSafeUntil: 0, weapon: 1, bomb: false,
+      armed: false, connected: true, ready, fastMathTier: 'basic', steering: NEUTRAL, raceControls: NEUTRAL_RACE,
       weaponCycle: { mode: 'rearming', readyAt: 0 },
       practice: {}, questions: { random: seededRandom(0), previous: [] },
       touchingWall: false, wallReadyAt: 0, debrisHits: new Set(), collectedOrbs: new Set(),
     });
     this.revision++;
-    return true;
+  }
+
+  private fillOpenSeats(seed: number): void {
+    if (!this.autopilotSettings[this.matchMode]) return;
+    this.autopilotUpdateIn = 0;
+    // A disconnected pilot still owns their seat. Fill only pilot cards that
+    // are free at launch, and leave the roster joinable until then.
+    const reserved = new Set([...this.players.values()].map(player => player.pilot));
+    for (const pilot of Object.keys(PILOTS) as PilotId[]) {
+      if (reserved.has(pilot)) continue;
+      const id = `autopilot:${pilot}`;
+      this.addSeat(id, pilot, true, true);
+      this.autopilots.set(id, new Autopilot(randomFor(seed, id)));
+    }
   }
 
   setConnected(id: string, connected: boolean): boolean {
     const player = this.players.get(id);
-    if (!player || (connected && this.departed.has(id))) return false;
+    if (!player || player.autopilot || (connected && this.departed.has(id))) return false;
     player.connected = connected;
     player.steering = NEUTRAL;
     player.raceControls = NEUTRAL_RACE;
@@ -200,7 +224,7 @@ export class GameSession {
   }
 
   get hostId(): string {
-    return this.connectedPlayers()[0]?.id ?? '';
+    return this.connectedHumans()[0]?.id ?? '';
   }
 
   get stateRevision(): number {
@@ -208,7 +232,8 @@ export class GameSession {
   }
 
   private get leaderId(): string {
-    const candidates = this.phase === 'lobby' ? this.connectedPlayers() : this.flyingPilots();
+    const humans = this.connectedHumans();
+    const candidates = this.phase === 'lobby' ? humans : humans.filter(pilotCanFly);
     return candidates.find(player => player.pilot === 'vesper')?.id ?? candidates.at(0)?.id ?? this.hostId;
   }
 
@@ -252,7 +277,7 @@ export class GameSession {
         if (id !== this.hostId) return 'room.error.hostSetsMode';
         if (this.matchMode !== input.mode) {
           this.matchMode = input.mode;
-          for (const member of this.players.values()) member.ready = member.id === id;
+          this.resetReady();
         }
         break;
       case 'contract-format':
@@ -264,11 +289,17 @@ export class GameSession {
         if (input.type === 'contract-grade' && includesMathTunnel(format)) break;
         if (next.format === format && next.grade === grade) break;
         this.contract = next;
-        const host = this.hostId;
-        // A new plan needs a fresh ready check even when the leader is a guest.
-        for (const member of this.players.values()) member.ready = member.id === host;
+        this.resetReady();
         break;
       }
+      case 'set-autopilot-crew':
+        if (this.phase !== 'lobby') break;
+        if (id !== this.hostId) return 'room.error.hostSetsAutopilots';
+        if (this.autopilotSettings[this.matchMode] !== input.enabled) {
+          this.autopilotSettings[this.matchMode] = input.enabled;
+          this.resetReady();
+        }
+        break;
       case 'fast-math-tier':
         if (this.phase === 'lobby' && this.matchMode === 'fast-math' && player.fastMathTier !== input.tier) {
           player.fastMathTier = input.tier;
@@ -303,6 +334,12 @@ export class GameSession {
     }
   }
 
+  private resetReady(): void {
+    const host = this.hostId;
+    // A new plan needs a fresh ready check even when the leader is a guest.
+    for (const member of this.players.values()) member.ready = member.id === host;
+  }
+
   private setPaused(player: Player, paused: boolean): RoomErrorKey | undefined {
     if (this.phase !== 'flying' && this.phase !== 'dialogue') return 'room.error.noActiveRun';
     if (this.fastMath) return 'room.error.fastMathLive';
@@ -322,13 +359,38 @@ export class GameSession {
 
   tick(delta: number): void {
     if (this.paused || !Number.isFinite(delta) || delta <= 0) return;
+    if (this.autopilots.size === 0) {
+      this.advanceSimulation(delta);
+      return;
+    }
+    if (this.connectedHumans().length === 0) return;
+
+    // Evaluate intent at fixed intervals even when an adapter delivers a longer tick.
+    // The usual simulation still advances flight, contacts, and shot deadlines.
+    let remaining = delta;
+    while (remaining > 0 && (this.phase === 'flying' || this.phase === 'dialogue')) {
+      if (this.autopilotUpdateIn <= 0) {
+        this.autopilotUpdateIn = AUTOPILOT_UPDATE_SECONDS;
+        for (const [id, controller] of this.autopilots) {
+          for (const input of controller.inputs(this.snapshot(id))) this.command(id, input);
+        }
+      }
+      const step = Math.min(remaining, this.autopilotUpdateIn);
+      this.advanceSimulation(step);
+      this.autopilotUpdateIn -= step;
+      remaining -= step;
+    }
+  }
+
+  private advanceSimulation(delta: number): void {
     if (this.phase === 'dialogue' && this.dialogue) {
       this.revision++;
       // Move pilots across the current section using real elapsed time. The
       // race clock is held, so steering here advances neither hazards nor guns.
       this.movePilots(delta);
       this.dialogue.waited += delta;
-      if (this.dialogueReady() || (this.code && this.dialogue.waited >= DIALOGUE_AUTO_ADVANCE)) this.advanceDialogue();
+      const crewTimeout = this.crewSize - this.autopilots.size > 1 && this.dialogue.waited >= DIALOGUE_AUTO_ADVANCE;
+      if (this.dialogueReady() || crewTimeout) this.advanceDialogue();
       return;
     }
     if (this.phase !== 'flying') return;
@@ -524,9 +586,9 @@ export class GameSession {
     const orbsCollected = player?.collectedOrbs.size ?? 0;
     const targets = this.pilotedShips().map(member => member.id);
     const players = Array.from(this.players.values(), (
-      { id, pilot, x, y, roll, shield, inSpacesuit, weapon, bomb, armed, connected, ready },
+      { id, pilot, autopilot, x, y, roll, shield, inSpacesuit, weapon, bomb, armed, connected, ready },
     ): PlayerView => ({
-      id, pilot, x, y, roll, inSpacesuit, weapon, bomb, armed, connected, ready,
+      id, pilot, autopilot, x, y, roll, inSpacesuit, weapon, bomb, armed, connected, ready,
       shield: fastMath?.scores.find(score => score.id === id)?.shield ?? shield,
     }));
     const stage: StageView | null = this.stage && {
@@ -541,7 +603,8 @@ export class GameSession {
       online: Boolean(this.code), selfId: id, hostId: this.hostId, leaderId: this.leaderId,
       players, time: this.time, route: this.route, stage, track: { ...this.track }, debris: this.debris.slice(),
       flightMode: this.flightMode, modeRecap: this.modeRecap,
-      matchMode: this.matchMode, contract: this.contract, fastMathTier: player?.fastMathTier ?? 'basic', fastMath,
+      matchMode: this.matchMode, contract: this.contract, autopilotCrew: this.autopilotSettings[this.matchMode],
+      fastMathTier: player?.fastMathTier ?? 'basic', fastMath,
       magneticRace: this.magneticRace?.view(player?.connected && pilotCanFly(player) ? id : undefined) ?? null,
       sideShooter: this.sideShooter?.view(id) ?? null,
       enemies: this.fastMath ? this.fastMath.targets(id) :
@@ -558,6 +621,10 @@ export class GameSession {
     return [...this.players.values()].filter(player => player.connected);
   }
 
+  private connectedHumans(): Player[] {
+    return this.connectedPlayers().filter(player => !player.autopilot);
+  }
+
   private flyingPilots(): Player[] {
     return this.connectedPlayers().filter(pilotCanFly);
   }
@@ -568,15 +635,17 @@ export class GameSession {
 
   private start(player: Player): RoomErrorKey | undefined {
     if (this.phase !== 'lobby' || player.id !== this.hostId) return 'room.error.hostOnly';
-    const crew = this.connectedPlayers();
-    if (crew.some(member => member !== player && !member.ready)) return 'room.error.crewNotReady';
+    const humans = this.connectedHumans();
+    if (humans.some(member => member !== player && !member.ready)) return 'room.error.crewNotReady';
     const fastMath = this.matchMode === 'fast-math';
     const mathTunnel = includesMathTunnel(this.contract.format);
-    if (!fastMath && mathTunnel && crew.length > 1 && !crew.some(member => member.pilot === 'vesper')) {
+    if (!fastMath && mathTunnel && humans.length > 1 && !humans.some(member => member.pilot === 'vesper')) {
       return 'room.error.vesperRequired';
     }
 
     const seed = this.newSeed();
+    this.fillOpenSeats(seed);
+    const crew = this.connectedPlayers();
     // Keep dialogue on its own stream so another math attempt can't change
     // the story we already committed to for this run.
     this.storyRandom = seededRandom(seed ^ 0x85ebca6b);
@@ -647,6 +716,8 @@ export class GameSession {
     this.phase = 'lobby';
     for (const id of this.departed) this.players.delete(id);
     this.departed.clear();
+    for (const id of this.autopilots.keys()) this.players.delete(id);
+    this.autopilots.clear();
     this.runId = null;
     this.result = null;
     this.stage = null;
@@ -931,7 +1002,7 @@ export class GameSession {
       throw new Error('Expected two planned passages at the junction.');
     }
     const leader = this.players.get(this.leaderId);
-    const route = routeFromSteering(leader?.x ?? 0);
+    const route = routeFromSteering(leader && pilotCanFly(leader) ? leader.x : 0);
     const chosen = this.upcomingPassages[route];
     this.difficulty = chosen.difficulty;
     this.previousPassage = chosen.layout;
@@ -1112,7 +1183,7 @@ export class GameSession {
     this.emit({ type: 'impact', targetId: player.id, source, amount: actual, ...details });
     if (player.shield > 0) return true;
     this.journal.loseShip();
-    if (this.code && this.crewSize > 1 && this.pilotedShips().length) {
+    if (this.crewSize > 1 && this.pilotedShips().length) {
       // The short grace period lets the suit leave the contact that destroyed the ship.
       player.inSpacesuit = true;
       player.spacesuitSafeUntil = at + EJECTION_CLEARANCE_SECONDS;
@@ -1167,7 +1238,7 @@ export class GameSession {
   private finishIfWiped(bombFailure?: MathFailureReason): boolean {
     // A suit cannot keep a contract alive on its own. Preserve an empty
     // connection list for a refresh, as with an intact solo ship.
-    if (!this.connectedPlayers().length || this.pilotedShips().length) return false;
+    if (!this.connectedHumans().length || this.pilotedShips().length) return false;
     this.finish('wipe', bombFailure);
     return true;
   }
@@ -1182,7 +1253,8 @@ export class GameSession {
     if (reason === 'wipe') for (const pilot of this.players.values()) pilot.inSpacesuit = false;
     this.retireUnfiredShots();
     this.result = {
-      reason, time: this.time, route: this.route, crewSize: this.crewSize, job: this.job.label,
+      reason, time: this.time, route: this.route, crewSize: this.crewSize,
+      autopilotCount: this.autopilots.size, job: this.job.label,
       ...this.journal.combatTotals(), report: this.journal.finish(),
     };
     if (bombFailure) this.result.bombFailure = bombFailure;

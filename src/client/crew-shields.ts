@@ -7,7 +7,7 @@ import { portraitUrl } from './site.ts';
 import { numberLabel, t } from './locale.ts';
 
 const STATUS_TEXT = {
-  active: '', spacesuit: t('roster.suit'), down: t('roster.down'), offline: t('roster.offline'), wingmate: t('roster.npc'), empty: t('roster.empty'),
+  active: '', spacesuit: t('roster.suit'), down: t('roster.down'), offline: t('roster.offline'), empty: t('roster.empty'),
 } satisfies Record<CrewSlot['status'], string>;
 
 interface ShieldRow {
@@ -31,11 +31,13 @@ export class CrewShields {
       const row = this.rows.get(slot.pilot) ?? this.addRow(slot.pilot);
       const prior = row.previous;
       if (slot.status !== prior?.status) row.root.dataset.status = slot.status;
-      if (slot.own !== prior?.own || slot.lead !== prior.lead) {
+      if (slot.own !== prior?.own || slot.lead !== prior.lead || slot.autopilot !== prior.autopilot) {
+        row.root.dataset.autopilot = String(slot.autopilot);
         row.root.dataset.self = String(slot.own);
         if (slot.own) row.value.id = 'self-shield';
         else row.value.removeAttribute('id');
-        row.role.textContent = slot.own ? (slot.lead ? t('roster.youLead') : t('roster.you')) : slot.lead ? t('roster.routeLead') : '';
+        row.role.textContent = slot.own ? (slot.lead ? t('roster.youLead') : t('roster.you')) :
+          slot.lead ? t('roster.routeLead') : slot.autopilot ? t('roster.autopilot') : '';
         row.role.hidden = !row.role.textContent;
       }
 

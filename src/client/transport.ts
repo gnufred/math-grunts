@@ -1,4 +1,5 @@
 import { GameSession } from '../game/session.ts';
+import { SESSION_STEP_MS, SessionLoop } from '../game/session-loop.ts';
 import { keyForWireText } from '../shared/i18n/wire-text.ts';
 import type { Snapshot } from '../shared/model.ts';
 import { CODE_PATTERN, ROOM_LEAVE_CODE, SEAT_REPLACED_CODE, SEAT_TOKEN_PATTERN } from '../shared/protocol.ts';
@@ -42,22 +43,21 @@ function storeSeat(identity: RoomIdentity | null): void {
 }
 
 export function soloConnection(callbacks: ConnectionCallbacks): GameConnection {
-  const game = new GameSession();
+  const game = new GameSession({ autopilotCrew: true });
+  const loop = new SessionLoop(game, performance.now());
   game.addPlayer('local');
-  let latest = performance.now();
   let sentRevision = -1;
   let closed = false;
   const publish = () => {
-    if (sentRevision === game.stateRevision) return;
-    sentRevision = game.stateRevision;
-    callbacks.state(game.snapshot('local'));
+    const snapshot = loop.changedSnapshot('local', sentRevision);
+    if (!snapshot) return;
+    sentRevision = snapshot.revision;
+    callbacks.state(snapshot);
   };
   const timer = window.setInterval(() => {
-    const now = performance.now();
-    game.tick(Math.min((now - latest) / 1000, 0.25));
-    latest = now;
+    loop.advance(performance.now());
     publish();
-  }, 50);
+  }, SESSION_STEP_MS);
   // Solo uses the same pilot selection and launch commands as a crew room.
   publish();
   return {

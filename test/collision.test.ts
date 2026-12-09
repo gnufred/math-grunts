@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { escortDodge } from '../src/client/escort.ts';
+import { avoidObstacle } from '../src/game/autopilot-flight.ts';
 import { constrainFlight, constrainToTunnel, debrisContact, flightPoint } from '../src/game/collision.ts';
 import { shieldOrbContact } from '../src/game/shield-recovery.ts';
 import { DIFFICULTIES } from '../src/game/difficulty.ts';
@@ -97,12 +97,11 @@ void test('a fast pass can gather an orb between samples and a parallel pass bel
   assert.equal(shieldOrbContact(orb, { ...from, y: 0 }, { ...to, y: 0 }, 1.65, 2.35, 0, track, marks), null);
 });
 
-void test('a wingmate climbs for an upcoming object in its lane and comes back afterwards', () => {
+void test('an autopilot climbs for an upcoming object and returns to its lane afterwards', () => {
   const pose = { x: obstacle.x, y: obstacle.y };
   const at = obstacle.station;
   const speed = 29;
-  assert.deepEqual(escortDodge(pose, at - 4 * speed, [obstacle], speed), pose);
-  assert.ok(escortDodge(pose, at - 0.5 * speed, [obstacle], speed).y > obstacle.y + obstacle.radius);
-  assert.deepEqual(escortDodge(pose, at + speed, [obstacle], speed), pose);
-  assert.deepEqual(escortDodge({ ...pose, x: 3.4 }, at - 0.5 * speed, [obstacle], speed), { ...pose, x: 3.4 });
+  assert.deepEqual(avoidObstacle(pose, at - 4 * speed, obstacle, speed), pose);
+  assert.ok(avoidObstacle(pose, at - 0.5 * speed, obstacle, speed).y > obstacle.y + obstacle.radius);
+  assert.deepEqual(avoidObstacle(pose, at + speed, obstacle, speed), pose);
 });

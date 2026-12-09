@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Autopilot crews in 14.0.0
+
+Solo used to render the other hulls as cosmetic escorts. The same hull renderer now reads four actual seats when fill is enabled. Each autopilot reads its own snapshot and sends the existing commands for flight, weapons, and comms. Its first policies keep a formation, react to nearby hazards, aim the blaster, and submit paced answers with occasional misses. The engine scales waves, runs contacts, and awards damage and shield repairs for those seats through the normal systems.
+
+The old ejection gate checked for a room code. It now checks crew size and the remaining piloted ships, so a local pilot can eject when the autopilots are still flying. The radio timeout uses the starting human count, and route authority stays with a human pilot. Reserved seats keep their pilot through reconnects. The browser and the server use the same fixed-step loop and publish only changed snapshots. Assisted Normal records include the autopilot count in their key.
+
+A fixed-seed test matched positions, shields, and events from a local session and a session with a room code. Sixteen seeded grade-one contracts finished with three autopilots and one scripted human. Chromium completed the mixed contract and verified local ejection, an assisted record, and a one-ship run with fill off. Two Chromium clients shared a race with two autopilots on one WebSocket server. A refresh reclaimed the human seat and the following race accepted four humans. The static Pages preview showed four ships and an autopilot Gallery kill without opening a WebSocket. All 114 tests passed on Node 22.18 and 24, as did strict lint, the package and archive check, and the Pages build.
+
 ## Standalone contract formats in 13.0.0
 
 Race and Side Shooter start on the same scheduled sections used by Normal. They take the grade from the Crew Bay and use the existing course planner and random streams. Math Challenges keeps the four forks and the original math encounters. The journal starts with the mode actually being flown, and the same recap and debrief paths close each format. Normal still owns its existing best-time record.

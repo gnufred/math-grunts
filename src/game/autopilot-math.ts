@@ -1,0 +1,56 @@
+import type { NumberTarget } from '../shared/number-target.ts';
+import { gradeNumberTarget } from './fast-math-target.ts';
+
+// Work from the displayed expression. A controller needs no access to the weapon's answer key.
+export function solve(expression: string): string {
+  const tokens = expression.match(/\d+|[+−×()-]/gu) ?? [];
+  if (tokens.join('') !== expression.replace(/\s+/gu, '')) throw new Error(`Unknown problem: ${expression}`);
+  let cursor = 0;
+
+  function readNumber(): number {
+    const token = tokens[cursor++];
+    if (token === '−' || token === '-') return -readNumber();
+    if (token === '(') {
+      const group = readSum();
+      if (tokens[cursor++] !== ')') throw new Error(`Unclosed group: ${expression}`);
+      return group;
+    }
+    if (!token || !/^\d+$/.test(token)) throw new Error(`Expected number: ${expression}`);
+    return Number(token);
+  }
+
+  function readProduct(): number {
+    let value = readNumber();
+    while (tokens[cursor] === '×') {
+      cursor++;
+      value *= readNumber();
+    }
+    return value;
+  }
+
+  function readSum(): number {
+    let value = readProduct();
+    while (tokens[cursor] === '+' || tokens[cursor] === '−' || tokens[cursor] === '-') {
+      const operation = tokens[cursor++];
+      const right = readProduct();
+      value += operation === '+' ? right : -right;
+    }
+    return value;
+  }
+
+  const result = readSum();
+  if (cursor !== tokens.length) throw new Error(`Extra tokens: ${expression}`);
+  return String(result);
+}
+
+export function chooseNumberTiles(target: NumberTarget, correct: boolean, selected: readonly string[] = []): string[] | undefined {
+  if (selected.length === target.operators.length + 1) {
+    const grade = gradeNumberTarget(target, selected);
+    return grade && (grade.reason === 'correct') === correct ? [...selected] : undefined;
+  }
+  for (const tile of target.tiles.map(String)) {
+    if (selected.includes(tile)) continue;
+    const answer = chooseNumberTiles(target, correct, [...selected, tile]);
+    if (answer) return answer;
+  }
+}

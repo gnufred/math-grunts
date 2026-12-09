@@ -36,6 +36,7 @@ export type Difficulty = 1 | 2 | 3 | 4 | 5;
 export interface PlayerView {
   id: string;
   pilot: PilotId;
+  autopilot?: true;
   x: number;
   y: number;
   roll: number;
@@ -268,6 +269,7 @@ export interface RunResult {
   bombFailure?: MathFailureReason;
   time: number;
   crewSize: number;
+  autopilotCount: number;
   route: Route | null;
   kills: number;
   correct: number;
@@ -295,6 +297,7 @@ export interface Snapshot {
   modeRecap?: ModeRecapView;
   matchMode: MatchMode;
   contract: ContractSelection;
+  autopilotCrew: boolean;
   fastMathTier: FastMathTier;
   fastMath: FastMathView | null;
   magneticRace: MagneticRaceView | null;

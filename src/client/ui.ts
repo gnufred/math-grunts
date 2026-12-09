@@ -6,7 +6,7 @@ import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import { includesMathTunnel } from '../shared/contract-format.ts';
 import { FAST_MATH_TIERS } from '../shared/fast-math.ts';
 import type { FastMathTier } from '../shared/fast-math.ts';
-import { SPACESUIT_DAMAGE_SCALE, clamp, PILOTS, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
+import { SPACESUIT_DAMAGE_SCALE, clamp, MAX_PILOTS, PILOTS, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
 import type { FlightMode, GameEvent, PickupResult, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
 import { obstacleHalfSize } from '../shared/obstacles.ts';
 import { BOSS_NAME_KEYS, isMathBoss } from '../shared/boss-encounters.ts';
@@ -51,21 +51,22 @@ const modes = [
     { action: 'join', name: t('launch.joinCrew'), detail: t('launch.joinCrewDetail'), icon: '⌁' },
   ] : []),
 ];
-function previousBest(size: number): number | null {
+function previousBest(size: number, autopilots = 0): number | null {
   try {
-    const stored = localStorage.getItem(bestTimeKey(size));
+    const stored = localStorage.getItem(bestTimeKey(size, autopilots));
     const value = stored === null ? 0 : Number(stored);
     return Number.isFinite(value) && value > 0 ? value : null;
   } catch { return null; }
 }
 
-function saveBest(size: number, time: number): void {
-  try { localStorage.setItem(bestTimeKey(size), String(time)); } catch { /* Private sessions can still race. */ }
+function saveBest(size: number, autopilots: number, time: number): void {
+  try { localStorage.setItem(bestTimeKey(size, autopilots), String(time)); } catch { /* Private sessions can still race. */ }
 }
 
-function bestTimeKey(crewSize: number): string {
-  const version = crewSize === 1 ? COURSE_RECORD_VERSION.solo : COURSE_RECORD_VERSION.crew;
-  return `math-grunts:best:course-${version}:${crewSize}`;
+function bestTimeKey(crewSize: number, autopilots: number): string {
+  const version = crewSize - autopilots === 1 ? COURSE_RECORD_VERSION.solo : COURSE_RECORD_VERSION.crew;
+  const key = `math-grunts:best:course-${version}:${crewSize}`;
+  return autopilots > 0 ? `${key}:autopilots-${autopilots}` : key;
 }
 
 const contentWarning = `
@@ -111,7 +112,7 @@ function uiTemplate(): string {
         <div class="dock-footer">
           <div class="keys">${CREW_ROOMS_AVAILABLE ? `${keycaps(launchNavigation)} ${t('common.select')} ${primaryKey('confirm')} ${t('common.confirm')}` :
             `${primaryKey('confirm')} ${t('bay.choosePilot')}`}</div>
-          <div class="dock-best">${t('launch.soloBest')} <strong id="bay-best">—</strong>${version}</div>
+          <div class="dock-best"><span id="bay-best-label">${t('launch.soloBest')}</span> <strong id="bay-best">—</strong>${version}</div>
         </div>
         <div class="bay-options">
           <button type="button" class="text-button" id="bay-controls-help" data-action="show-controls"
@@ -527,8 +528,10 @@ export class CockpitUI {
       (soloRun ? t('launch.soloChannel') : t('launch.channel'));
 
     if (view === 'bay') {
-      const best = previousBest(1);
-      this.get('bay-best').textContent = best === null ? '—' : timecode(best);
+      const crewBest = previousBest(MAX_PILOTS, MAX_PILOTS - 1);
+      const best = crewBest ?? previousBest(1);
+      this.setText('bay-best-label', t(crewBest === null ? 'launch.soloBest' : 'launch.autopilotBest'));
+      this.setText('bay-best', best === null ? '—' : timecode(best));
     }
     if (state && view === 'lobby') {
       this.crewBay.render(state);
@@ -864,8 +867,9 @@ export class CockpitUI {
     if (state.runId !== this.resultId) {
       this.resultId = state.runId;
       if (result.reason === 'complete' && state.contract.format === 'mixed') {
-        const previous = previousBest(result.crewSize);
-        if (previous === null || previous > result.time) saveBest(result.crewSize, result.time);
+        const { crewSize, autopilotCount, time } = result;
+        const previous = previousBest(crewSize, autopilotCount);
+        if (previous === null || previous > time) saveBest(crewSize, autopilotCount, time);
       }
       renderRunDebrief(this.get('result'), result, state.contract.format);
     }

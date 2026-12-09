@@ -83,6 +83,10 @@ export const crewBayMarkup = `
         <p>${t('fastMath.tieBreak')}</p>
       </div>
     </div>
+    <label class="crew-autopilot-option">
+      <input id="lobby-autopilot-crew" type="checkbox">
+      <span>${t('bay.autopilotCrew')}</span>
+    </label>
     <div class="pilot-picker">
       <div id="pilot-list" class="pilot-list" role="group" aria-label="${t('bay.pickPilot')}">${PILOT_IDS.map(pilotCard).join('')}</div>
       <canvas class="pilot-previews" aria-hidden="true"></canvas>
@@ -103,6 +107,7 @@ export class CrewBay {
   private readonly format: HTMLSelectElement;
   private readonly grade: HTMLSelectElement;
   private readonly tier: HTMLSelectElement;
+  private readonly autopilotCrew: HTMLInputElement;
   private readonly dossier: CrewDossier;
   private readonly cards: {
     pilot: PilotId; button: HTMLButtonElement; status: HTMLElement; element: HTMLElement;
@@ -119,6 +124,8 @@ export class CrewBay {
     this.format = requireElement(root, '#lobby-contract-format', HTMLSelectElement);
     this.grade = requireElement(root, '#lobby-contract-grade', HTMLSelectElement);
     this.tier = requireElement(root, '#lobby-fast-math-tier', HTMLSelectElement);
+    this.autopilotCrew = requireElement(root, '#lobby-autopilot-crew', HTMLInputElement);
+    this.autopilotCrew.addEventListener('change', () => { onOption('set-autopilot-crew', String(this.autopilotCrew.checked)); });
     this.mode.addEventListener('change', () => { onOption('match-mode', this.mode.value); });
     this.format.addEventListener('change', () => { onOption('contract-format', this.format.value); });
     this.grade.addEventListener('change', () => { onOption('contract-grade', this.grade.value); });
@@ -146,6 +153,8 @@ export class CrewBay {
     this.get('lobby-leave').textContent = state.online ? t('bay.leaveCrew') : t('bay.backToMenu');
     const fastMath = state.matchMode === 'fast-math';
     this.mode.disabled = !host;
+    this.autopilotCrew.disabled = !host;
+    this.autopilotCrew.checked = state.autopilotCrew;
     this.mode.value = state.matchMode;
     const leader = state.leaderId === state.selfId;
     const mathTunnel = includesMathTunnel(state.contract.format);
@@ -167,8 +176,10 @@ export class CrewBay {
       button.dataset.selected = String(yours);
       button.setAttribute('aria-pressed', String(yours));
       button.disabled = Boolean(player && !yours);
-      status.hidden = !state.online && !yours;
-      status.textContent = yours ? t('bay.yourPilot') : player ? (player.connected ? t('bay.crewed') : t('bay.reconnecting')) : t('bay.available');
+      const scheduled = state.autopilotCrew && !player;
+      status.hidden = !state.online && !yours && !scheduled;
+      status.textContent = yours ? t('bay.yourPilot') : player ? (player.connected ? t('bay.crewed') : t('bay.reconnecting')) :
+        t(scheduled ? 'bay.autopilotOnLaunch' : 'bay.available');
     }
 
     const active = state.players.filter(player => player.connected);

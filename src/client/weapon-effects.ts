@@ -32,10 +32,6 @@ export const ENEMY_FIRE: WeaponStyle = {
 export const BOSS_FIRE: WeaponStyle = {
   ...ENEMY_FIRE, color: '#ff4f81', core: '#ffe2c0', radius: 0.23, linger: 0.33, muzzle: 1.06, impact: 1.62, recoil: 0.48,
 };
-export const ESCORT_FIRE: WeaponStyle = {
-  ...SPACESUIT_LASER, radius: 0.027, linger: 0.13, muzzle: 0, impact: 0, recoil: 0,
-};
-
 const SHIP_MATH: Record<WeaponRank, WeaponStyle> = {
   1: { ...SHIP_BLASTER, color: WEAPONS[1].color },
   2: { ...SHIP_BLASTER, color: WEAPONS[2].color, radius: 0.142, muzzle: 0.76, impact: 1.11, recoil: 0.45 },

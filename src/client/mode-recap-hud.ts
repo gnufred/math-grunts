@@ -25,11 +25,11 @@ export const modeRecapMarkup = `
     <div class="mode-recap-track" aria-hidden="true"><i></i></div>
   </aside>`;
 
-function scoreLine(pilotId: PilotId, own: boolean, place: number | null, score: string): string {
+function scoreLine(pilotId: PilotId, own: boolean, place: number | null, score: string, autopilot?: true): string {
   const { name, color } = PILOTS[pilotId];
   return `<li data-self="${String(own)}" style="--pilot:${color}">
     <b>${place === null ? '—' : numberLabel(place)}</b>
-    <strong>${name}${own ? t('roster.youSuffix') : ''}</strong><span>${score}</span>
+    <strong>${name}${own ? t('roster.youSuffix') : autopilot ? ` · ${t('roster.autopilot')}` : ''}</strong><span>${score}</span>
   </li>`;
 }
 
@@ -38,7 +38,8 @@ function contentFor(state: Snapshot): RecapContent | null {
   const recap = state.modeRecap;
   if (recap?.mode === 'fast-math' && state.fastMath) {
     const rows = state.fastMath.scores.map(score =>
-      scoreLine(score.pilot, score.id === state.selfId, score.place, fastMathPoints(score.points)));
+      scoreLine(score.pilot, score.id === state.selfId, score.place, fastMathPoints(score.points),
+        state.players.find(player => player.id === score.id)?.autopilot));
     return { mode: recap.mode, seconds: state.time, remaining: recap.remaining, body: `<ol class="mode-recap-scores">${rows.join('')}</ol>` };
   }
   if (recap && recap.mode !== 'fast-math') {
@@ -64,7 +65,7 @@ function contentFor(state: Snapshot): RecapContent | null {
     if (row.place === null) {
       score = !player.connected ? t('roster.offline') : !pilotCanFly(player) ? t('flight.shipDestroyed') : t('recap.didNotFinish');
     } else if (row.place > 1) score = percentLabel(Math.floor(magneticProgress(row.distance) * 100) / 100);
-    return scoreLine(player.pilot, row.id === state.selfId, row.place, score);
+    return scoreLine(player.pilot, row.id === state.selfId, row.place, score, player.autopilot);
   });
   const self = race.racers.find(racer => racer.id === state.selfId);
   const total = state.track.magnetic?.mathGates.length ?? 0;

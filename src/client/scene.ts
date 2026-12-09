@@ -10,13 +10,11 @@ import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_SHIP_RADIUS, MAGNETIC_SP
 import type { MagneticRacerView } from '../shared/magnetic-track.ts';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { GALLERY_POWER_DOWN_COLOR, GALLERY_POWER_UP_COLOR } from '../shared/gallery-math.ts';
-import { constrainToTunnel } from '../game/collision.ts';
 import { FlightEffects } from './effects.ts';
 import { debrisMesh, enemyMesh, pickupMesh } from './meshes.ts';
 import { releaseModel } from './release-model.ts';
 import { shipMesh } from './ships/models.ts';
 import { Spacesuit, SPACESUIT_MUZZLE } from './ships/spacesuits.ts';
-import { escortDodge } from './escort.ts';
 import { FORWARD_SPEED, trackDistance, trackSpeed } from '../shared/flight-path.ts';
 import { flightSection, FLIGHT_CENTER_Y, railX, trackLandmarks } from '../shared/track-layout.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
@@ -38,7 +36,7 @@ import { SPIDER_CELL_ID } from '../shared/sprint-spider.ts';
 import { shipBreakupSeconds } from './ship-loss.ts';
 import type { ShipLoss } from './ship-loss.ts';
 import {
-  blasterStyle, BOSS_FIRE, EnemyCharge, ENEMY_FIRE, ESCORT_FIRE, mathFireStyle, recoilOffset, TOWARD_CREW, TOWARD_PATROL,
+  blasterStyle, BOSS_FIRE, EnemyCharge, ENEMY_FIRE, mathFireStyle, recoilOffset, TOWARD_CREW, TOWARD_PATROL,
 } from './weapon-effects.ts';
 import type { Recoil, WeaponFrame, WeaponStyle } from './weapon-effects.ts';
 
@@ -58,12 +56,6 @@ const SHIP_MUZZLES: Record<PilotId, readonly [x: number, y: number, z: number]> 
   molt: [1.18, 0.02, -2.19],
   general: [0.96, 0.23, -2.32],
 };
-const FORMATION = [
-  { x: -3.55, y: -0.48, z: -4.4 },
-  { x: 3.8, y: 0.19, z: -6.3 },
-  { x: -0.95, y: 1.49, z: -9.5 },
-];
-
 interface Ship {
   group: Group;
   hull: Group;
@@ -73,8 +65,6 @@ interface Ship {
   lead: number;
   heading: number;
   roll: number;
-  escortSlot?: number;
-  lastShot?: number;
   field?: MagneticField;
   recoil?: Recoil;
 }
@@ -337,7 +327,6 @@ export class TunnelScene {
         this.shieldOrbs.draw(state, flightTime, distance, this.marks);
         this.drawDebris(state, distance, flightTime);
         if (side) this.sideScene.draw(side, distance, center, flightTime, state.time, now, this.reduceMotion.matches);
-        else if (!state.paused && !intro) this.escortFire(state, flightTime, { now, railAt: distance, reduced: this.reduceMotion.matches });
       }
     }
     this.effects.draw(now, distance);
@@ -445,16 +434,6 @@ export class TunnelScene {
       const parent = player.id === state?.selfId ? this.scene : this.wingmates.ships;
       this.addShip(player.id, player.pilot, center, player.x, FLIGHT_CENTER_Y + player.y, parent, player.inSpacesuit);
     }
-    if (state?.runId && !state.online && !state.fastMath && active.length) {
-      // Solo wingmates belong to the view, not to the session. They occupy no
-      // network slots and cannot target enemies, collect gear, or take damage.
-      const crew = (Object.keys(PILOTS) as PilotId[]).filter(pilot => pilot !== active[0].pilot);
-      for (const [index, pilot] of crew.entries()) {
-        const id = `escort-${pilot}`;
-        this.addShip(id, pilot, center, FORMATION[index].x, FORMATION[index].y, this.wingmates.ships, false, index);
-        ids.add(id);
-      }
-    }
     for (const [id, model] of this.ships) {
       if (!ids.has(id)) {
         releaseModel(model.group);
@@ -483,7 +462,7 @@ export class TunnelScene {
   }
 
   private addShip(id: string, pilot: PilotId, rail: number, x: number, y: number, parent: Group | Scene,
-    inSpacesuit: boolean, escortSlot?: number): void {
+    inSpacesuit: boolean): void {
     const current = this.ships.get(id);
     const composited = parent === this.wingmates.ships;
     if (current?.pilot === pilot && current.group.parent === parent) {
@@ -500,22 +479,20 @@ export class TunnelScene {
     if (current) releaseModel(current.group);
     const model = flightHull(pilot, inSpacesuit, composited);
     const group = new Group().add(model.hull);
-    group.position.set(rail + x, y, escortSlot === undefined ? 0 : FORMATION[escortSlot].z);
-    this.ships.set(id, { group, ...model, pilot, localX: x, lead: 0, heading: rail + x, roll: 0, escortSlot });
+    group.position.set(rail + x, y, 0);
+    this.ships.set(id, { group, ...model, pilot, localX: x, lead: 0, heading: rail + x, roll: 0 });
     parent.add(group);
   }
 
   private drawShips(state: Snapshot, distance: number, speed: number, now: number, dt: number, shake: number, sideMix: number): void {
     for (const ship of this.ships.values()) if (ship.field) ship.field.group.visible = false;
     const ease = 1 - Math.exp(-(state.sideShooter ? 29 : 13) * dt);
-    const soloDrift = state.phase === 'dialogue' ? 0.21 : 0.078;
-    const drift = state.online ? 0 : soloDrift * (1 - sideMix);
-    for (const [index, player] of state.players.entries()) {
+    for (const player of state.players) {
       const ship = this.ships.get(player.id);
       if (!ship) continue;
       // The gallery lets every pilot slide forward or back on that rail.
-      const x = player.x + Math.sin(now * 2.65 + index) * drift;
-      const y = FLIGHT_CENTER_Y + player.y + Math.cos(now * 2.9 + index) * drift;
+      const x = player.x;
+      const y = FLIGHT_CENTER_Y + player.y;
       const lead = state.sideShooter?.pilots.find(pose => pose.id === player.id)?.lead ?? 0;
       ship.lead = state.sideShooter ? ship.lead + (lead - ship.lead) * ease : 0;
       ship.roll += (player.roll - ship.roll) * (this.reduceMotion.matches ? 1 : 1 - Math.exp(-34 * dt));
@@ -532,27 +509,6 @@ export class TunnelScene {
       }
       ship.hull.position.z += recoilOffset(ship.recoil, now, this.reduceMotion.matches);
     }
-    let dodging = 0;
-    for (const ship of this.ships.values()) {
-      if (ship.escortSlot === undefined) continue;
-      const index = ship.escortSlot;
-      const slot = FORMATION[index];
-      const sideZ = 2.6 + index * 1.9;
-      const z = slot.z + (sideZ - slot.z) * sideMix + Math.sin(now * 1.7 + index * 3.5) * 0.6;
-      const base = {
-        x: (slot.x + Math.sin(now * 1.13 + index * 2.3) * 0.72) * (1 - sideMix),
-        y: slot.y + Math.cos(now * 1.65 + index * 2.1) * 0.49 - FLIGHT_CENTER_Y,
-      };
-      const station = distance - z;
-      const dodge = escortDodge(base, station, state.debris, speed);
-      if (Math.hypot(dodge.x - base.x, dodge.y - base.y) > 0.1) dodging++;
-      const { position } = constrainToTunnel(dodge, station, this.marks);
-      this.positionShip(ship, railX(station, this.marks), position.x, position.y + FLIGHT_CENTER_Y, z, dt, ease);
-      ship.hull.position.set(0, 0, 0);
-      ship.hull.rotation.set(0, 0, 0);
-      ship.propulsion.hide();
-    }
-    this.canvas.dataset.escortsDodging = String(dodging);
   }
 
   private drawMagneticShips(state: Snapshot, racers: readonly MagneticRacerView[], follow: MagneticRacerView,
@@ -578,14 +534,6 @@ export class TunnelScene {
         ship.hull.rotation.z -= shake * 0.13;
       }
     }
-    for (const ship of this.ships.values()) {
-      if (ship.escortSlot === undefined) continue;
-      const slot = FORMATION[ship.escortSlot];
-      const angle = follow.angle + (ship.escortSlot - 1) * 1.23 + 0.55 + Math.sin(now * 1.32 + ship.escortSlot) * 0.22;
-      this.positionMagneticShip(ship, entry, follow.distance, follow.distance - slot.z, angle, slot.x, slot.y, now);
-      ship.propulsion.drawCruise(now, this.reduceMotion.matches, 0.65);
-    }
-    this.canvas.dataset.escortsDodging = '0';
   }
 
   private positionMagneticShip(ship: Ship, entry: number, observer: number, distance: number, angle: number,
@@ -643,7 +591,7 @@ export class TunnelScene {
       const side = index % 2 ? -1 : 1;
       const hull = ship.hull;
       // Fan out through the reveal and ease back onto the authoritative rail.
-      hull.position.x = side * amount * (ship.escortSlot === undefined ? 0.24 : 0.76);
+      hull.position.x = side * amount * 0.24;
       hull.position.y += (0.32 - index * 0.09) * amount;
       hull.position.z += index * 0.46 * amount;
       hull.rotation.x = -0.13 * amount;
@@ -741,22 +689,6 @@ export class TunnelScene {
       group.position.set(obstacle.x + railX(station, this.marks), FLIGHT_CENTER_Y + obstacle.y, distance - station);
       if (group instanceof MineMesh) group.pulse(time, this.reduceMotion.matches);
       else if ('radius' in obstacle) group.rotation.set(obstacle.id + time * 0.26, obstacle.id * 0.7 + time * 0.29, obstacle.id * 0.5);
-    }
-  }
-
-  private escortFire(state: Snapshot, time: number, frame: WeaponFrame): void {
-    if (state.phase !== 'flying' || !this.enemies.size) return;
-    const targets = [...this.enemies.values()];
-    for (const ship of this.ships.values()) {
-      if (ship.escortSlot === undefined) continue;
-      const cycle = Math.floor((time + ship.escortSlot * 0.53) / 1.55);
-      if (ship.lastShot === cycle) continue;
-      ship.lastShot = cycle;
-      const target = targets[ship.escortSlot % targets.length].group.position.clone();
-      target.x += ship.escortSlot % 2 ? 0.72 : -0.72;
-      const [x, y, z] = SHIP_MUZZLES[ship.pilot];
-      const origin = ship.hull.localToWorld(new Vector3(ship.escortSlot % 2 ? x : -x, y, z));
-      this.effects.weapons.laser(origin, target, { ...ESCORT_FIRE, color: PILOTS[ship.pilot].color }, frame);
     }
   }
 

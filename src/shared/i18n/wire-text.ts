@@ -31,6 +31,7 @@ const WIRED_MESSAGES = {
   'room.error.crewNotReady': 'The crew is still getting ready.',
   'room.error.full': 'This crew is full.',
   'room.error.fastMathLive': 'The Fast Math clock runs throughout the round.',
+  'room.error.hostSetsAutopilots': 'Only the room host can change autopilot fill.',
   'room.error.hostSetsMode': 'Only the room host can change the game mode.',
   'room.error.hostOnly': 'Only the room host can launch.',
   'room.error.inProgress': 'This crew is already on a run.',

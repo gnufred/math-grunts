@@ -20,24 +20,27 @@ function player(pilot: PilotId, facts: Partial<PlayerView> = {}): PlayerView {
   };
 }
 
-void test('the solo roster includes all pilots and gives cosmetic wingmates no shield count', () => {
-  const slots = crewSlots({ players: [player('vesper')], online: false, selfId: 'vesper', leaderId: 'vesper' });
+void test('the roster distinguishes autopilot ships from unused seats', () => {
+  const slots = crewSlots({
+    players: [player('vesper'), player('tali', { autopilot: true, shield: 80 })], selfId: 'vesper', leaderId: 'vesper',
+  });
   assert.deepEqual(slots.map(slot => slot.pilot), pilots);
   assert.deepEqual(slots.map(slot => [slot.status, slot.shield]), [
-    ['active', 100], ['wingmate', null], ['wingmate', null], ['wingmate', null],
+    ['active', 100], ['active', 80], ['empty', null], ['empty', null],
   ]);
   assert.equal(slots[0].own, true);
   assert.equal(slots[0].lead, true);
+  assert.equal(slots[1].autopilot, true);
 });
 
 void test('an online roster distinguishes empty, disconnected and destroyed ships', () => {
   const players = [player('vesper', { shield: 65 }), player('molt', { connected: false }), player('general', { shield: 0 })];
-  const slots = crewSlots({ players, online: true, selfId: 'general', leaderId: 'vesper' });
+  const slots = crewSlots({ players, selfId: 'general', leaderId: 'vesper' });
   assert.deepEqual(slots.map(slot => [slot.status, slot.shield]), [
     ['active', 65], ['empty', null], ['offline', null], ['down', 0],
   ]);
   assert.equal(slots[3].own, true);
-  const suit = crewSlots({ players: [player('vesper', { shield: 0, inSpacesuit: true })], online: true,
+  const suit = crewSlots({ players: [player('vesper', { shield: 0, inSpacesuit: true })],
     selfId: 'vesper', leaderId: 'vesper' })[0];
   assert.equal(suit.status, 'spacesuit');
   assert.equal(suit.shield, null);

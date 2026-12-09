@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 14.0.0
+
+- Fill vacant crew seats on launch with autopilots that steer, solve, fire, race, and take damage through the regular gameplay rules. Solo Salvage Run starts with this option enabled.
+- Both transports run the same fixed-step simulation. Autopilot crews scale encounters and use separate Normal best-time records. Protocol 23 carries seat ownership and crew settings.
+
 ## 13.0.0
 
 - Choose Normal, Math Challenges, Race, or Side Shooter in the Salvage Run Crew Bay. The squad leader sets the format, and the host launches once the crew is ready.

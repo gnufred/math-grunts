@@ -125,6 +125,7 @@ function statsMarkup(result: RunResult, format: ContractFormat): string {
     metrics.push({ label: t('debrief.mathShotsSolved'), value: `${numberLabel(result.correct)} / ${numberLabel(result.attempted)}` });
   }
   if (format !== 'race') metrics.push({ label: t('debrief.enemiesDestroyed'), value: numberLabel(result.kills) });
+  if (result.autopilotCount > 0) metrics.push({ label: t('debrief.autopilots'), value: numberLabel(result.autopilotCount) });
   const { report } = result;
   if (report) metrics.push(
     { label: t('debrief.shieldRestored'), value: numberLabel(report.shieldRestored) },

@@ -8,6 +8,10 @@ Choose **English** or **Français** from **Language** in the launch bay before j
 
 The public browser build includes solo play and Shipyard. Open the crew bay, choose one of the four pilots, and select **Launch solo**. [Play MATH GRUNTS](https://gnufred.dev/math-grunts/)
 
+**Fill empty seats with autopilots** is on by default for solo Salvage Run. Uncheck it to fly alone, or turn it on as the host of a crew room to fill open seats when you launch. You can also enable it in Fast Math to practice against timed opponents. Seats held for reconnecting pilots stay reserved.
+
+Autopilots fly, shoot, and take damage through the same simulation as human pilots. They count toward encounter size and race standings, and they ready story dialogue automatically. Route choices and shared pause stay with the human squad leader. Normal best times are tracked separately for each mix of human and automated pilots.
+
 Choose **Meet the crew** in the crew bay to see each pilot on foot, read their story, and view their ship in 3D. Select any of the other three portraits to hear what that crewmate really thinks of them. The dossiers are available in solo and crew rooms.
 
 For online crews, run the game server with Node.js 22.18 or newer. Download the release's `.tgz` archive. From the directory containing the download, replace `VERSION` with the version in the filename and run the following command. [GitHub releases](https://github.com/gnufred/math-grunts/releases)
@@ -16,13 +20,13 @@ For online crews, run the game server with Node.js 22.18 or newer. Download the 
 npm exec --yes --package='./gnufred-math-grunts-VERSION.tgz' -- math-grunts
 ```
 
-Open the launch bay and choose **Create crew**. Share the six-character room code or use **Copy invite**. Each connected guest selects **Ready up** before the host launches. In Normal and Math Challenges, a crew of two or more needs a pilot flying Vesper to pick the routes. [Local launch bay](http://127.0.0.1:5173)
+Open the launch bay and choose **Create crew**. Share the six-character room code or use **Copy invite**. Each connected guest selects **Ready up** before the host launches. In Normal and Math Challenges, two or more human pilots need one of them flying Vesper to pick the routes. [Local launch bay](http://127.0.0.1:5173)
 
 The server binds to `127.0.0.1:5173` by default. Set `MG_HOST` and `MG_PORT` to choose another address or port. Friends need a server address they can reach. The browser build and WebSocket endpoint share one origin. For an HTTPS reverse proxy, enable WebSocket upgrades and preserve the original `Host` header. The package is also available as `@gnufred/math-grunts` to accounts with access. [GitHub Packages npm registry guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry)
 
 ## Fly the contract
 
-In the Crew Bay, choose **Salvage Run** and set **Contract format**. The squad leader sets the format for the room. Vesper leads when selected, and the host leads the bay when the seat is open.
+In the Crew Bay, choose **Salvage Run** and set **Contract format**. The squad leader sets the format for the room. A human flying Vesper leads when available, and the host leads the bay otherwise.
 
 | Contract format | What you fly |
 |---|---|
@@ -33,7 +37,7 @@ In the Crew Bay, choose **Salvage Run** and set **Contract format**. The squad l
 
 Race and Side Shooter offer all five difficulty grades in the Crew Bay. Each uses the same hazards, bosses, controls, and math bonuses as its section of Normal. The selected format and practice difficulty stay in the Crew Bay between runs.
 
-In Normal and Math Challenges, defeat the Divorced Moon and reach the salvage exit with at least one piloted ship. The stopwatch runs during active flight, with a five-minute cutoff for the contract. Story conversations hold the clock, enemies, and pickups while you can still steer. Each living pilot selects **Continue** to ready the line in a room, with automatic advance after 18 seconds. When a ship is lost, a crewmate reacts over the radio.
+In Normal and Math Challenges, defeat the Divorced Moon and reach the salvage exit with at least one piloted ship. The stopwatch runs during active flight, with a five-minute cutoff for the contract. Story conversations hold the clock, enemies, and pickups while you can still steer. Each living human pilot selects **Continue** to ready the line. Runs with two or more human pilots can also advance after 18 seconds. When a ship is lost, a crewmate reacts over the radio.
 
 | Flight mode | How to play |
 |---|---|
@@ -75,19 +79,19 @@ Press **Enter**, **Space**, or **Fire** to submit a typed answer or a complete t
 
 Math bosses get a short, synchronized reveal that holds the contract clock before the guns go live. The crew draws a bilingual line for each encounter. The Gallery and Sprint calls play over live flight.
 
-### Flying in a spacesuit in co-op
+### Flying in a spacesuit
 
-A destroyed ship ejects its pilot while a teammate still has a ship. Fly your color-coded spacesuit with the normal controls for the current mode. You keep your gear and open math question, and your cockpit shows **Suit** beside your portrait. Shield orbs repair ships.
+A destroyed ship ejects its pilot while a human or automated teammate still has a ship. Fly your color-coded spacesuit with the normal controls for the current mode. You keep your gear and open math question, and your cockpit shows **Suit** beside your portrait. Shield orbs repair ships.
 
 - **Math Tunnel.** Your suit is invincible. Correct answers, Math Bombs, and bomb backblast deal 25% of normal damage. Enemies fire at the crew's remaining ships.
 - **Seizure Gallery.** The suit's laser deals 25% damage. A brief grace period lets you clear the wreck, then a single damaging hit disables the suit.
 - **Magnetic Sprint.** Orbit, brake, boost, roll, and race for a place in the suit. Plates and pilot contact cost speed, and mines can disable the suit.
 
-The crew wipes when its last piloted ship is lost. In solo play, the ship's breakup leads straight to the debrief.
+The crew wipes when its last piloted ship is lost. With one ship, its breakup leads straight to the debrief.
 
 ### Routes and repairs
 
-- At each junction, the route leader has 3.25 seconds to choose for the crew. Vesper leads when available, even if another pilot hosts. A centered leader takes the Flood Bypass. The selected mouth arrives 4.5 seconds after the choice opens. Harder passages tighten the entrance, add obstacles, and toughen the next encounter. Each choice carries into the next section.
+- At each junction, the route leader has 3.25 seconds to choose for the crew. A human flying Vesper leads when available, even if another pilot hosts. A centered leader takes the Flood Bypass. The selected mouth arrives 4.5 seconds after the choice opens. Harder passages tighten the entrance, add obstacles, and toughen the next encounter. Each choice carries into the next section.
 - Take all four Pressure Lines to reach the route with red spiky mines. They destroy any ship that touches them, even at full shield. The rest of the crew can keep flying, and each mine stays armed for the next pilot.
 - Each run changes the tunnel layouts, gear rows, enemy formations, gallery patrol routes, and sprint plate placement. The room shares one layout for each section, and the next junction offers two layouts different from the one you just flew.
 - Gear gates show their lane, damage, and math skills. Fly through the lane to equip a weapon or stow a Math Bomb. Use the countdown and alignment cue to line up before the crossing.
