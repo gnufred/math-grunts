@@ -1,8 +1,9 @@
 import { BRANCH_SECONDS, MERGE_EXIT_SECONDS, PORTAL_AFTER_DECISION } from '../shared/flight-path.ts';
 import { wireText } from '../shared/i18n/wire-text.ts';
 import type { WireTextKey } from '../shared/i18n/wire-text.ts';
+import { REPO_CLAMP_KIND } from '../shared/model.ts';
 import type { DebrisPlacement, Difficulty, PassageShape, PassageView, Route } from '../shared/model.ts';
-import { CAT_HALF_SIZE, MINE_RADIUS, SAW_RADIUS } from '../shared/obstacles.ts';
+import { REPO_CLAMP_HALF_SIZE, MINE_RADIUS, SAW_RADIUS } from '../shared/obstacles.ts';
 import { TUNNEL_HALF_WIDTH } from '../shared/track-layout.ts';
 import type { ForkStep, TravelStep } from './course.ts';
 import { DIFFICULTIES, difficultyAfterChoice } from './difficulty.ts';
@@ -57,8 +58,10 @@ const ROOMS = [
 ] as const satisfies readonly NavigationRoom[];
 
 const INTAKE_SCRAP: readonly ScrapRow[] = [[1.2, 2.95, -0.5, 0.72], [2.85, -3.2, 0.45, 0.83], [4.1, 1.7, 1.55, 0.75]];
-const CAT_COATS = ['ginger', 'tuxedo', 'lilac'] as const;
-const CAT_CHANCE = 0.24;
+const REPO_CLAMP_FINISHES = ['ginger', 'tuxedo', 'lilac'] as const;
+const REPO_CLAMP_CHANCE = 0.24;
+// Preserve the same seeded start times and lanes for existing courses.
+const REPO_CLAMP_STREAM = 'cats';
 const SHORT_BRANCH_SECONDS = 9.6;
 
 export const ROUTE_NAME_KEYS = { bypass: 'passage.name.bypass', pressure: 'passage.name.pressure' } as const satisfies
@@ -72,16 +75,15 @@ export interface PassagePlan {
 }
 
 function looseRows(rows: readonly ScrapRow[], start: number, mirror: number, width: number,
-  placement: Random, wildlife: Random): DebrisPlacement[] {
-  const catRow = wildlife() < CAT_CHANCE ? integer(wildlife, 1, rows.length - 1) : -1;
+  placement: Random, clamps: Random): DebrisPlacement[] {
+  const clampRow = clamps() < REPO_CLAMP_CHANCE ? integer(clamps, 1, rows.length - 1) : -1;
   return rows.map(([seconds, x, y, radius], index) => {
     const at = start + seconds + (placement() - 0.5) * 0.14;
     const lane = mirror * (x * width + (placement() - 0.5) * 0.24);
-    if (index !== catRow) return { kind: 'scrap', at, x: lane, y, radius };
-    // Let the cat cross into the debris lane from the inside of the tube.
-    // It stops its sweep just before the hull reaches its outstretched paws.
-    return { kind: 'cat', at, x: lane * 0.72, y: Math.max(1.38, y), halfSize: CAT_HALF_SIZE,
-      sweep: Math.sign(lane) * 1.9, coat: pick(wildlife, CAT_COATS) };
+    if (index !== clampRow) return { kind: 'scrap', at, x: lane, y, radius };
+    // The clamp sweeps in from the center and settles before the contact window.
+    return { kind: REPO_CLAMP_KIND, at, x: lane * 0.72, y: Math.max(1.38, y), halfSize: REPO_CLAMP_HALF_SIZE,
+      sweep: Math.sign(lane) * 1.9, coat: pick(clamps, REPO_CLAMP_FINISHES) };
   });
 }
 
@@ -91,7 +93,7 @@ export function planIntake(seed: number): TravelStep {
   return {
     kind: 'travel', id: 'intake', label: wireText('stage.intake'), seconds: 4.9,
     weaponRow: { at: 2.1, upgradeX: -mirror * INTAKE_WEAPON_LANE },
-    debris: looseRows(INTAKE_SCRAP, 0, mirror, 1, placement, randomFor(seed, 'navigation:intake:cats')),
+    debris: looseRows(INTAKE_SCRAP, 0, mirror, 1, placement, randomFor(seed, `navigation:intake:${REPO_CLAMP_STREAM}`)),
   };
 }
 
@@ -137,7 +139,7 @@ function planPassage(fork: ForkStep, grade: Difficulty, route: Route, room: (typ
   const placement = randomFor(seed, `${stream}:placement`);
   const mirror = placement() < 0.5 ? -1 : 1;
   const debris = looseRows(room.scrap, PORTAL_AFTER_DECISION, mirror, 0.42 + width * 0.58, placement,
-    randomFor(seed, `${stream}:cats`));
+    randomFor(seed, `${stream}:${REPO_CLAMP_STREAM}`));
   debris.push(...harderRows(room, grade, mirror, width));
   debris.sort((a, b) => a.at - b.at);
   return {

@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Repo Clamp in 25.0.1
+
+The Repo Clamp replaces the pouncing cat with a First & Final repossession drone. Four jaws open during the lunge. The Junk Yard now fits the deployed pose so the jaws stay in frame through the preview.
+
+The room payload and seed streams carry the same values. Intake and branch plans matched 25.0.0 across 64 seeds, and all 14 scripted contacts matched the earlier shield loss and impact. Chromium verified the warning, seven-shield intake hit, and Junk Yard model in English and checked the cockpit and legacy exhibit link in French at 320 pixels. Strict lint and the test suite passed.
+
 ## Opening minigames and longer Sprints in 25.0.0
 
 The Gallery and Sprint used to follow the fourth fork. Three seeded comparisons on the bypass and pressure routes reached the Gallery at 1:45–2:05 and the Sprint at 2:03–2:23 of active flight. Normal now puts both grade 1 rooms after the intake, ahead of the first Math Tunnel fight. The contract still has 13 rooms.

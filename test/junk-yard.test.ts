@@ -15,7 +15,7 @@ void test('the Junk Yard covers every pilot color, encounter model, and boss', (
   assert.deepEqual(EXHIBITS.filter(entry => entry.group === 'ships').map(entry => entry.id).sort(),
     [...pilots, ...pilots.map(pilot => `${pilot}-suit`)].sort());
   assert.deepEqual(EXHIBITS.filter(entry => entry.group === 'enemies').map(entry => entry.id).sort(),
-    ['flying-cat', ...Object.keys(ENEMIES).filter(kind => !bossIds.includes(kind))].sort());
+    ['repo-clamp', ...Object.keys(ENEMIES).filter(kind => !bossIds.includes(kind))].sort());
   assert.deepEqual(EXHIBITS.filter(entry => entry.group === 'bosses').map(entry => entry.id).sort(),
     bossIds.sort());
 
@@ -38,6 +38,8 @@ void test('old hull links keep the model and camera while editor settings are dr
   const direct = readInspection(new URLSearchParams('model=spider&view=rear'));
   assert.equal(direct.exhibit.id, 'spider');
   assert.equal(direct.view, 'rear');
+  const repossession = readInspection(new URLSearchParams('model=flying-cat&view=front'));
+  assert.equal(inspectionParams(repossession.exhibit.id, repossession.view, 'fr').toString(), 'model=repo-clamp&view=front&lang=fr');
   const invalid = readInspection(new URLSearchParams('model=missing&view=missing'));
   assert.equal(invalid.exhibit.id, 'vesper');
   assert.equal(invalid.view, 'quarter');

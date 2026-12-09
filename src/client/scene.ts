@@ -32,7 +32,7 @@ import { MagneticMotion } from './magnetic-motion.ts';
 import { MagneticField } from './magnetic-field.ts';
 import { MagneticScenery } from './magnetic-scenery.ts';
 import { MineMesh } from './mine-mesh.ts';
-import { FlyingCatMesh, SawMesh } from './navigation-hazard-meshes.ts';
+import { RepoClampMesh, SawMesh } from './navigation-hazard-meshes.ts';
 import { hazardSweepProgress, isLooseDebris } from '../shared/obstacles.ts';
 import { SideShooterScene, turnSideCamera } from './side-shooter-scene.ts';
 import { MATH_BOOST_THRUST, observedSprintThrottle, SprintPropulsion } from './sprint-propulsion.ts';
@@ -764,11 +764,10 @@ export class TunnelScene {
       const reduced = this.reduceMotion.matches;
       if (group instanceof MineMesh) group.pulse(time, reduced);
       else if (group instanceof SawMesh) group.spin(time, reduced);
-      else if (group instanceof FlyingCatMesh) {
+      else if (group instanceof RepoClampMesh) {
         group.position.y += (1 - progress) * 1.3;
-        group.reach(progress, time, reduced);
-      }
-      else if (isLooseDebris(obstacle)) group.rotation.set(obstacle.id + time * 0.26, obstacle.id * 0.7 + time * 0.29, obstacle.id * 0.5);
+        group.reach(progress, reduced);
+      } else if (isLooseDebris(obstacle)) group.rotation.set(obstacle.id + time * 0.26, obstacle.id * 0.7 + time * 0.29, obstacle.id * 0.5);
     }
   }
 

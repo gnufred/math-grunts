@@ -1,7 +1,7 @@
 import { FORWARD_SPEED, trackDistance, trackSpeed } from '../shared/flight-path.ts';
 import { angleBetween } from '../shared/magnetic-track.ts';
 import type { MagneticControls, MagneticObstacle } from '../shared/magnetic-track.ts';
-import { clamp, MAX_SHIELD } from '../shared/model.ts';
+import { clamp, MAX_SHIELD, REPO_CLAMP_KIND } from '../shared/model.ts';
 import type { DebrisView, PilotId, PlayerView, Snapshot, Steering } from '../shared/model.ts';
 import { obstacleHalfSize } from '../shared/obstacles.ts';
 import type { FlightControls } from '../shared/protocol.ts';
@@ -46,7 +46,7 @@ export function avoidObstacle(base: Steering, station: number, obstacle: DebrisV
     const safeX = obstacle.x - Math.sign(obstacle.x || 1) * (size.x + 1.5);
     return { x: base.x + (safeX - base.x) * ease, y: base.y };
   }
-  const goUnder = obstacle.kind === 'cat' || ((obstacle.kind === 'beam' || obstacle.kind === 'mine') && obstacle.y > 1.3);
+  const goUnder = obstacle.kind === REPO_CLAMP_KIND || ((obstacle.kind === 'beam' || obstacle.kind === 'mine') && obstacle.y > 1.3);
   const height = obstacle.y + (goUnder ? -1 : 1) * (size.y + 1.05);
   return { x: base.x, y: base.y + (height - base.y) * ease };
 }

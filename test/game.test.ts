@@ -18,7 +18,7 @@ import { planGalleryMath, sweepGalleryMath } from '../src/game/gallery-math.ts';
 import { randomFor } from '../src/game/random.ts';
 import { SPRINT_VARIANTS } from '../src/game/sprint-layouts.ts';
 import { getEasterEgg } from '../src/game/story/easter-eggs.ts';
-import { MAX_SHIELD, SPACESUIT_DAMAGE_SCALE, clamp } from '../src/shared/model.ts';
+import { MAX_SHIELD, REPO_CLAMP_KIND, SPACESUIT_DAMAGE_SCALE, clamp } from '../src/shared/model.ts';
 import type { ShieldOrb, Snapshot, Steering } from '../src/shared/model.ts';
 import { DEBRIS_DAMAGE, EASY_TUNNEL_DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
 import { BRANCH_SECONDS, FORWARD_SPEED, JUNCTION_SECONDS, MERGE_EXIT_SECONDS, PORTAL_AFTER_DECISION, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
@@ -125,7 +125,7 @@ function flyHardRoutes(state: Snapshot, choices = 'RRRR'): FlightPose {
   if (obstacle?.kind === 'mine') return { x: 0, y: obstacle.y < 0 ? 1.7 : 0 };
   if (obstacle?.kind === 'roll-gate') return { x: 0, y: 0, roll: state.time > obstacle.at - 0.65 ? -1 : 0 };
   if (obstacle?.kind === 'pillar') return { x: -Math.sign(obstacle.x) * 2, y: 0 };
-  if (obstacle?.kind === 'cat' || obstacle?.kind === 'saw') return { x: 0, y: obstacle.y + (obstacle.y > 0.6 ? -2.0 : 2.0) };
+  if (obstacle?.kind === REPO_CLAMP_KIND || obstacle?.kind === 'saw') return { x: 0, y: obstacle.y + (obstacle.y > 0.6 ? -2.0 : 2.0) };
   if (obstacle?.kind === 'scrap' && Math.abs(obstacle.x) < obstacle.radius + 1.65) {
     return { x: 0, y: obstacle.y > 0.9 ? 0 : obstacle.y + 1.55 };
   }

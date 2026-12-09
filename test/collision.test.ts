@@ -5,6 +5,7 @@ import { constrainFlight, constrainToTunnel, debrisContact, flightPoint } from '
 import { shieldOrbContact } from '../src/game/shield-recovery.ts';
 import { DIFFICULTIES } from '../src/game/difficulty.ts';
 import { planJunction } from '../src/game/navigation-rooms.ts';
+import { REPO_CLAMP_KIND } from '../src/shared/model.ts';
 import type { DebrisView, ShieldOrb } from '../src/shared/model.ts';
 import { BRANCH_SECONDS, FORWARD_SPEED, PORTAL_AFTER_DECISION, trackDistance } from '../src/shared/flight-path.ts';
 import { hazardSweepProgress } from '../src/shared/obstacles.ts';
@@ -73,13 +74,13 @@ void test('the two high-grade roll gates sweep both panels and leave a path over
   }
 });
 
-void test('a saw and a pouncing cat reach their crossing pose before the swept ship can hit', () => {
+void test('a saw and a Repo Clamp reach their crossing pose before the swept ship can hit', () => {
   const fork = { kind: 'fork', id: 'test', label: 'Test Junction' } as const;
   const hazards: DebrisView[] = [];
   for (let seed = 0; seed < 80 && hazards.length < 2; seed++) {
     const passage = planJunction(fork, 1, undefined, seed).pressure.travel;
     for (const obstacle of passage.debris ?? []) {
-      if ((obstacle.kind === 'saw' || obstacle.kind === 'cat') && !hazards.some(item => item.kind === obstacle.kind)) {
+      if ((obstacle.kind === 'saw' || obstacle.kind === REPO_CLAMP_KIND) && !hazards.some(item => item.kind === obstacle.kind)) {
         hazards.push({ ...obstacle, id: seed, station: 180 });
       }
     }

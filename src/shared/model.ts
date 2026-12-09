@@ -185,6 +185,10 @@ export interface ObstacleHalfSize extends Steering {
   z: number;
 }
 
+// Keep the room's existing hazard tag and finish IDs on the wire.
+export const REPO_CLAMP_KIND = 'cat';
+export type RepoClampFinish = 'ginger' | 'tuxedo' | 'lilac';
+
 export type DebrisPlacement = {
   /** Seconds into the course step, or absolute race seconds in a snapshot. */
   at: number;
@@ -196,7 +200,7 @@ export type DebrisPlacement = {
   { kind: 'pillar' | 'beam'; halfSize: ObstacleHalfSize } |
   { kind: 'roll-gate'; halfSize: ObstacleHalfSize; halfGap: number } |
   { kind: 'saw'; radius: number; sweep: number } |
-  { kind: 'cat'; halfSize: ObstacleHalfSize; sweep: number; coat: 'ginger' | 'tuxedo' | 'lilac' }
+  { kind: typeof REPO_CLAMP_KIND; halfSize: ObstacleHalfSize; sweep: number; coat: RepoClampFinish }
 );
 
 export type DebrisView = DebrisPlacement & {

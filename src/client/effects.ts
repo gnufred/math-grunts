@@ -5,6 +5,7 @@ import {
 } from 'three';
 import type { Texture } from 'three';
 import { seededRandom } from '../game/random.ts';
+import { REPO_CLAMP_KIND } from '../shared/model.ts';
 import type { DebrisImpact } from '../shared/model.ts';
 import { isLooseDebris } from '../shared/obstacles.ts';
 import { DebrisShards } from './debris-shards.ts';
@@ -148,7 +149,7 @@ export class FlightEffects {
 
   hitDebris(impact: DebrisImpact, centerX: number, contact: Vector3, time: number, seed: number): void {
     if (!impact.shatters && isLooseDebris(impact.obstacle)) return;
-    if (impact.obstacle.kind !== 'cat') this.debrisShards.scatter(impact, centerX, time, seed);
+    if (impact.obstacle.kind !== REPO_CLAMP_KIND) this.debrisShards.scatter(impact, centerX, time, seed);
     this.burst(contact, 0.8, ['#fff0c8', '#ffbc73', '#b87854', '#855038'], time, seed);
   }
 

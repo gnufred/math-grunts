@@ -1,7 +1,7 @@
 import { Group } from 'three';
 import { BossHull } from '../client/boss-meshes.ts';
 import { enemyMesh } from '../client/meshes.ts';
-import { FlyingCatMesh } from '../client/navigation-hazard-meshes.ts';
+import { RepoClampMesh } from '../client/navigation-hazard-meshes.ts';
 import { shipMesh } from '../client/ships/models.ts';
 import { Spacesuit } from '../client/ships/spacesuits.ts';
 import { SprintPropulsion } from '../client/sprint-propulsion.ts';
@@ -104,19 +104,20 @@ function spiderPreview(): Preview {
   };
 }
 
-function catPreview(): Preview {
-  const hull = new FlyingCatMesh('ginger');
+function repoClampPreview(): Preview {
+  const hull = new RepoClampMesh('ginger');
   const rig = new Group().add(hull);
   rig.rotation.y = Math.PI;
   return {
     rig,
     body: hull,
     draw(_clip, time) {
-      const beat = time % 3.4;
+      // The viewer fits the first pose. Start with the jaws fully deployed.
+      const beat = (time + 1.5) % 3.4;
       const approach = clamp((beat - 0.60) / 0.78, 0, 1) * (1 - clamp((beat - 1.85) / 1.32, 0, 1));
       const reach = hazardSweepProgress(28 - approach * 23);
-      hull.reach(reach, time, false);
-      hull.position.set(0, (1 - reach) * 0.45, reach * 0.84);
+      hull.reach(reach, false);
+      hull.position.set(0, (1 - reach) * 0.22, (reach - 1) * 0.40);
     },
   };
 }
@@ -128,6 +129,6 @@ export function previewExhibit({ subject }: Exhibit): Preview {
     case 'patrol':
     case 'boss': return enemyPreview(subject.enemy);
     case 'spider': return spiderPreview();
-    case 'cat': return catPreview();
+    case 'repo-clamp': return repoClampPreview();
   }
 }

@@ -25,7 +25,7 @@ export const ANIMATIONS = {
   brace: 'junkYard.animation.brace',
   sweep: 'junkYard.animation.sweep',
   cell: 'junkYard.animation.cell',
-  pounce: 'junkYard.animation.pounce',
+  clamp: 'junkYard.animation.clamp',
 } as const;
 
 export type ExhibitGroup = keyof typeof GROUPS;
@@ -36,7 +36,7 @@ type Subject =
   | { kind: 'ship' | 'suit'; pilot: PilotId }
   | { kind: 'patrol'; enemy: Patrol }
   | { kind: 'boss'; enemy: ArmedBoss }
-  | { kind: 'spider' | 'cat' };
+  | { kind: 'spider' | 'repo-clamp' };
 
 export interface Exhibit {
   id: string;
@@ -108,13 +108,13 @@ export const EXHIBITS: readonly Exhibit[] = [
   ...suits,
   ...patrols,
   {
-    id: 'flying-cat',
+    id: 'repo-clamp',
     group: 'enemies',
-    subject: { kind: 'cat' },
-    name: { key: 'junkYard.flyingCat' },
-    description: 'junkYard.description.cat',
-    color: '#efa98d',
-    clips: ['pounce'],
+    subject: { kind: 'repo-clamp' },
+    name: { key: 'junkYard.repoClamp' },
+    description: 'junkYard.description.repoClamp',
+    color: '#ffcb68',
+    clips: ['clamp'],
   },
   ...bosses,
   {

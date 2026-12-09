@@ -3,6 +3,7 @@ import {
   Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, OctahedronGeometry, SphereGeometry, Sprite,
   SpriteMaterial, TorusGeometry,
 } from 'three';
+import { REPO_CLAMP_KIND } from '../shared/model.ts';
 import type { DebrisView, EnemyKind } from '../shared/model.ts';
 import { isMathBoss } from '../shared/boss-encounters.ts';
 import { BossHull } from './boss-meshes.ts';
@@ -13,7 +14,7 @@ import { BOMB } from '../shared/math-bomb.ts';
 import { rollGatePanels } from '../shared/obstacles.ts';
 import { pickupIconTexture } from './pickup-icons.ts';
 import { MINE_RED, MineMesh } from './mine-mesh.ts';
-import { FlyingCatMesh, SawMesh } from './navigation-hazard-meshes.ts';
+import { RepoClampMesh, SawMesh } from './navigation-hazard-meshes.ts';
 
 const box = new BoxGeometry(1, 1, 1);
 const sphere = new SphereGeometry(1, 8, 5);
@@ -139,13 +140,13 @@ export function shieldOrbMesh(): Group {
 export const DEBRIS_STRIPE = '#eab453';
 export const DEBRIS_PAINT: Record<DebrisView['kind'], string> = {
   scrap: '#986450', canister: '#7e696b', pillar: '#625540', beam: '#625540', 'roll-gate': '#465668',
-  mine: MINE_RED, saw: '#b6ccd7', cat: '#e9b9bd',
+  mine: MINE_RED, saw: '#b6ccd7', [REPO_CLAMP_KIND]: '#f4b543',
 };
 
 export function debrisMesh(obstacle: DebrisView): Group {
   if (obstacle.kind === 'mine') return new MineMesh(obstacle.radius, obstacle.id * 0.83);
   if (obstacle.kind === 'saw') return new SawMesh(obstacle.radius);
-  if (obstacle.kind === 'cat') return new FlyingCatMesh(obstacle.coat);
+  if (obstacle.kind === REPO_CLAMP_KIND) return new RepoClampMesh(obstacle.coat);
   const root = new Group();
   const warning = matte(DEBRIS_STRIPE);
   const paint = matte(DEBRIS_PAINT[obstacle.kind]);

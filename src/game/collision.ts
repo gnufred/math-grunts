@@ -1,4 +1,4 @@
-import { clamp } from '../shared/model.ts';
+import { clamp, REPO_CLAMP_KIND } from '../shared/model.ts';
 import type { DebrisImpact, DebrisView, Steering } from '../shared/model.ts';
 import { obstacleHalfSize, rollGatePanels } from '../shared/obstacles.ts';
 import { hullRadius, pilotHull, ROLL_GATE_HULL, sweptHull } from '../shared/ship-roll.ts';
@@ -137,7 +137,7 @@ export function debrisContact(from: FlightPoint, to: FlightPoint, debris: Debris
     return first?.point ?? null;
   }
   const reach = { x: size.x + sweep.x, y: size.y + sweep.y, distance: size.z + sweep.z };
-  const round = 'radius' in debris || debris.kind === 'cat';
+  const round = 'radius' in debris || debris.kind === REPO_CLAMP_KIND;
   const fraction = round ? closestContact(from, to, obstacle, obstacle, reach) : boxContact(from, to, obstacle, reach);
   return fraction === null ? null : contactPoint(from, to, obstacle, size, fraction);
 }

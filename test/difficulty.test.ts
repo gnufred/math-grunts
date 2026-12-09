@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { REPO_CLAMP_KIND } from '../src/shared/model.ts';
 import { planIntake, planJunction } from '../src/game/navigation-rooms.ts';
 import { DIFFICULTIES, difficultyAfterChoice } from '../src/game/difficulty.ts';
 import { BRANCH_SECONDS, MERGE_EXIT_SECONDS, PORTAL_AFTER_DECISION } from '../src/shared/flight-path.ts';
@@ -31,7 +32,7 @@ void test('hazard placement can change between runs without changing the route g
 
 void test('junctions offer distinct layouts and avoid repeating the previous passage', () => {
   const rooms = Array.from({ length: 5 }, () => new Set<string>());
-  const cats = Array.from({ length: 5 }, () => 0);
+  const clamps = Array.from({ length: 5 }, () => 0);
   for (let seed = 0; seed < 80; seed++) {
     const opening = planJunction(fork, 1, undefined, seed);
     const next = planJunction(fork, 3, opening.pressure.layout, seed ^ 0x918);
@@ -56,9 +57,9 @@ void test('junctions offer distinct layouts and avoid repeating the previous pas
       assert.ok((debris.at(-1)?.at ?? Infinity) < plan.travel.seconds - MERGE_EXIT_SECONDS - 0.65);
       assert.equal(plan.travel.weaponRow, undefined);
       assert.equal(debris.some(item => item.kind === 'saw'), index >= 1);
-      if (debris.some(item => item.kind === 'cat')) cats[index]++;
+      if (debris.some(item => item.kind === REPO_CLAMP_KIND)) clamps[index]++;
     }
   }
   assert.ok(rooms.every(deck => deck.size >= 4));
-  assert.ok(cats.every(total => total > 5 && total < 35));
+  assert.ok(clamps.every(total => total > 5 && total < 35));
 });

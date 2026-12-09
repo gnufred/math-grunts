@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 25.0.1
+
+- Replace the tunnel cat with the Repo Clamp, a repossession drone with articulated jaws and a Junk Yard exhibit.
+
 ## 25.0.0
 
 - Normal opens with Magnetic Sprint and Seizure Gallery after the intake, before the first Math Tunnel fight.

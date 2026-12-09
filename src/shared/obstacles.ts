@@ -3,7 +3,7 @@ import type { DebrisPlacement, ObstacleHalfSize } from './model.ts';
 
 export const MINE_RADIUS = 1.04;
 export const SAW_RADIUS = 1.28;
-export const CAT_HALF_SIZE = { x: 1.34, y: 1.27, z: 0.79 };
+export const REPO_CLAMP_HALF_SIZE = { x: 1.34, y: 1.27, z: 0.79 };
 
 export function isLooseDebris(obstacle: DebrisPlacement): obstacle is Extract<DebrisPlacement, { kind: 'scrap' | 'canister' }> {
   return obstacle.kind === 'scrap' || obstacle.kind === 'canister';

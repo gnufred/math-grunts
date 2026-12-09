@@ -1,16 +1,14 @@
 import {
-  ConeGeometry, CylinderGeometry, DodecahedronGeometry, ExtrudeGeometry, Group, IcosahedronGeometry,
+  BoxGeometry, CylinderGeometry, ExtrudeGeometry, Group, IcosahedronGeometry,
   Mesh, MeshBasicMaterial, MeshStandardMaterial, Shape,
 } from 'three';
 import type { BufferGeometry, Material } from 'three';
-import type { DebrisView } from '../shared/model.ts';
+import type { RepoClampFinish } from '../shared/model.ts';
 
 type Point = readonly [x: number, y: number, z: number];
 
 const FACET = new IcosahedronGeometry(1, 0);
-const BODY = new DodecahedronGeometry(1, 0);
 const PIPE = new CylinderGeometry(1, 1, 1, 8);
-const EAR = new ConeGeometry(1, 1, 3);
 
 function part(geometry: BufferGeometry, paint: Material, position: Point, size: Point): Mesh {
   const mesh = new Mesh(geometry, paint);
@@ -67,82 +65,79 @@ export class SawMesh extends Group {
   }
 }
 
-type FlyingCat = Extract<DebrisView, { kind: 'cat' }>;
+const FINISHES: Record<RepoClampFinish, string> = {
+  ginger: '#b77741',
+  tuxedo: '#526b87',
+  lilac: '#52786b',
+};
 
-const COATS = {
-  ginger: { fur: '#de8553', muzzle: '#fff2ca', tips: '#b9554b' },
-  tuxedo: { fur: '#625974', muzzle: '#f5eadc', tips: '#40354d' },
-  lilac: { fur: '#ae9fdb', muzzle: '#f9e3ed', tips: '#72598e' },
-} satisfies Record<FlyingCat['coat'], { fur: string; muzzle: string; tips: string }>;
+function prism(outline: readonly (readonly [number, number])[], depth: number): BufferGeometry {
+  const shape = new Shape();
+  shape.moveTo(...outline[0]);
+  for (const [x, y] of outline.slice(1)) shape.lineTo(x, y);
+  shape.closePath();
+  return new ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
+}
 
-export class FlyingCatMesh extends Group {
-  private readonly paws: Group[] = [];
-  private readonly tail = new Group();
+const HOUSING = prism([
+  [-0.76, -0.33], [-0.56, -0.61], [0.56, -0.61], [0.76, -0.33],
+  [0.76, 0.36], [0.46, 0.64], [-0.46, 0.64], [-0.76, 0.36],
+], 0.62);
+const GRIPPER = prism([
+  [0, -0.09], [0.27, 0.01], [0.61, 0.32], [0.66, 0.52], [0.56, 0.70],
+  [0.37, 0.75], [0.38, 0.60], [0.47, 0.47], [0.42, 0.34], [0.17, 0.17], [0, 0.12],
+], 0.28);
+const PANEL = new BoxGeometry(1, 1, 1);
+const SIDES = [-1, 1] as const;
 
-  constructor(coat: FlyingCat['coat']) {
+export class RepoClampMesh extends Group {
+  private readonly jaws: { joint: Group; side: number }[] = [];
+
+  constructor(finish: RepoClampFinish) {
     super();
-    const colors = COATS[coat];
-    const fur = paint(colors.fur);
-    const muzzle = paint(colors.muzzle);
-    const tips = paint(colors.tips);
-    const pads = paint('#e386a0');
-    muzzle.emissive.copy(muzzle.color).multiplyScalar(0.16);
-    pads.emissive.copy(pads.color).multiplyScalar(0.22);
-    const dark = new MeshBasicMaterial({ color: '#2d2235' });
-    const eyes = new MeshBasicMaterial({ color: '#e5f692' });
+    const shell = paint(FINISHES[finish]);
+    const steel = paint('#525869');
+    const guard = paint('#272c39');
+    const warning = paint('#f4b543');
+    warning.emissive.set('#573219');
+    const sensor = new MeshBasicMaterial({ color: '#ffcb68' });
+    const exhaust = new MeshBasicMaterial({ color: '#8bdeef' });
     this.add(
-      part(BODY, fur, [0, -0.24, -0.18], [0.59, 0.77, 0.44]),
-      part(FACET, muzzle, [0, -0.24, 0.18], [0.46, 0.54, 0.15]),
-      part(BODY, fur, [0, 0.53, 0.12], [0.63, 0.51, 0.40]),
-      part(FACET, dark, [0, 0.45, 0.58], [0.095, 0.061, 0.05]),
-      part(FACET, dark, [0, 0.30, 0.51], [0.085, 0.065, 0.045]),
+      part(HOUSING, shell, [0, 0, -0.12], [1, 1, 1]),
+      part(PANEL, guard, [0, 0.14, 0.25], [0.98, 0.33, 0.22]),
+      part(PANEL, sensor, [0, 0.14, 0.37], [0.64, 0.095, 0.045]),
+      part(PANEL, warning, [0, -0.32, 0.22], [0.78, 0.19, 0.09]),
     );
-    for (const side of [-1, 1]) {
-      const ear = part(EAR, tips, [side * 0.44, 0.99, 0.15], [0.24, 0.49, 0.25]);
-      ear.rotation.z = -side * 0.26;
-      const inlay = part(EAR, pads, [side * 0.45, 1.01, 0.25], [0.15, 0.33, 0.15]);
-      inlay.rotation.z = ear.rotation.z;
-      const eye = part(FACET, eyes, [side * 0.25, 0.63, 0.465], [0.15, 0.095, 0.045]);
-      eye.rotation.z = side * 0.13;
-      const pupil = part(FACET, dark, [side * 0.239, 0.63, 0.507], [0.043, 0.079, 0.022]);
-      this.add(ear, inlay, eye, pupil,
-        part(FACET, muzzle, [side * 0.18, 0.40, 0.47], [0.23, 0.13, 0.13]));
-      this.addPaw(side, true, fur, muzzle, pads);
-      this.addPaw(side, false, fur, muzzle, pads);
+    for (const x of [-0.23, 0, 0.23]) {
+      const stripe = part(PANEL, guard, [x, -0.32, 0.267], [0.085, 0.18, 0.012]);
+      stripe.rotation.z = -0.49;
+      this.add(stripe);
     }
-    this.tail.position.set(0.39, -0.37, -0.43);
-    const stem = part(BODY, fur, [0.24, 0.39, 0], [0.17, 0.51, 0.16]);
-    stem.rotation.z = -0.60;
-    const curl = part(BODY, tips, [0.39, 0.79, 0], [0.18, 0.34, 0.16]);
-    curl.rotation.z = 0.13;
-    this.tail.add(stem, curl);
-    this.add(this.tail);
+
+    for (const side of SIDES) {
+      this.add(part(PANEL, guard, [side * 0.42, 0, -0.49], [0.42, 0.57, 0.35]));
+      this.add(part(PANEL, exhaust, [side * 0.42, 0, -0.672], [0.25, 0.34, 0.025]));
+      for (const row of SIDES) {
+        const hub = part(PIPE, steel, [side * 0.59, row * 0.39, 0.25], [0.16, 0.25, 0.16]);
+        hub.rotation.x = Math.PI / 2;
+        const joint = new Group();
+        joint.position.set(side * 0.59, row * 0.39, 0.32);
+        const jaw = new Group();
+        jaw.scale.set(side, row, 1);
+        jaw.add(
+          new Mesh(GRIPPER, steel),
+          part(PANEL, warning, [0.485, 0.648, 0.14], [0.15, 0.10, 0.08]),
+          part(PANEL, warning, [0.55, 0.54, 0.14], [0.15, 0.095, 0.08]),
+        );
+        joint.add(jaw);
+        this.jaws.push({ joint, side });
+        this.add(hub, joint);
+      }
+    }
   }
 
-  private addPaw(side: number, foreleg: boolean, fur: Material, muzzle: Material, pads: Material): void {
-    const leg = new Group();
-    leg.position.set(side * 0.36, foreleg ? 0.10 : -0.51, 0.04);
-    const reach = foreleg ? 0.66 : 0.60;
-    const rise = foreleg ? 0.25 : -0.41;
-    const arm = part(BODY, fur, [side * reach * 0.47, rise * 0.48, 0.11], [0.46, 0.17, 0.20]);
-    arm.rotation.z = side * Math.atan2(rise, reach);
-    const paw = new Group();
-    paw.position.set(side * reach, rise, 0.36);
-    paw.rotation.z = side * (foreleg ? -0.22 : 0.32);
-    paw.add(part(BODY, muzzle, [0, 0, 0], [0.29, 0.25, 0.18]),
-      part(FACET, pads, [0, -0.055, 0.16], [0.133, 0.088, 0.047]));
-    for (let toe = -1; toe <= 1; toe++) {
-      paw.add(part(FACET, pads, [toe * 0.132, toe === 0 ? 0.13 : 0.087, 0.16], [0.052, 0.058, 0.038]));
-    }
-    leg.add(arm, paw);
-    this.paws.push(leg);
-    this.add(leg);
-  }
-
-  reach(progress: number, time: number, reducedMotion: boolean): void {
-    for (const [index, paw] of this.paws.entries()) {
-      paw.rotation.x = reducedMotion ? 0 : (1 - progress) * (index % 2 ? -0.52 : 0.73);
-    }
-    this.tail.rotation.y = reducedMotion ? 0 : 0.44 * Math.sin(time * 3);
+  reach(progress: number, reducedMotion: boolean): void {
+    const folded = reducedMotion ? 0 : 1 - progress;
+    for (const { joint, side } of this.jaws) joint.rotation.y = side * folded * 1.15;
   }
 }
