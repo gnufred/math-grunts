@@ -136,8 +136,8 @@ export class TunnelScene {
     this.selection = index;
   }
 
-  update(state: Snapshot | null, losses: readonly ShipLoss[] = [], focusId?: string): void {
-    const now = performance.now() / 1000;
+  update(state: Snapshot | null, losses: readonly ShipLoss[] = [], focusId?: string, milliseconds = performance.now()): void {
+    const now = milliseconds / 1000;
     const run = state?.runId ?? null;
     const newRun = run !== this.lastRun;
     if (newRun) {
@@ -176,7 +176,9 @@ export class TunnelScene {
       this.track.setSceneryOffset(this.sceneryOffset);
       this.commsTrack.clearCells();
     }
-    if (this.state?.time !== state?.time || this.state?.phase !== state?.phase) this.receivedAt = now;
+    if (this.state?.time !== state?.time || this.state?.phase !== state?.phase || this.state?.paused !== state?.paused) {
+      this.receivedAt = now;
+    }
     this.state = state;
     this.syncEnemies(state);
     // Keep the previous model positions until this packet's bursts have an
@@ -249,7 +251,7 @@ export class TunnelScene {
         this.drawPickups(state, distance, now);
         this.shieldOrbs.draw(state, flightTime, distance, this.marks);
         this.drawDebris(state, distance, flightTime);
-        this.escortFire(state, flightTime, now);
+        if (!state.paused) this.escortFire(state, flightTime, now);
       }
     }
     this.effects.draw(now, distance);
@@ -259,6 +261,7 @@ export class TunnelScene {
 
   private flightTime(now: number, dt: number): number {
     if (!this.state) return 0;
+    if (this.state.paused) return this.renderedTime;
     if (this.state.phase !== 'flying') {
       this.renderedTime = this.state.time;
       return this.renderedTime;

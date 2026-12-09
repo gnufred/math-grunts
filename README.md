@@ -34,6 +34,7 @@ For the production build, run `npm run build` and `npm start`. The built client 
 | Input | Action |
 |---|---|
 | Arrow keys | Steer left, right, up, and down in regular flight, including during crew dialogue and while typing an answer. Left and right orbit the wall in the sprint and select an option in the launch bay. |
+| Esc | Open or close the in-game menu. Use it to pause or return to the main menu. |
 | W / S | Boost or brake in the Magnetic Sprint. Brake to turn more tightly. |
 | Space | Continue crew dialogue. In a room each pilot readies the current line. |
 | Number keys / Enter | Enter an answer and fire. Tab and Shift+Tab move between Math Bomb fields. |
@@ -41,6 +42,8 @@ For the production build, run `npm run build` and `npm start`. The built client 
 | Gamepad stick or D-pad / south button | Steer and confirm in a hybrid keyboard setup. Use the keyboard to enter answers. The west button arms a bomb. |
 
 The [keyboard guide](KEYBOARD.md) lists the controls for every screen.
+
+Press **Esc** or select **Menu** to access **Return to main menu** during a run. In co-op, leaving returns your pilot to the launch bay while the other pilots keep their room. The squad leader can choose **Pause game** to hold flight, combat, question timers, and the stopwatch for everyone, then choose **Resume game** to continue. Pause controls follow the current leader if the original leader leaves.
 
 The contract has four live junctions before the boss. At each one, the Flood Bypass on the left eases the route and the Pressure Line on the right makes it tougher. Vesper has 3.25 seconds to steer toward a passage before it locks for the crew. Stay centered to take the left passage. The squad reaches the selected mouth 4.5 seconds after the choice opens, with a speed boost through the split and merge.
 

@@ -227,6 +227,7 @@ export interface Snapshot {
   revision: number;
   runId: string | null;
   phase: Phase;
+  paused: boolean;
   online: boolean;
   code: string | null;
   selfId: string;

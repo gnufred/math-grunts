@@ -333,6 +333,54 @@ test('the first pack scales to four targets and enemies fire while math is open'
   assert.ok(underFire.players.every(player => player.shield === 100 - INTAKE_HIT));
 });
 
+test('only the current route leader can hold the room, including a live shot, or resume after a handoff', () => {
+  const game = new GameSession({ code: 'ABC234', seed: () => 517 });
+  game.addPlayer(crew[0]);
+  game.command(crew[0], { type: 'pilot', pilot: 'molt' });
+  game.addPlayer(crew[1]);
+  game.command(crew[1], { type: 'ready' });
+  assert.ok(game.command(crew[0], { type: 'set-paused', paused: true }));
+  game.command(crew[0], { type: 'start' });
+  const comms = game.snapshot(crew[0]);
+  assert.equal(comms.hostId, crew[0]);
+  assert.equal(comms.leaderId, crew[1]);
+  assert.ok(game.command(crew[0], { type: 'set-paused', paused: true }));
+  assert.equal(game.snapshot(crew[0]).paused, false);
+
+  game.command(crew[1], { type: 'set-paused', paused: true });
+  const heldComms = game.snapshot(crew[0]);
+  assert.equal(heldComms.paused, true);
+  for (const id of crew.slice(0, 2)) game.command(id, { type: 'advance', dialogue: comms.dialogue!.id });
+  game.tick(30);
+  assert.deepEqual(game.snapshot(crew[0]), heldComms);
+  game.command(crew[1], { type: 'set-paused', paused: false });
+
+  const combat = until(game, snap => snap.question !== null, { size: 2, answer: false });
+  const question = combat.question!;
+  game.command(crew[0], { type: 'drive', x: 1, y: 1 });
+  game.command(crew[1], { type: 'set-paused', paused: true });
+  const heldShot = game.snapshot(crew[0]);
+  assert.ok(game.command(crew[0], { type: 'set-paused', paused: false }));
+  game.command(crew[0], { type: 'answer', question: question.id, values: question.expressions.map(solve) });
+  game.command(crew[0], { type: 'drive', x: -1, y: -1 });
+  game.tick(310);
+  assert.deepEqual(game.snapshot(crew[0]), heldShot);
+  assert.equal(game.snapshot(crew[1]).paused, true);
+
+  game.setConnected(crew[1], false);
+  assert.equal(game.snapshot(crew[0]).leaderId, crew[0]);
+  assert.equal(game.snapshot(crew[0]).paused, true);
+  game.command(crew[0], { type: 'set-paused', paused: false });
+  game.tick(0.1);
+  const resumed = game.snapshot(crew[0]);
+  assert.equal(resumed.paused, false);
+  assert.equal(resumed.question?.id, question.id);
+  assert.equal(resumed.players[0].x, heldShot.players[0].x);
+  assert.equal(resumed.players[0].y, heldShot.players[0].y);
+  game.command(crew[0], { type: 'answer', question: question.id, values: question.expressions.map(solve) });
+  assert.ok(game.snapshot(crew[0]).events.some(event => event.type === 'shot' && event.actorId === crew[0]));
+});
+
 test('the live fork passes from combat to Vesper’s shared route without a dialogue pause', () => {
   const game = new GameSession({ code: 'ABC234', seed: () => 517 });
   game.addPlayer(crew[0]);
@@ -593,6 +641,12 @@ test('the crew sprints independently, locks the same standings, and rolls out at
   assert.ok(Math.abs(trackDistance(section.startAt, entry.track) - section.station) < 1e-9);
   assert.equal(entry.question, null);
   const launched = until(game, snap => snap.magneticRace?.phase === 'racing', { size: 2 });
+  game.command(crew[0], { type: 'set-paused', paused: true });
+  const held = game.snapshot(crew[1]);
+  game.command(crew[1], { type: 'race-drive', turn: 1, throttle: 1 });
+  game.tick(10);
+  assert.deepEqual(game.snapshot(crew[1]), held);
+  game.command(crew[0], { type: 'set-paused', paused: false });
   game.command(crew[0], { type: 'race-drive', turn: 0, throttle: -1 });
   game.command(crew[1], { type: 'race-drive', turn: 1, throttle: 1 });
   game.tick(0.26);

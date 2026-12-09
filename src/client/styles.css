@@ -76,6 +76,7 @@ p, h1, h2 { margin: 0; }
 .shipyard-link { color: var(--paper); text-decoration: none; }
 .cockpit:not([data-view="bay"]) .shipyard-link { display: none; }
 .icon-button:hover, .text-button:hover:not(:disabled) { background: #413743; border-color: #b7a5ab83; }
+#game-menu-trigger kbd { margin-left: 3px; }
 .eyebrow { font: 700 0.71rem/1.35 var(--mono); letter-spacing: 0.13em; color: var(--muted); }
 .short-rule { display: inline-block; width: 21px; height: 2px; margin-right: 6px; background: var(--lime); vertical-align: 0.26em; }
 
@@ -440,6 +441,22 @@ kbd {
 .result-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; }
 .result[data-reason="wipe"] { animation: reveal-wipe 220ms ease-out; }
 @keyframes reveal-wipe { from { opacity: 0; } to { opacity: 1; } }
+.game-menu {
+  width: min(calc(100% - 32px), 350px); padding: 22px; color: var(--paper); border-top: 2px solid var(--lime);
+}
+.game-menu[open] { display: grid; gap: 9px; }
+.game-menu::backdrop { background: #18131db8; backdrop-filter: blur(3px); }
+.game-menu h2 { font-size: 1.65rem; letter-spacing: -0.045em; }
+.game-menu p { font-size: 0.8rem; color: var(--muted); line-height: 1.35; margin-bottom: 4px; }
+.game-menu button { text-align: left; min-height: 40px; }
+.game-menu kbd { float: right; }
+.pause-indicator {
+  position: absolute; z-index: 8; top: 42%; left: 50%; transform: translate(-50%, -50%);
+  max-width: calc(100% - 32px); width: max-content; padding: 12px 17px;
+  border-top: 2px solid var(--lime); text-align: center; pointer-events: none;
+}
+.pause-indicator strong { color: var(--lime); }
+.pause-indicator p { color: var(--paper); font-size: 0.8rem; margin-top: 3px; }
 .notice {
   position: absolute; top: 68px; right: var(--edge); max-width: min(360px, calc(100% - 32px)); z-index: 10;
   border: 1px solid #cfec7c77; background: #282332f4; color: var(--lime); padding: 10px 12px;
@@ -462,6 +479,7 @@ kbd {
   .masthead-tools, .brand { gap: 7px; }
   .brand > span:last-child { font-size: 0.63rem; }
   .channel { display: none; }
+  #game-menu-trigger kbd { display: none; }
   .bay { padding-bottom: 20px; }
   .bay-title { max-width: 100%; }
   .bay h1 { font-size: clamp(3.5rem, 14vw, 4.75rem); margin-block: 17px; }

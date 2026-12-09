@@ -91,6 +91,8 @@ test('the wire version identifies joins and the steering command validates both 
   assert.deepEqual(parseClientMessage('{"type":"race-drive","turn":-1,"throttle":1}'),
     { type: 'race-drive', turn: -1, throttle: 1 });
   assert.equal(parseClientMessage('{"type":"race-drive","turn":2,"throttle":0}'), null);
+  assert.deepEqual(parseClientMessage('{"type":"set-paused","paused":false}'), { type: 'set-paused', paused: false });
+  assert.equal(parseClientMessage('{"type":"set-paused","paused":"true"}'), null);
 });
 
 test('continue sends the ID of the reviewed shot', () => {

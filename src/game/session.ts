@@ -77,6 +77,7 @@ export class GameSession {
   readonly code: string | null;
   private readonly players = new Map<string, Player>();
   phase: Phase = 'lobby';
+  private paused = false;
   private readonly newSeed: () => number;
   private mathRandom: Random = seededRandom(0);
   private storyRandom: Random = seededRandom(0);
@@ -133,6 +134,7 @@ export class GameSession {
     if (!connected) {
       player.ready = false;
       this.dialogue?.ready.delete(id);
+      if (this.paused) this.finishIfWiped();
     }
     this.revision++;
     return true;
@@ -161,6 +163,8 @@ export class GameSession {
   command(id: string, input: GameInput): string | undefined {
     const player = this.players.get(id);
     if (!player?.connected) return 'That pilot is disconnected.';
+    if (input.type === 'set-paused') return this.setPaused(player, input.paused);
+    if (this.paused) return;
     this.revision++;
     switch (input.type) {
       case 'drive': {
@@ -206,8 +210,23 @@ export class GameSession {
     }
   }
 
+  private setPaused(player: Player, paused: boolean): string | undefined {
+    if (this.phase !== 'flying' && this.phase !== 'dialogue') return 'There is no run to pause or resume.';
+    if (player.id !== this.leaderId || player.shield <= 0) return 'Only the squad leader can pause or resume the crew.';
+    if (this.paused === paused) return;
+    this.paused = paused;
+    this.revision++;
+    // Discard held axes so a released key cannot steer the ship after the menu closes.
+    if (paused) {
+      for (const member of this.players.values()) {
+        member.steering = NEUTRAL;
+        member.raceControls = NEUTRAL_RACE;
+      }
+    }
+  }
+
   tick(delta: number): void {
-    if (!Number.isFinite(delta) || delta <= 0) return;
+    if (this.paused || !Number.isFinite(delta) || delta <= 0) return;
     if (this.phase === 'dialogue' && this.dialogue) {
       this.revision++;
       // Move pilots across the current section using real elapsed time. The
@@ -311,7 +330,7 @@ export class GameSession {
       ...(this.stage.kind === 'recovery' ? { kind: this.stage.kind, orbsCollected } : { kind: this.stage.kind }),
     };
     return {
-      revision: this.revision, runId: this.runId, phase: this.phase, code: this.code,
+      revision: this.revision, runId: this.runId, phase: this.phase, paused: this.paused, code: this.code,
       online: Boolean(this.code), selfId: id, hostId: this.hostId, leaderId: this.leaderId,
       players, time: this.time, route: this.route, stage, track: { ...this.track }, debris: this.debris.slice(),
       magneticRace: this.magneticRace?.view() ?? null,
@@ -750,6 +769,7 @@ export class GameSession {
 
   private finish(reason: RunResult['reason'], bombFailure?: MathFailureReason): void {
     this.phase = reason === 'complete' ? 'won' : 'lost';
+    this.paused = false;
     this.dialogue = null;
     this.shieldOrbs = [];
     this.retireUnfiredShots();

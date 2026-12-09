@@ -1,5 +1,13 @@
 # MATH GRUNTS experiment log
 
+## Escape menu and shared pause
+
+The Escape menu uses a native dialog so keyboard focus stays inside it. Opening the menu releases the local ship's held controls. The answer form keeps its draft while the dialog is open, and returns to the focused field when play resumes.
+
+The room holds its current phase during a pause, so comms, combat, and the Magnetic Sprint can resume from the same state. The animation clock holds the tunnel, ships, and effects alongside the simulation. Pause follows the route leader. When that seat leaves, the remaining leader can resume the same run.
+
+A solo Chromium run verified the comms hold, a paused equation with a preserved draft, and returning to the main menu. In a two-pilot WebSocket room on one machine, a host who was flying Molt could open the menu but could not pause. The player flying Vesper paused both cockpits, then left and handed pause control to Molt. A touch viewport also passed the menu, pause, and exit checks.
+
 ## Crew wipe
 
 The zero-shield snapshot used to remove the hull and dim the tunnel in the same frame. The renderer now transfers the existing hull parts to the breakup effect at their last drawn positions. The pieces tumble through a localized fireball and shockwave. The client gives the final blast 1.65 seconds before showing the results and makes pending worked answers available through **Review last answer**.

@@ -10,10 +10,13 @@
 | **Number keys** | Type an integer answer in the focused field. Standard text editing keys work inside the field. |
 | **Tab / Shift+Tab** | Cycle forward or backward through the answer fields while a problem is open. A regular weapon has one field and the Math Bomb has three. |
 | **B** | Arm a collected Math Bomb during live flight. In combat it immediately opens the bomb prompt. During travel B toggles the armed state until the prompt opens. Finish any worked answer before arming. |
+| **Esc** | Open or close the game menu during flight, dialogue, or the Magnetic Sprint. |
 
 Steering moves your ship within the tunnel cross-section. During crew dialogue the rail, race clock, attacks, damage checks, and pickups hold. The ship still respects the walls. The race clock and combat continue during math review. Use Tab to reach the individual problems in a Math Bomb review and Enter to open one.
 
 At a junction, Vesper steers **←** for an easier passage or **→** for a harder one. The highlighted passage locks for the whole squad when the countdown ends. A centered Vesper takes the easier passage.
+
+The game menu offers **Return to main menu**. The squad leader can also choose **Pause game** or **Resume game** for the room. When the run is paused, Esc closes your menu and the leader's **Resume game** button restarts play.
 
 ## Magnetic Sprint
 

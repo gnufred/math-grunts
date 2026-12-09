@@ -6,6 +6,7 @@ export type GameInput =
   | { type: 'pilot'; pilot: PilotId }
   | { type: 'ready' }
   | { type: 'start' }
+  | { type: 'set-paused'; paused: boolean }
   | ({ type: 'drive' } & Steering)
   | ({ type: 'race-drive' } & MagneticControls)
   | { type: 'advance'; dialogue: number }
@@ -49,6 +50,9 @@ export function parseClientMessage(json: string): ClientMessage | null {
     case 'arm':
     case 'lobby':
       return { type: message.type };
+    case 'set-paused':
+      if (typeof message.paused === 'boolean') return { type: 'set-paused', paused: message.paused };
+      break;
     case 'join':
       if (typeof message.code === 'string' && CODE_PATTERN.test(message.code)) {
         return { type: 'join', code: message.code, protocol };

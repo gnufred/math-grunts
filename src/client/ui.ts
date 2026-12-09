@@ -76,6 +76,8 @@ function uiTemplate(): string {
       <div class="masthead-tools">
         <span id="channel" class="channel"><i></i><span>LAUNCH BAY</span></span>
         <a class="icon-button shipyard-link" href="${SITE_BASE}shipyard/">Shipyard</a>
+        <button type="button" class="icon-button" id="game-menu-trigger" data-action="open-game-menu"
+          aria-haspopup="dialog" aria-keyshortcuts="Escape" hidden>Menu <kbd>Esc</kbd></button>
         <button data-action="sound" id="sound" class="icon-button" aria-pressed="false" aria-label="Mute audio">Sound <b>on</b></button>
       </div>
     </header>
@@ -192,6 +194,18 @@ function uiTemplate(): string {
       </div>
     </section>
 
+    <aside id="pause-indicator" class="pause-indicator heavy-panel" role="status" hidden>
+      <strong>Game paused</strong>
+      <p id="pause-note"></p>
+    </aside>
+    <dialog id="game-menu" class="game-menu heavy-panel" aria-labelledby="game-menu-title" aria-describedby="game-menu-status">
+      <h2 id="game-menu-title">Game menu</h2>
+      <p id="game-menu-status" role="status" hidden></p>
+      <button type="button" class="text-button" data-action="close-game-menu"><span id="game-menu-back">Back to game</span> <kbd>Esc</kbd></button>
+      <button type="button" class="primary" id="game-menu-pause" data-action="toggle-pause" hidden>Pause game</button>
+      <button type="button" class="text-button" data-action="leave">Return to main menu</button>
+    </dialog>
+
     <p id="breakup-status" class="visually-hidden" role="status"></p>
     <section id="result" class="result heavy-panel" aria-live="polite" hidden>
       <p id="result-kicker" class="eyebrow"></p>
@@ -241,6 +255,10 @@ export class CockpitUI {
     this.mathReview = new MathReviewPanel(this.get('math-review'), actions.continueMathReview);
     this.flightGuide = new FlightGuide(this.get('stage-guide'));
     this.magneticHud = new MagneticHud(this.get('magnetic-hud'));
+    this.get<HTMLDialogElement>('game-menu').addEventListener('cancel', event => {
+      event.preventDefault();
+      this.actions.action('close-game-menu');
+    });
     this.get('result-review').addEventListener('click', () => {
       if (!this.state?.mathReview || !this.resultVisible) return;
       this.resultReviewOpen = true;
@@ -267,6 +285,7 @@ export class CockpitUI {
     });
     this.get<HTMLFormElement>('math-form').addEventListener('submit', event => {
       event.preventDefault();
+      if (this.gameMenuVisible || this.state?.paused) return;
       const question = this.questionId;
       const fire = this.get<HTMLButtonElement>('math-submit');
       if (question === null || fire.disabled) return;
@@ -278,7 +297,7 @@ export class CockpitUI {
       if (event.target instanceof HTMLInputElement) this.lastAnswer = event.target;
     });
     root.addEventListener('keydown', event => {
-      if (event.key !== 'Tab' || this.questionId === null) return;
+      if (event.key !== 'Tab' || this.questionId === null || this.gameMenuVisible || this.state?.paused) return;
       const inputs = [...this.get('equations').querySelectorAll('input')];
       if (!inputs.length) return;
       event.preventDefault();
@@ -302,10 +321,27 @@ export class CockpitUI {
 
   get bayVisible(): boolean { return !this.get('bay').hidden && this.get('join-box').hidden; }
   get joinVisible(): boolean { return !this.get('join-box').hidden; }
+  get canOpenGameMenu(): boolean { return this.state?.phase === 'flying' || this.state?.phase === 'dialogue'; }
+  get gameMenuVisible(): boolean { return this.get<HTMLDialogElement>('game-menu').open; }
   get mathReviewVisible(): boolean { return this.mathReview.visible; }
   get resultVisible(): boolean { return !this.get('result').hidden; }
 
   continueMathReview(): void { this.mathReview.continue(); }
+
+  showGameMenu(): void {
+    if (!this.canOpenGameMenu || this.gameMenuVisible) return;
+    this.get<HTMLDialogElement>('game-menu').showModal();
+    this.get('pause-indicator').hidden = true;
+    const pause = this.get('game-menu-pause');
+    if (this.state?.paused && !pause.hidden) pause.focus();
+  }
+
+  hideGameMenu(): void {
+    if (!this.gameMenuVisible) return;
+    this.get<HTMLDialogElement>('game-menu').close();
+    this.get('pause-indicator').hidden = !this.state?.paused;
+    this.restoreFlightFocus();
+  }
 
   allowAnswerRetry(): void {
     // A resumed socket can bring back the same question with the same input.
@@ -358,6 +394,7 @@ export class CockpitUI {
   }
 
   render(state: Snapshot | null, showingBreakup = false): void {
+    const wasPaused = this.state?.paused;
     if (this.state?.runId !== state?.runId || !state?.mathReview) this.resultReviewOpen = false;
     this.state = state;
     this.updatedAt = performance.now();
@@ -372,6 +409,7 @@ export class CockpitUI {
     this.root.dataset.stageKind = state?.stage?.kind ?? '';
     this.root.dataset.run = state?.runId ?? '';
     this.root.dataset.time = String(state?.time ?? 0);
+    this.renderGameMenu(state);
     const magnetic = phase === 'flying' ? state?.magneticRace?.phase ?? '' : '';
     if (this.root.dataset.magnetic !== magnetic) {
       this.root.dataset.magnetic = magnetic;
@@ -404,12 +442,34 @@ export class CockpitUI {
     this.renderMathReview(showingBreakup ? null : state);
     this.get('result').hidden = view !== 'result' || this.mathReviewVisible;
     if (state && view === 'result') this.renderResult(state);
+    if (wasPaused && !state?.paused && view === 'flight') this.restoreFlightFocus();
+  }
+
+  private renderGameMenu(state: Snapshot | null): void {
+    const active = this.canOpenGameMenu;
+    const paused = active && Boolean(state?.paused);
+    this.get('game-menu-trigger').hidden = !active;
+    if (!active && this.gameMenuVisible) this.get<HTMLDialogElement>('game-menu').close();
+    for (const id of ['flight', 'math', 'math-review', 'dialogue']) this.get(id).inert = paused;
+
+    const leader = state?.players.find(player => player.id === state.leaderId && player.shield > 0 && player.connected);
+    const canPause = active && Boolean(leader && leader.id === state?.selfId);
+    this.get('game-menu-pause').hidden = !canPause;
+    this.setText('game-menu-pause', paused ? 'Resume game' : 'Pause game');
+    this.setText('game-menu-back', paused ? 'Close menu' : 'Back to game');
+    const note = leader ? `${PILOTS[leader.pilot].name} can resume the crew.` : 'Waiting for the squad leader.';
+    this.get('pause-indicator').hidden = !paused || this.gameMenuVisible;
+    this.setText('pause-note', paused ? (canPause ? 'Open the game menu to resume.' : note) : '');
+    const status = paused ? (canPause ? 'The run is paused.' : note) :
+      active ? (state?.online ? 'The crew keeps flying while this menu is open.' : 'The run keeps going while this menu is open.') : '';
+    this.get('game-menu-status').hidden = !status;
+    this.setText('game-menu-status', status);
   }
 
   frame(now: number): void {
     const state = this.state;
     if (!state || state.phase === 'lobby') return;
-    const time = state.time + (state.phase === 'flying' ? Math.min((now - this.updatedAt) / 1000, 0.1) : 0);
+    const time = state.time + (state.phase === 'flying' && !state.paused ? Math.min((now - this.updatedAt) / 1000, 0.1) : 0);
     if (!this.get('flight').hidden) this.setText('race-time', timecode(Math.min(time, RUN_LIMIT)));
     const question = state.question;
     if (question && !this.get('math').hidden) {
@@ -582,9 +642,16 @@ export class CockpitUI {
   }
 
   private keepAnswerFocus(): void {
+    if (this.gameMenuVisible || this.state?.paused) return;
     if (this.questionId !== null && this.lastAnswer?.isConnected && document.activeElement !== this.lastAnswer) {
       this.lastAnswer.focus({ preventScroll: true });
     }
+  }
+
+  private restoreFlightFocus(): void {
+    if (this.gameMenuVisible || this.state?.paused) return;
+    if (this.mathReviewVisible) this.get('math-review-title').focus({ preventScroll: true });
+    else this.keepAnswerFocus();
   }
 
   private renderMathReview(state: Snapshot | null): void {
