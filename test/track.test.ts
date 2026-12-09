@@ -85,6 +85,11 @@ void test('the wire version identifies joins and flight controls validate steeri
   assert.deepEqual(parseClientMessage(JSON.stringify({ type: 'join', code: 'ABC234', protocol: PROTOCOL_VERSION })),
     { type: 'join', code: 'ABC234', protocol: PROTOCOL_VERSION });
   assert.deepEqual(parseClientMessage('{"type":"create"}'), { type: 'create', protocol: 0 });
+  assert.deepEqual(parseClientMessage('{"type":"contract-format","format":"race"}'), { type: 'contract-format', format: 'race' });
+  assert.equal(parseClientMessage('{"type":"contract-format","format":"fast-math"}'), null);
+  assert.deepEqual(parseClientMessage('{"type":"contract-grade","grade":5}'), { type: 'contract-grade', grade: 5 });
+  assert.equal(parseClientMessage('{"type":"contract-grade","grade":6}'), null);
+  assert.equal(parseClientMessage('{"type":"contract-grade","grade":"5"}'), null);
   assert.deepEqual(parseClientMessage('{"type":"drive","x":-1,"y":1}'), { type: 'drive', x: -1, y: 1 });
   assert.equal(parseClientMessage('{"type":"drive","direction":1}'), null);
   assert.equal(parseClientMessage('{"type":"drive","x":-1,"y":1.1}'), null);

@@ -36,6 +36,7 @@ const WIRED_MESSAGES = {
   'room.error.inProgress': 'This crew is already on a run.',
   'room.error.invalidCode': 'Crew code expired or was entered incorrectly.',
   'room.error.leaderOnly': 'Only the squad leader can pause or resume the crew.',
+  'room.error.leaderSetsContract': 'Only the squad leader can change the contract format or difficulty.',
   'room.error.noActiveRun': 'There is no run to pause or resume.',
   'room.error.pilotDisconnected': 'That pilot is disconnected.',
   'room.error.pilotTaken': 'That pilot is already in the crew.',

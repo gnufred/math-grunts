@@ -7,6 +7,8 @@ import type {
   ShieldOrb, ShieldOrbPosition, Snapshot, StageView, Steering, SteeringMode, StoryLine, TrackView,
 } from '../shared/model.ts';
 import type { FlightControls, GameInput } from '../shared/protocol.ts';
+import { includesMathTunnel } from '../shared/contract-format.ts';
+import type { ContractSelection } from '../shared/contract-format.ts';
 import { BOSS_INTRO_SECONDS, isMathBoss } from '../shared/boss-encounters.ts';
 import type { BossId, BossIntro } from '../shared/boss-encounters.ts';
 import type { MagneticControls } from '../shared/magnetic-track.ts';
@@ -106,6 +108,7 @@ export class GameSession {
   phase: Phase = 'lobby';
   private paused = false;
   private matchMode: MatchMode = 'salvage';
+  private contract: ContractSelection = { format: 'mixed', grade: STARTING_DIFFICULTY };
   private fastMath: FastMathMatch | null = null;
   private modeRecap: ModeRecapView | undefined;
   private readonly newSeed: () => number;
@@ -211,9 +214,8 @@ export class GameSession {
 
   private get flightMode(): FlightMode {
     if (this.fastMath) return 'fast-math';
-    if (this.sideShooter) return 'side-shooter';
-    if (this.magneticRace) return 'magnetic-sprint';
-    return 'math-tunnel';
+    // The stage still owns its controls during the recap after its combat simulation stops.
+    return this.stage ? courseMode(this.stage.kind) : 'math-tunnel';
   }
 
   command(id: string, input: GameInput): RoomErrorKey | undefined {
@@ -228,7 +230,7 @@ export class GameSession {
         const x = clamp(input.x, -1, 1);
         const y = clamp(input.y, -1, 1);
         const length = Math.max(1, Math.hypot(x, y));
-        player.steering = { x: x / length, y: y / length, roll: this.sideShooter ? 0 : input.roll };
+        player.steering = { x: x / length, y: y / length, roll: this.flightMode === 'side-shooter' ? 0 : input.roll };
         break;
       }
       case 'race-drive':
@@ -253,6 +255,20 @@ export class GameSession {
           for (const member of this.players.values()) member.ready = member.id === id;
         }
         break;
+      case 'contract-format':
+      case 'contract-grade': {
+        if (this.phase !== 'lobby' || this.matchMode !== 'salvage') break;
+        if (id !== this.leaderId) return 'room.error.leaderSetsContract';
+        const { format, grade } = this.contract;
+        const next = input.type === 'contract-format' ? { format: input.format, grade } : { format, grade: input.grade };
+        if (input.type === 'contract-grade' && includesMathTunnel(format)) break;
+        if (next.format === format && next.grade === grade) break;
+        this.contract = next;
+        const host = this.hostId;
+        // A new plan needs a fresh ready check even when the leader is a guest.
+        for (const member of this.players.values()) member.ready = member.id === host;
+        break;
+      }
       case 'fast-math-tier':
         if (this.phase === 'lobby' && this.matchMode === 'fast-math' && player.fastMathTier !== input.tier) {
           player.fastMathTier = input.tier;
@@ -525,7 +541,7 @@ export class GameSession {
       online: Boolean(this.code), selfId: id, hostId: this.hostId, leaderId: this.leaderId,
       players, time: this.time, route: this.route, stage, track: { ...this.track }, debris: this.debris.slice(),
       flightMode: this.flightMode, modeRecap: this.modeRecap,
-      matchMode: this.matchMode, fastMathTier: player?.fastMathTier ?? 'basic', fastMath,
+      matchMode: this.matchMode, contract: this.contract, fastMathTier: player?.fastMathTier ?? 'basic', fastMath,
       magneticRace: this.magneticRace?.view(player?.connected && pilotCanFly(player) ? id : undefined) ?? null,
       sideShooter: this.sideShooter?.view(id) ?? null,
       enemies: this.fastMath ? this.fastMath.targets(id) :
@@ -555,7 +571,10 @@ export class GameSession {
     const crew = this.connectedPlayers();
     if (crew.some(member => member !== player && !member.ready)) return 'room.error.crewNotReady';
     const fastMath = this.matchMode === 'fast-math';
-    if (!fastMath && crew.length > 1 && !crew.some(member => member.pilot === 'vesper')) return 'room.error.vesperRequired';
+    const mathTunnel = includesMathTunnel(this.contract.format);
+    if (!fastMath && mathTunnel && crew.length > 1 && !crew.some(member => member.pilot === 'vesper')) {
+      return 'room.error.vesperRequired';
+    }
 
     const seed = this.newSeed();
     // Keep dialogue on its own stream so another math attempt can't change
@@ -577,13 +596,13 @@ export class GameSession {
     this.result = null;
     this.route = null;
     this.track = { junctions: [] };
-    this.difficulty = STARTING_DIFFICULTY;
+    this.difficulty = fastMath || mathTunnel ? STARTING_DIFFICULTY : this.contract.grade;
     this.upcomingPassages = null;
     this.previousPassage = undefined;
     this.debris = [];
     this.enemies = [];
     this.shieldOrbs = [];
-    this.remaining = fastMath ? [] : planContract(randomFor(seed, 'contract'));
+    this.remaining = fastMath ? [] : planContract(randomFor(seed, 'contract'), this.contract.format);
     this.events = [];
     this.journal = new RunJournal();
     this.crewSize = crew.length;
@@ -601,7 +620,7 @@ export class GameSession {
       this.fastMath = new FastMathMatch(crew.map(({ id, pilot, fastMathTier }) => ({ id, pilot, tier: fastMathTier })), seed, () => ++this.serial);
       this.phase = 'flying';
     } else {
-      this.journal.enterMode('math-tunnel', this.time, this.difficulty);
+      if (mathTunnel) this.journal.enterMode('math-tunnel', this.time, this.difficulty);
       this.nextStep();
     }
   }

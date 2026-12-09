@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 13.0.0
+
+- Choose Normal, Math Challenges, Race, or Side Shooter in the Salvage Run Crew Bay. The squad leader sets the format, and the host launches once the crew is ready.
+- Race and Side Shooter launch directly into their shared contract sections and offer five practice difficulties. Math Challenges keeps the four junctions and all Math Tunnel bosses.
+- Standalone formats end with their own section results and debrief. Room protocol 22 carries the shared selections.
+
 ## 12.0.0
 
 - Clear the last enemy in each Fast Math wave by building an equation from number tiles. Basic uses addition, Standard uses multiplication, and Expert adds a third tile.

@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Standalone contract formats in 13.0.0
+
+Race and Side Shooter start on the same scheduled sections used by Normal. They take the grade from the Crew Bay and use the existing course planner and random streams. Math Challenges keeps the four forks and the original math encounters. The journal starts with the mode actually being flown, and the same recap and debrief paths close each format. Normal still owns its existing best-time record.
+
+In a four-seat WebSocket room, a guest flying Vesper changed the format and grade while the host retained launch control. The change cleared guests’ ready states. Two Chromium cockpits on one machine verified a grade-five sprint through regroup and a grade-one Gallery through the turn out and debrief. The French ready button overflowed the Crew Bay column at 320 pixels. Wrapping the status above the buttons restored the column width. Solo Chromium completed both Normal and Math Challenges and opened Fast Math from the same bay.
+
+Simulated solo pilots finished 160 standalone runs across 16 seeds and all five grades in both formats. The grade-five Gallery regression compares its layouts and equation choices with the corresponding mixed section. All 110 tests passed on Node 22.18 and 24, as did strict lint, the package and archive check, and the Pages build.
+
 ## Fast Math number targets in 12.0.0
 
 Topmarks drills number bonds by asking for the number needed to make a total. The 24 Game turns that around and asks players to build a fixed total from their available numbers. KenKen adds a grid of row and column constraints. We adapted target building to one equation on the last enemy of each wave. Basic uses two addends, Standard uses two factors, and Expert adds a third tile after the product. [Topmarks](https://www.topmarks.co.uk/maths-games/hit-the-button) · [Challenge 24](https://www.sbu.edu/academics/mathematics/student-activities/challenge-24-competition) · [KenKen](https://www.kenkenpuzzle.com/nydaily)

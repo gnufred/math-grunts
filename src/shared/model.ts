@@ -6,6 +6,7 @@ import type { RunReport } from './run-report.ts';
 import type { ModeRecapView } from './mode-recap.ts';
 import type { FastMathTier, FastMathView, MatchMode } from './fast-math.ts';
 import type { NumberTarget } from './number-target.ts';
+import type { ContractSelection } from './contract-format.ts';
 
 export const MAX_PILOTS = 4;
 export const MAX_SHIELD = 100;
@@ -293,6 +294,7 @@ export interface Snapshot {
   flightMode: FlightMode;
   modeRecap?: ModeRecapView;
   matchMode: MatchMode;
+  contract: ContractSelection;
   fastMathTier: FastMathTier;
   fastMath: FastMathView | null;
   magneticRace: MagneticRaceView | null;

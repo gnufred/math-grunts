@@ -161,6 +161,17 @@ kbd {
 .room-identity { display: flex; align-items: center; gap: 15px; padding: 11px 13px; border-top: 2px solid var(--lime); }
 .room-identity strong { display: block; color: var(--lime); font: 750 1.35rem/1.25 var(--mono); letter-spacing: 0.13em; white-space: nowrap; }
 .pilot-picker { position: relative; }
+.lobby-match-options { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 7px 12px; }
+.lobby-match-options label {
+  display: grid; max-width: 100%; gap: 4px; color: var(--muted); font: 720 .74rem/1.2 var(--mono);
+}
+.lobby-match-options select {
+  min-height: 36px; min-width: 128px; padding: 5px 8px; border: 1px solid var(--line);
+  color: var(--paper); background: #2e2532; font-size: .84rem;
+}
+.lobby-match-options select:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.lobby-match-options select:disabled { opacity: .8; }
+#lobby-contract-owner { flex-basis: 100%; color: var(--muted); font-size: .75rem; }
 .pilot-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
 .pilot-previews { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .pilot-card {
@@ -596,11 +607,13 @@ kbd {
   .dock-best, .keys { font-size: 0.59rem; gap: 4px; }
   .lobby { --portrait-height: clamp(90px, 27vw, 112px); padding-top: 78px; }
   .lobby-heading { align-items: center; flex-wrap: wrap; }
+  .lobby-match-options select { min-width: 104px; }
   .pilot-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pilot-info { min-height: 62px; }
   .pilot-name { flex-direction: column; gap: 2px; }
   .pilot-description { display: none; }
-  .lobby-footer p { font-size: 0.69rem; }
+  .lobby-footer { flex-wrap: wrap; gap: 8px; }
+  .lobby-footer p { order: -1; flex-basis: 100%; text-align: left; font-size: 0.69rem; }
   .lobby-footer button { padding: 8px 6px; font-size: 0.72rem; }
   .race-panel { top: 57px; padding: 6px 8px; min-width: 130px; }
   .race-panel .eyebrow { font-size: 0.57rem; }

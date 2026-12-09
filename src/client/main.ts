@@ -7,6 +7,7 @@ import type { GameInput, RoomRequest } from '../shared/protocol.ts';
 import { clamp, isPilot, pilotCanFly } from '../shared/model.ts';
 import type { Snapshot, Steering, SteeringMode } from '../shared/model.ts';
 import { isFastMathTier, isMatchMode } from '../shared/fast-math.ts';
+import { isContractFormat, isContractGrade } from '../shared/contract-format.ts';
 import type { RollDirection } from '../shared/ship-roll.ts';
 import { CueAudio } from './audio.ts';
 import { DamageFeedback } from './damage-feedback.ts';
@@ -208,6 +209,14 @@ function action(name: string, value?: string): void {
     case 'match-mode':
       if (isMatchMode(value)) send({ type: 'match-mode', mode: value });
       break;
+    case 'contract-format':
+      if (isContractFormat(value)) send({ type: 'contract-format', format: value });
+      break;
+    case 'contract-grade': {
+      const grade = Number(value);
+      if (isContractGrade(grade)) send({ type: 'contract-grade', grade });
+      break;
+    }
     case 'fast-math-tier':
       if (isFastMathTier(value)) send({ type: 'fast-math-tier', tier: value });
       break;

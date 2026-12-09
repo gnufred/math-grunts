@@ -3,6 +3,7 @@ import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { ENEMIES } from '../game/encounter.ts';
 import { COURSE_RECORD_VERSION, ROUTE_NAME_KEYS } from '../game/course.ts';
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
+import { includesMathTunnel } from '../shared/contract-format.ts';
 import { FAST_MATH_TIERS } from '../shared/fast-math.ts';
 import type { FastMathTier } from '../shared/fast-math.ts';
 import { SPACESUIT_DAMAGE_SCALE, clamp, PILOTS, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
@@ -637,7 +638,8 @@ export class CockpitUI {
     const canFly = pilotCanFly(self);
     const side = state.flightMode === 'side-shooter';
     this.setText('stage-label', stage);
-    let routeInfo = route && route !== stage ? `${route} · ${t('flight.cutoff')}` : t('flight.cutoff');
+    const cutoff = includesMathTunnel(state.contract.format) ? t('flight.cutoff') : '';
+    let routeInfo = route && route !== stage ? `${route} · ${cutoff}` : cutoff;
     if (!canFly) routeInfo = t('flight.spectating');
     else if (state.phase === 'dialogue') routeInfo = t('flight.commsClockHeld');
     else if (self.inSpacesuit) {
@@ -646,10 +648,11 @@ export class CockpitUI {
         side ? t('roster.gallerySuit', { percent }) : t('roster.sprintSuit');
     }
     this.setText('race-route', routeInfo);
+    this.get('race-route').hidden = !routeInfo;
     this.get('race-route').dataset.spacesuit = String(self.inSpacesuit);
     this.root.dataset.shield = String(self.shield);
     const fire = this.get('touch-fire', HTMLButtonElement);
-    fire.hidden = !side;
+    fire.hidden = !side || Boolean(state.modeRecap);
     this.get('touch-control').hidden = !canFly || !self.connected;
     fire.disabled = state.paused;
     const weapon = WEAPONS[self.weapon];
@@ -860,11 +863,11 @@ export class CockpitUI {
     if (!result) return;
     if (state.runId !== this.resultId) {
       this.resultId = state.runId;
-      if (result.reason === 'complete') {
+      if (result.reason === 'complete' && state.contract.format === 'mixed') {
         const previous = previousBest(result.crewSize);
         if (previous === null || previous > result.time) saveBest(result.crewSize, result.time);
       }
-      renderRunDebrief(this.get('result'), result);
+      renderRunDebrief(this.get('result'), result, state.contract.format);
     }
     const primary = this.get('result-action', HTMLButtonElement);
     this.get('result-review').hidden = !state.mathReview;

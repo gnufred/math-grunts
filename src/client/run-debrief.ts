@@ -3,6 +3,8 @@ import { JOBS } from '../game/story.ts';
 import { BOSS_NAME_KEYS } from '../shared/boss-encounters.ts';
 import type { Difficulty, RunResult, SteeringMode } from '../shared/model.ts';
 import type { RunWaypoint } from '../shared/run-report.ts';
+import { includesMathTunnel } from '../shared/contract-format.ts';
+import type { ContractFormat } from '../shared/contract-format.ts';
 import { keyShortcuts, primaryKey } from './control-guide.ts';
 import { escapeHtml, requireElement } from './dom.ts';
 import { language, wireLabel, numberLabel, t, timecode } from './locale.ts';
@@ -12,6 +14,11 @@ const OUTCOMES = {
   complete: { heading: 'debrief.jobCleared', waypoint: 'stage.exit' },
   wipe: { heading: 'debrief.crewWiped', waypoint: 'debrief.crewWiped' },
   limit: { heading: 'debrief.cutoffReached', waypoint: 'debrief.cutoffReached' },
+} as const;
+
+const STANDALONE = {
+  race: { title: 'mode.magneticSprint', finished: 'debrief.sprintFinished' },
+  'side-shooter': { title: 'mode.sideShooter', finished: 'debrief.gallerySurvived' },
 } as const;
 
 const MODE_NAMES = {
@@ -82,7 +89,7 @@ function waypointMarkup(row: RouteRow, index: number, rows: readonly RouteRow[])
     </li>`;
 }
 
-function routeMarkup(result: RunResult): string {
+function routeMarkup(result: RunResult, finishLabel: string): string {
   const points = result.report?.waypoints;
   const last = points?.at(-1);
   if (!points || !last) {
@@ -90,7 +97,7 @@ function routeMarkup(result: RunResult): string {
     return `<div class="debrief-legacy">${lastRoute}<p>${t('debrief.legacyRoute')}</p></div>`;
   }
   const rows: RouteRow[] = [...points.map(routeRow), {
-    kind: 'end', at: result.time, grade: last.grade, title: t(OUTCOMES[result.reason].waypoint),
+    kind: 'end', at: result.time, grade: last.grade, title: finishLabel,
   }];
   return `
     <div class="debrief-route-key" aria-hidden="true">
@@ -100,23 +107,24 @@ function routeMarkup(result: RunResult): string {
     <ol class="debrief-course" role="list">${rows.map(waypointMarkup).join('')}</ol>`;
 }
 
-function overviewMarkup(result: RunResult): string {
+function overviewMarkup(result: RunResult, heading: string, modeLabel?: string): string {
   const { bombFailure } = result;
   const contract = language === 'fr' ? JOBS.find(job => job.label === result.job)?.fr.label ?? result.job : result.job;
   return `
-    <p id="result-kicker" class="eyebrow">${t(result.reason === 'complete' ? 'debrief.salvageSecured' : 'debrief.contractFailed')}</p>
-    <h2 id="result-heading">${t(OUTCOMES[result.reason].heading)}</h2>
-    <p class="debrief-contract">${t('debrief.contract')} · ${escapeHtml(contract)}</p>
+    <p id="result-kicker" class="eyebrow">${modeLabel ?? t(result.reason === 'complete' ? 'debrief.salvageSecured' : 'debrief.contractFailed')}</p>
+    <h2 id="result-heading">${heading}</h2>
+    ${modeLabel ? '' : `<p class="debrief-contract">${t('debrief.contract')} · ${escapeHtml(contract)}</p>`}
     ${bombFailure ? `<p id="result-cause" class="result-cause">${t('review.bombBackblast')} · ${MATH_FAILURE_LABELS[bombFailure]}</p>` : ''}
     <p class="debrief-clock"><span>${t('debrief.flightTime')}</span>
       <time id="result-time" class="result-time" datetime="PT${result.time.toFixed(3)}S">${timecode(result.time)}</time></p>`;
 }
 
-function statsMarkup(result: RunResult): string {
-  const metrics = [
-    { label: t('debrief.mathShotsSolved'), value: `${numberLabel(result.correct)} / ${numberLabel(result.attempted)}` },
-    { label: t('debrief.enemiesDestroyed'), value: numberLabel(result.kills) },
-  ];
+function statsMarkup(result: RunResult, format: ContractFormat): string {
+  const metrics = [];
+  if (includesMathTunnel(format)) {
+    metrics.push({ label: t('debrief.mathShotsSolved'), value: `${numberLabel(result.correct)} / ${numberLabel(result.attempted)}` });
+  }
+  if (format !== 'race') metrics.push({ label: t('debrief.enemiesDestroyed'), value: numberLabel(result.kills) });
   const { report } = result;
   if (report) metrics.push(
     { label: t('debrief.shieldRestored'), value: numberLabel(report.shieldRestored) },
@@ -125,10 +133,14 @@ function statsMarkup(result: RunResult): string {
   return metrics.map(({ label, value }) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
 }
 
-export function renderRunDebrief(panel: HTMLElement, result: RunResult): void {
+export function renderRunDebrief(panel: HTMLElement, result: RunResult, format: ContractFormat): void {
+  const standalone = format === 'race' || format === 'side-shooter' ? STANDALONE[format] : undefined;
+  const completed = result.reason === 'complete' ? standalone?.finished : undefined;
+  const outcome = OUTCOMES[result.reason];
   panel.dataset.reason = result.reason;
-  requireElement(panel, '#result-overview').innerHTML = overviewMarkup(result);
-  requireElement(panel, '#result-route').innerHTML = routeMarkup(result);
-  requireElement(panel, '#result-stats').innerHTML = statsMarkup(result);
+  requireElement(panel, '#result-overview').innerHTML = overviewMarkup(result, t(completed ?? outcome.heading),
+    standalone && t(standalone.title));
+  requireElement(panel, '#result-route').innerHTML = routeMarkup(result, t(completed ?? outcome.waypoint));
+  requireElement(panel, '#result-stats').innerHTML = statsMarkup(result, format);
   panel.scrollTop = 0;
 }

@@ -1,5 +1,6 @@
 import { wireText } from '../shared/i18n/wire-text.ts';
 import type { WireTextKey } from '../shared/i18n/wire-text.ts';
+import type { ContractFormat } from '../shared/contract-format.ts';
 import { BRANCH_SECONDS, MERGE_EXIT_SECONDS, PORTAL_AFTER_DECISION } from '../shared/flight-path.ts';
 import type { DebrisPlacement, EnemyKind, PassageView, PickupView, Route } from '../shared/model.ts';
 import { MINE_RADIUS } from '../shared/obstacles.ts';
@@ -23,9 +24,15 @@ export type CourseStep = TravelStep | ForkStep
 // Solo and crew records can move independently when their times stop being comparable.
 export const COURSE_RECORD_VERSION = { solo: 11, crew: 13 } as const;
 
-// The two named mid-bosses flank Impound Patrol. The seed swaps the patrol
-// lead with the enforcer guarding Compounding Error on higher grades.
-export function planContract(random: Random): CourseStep[] {
+const GALLERY = { kind: 'side', id: 'seizure-gallery', label: wireText('mode.sideShooter'), seconds: SIDE_SECONDS } as const;
+const SPRINT = { kind: 'magnetic', id: 'magnetic-sprint', label: wireText('mode.magneticSprint') } as const;
+
+export function planContract(random: Random, format: ContractFormat = 'mixed'): CourseStep[] {
+  // A standalone run schedules the same stage the mixed contract does.
+  if (format === 'race') return [SPRINT];
+  if (format === 'side-shooter') return [GALLERY];
+
+  // The seed swaps the patrol lead with the enforcer guarding Compounding Error on higher grades.
   const [impound, arbitration] = random() < 0.5 ? ['goose', 'auditor'] as const : ['auditor', 'goose'] as const;
   return [
     { kind: 'dialogue', beat: 'launch' },
@@ -43,8 +50,7 @@ export function planContract(random: Random): CourseStep[] {
     { kind: 'dialogue', beat: 'boss' },
     { kind: 'fork', id: 'property-junction', label: wireText('stage.propertyJunction') },
     // Both minigames inherit the final choice, so each can reach grade five.
-    { kind: 'side', id: 'seizure-gallery', label: wireText('mode.sideShooter'), seconds: SIDE_SECONDS },
-    { kind: 'magnetic', id: 'magnetic-sprint', label: wireText('mode.magneticSprint') },
+    ...(format === 'mixed' ? [GALLERY, SPRINT] : []),
     { kind: 'combat', id: 'joint-property', label: wireText('stage.jointProperty'), enemy: 'moon' },
     { kind: 'dialogue', beat: 'exit' },
     { kind: 'travel', id: 'egress', label: wireText('stage.exit'), seconds: 4, pickups: [] },

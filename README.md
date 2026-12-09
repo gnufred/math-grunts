@@ -16,13 +16,24 @@ For online crews, run the game server with Node.js 22.18 or newer. Download the 
 npm exec --yes --package='./gnufred-math-grunts-VERSION.tgz' -- math-grunts
 ```
 
-Open the launch bay and choose **Create crew**. Share the six-character room code or use **Copy invite**. Each connected guest selects **Ready up** before the host launches. A Salvage Run crew of two or more needs a pilot flying Vesper. [Local launch bay](http://127.0.0.1:5173)
+Open the launch bay and choose **Create crew**. Share the six-character room code or use **Copy invite**. Each connected guest selects **Ready up** before the host launches. In Normal and Math Challenges, a crew of two or more needs a pilot flying Vesper to pick the routes. [Local launch bay](http://127.0.0.1:5173)
 
 The server binds to `127.0.0.1:5173` by default. Set `MG_HOST` and `MG_PORT` to choose another address or port. Friends need a server address they can reach. The browser build and WebSocket endpoint share one origin. For an HTTPS reverse proxy, enable WebSocket upgrades and preserve the original `Host` header. The package is also available as `@gnufred/math-grunts` to accounts with access. [GitHub Packages npm registry guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry)
 
 ## Fly the contract
 
-Defeat the Divorced Moon and reach the salvage exit with at least one piloted ship. The stopwatch runs during flight and both minigames, with a five-minute cutoff. Story conversations hold the clock, enemies, and pickups while you can still steer. Each living pilot selects **Continue** to ready the line in a room, with automatic advance after 18 seconds. When a ship is lost, a crewmate reacts over the radio.
+In the Crew Bay, choose **Salvage Run** and set **Contract format**. The squad leader sets the format for the room. Vesper leads when selected, and the host leads the bay when the seat is open.
+
+| Contract format | What you fly |
+|---|---|
+| **Normal (mixed modes)** | The full route through the Math Tunnel, Seizure Gallery, and Magnetic Sprint. |
+| **Math Challenges** | The four Math Tunnel junctions, weapon pickups, and math bosses, through the Divorced Moon and the salvage exit. |
+| **Race** | Start at magnetic lock and race through the Magnetic Sprint. The first finisher locks standings, then a short regroup leads to the debrief. |
+| **Side Shooter** | Start at the Seizure Gallery entrance and survive the 18-second blaster run. The recap shows your crew’s kills and repairs. |
+
+Race and Side Shooter offer all five difficulty grades in the Crew Bay. Each uses the same hazards, bosses, controls, and math bonuses as its section of Normal. The selected format and practice difficulty stay in the Crew Bay between runs.
+
+In Normal and Math Challenges, defeat the Divorced Moon and reach the salvage exit with at least one piloted ship. The stopwatch runs during active flight, with a five-minute cutoff for the contract. Story conversations hold the clock, enemies, and pickups while you can still steer. Each living pilot selects **Continue** to ready the line in a room, with automatic advance after 18 seconds. When a ship is lost, a crewmate reacts over the radio.
 
 | Flight mode | How to play |
 |---|---|
@@ -95,7 +106,7 @@ A two-second card at each Math Tunnel and Seizure Gallery exit shows the section
 
 The end-of-run debrief shows the route you flew across five difficulty lanes. Each waypoint marks the flight time of a mode change, chosen passage, or named boss encounter. The crew totals cover solved math shots, enemies destroyed, shield points recovered, and ships lost. Flight time follows the contract clock, which holds during shared pauses, cinematics, and the tunnel and gallery recaps.
 
-Use **Review last answer** to open a pending worked solution from the debrief. Cleared runs record a local best for their crew size and course version.
+Use **Review last answer** to open a pending worked solution from the debrief. Cleared Normal runs record a local best for their crew size and course version.
 
 ## Shipyard
 
