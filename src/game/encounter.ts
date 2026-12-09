@@ -1,4 +1,6 @@
 import type { EnemyKind, EnemyView } from '../shared/model.ts';
+import { BOSS_NAMES, bossPhase, isMathBoss } from '../shared/boss-encounters.ts';
+import type { BossPhase } from '../shared/boss-encounters.ts';
 import type { CombatTuning } from './difficulty.ts';
 import { pick } from './random.ts';
 import type { Random } from './random.ts';
@@ -8,8 +10,13 @@ export const ENEMIES = {
   printer: { name: 'Meat Printer', shield: 48, interval: 6.2, first: 4.8, damage: 16, color: '#ed8b88' },
   goose: { name: 'Sign Flipper', shield: 29, interval: 4.1, first: 3.8, damage: 10, color: '#e8b080' },
   cutlet: { name: 'Unlicensed Cutlet', shield: 16, interval: 5.2, first: 4, damage: 7, color: '#efb699' },
-  moon: { name: 'The Divorced Moon', shield: 145, interval: 5.2, first: 5, damage: 13, color: '#cab2f5' },
+  warden: { name: BOSS_NAMES.warden, shield: 83, interval: 5.2, first: 5.2, damage: 10, color: '#ffc16e' },
+  compound: { name: BOSS_NAMES.compound, shield: 120, interval: 4.65, first: 5.4, damage: 11, color: '#77f4dd' },
+  moon: { name: BOSS_NAMES.moon, shield: 158, interval: 5.2, first: 5.6, damage: 13, color: '#cab2f5' },
+  'repo-tug': { name: BOSS_NAMES['repo-tug'], shield: 96, interval: 2.28, first: 1.95, damage: 9, color: '#fc8e73' },
 } as const;
+
+const BOSS_DEPTH = { warden: 20.5, compound: 23.2, moon: 27 } as const;
 
 export interface Enemy {
   id: number;
@@ -51,11 +58,12 @@ function makeEnemy(id: number, kind: EnemyKind, slot: number, groupSize: number,
   tuning: CombatTuning, formation = INSPECTION): Enemy {
   const lanes = groupSize === 1 ? formation.solo : formation.lanes;
   const info = ENEMIES[kind];
-  const shield = Math.round(info.shield * tuning.shield * (kind === 'moon' ? groupSize : 1));
+  const boss = isMathBoss(kind);
+  const shield = Math.round(info.shield * tuning.shield * (boss ? Math.max(1, groupSize) : 1));
   return {
     id, kind, shield, maxShield: shield,
-    x: kind === 'moon' ? 0 : lanes[slot % lanes.length],
-    depth: kind === 'moon' ? 30 : formation.depths[slot % formation.depths.length],
+    x: boss ? 0 : lanes[slot % lanes.length],
+    depth: boss ? BOSS_DEPTH[kind] : formation.depths[slot % formation.depths.length],
     spawnedAt: now,
     attackAt: now + info.first * tuning.interval + (slot % 4) * formation.stagger,
     assignee, printed: false, tuning,
@@ -69,19 +77,19 @@ export function makeWave(kinds: EnemyKind[], pilots: string[], now: number, tuni
   random?: Random): Enemy[] {
   const formation = random ? pick(random, FORMATIONS) : INSPECTION;
   return kinds.flatMap((kind, kindIndex) => {
-    const copies = kind === 'moon' ? 1 : pilots.length;
+    const copies = isMathBoss(kind) ? 1 : pilots.length;
     return Array.from({ length: copies }, (_, index) => {
       return makeEnemy(nextId(), kind, kindIndex * pilots.length + index, pilots.length, now, pilots[index] ?? null, tuning, formation);
     });
   });
 }
 
-export function enemyPhase(enemy: Enemy): 1 | 2 {
-  return enemy.kind === 'moon' && enemy.shield <= enemy.maxShield / 2 ? 2 : 1;
+export function enemyPhase(enemy: Enemy): BossPhase {
+  return isMathBoss(enemy.kind) ? bossPhase(enemy.shield, enemy.maxShield) : 1;
 }
 
 export function enemyTargets(enemy: Enemy, living: string[]): string[] {
-  if (enemy.kind === 'moon') return living;
+  if (isMathBoss(enemy.kind)) return living;
   return enemy.assignee && living.includes(enemy.assignee) ? [enemy.assignee] : [];
 }
 
@@ -105,7 +113,7 @@ export function tickEnemies(enemies: Enemy[], living: string[], now: number, nex
   const printed: Enemy[] = [];
   for (const enemy of enemies) {
     if (enemy.shield <= 0) continue;
-    if (enemy.kind !== 'moon' && !enemyTargets(enemy, living).length) {
+    if (!isMathBoss(enemy.kind) && !enemyTargets(enemy, living).length) {
       enemy.assignee = living[enemy.id % living.length];
     }
     if (enemy.kind === 'printer' && !enemy.printed && enemy.shield < enemy.maxShield * 0.74) {
@@ -117,9 +125,9 @@ export function tickEnemies(enemies: Enemy[], living: string[], now: number, nex
     }
     if (now < enemy.attackAt) continue;
     const info = ENEMIES[enemy.kind];
-    const phaseTwo = enemyPhase(enemy) === 2;
-    enemy.attackAt = now + (info.interval - (phaseTwo ? 0.9 : 0)) * enemy.tuning.interval;
-    const damage = Math.round((info.damage + (phaseTwo ? 3 : 0)) * enemy.tuning.damage);
+    const cracked = enemyPhase(enemy) - 1;
+    enemy.attackAt = now + (info.interval - cracked * 0.52) * enemy.tuning.interval;
+    const damage = Math.round((info.damage + cracked * 1.7) * enemy.tuning.damage);
     attacks.push({ source: enemy, targets: enemyTargets(enemy, living), damage });
   }
   enemies.push(...printed);

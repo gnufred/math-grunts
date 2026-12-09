@@ -87,6 +87,24 @@ void test('the Math Bomb reviews three familiar problems', () => {
   assert.match(review.prompt.expressions[2], /^\d+ [+−] \d+ × \d+$/u);
   assert.equal(gradeShot(review, review.prompt.expressions.map(solve)).reason, 'correct');
 });
+
+void test('boss proofs use the same grader and wait for the earlier weapon lessons', () => {
+  const random = seededRandom(726);
+  const practice: MathPractice = { 'two-numbers': 2, 'three-numbers': 2, multiply: 2, 'multiply-first': 2, distribution: 1 };
+  assert.equal(makeQuestion(1, 1, 1, 0, random, practice, false, [], 'compound').prompt.lesson?.skill, 'two-numbers');
+  assert.equal(makeQuestion(1, 1, 3, 0, random, {}, false, [], 'compound').prompt.lesson?.skill, 'two-numbers');
+  assert.equal(makeQuestion(1, 1, 3, 0, random, practice, false, [], 'moon').prompt.lesson?.skill, 'parentheses');
+  for (const [boss, skill] of [['compound', 'distribution'], ['moon', 'difference-of-squares']] as const) {
+    for (let index = 0; index < 24; index++) {
+      const question = makeQuestion(index, 1, 3, 0, random, { ...practice, parentheses: 2 }, false, [], boss);
+      assert.equal(question.prompt.lesson?.skill, skill);
+      const solution = question.solutions[0];
+      assert.equal(solve(solution.expression), String(solution.answer));
+      assert.equal(gradeShot(question, [String(solution.answer)]).reason, 'correct');
+      assert.equal(solution.steps.at(-1)?.nextExpression, String(solution.answer));
+    }
+  }
+});
 void test('a repeated draw retries within the same lesson and keeps the worked answer', () => {
   const previous = makeQuestion(1, 1, 1, 0, () => 0.1, {});
   const rolls = [0.1, 0.1, 0.7, 0.6];

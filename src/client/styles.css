@@ -362,6 +362,12 @@ kbd {
 .side-hud progress::-webkit-progress-value { background: var(--blaster); }
 .side-hud progress::-moz-progress-bar { background: var(--blaster); }
 .side-controls { justify-content: space-between; font-size: 0.68rem; }
+.side-boss { color: #ffb79b; display: grid; grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px; align-items: center; margin: 0 0 8px; font-size: 0.7rem; }
+.side-boss progress { margin: 0; color: #ffb79b; background: #d7584540; }
+.side-boss progress::-webkit-progress-bar { background: #d7584540; }
+.side-boss progress::-webkit-progress-value { background: #ffb79b; }
+.side-boss progress::-moz-progress-bar { background: #ffb79b; }
 
 @media (min-width: 800px) {
   .cockpit[data-magnetic="regroup"] .magnetic-hud {
@@ -477,6 +483,13 @@ kbd {
 .talk-header span { color: var(--muted); font: 0.64rem/1 var(--mono); letter-spacing: 0.09em; }
 .talk-content p { font-size: clamp(0.93rem, 2.1vw, 1.12rem); line-height: 1.28; }
 .talk-content button { margin: auto 0 0 auto; align-self: flex-end; padding: 6px 8px; }
+.dialogue.boss-intro {
+  bottom: max(14%, var(--flight-bottom)); width: min(91%, 650px); grid-template-columns: 76px minmax(0, 1fr);
+  pointer-events: none; background: #261e2aed;
+}
+.boss-intro img { width: 76px; min-height: 76px; max-height: 114px; }
+.boss-intro .talk-content { justify-content: center; }
+.boss-intro .talk-header strong { font-size: clamp(0.82rem, 3vw, 1.16rem); }
 
 .crew-reaction {
   position: absolute; top: 215px; right: var(--edge); z-index: 4; width: min(320px, 72vw);

@@ -7,6 +7,7 @@ import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import { SPACESUIT_DAMAGE_SCALE, clamp, PILOTS, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
 import type { GameEvent, PickupResult, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
 import { obstacleHalfSize } from '../shared/obstacles.ts';
+import { BOSS_NAMES, isMathBoss } from '../shared/boss-encounters.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
 import { pilotHull } from '../shared/ship-roll.ts';
 import { APP_VERSION } from '../shared/version.ts';
@@ -219,6 +220,13 @@ function uiTemplate(): string {
       </div>
     </section>
 
+    <aside id="boss-intro" class="dialogue boss-intro heavy-panel" aria-live="polite" hidden>
+      <img id="boss-portrait" alt="">
+      <div class="talk-content">
+        <div class="talk-header"><strong id="boss-name"></strong><span id="boss-speaker"></span></div>
+        <p id="boss-line"></p>
+      </div>
+    </aside>
     ${crewReactionMarkup}
     <aside id="pause-indicator" class="pause-indicator heavy-panel" role="status" hidden>
       <strong>${t('Game paused')}</strong>
@@ -520,7 +528,8 @@ export class CockpitUI {
     this.renderEvents(state);
     this.renderMath(view === 'flight' && phase === 'flying' && state?.flightMode === 'math-tunnel' ? state.question : null, self?.inSpacesuit ?? false);
     this.renderDialogue(view === 'flight' ? state : null);
-    this.renderMathReview(showingBreakup ? null : state);
+    this.renderMathReview(showingBreakup || state?.bossIntro ? null : state);
+    this.renderBossIntro(view === 'flight' ? state : null);
     this.get('result').hidden = view !== 'result' || this.mathReviewVisible;
     if (state && view === 'result') this.renderResult(state);
     if (wasPaused && !state?.paused && view === 'flight') this.restoreFlightFocus();
@@ -557,7 +566,7 @@ export class CockpitUI {
       this.crewBay.draw(now);
       return;
     }
-    const advancing = state.phase === 'flying' && !state.paused;
+    const advancing = state.phase === 'flying' && !state.paused && !state.bossIntro;
     const estimate = state.time + clamp((now - this.updatedAt) / 1000, 0, 0.1);
     // Steering and answer acknowledgements can repeat a simulation timestamp.
     // Interpolate between ticks without stepping the visible clock backward.
@@ -647,13 +656,15 @@ export class CockpitUI {
     const enemy = state.enemies.find(target => target.id === state.question?.targetId) ??
       state.enemies.find(target => target.targetIds.includes(self.id)) ?? state.enemies.at(0);
     const root = this.get('target-card');
-    root.hidden = !enemy || state.phase !== 'flying';
+    root.hidden = !enemy || state.phase !== 'flying' || Boolean(state.bossIntro);
     if (enemy) {
-      this.setText('target-label', enemy.kind === 'moon' ? t('SECTOR BOSS') : pilotCanFly(self) ? t('AUTO TARGET') : t('CREW TARGET'));
+      const boss = isMathBoss(enemy.kind);
+      this.setText('target-label', boss ? t('SECTOR BOSS') : pilotCanFly(self) ? t('AUTO TARGET') : t('CREW TARGET'));
       this.setText('target-name', t(ENEMIES[enemy.kind].name));
       this.get('target-fill').style.setProperty('--shield', String(enemy.shield / enemy.maxShield));
       const shields = t('{shield} / {max} shield', { shield: numberLabel(enemy.shield), max: numberLabel(enemy.maxShield) });
-      const detail = enemy.phase === 2 ? t('Linked shields') : state.enemies.length > 1 ? t('{count} contacts', { count: state.enemies.length }) : '';
+      const detail = boss ? t('Armor phase {phase}/3', { phase: enemy.phase }) :
+        state.enemies.length > 1 ? t('{count} contacts', { count: state.enemies.length }) : '';
       this.setText('target-status', detail ? `${shields} · ${detail}` : shields);
     }
     const warning = state.enemies.some(target => target.targetIds.includes(self.id) && target.attackingIn <= 1.4);
@@ -681,7 +692,7 @@ export class CockpitUI {
     else if (obstacle?.kind === 'pillar') cue = t('Steer around the pillar');
     else if (obstacle?.kind === 'canister') cue = obstacle.y > 1 ? t('Duck under the canister') : t('Climb over the canister');
     else if (obstacle) cue = t('Debris ahead');
-    incoming.hidden = state.phase !== 'flying' || !pilotCanFly(self) || !cue;
+    incoming.hidden = state.phase !== 'flying' || Boolean(state.bossIntro) || !pilotCanFly(self) || !cue;
     incoming.dataset.mine = mine ? 'true' : '';
     if (incoming.textContent !== cue) incoming.textContent = cue;
   }
@@ -781,6 +792,23 @@ export class CockpitUI {
     if (button.innerHTML !== text) button.innerHTML = text;
   }
 
+  private renderBossIntro(state: Snapshot | null): void {
+    const intro = state?.bossIntro;
+    const card = this.get('boss-intro');
+    card.hidden = !intro;
+    if (!intro || card.dataset.boss === intro.kind) {
+      if (!intro) delete card.dataset.boss;
+      return;
+    }
+    const pilot = PILOTS[intro.line.speaker];
+    card.dataset.boss = intro.kind;
+    card.style.setProperty('--speaker', pilot.color);
+    this.get('boss-portrait', HTMLImageElement).src = portraitUrl(intro.line.speaker);
+    this.setText('boss-name', t(BOSS_NAMES[intro.kind]));
+    this.setText('boss-speaker', pilot.name);
+    this.setText('boss-line', language === 'fr' ? intro.line.textFr : intro.line.text);
+  }
+
   private renderResult(state: Snapshot): void {
     const result = state.result;
     if (!result) return;
@@ -830,7 +858,9 @@ export class CockpitUI {
         this.lastEvent = event.id;
         if (event.reaction && state.time - event.reaction.at <= 3.5) {
           const pilot = state.players.find(member => member.id === event.targetId);
-          if (pilot) this.crewReactions.enqueue(event.reaction.line, t(event.source === 'mine' ? '{name} hit a mine' :
+          if (event.boss) this.crewReactions.enqueue(event.reaction.line,
+            event.type === 'boss-phase' ? t('Armor breached · Shield cell released') : t(BOSS_NAMES[event.boss]));
+          else if (pilot) this.crewReactions.enqueue(event.reaction.line, t(event.source === 'mine' ? '{name} hit a mine' :
             '{name} went down', { name: PILOTS[pilot.pilot].name }));
         }
         if (state.phase === 'flying') {

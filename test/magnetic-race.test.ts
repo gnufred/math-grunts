@@ -5,6 +5,7 @@ import { MagneticRace, magneticObstacles } from '../src/game/magnetic-race.ts';
 import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_FINISH, MAGNETIC_SPEED, MAGNETIC_START } from '../src/shared/magnetic-track.ts';
 import type { MagneticControls } from '../src/shared/magnetic-track.ts';
 import { clamp } from '../src/shared/model.ts';
+import type { SprintSpider } from '../src/shared/sprint-spider.ts';
 
 const lineUp = (...ids: string[]) => ids.map(id => ({ id, roll: 0, inSpacesuit: false }));
 
@@ -68,6 +69,28 @@ void test('a swept magnetic impact catches the wrapped angle once and slows only
   step(1.2);
   assert.deepEqual(hits, ['pilot']);
   assert.equal(race.view().racers[0].penalty, 0);
+});
+
+void test('a moving spider claw slows one racer while the clear lane can collect its cell in the same sprint', () => {
+  const spider: SprintSpider = {
+    distance: 134, angle: Math.PI, cell: { distance: 180, angle: -0.51 },
+    legs: [{ distance: 132, angle: 0.08, swing: 0.11, halfArc: 0.17, offset: 0 }],
+  };
+  const race = new MagneticRace(lineUp('clipped', 'clear'), [], spider);
+  const drivers = new Map([
+    ['clipped', { turn: 0, throttle: 1 }],
+    ['clear', { turn: 0, throttle: 1 }],
+  ]);
+  const strikes: string[] = [];
+  const cells: string[] = [];
+  race.advance(9, drivers, (id, _opponent, boss) => {
+    assert.equal(boss, 'spider');
+    strikes.push(id);
+  }, () => assert.fail('A claw is a slowdown.'), id => cells.push(id));
+  assert.deepEqual(strikes, ['clipped']);
+  assert.deepEqual(cells, ['clear']);
+  assert.equal(race.phase, 'regroup');
+  assert.equal(race.view().standings[0].id, 'clear');
 });
 
 void test('mirrored sprint slots pass both rolls at full boost and catch a ship leveling inside the gap', () => {

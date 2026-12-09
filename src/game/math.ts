@@ -2,6 +2,7 @@ import type { MathReview, QuestionView, WeaponRank, WorkedSolution } from '../sh
 import { currentLesson, drawProblem, reviewProblems } from './math-curriculum.ts';
 import type { MathPractice } from './math-curriculum.ts';
 import type { Random } from './random.ts';
+import type { MathBossKind } from '../shared/boss-encounters.ts';
 
 export const WEAPONS = {
   1: { name: 'Staple Gun', color: '#caeb77', skill: 'Add or subtract two numbers', damage: 18 },
@@ -29,6 +30,7 @@ export function makeQuestion(
   practice: MathPractice,
   useBomb = false,
   previous: readonly string[] = [],
+  boss?: MathBossKind,
 ): Question {
   if (useBomb) {
     const solutions = reviewProblems(rank, practice, random, previous).map(problem => problem.solution);
@@ -42,7 +44,7 @@ export function makeQuestion(
     };
   }
 
-  const { lesson, next } = currentLesson(rank, practice);
+  const { lesson, next } = currentLesson(rank, practice, boss);
   const correct = practice[lesson.skill] ?? 0;
   const learning = correct < lesson.correctToAdvance;
   const problem = drawProblem(lesson, correct, random, previous);

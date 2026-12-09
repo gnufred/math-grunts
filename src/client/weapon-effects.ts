@@ -107,7 +107,10 @@ const ENEMY_MUZZLES: Record<EnemyKind, readonly Muzzle[]> = {
   printer: [[0, -0.33, 1.16]],
   goose: [[0, 1.15, 1.45]],
   cutlet: [[0, -0.06, 0.73]],
-  moon: [[-2.02, -0.55, 3.74], [2.02, -0.55, 3.74]],
+  warden: [[-1.61, -0.76, 1.58], [1.61, -0.76, 1.58]],
+  compound: [[-0.68, -0.47, 1.56], [0.68, -0.47, 1.56]],
+  moon: [[-1.52, -0.61, 2.67], [1.52, -0.61, 2.67]],
+  'repo-tug': [[0, -1.12, 2.44], [0, 0, 2.44], [0, 1.12, 2.44]],
 };
 
 export class EnemyCharge extends Group {
@@ -115,7 +118,7 @@ export class EnemyCharge extends Group {
 
   constructor(kind: EnemyKind, inGallery = false) {
     super();
-    const mounts: readonly Muzzle[] = inGallery ? [[0, 0, 0.8]] : ENEMY_MUZZLES[kind];
+    const mounts: readonly Muzzle[] = inGallery && kind !== 'repo-tug' ? [[0, 0, 0.8]] : ENEMY_MUZZLES[kind];
     for (const [x, y, z] of mounts) {
       const node = new Group();
       node.position.set(x, y, z);

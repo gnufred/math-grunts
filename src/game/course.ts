@@ -19,10 +19,10 @@ export type CourseStep = TravelStep | ForkStep
   | { kind: 'finish' };
 
 // Solo and crew records can move independently when their times stop being comparable.
-export const COURSE_RECORD_VERSION = { solo: 8, crew: 10 } as const;
+export const COURSE_RECORD_VERSION = { solo: 9, crew: 11 } as const;
 
-// Keep the story encounters in place. Swap which of the two regular patrols
-// leads each later inspection so the same enemy cannot lead both.
+// The two named mid-bosses flank Impound Patrol. The seed swaps the patrol
+// lead with the enforcer guarding Compounding Error on higher grades.
 export function planContract(random: Random): CourseStep[] {
   const [impound, arbitration] = random() < 0.5 ? ['goose', 'auditor'] as const : ['auditor', 'goose'] as const;
   return [
@@ -32,12 +32,12 @@ export function planContract(random: Random): CourseStep[] {
     ] },
     { kind: 'combat', id: 'inspection', label: 'Entry Inspection', enemy: 'auditor' },
     { kind: 'fork', id: 'junction', label: 'Overflow Junction' },
-    { kind: 'combat', id: 'canteen', label: 'Unlicensed Food Court', enemy: 'printer', escort: 'goose' },
+    { kind: 'combat', id: 'canteen', label: 'Unlicensed Food Court', enemy: 'warden' },
     { kind: 'dialogue', beat: 'salvage' },
     { kind: 'fork', id: 'salvage-junction', label: 'Salvage Junction', bomb: true },
-    { kind: 'combat', id: 'impound', label: 'Impound Patrol', enemy: impound, escort: arbitration },
+    { kind: 'combat', id: 'impound', label: 'Impound Patrol', enemy: impound, escort: 'printer' },
     { kind: 'fork', id: 'maintenance-junction', label: 'Maintenance Junction' },
-    { kind: 'combat', id: 'arbitration', label: 'Arbitration Detail', enemy: arbitration, escort: impound },
+    { kind: 'combat', id: 'arbitration', label: 'Arbitration Detail', enemy: 'compound', escort: arbitration },
     { kind: 'dialogue', beat: 'boss' },
     { kind: 'fork', id: 'property-junction', label: 'Joint Property Junction' },
     // Both minigames inherit the final choice, so each can reach grade five.

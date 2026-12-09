@@ -4,6 +4,7 @@ import { BOMB, createMathReview, gradeShot, makeQuestion } from './math.ts';
 import type { FailedAnswer, Question } from './math.ts';
 import type { MathPractice } from './math-curriculum.ts';
 import type { Random } from './random.ts';
+import type { MathBossKind } from '../shared/boss-encounters.ts';
 
 const LATERAL_SPEED = 8.5;
 const VERTICAL_SPEED = 6.3;
@@ -42,9 +43,10 @@ export function mathTarget(enemies: readonly Enemy[], pilotId: string): Enemy | 
     ?? enemies.find(enemy => enemy.shield > 0);
 }
 
-export function openMathShot(loadout: MathLoadout, id: number, targetId: number, now: number, source: QuestionSource): void {
+export function openMathShot(loadout: MathLoadout, id: number, targetId: number, now: number, source: QuestionSource,
+  boss?: MathBossKind): void {
   const useBomb = loadout.bomb && loadout.armed;
-  const question = makeQuestion(id, targetId, loadout.weapon, now, source.random, loadout.practice, useBomb, source.previous);
+  const question = makeQuestion(id, targetId, loadout.weapon, now, source.random, loadout.practice, useBomb, source.previous, boss);
   source.previous = question.prompt.expressions;
   loadout.weaponCycle = { mode: 'answering', question };
   if (useBomb) {

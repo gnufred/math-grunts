@@ -1,13 +1,17 @@
 import { clamp, MAX_PILOTS, MAX_SHIELD, PILOTS, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
 import type {
   DebrisPlacement, DebrisView, DialogueView, FlightMode, GameEvent, ImpactSource, MathFailureReason, Phase, PickupView, PilotId, PlayerView, Route, RunResult,
-  ShieldOrb, Snapshot, StageView, Steering, StoryLine, TrackView,
+  ShieldOrb, ShieldOrbPosition, Snapshot, StageView, Steering, StoryLine, TrackView,
 } from '../shared/model.ts';
 import type { FlightControls, GameInput } from '../shared/protocol.ts';
+import { BOSS_INTRO_SECONDS, isMathBoss } from '../shared/boss-encounters.ts';
+import type { BossId, BossIntro } from '../shared/boss-encounters.ts';
 import type { MagneticControls } from '../shared/magnetic-track.ts';
+import { MAGNETIC_SHIP_RADIUS, magneticPoint } from '../shared/magnetic-track.ts';
+import { SPIDER_CELL_ID } from '../shared/sprint-spider.ts';
 import { advanceRoll, targetRoll } from '../shared/ship-roll.ts';
 import { BRANCH_SECONDS, JUNCTION_SECONDS, PORTAL_AFTER_DECISION, trackDistance } from '../shared/flight-path.ts';
-import { routeFromSteering, trackLandmarks } from '../shared/track-layout.ts';
+import { FLIGHT_CENTER_Y, routeFromSteering, trackLandmarks } from '../shared/track-layout.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
 import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../shared/shield-orbs.ts';
 import { planContract, planJunction, ROUTE_NAMES } from './course.ts';
@@ -18,16 +22,16 @@ import {
 import type { FlightPoint } from './collision.ts';
 import { DIFFICULTIES, STARTING_DIFFICULTY } from './difficulty.ts';
 import type { Difficulty } from './difficulty.ts';
-import { ENEMIES, hitEnemy, makeWave, tickEnemies, viewEnemy } from './encounter.ts';
+import { ENEMIES, enemyPhase, hitEnemy, makeWave, tickEnemies, viewEnemy } from './encounter.ts';
 import type { Enemy } from './encounter.ts';
-import { MagneticRace, magneticObstacles } from './magnetic-race.ts';
+import { MagneticRace, magneticObstacles, planSprintSpider } from './magnetic-race.ts';
 import { mathReviewCycle, mathTarget, openMathShot, rearmSolvedShot, resolveMathShot, steerMathTunnel } from './math-tunnel.ts';
 import type { QuestionSource, WeaponCycle } from './math-tunnel.ts';
 import { BOMB, WEAPONS } from './math.ts';
 import type { FailedAnswer, Question } from './math.ts';
 import type { MathPractice } from './math-curriculum.ts';
 import { isInPickupLane } from './pickups.ts';
-import { scatterShieldOrbs, scatterSideShieldOrb, shieldOrbContact } from './shield-recovery.ts';
+import { scatterShieldOrbs, scatterSideShieldOrb, shieldOrbContact, ventBossShield } from './shield-recovery.ts';
 import { planGallery, SideShooter } from './side-shooter.ts';
 import type { PilotSweep } from './side-shooter.ts';
 import { pick, randomFor, seededRandom } from './random.ts';
@@ -35,6 +39,7 @@ import type { Random } from './random.ts';
 import { getExchange, JOBS } from './story.ts';
 import type { Job, StoryBeat } from './story.ts';
 import { crewLossReaction } from './story/crew-loss.ts';
+import { bossArrival, bossVent } from './story/encounter-bosses.ts';
 
 const DIALOGUE_AUTO_ADVANCE = 18;
 const MAX_EVENTS = 32;
@@ -98,6 +103,7 @@ export class GameSession {
   private sideShooter: SideShooter | null = null;
   private remaining: CourseStep[] = [];
   private dialogue: Dialogue | null = null;
+  private bossIntro: BossIntro | undefined;
   private enemies: Enemy[] = [];
   private wavePilots = 1;
   private shieldOrbs: ShieldOrb[] = [];
@@ -267,27 +273,37 @@ export class GameSession {
     if (this.phase !== 'flying' || !this.stage) return;
 
     this.revision++;
-    this.advanceFlight(Math.min(this.time + delta, RUN_LIMIT));
+    this.advanceFlight(this.time + delta);
   }
 
   private advanceFlight(end: number): void {
     while (this.phase === 'flying' && this.stage && this.time < end) {
+      if (this.bossIntro) {
+        // Consume wall time on the shared shot. The contract, rail, and
+        // enemy clocks resume at the same instant for every seat.
+        const remaining = this.bossIntro.duration - this.bossIntro.age;
+        const spent = Math.min(end - this.time, remaining);
+        end -= spent;
+        this.bossIntro = spent >= remaining ? undefined : { ...this.bossIntro, age: this.bossIntro.age + spent };
+        continue;
+      }
       // Split ticks at timed decisions so steering in the following stretch
       // can't change a collection or route choice that just ended.
       const { kind } = this.stage;
+      const activeEnd = Math.min(end, RUN_LIMIT);
       if (kind === 'magnetic') {
-        this.flyMagneticTo(end);
+        this.flyMagneticTo(activeEnd);
         continue;
       }
-      const boundary = kind === 'combat' ? end : this.stageStarted + this.stage.seconds;
+      const boundary = kind === 'combat' ? activeEnd : this.stageStarted + this.stage.seconds;
       // Short deterministic sweeps keep the side-scroller's moving patrols,
       // bolt life and cooldowns consistent across solo and network tick sizes.
-      if (kind === 'side') this.flySideTo(Math.min(end, boundary, this.time + SIDE_TICK));
+      if (kind === 'side') this.flySideTo(Math.min(activeEnd, boundary, this.time + SIDE_TICK));
       else {
         // A roll that starts late in a slow tick must still meet the leading
         // face of an obstacle. Subdivide only while a hull is changing shape.
         const rolling = this.flyingPilots().some(player => player.roll !== targetRoll(player.steering.roll));
-        this.flyTo(Math.min(end, boundary, rolling ? this.time + ROLL_TICK : Infinity));
+        this.flyTo(Math.min(activeEnd, boundary, rolling ? this.time + ROLL_TICK : Infinity));
       }
     }
   }
@@ -332,12 +348,19 @@ export class GameSession {
     const drivers = new Map(this.flyingPilots().map(player => [player.id, player.raceControls]));
     const phase = race.phase;
     const spent = race.advance(end - this.time, drivers,
-      (actorId, targetId) => { this.emit({ type: 'race-bump', actorId, targetId }); },
+      (actorId, targetId, boss) => { this.emit({ type: 'race-bump', actorId, targetId, boss }); },
       (id, age) => {
         const pilot = this.players.get(id);
         if (!pilot) return false;
         this.damagePilot(pilot, MAX_SHIELD, 'mine', {}, section.startAt + age);
         return pilot.inSpacesuit;
+      },
+      (id, age) => {
+        const pilot = this.players.get(id);
+        const cell = section.spider?.cell;
+        if (!pilot?.shield || !cell) return;
+        const { x, y } = magneticPoint(cell.angle, MAGNETIC_SHIP_RADIUS);
+        this.restoreShield(pilot, SPIDER_CELL_ID, section.startAt + age, { x, y: y - FLIGHT_CENTER_Y, station: section.station + cell.distance });
       });
     this.time = Math.min(end, this.time + spent);
     if (this.finishIfWiped()) return;
@@ -396,6 +419,12 @@ export class GameSession {
         this.recordKill(enemy, actorId, wreck);
         this.shieldOrbs.push(scatterSideShieldOrb(enemy, wreck, end, ++this.serial, this.dropRandom));
       },
+      bossArrival: id => { this.announceBoss('repo-tug', end, id); },
+      bossVent: (id, point) => {
+        const position = { ...point, x: 0 };
+        this.shieldOrbs.push(scatterSideShieldOrb({ id, kind: 'repo-tug' }, position, end, ++this.serial, this.dropRandom));
+        this.announceBoss('repo-tug', end, id, 2, position);
+      },
     });
     if (this.finishIfWiped()) return;
     if (this.stage?.kind === 'side' && end >= this.stageStarted + this.stage.seconds) {
@@ -432,7 +461,7 @@ export class GameSession {
       shieldOrbs: player?.inSpacesuit || orbsCollected >= ORBS_PER_PILOT ? [] : this.shieldOrbs.filter(orb => !player?.collectedOrbs.has(orb.id)),
       question: weaponCycle?.mode === 'answering' ? weaponCycle.question.prompt : null,
       mathReview: weaponCycle?.mode === 'reviewing' ? weaponCycle.review : null,
-      dialogue: this.dialogueFor(id), result: this.result, events: this.events.slice(),
+      dialogue: this.dialogueFor(id), bossIntro: this.bossIntro, result: this.result, events: this.events.slice(),
     };
   }
 
@@ -465,6 +494,7 @@ export class GameSession {
     this.runId = crypto.randomUUID();
     this.time = 0;
     this.stage = null;
+    this.bossIntro = undefined;
     this.magneticRace = null;
     this.sideShooter = null;
     this.stageStarted = 0;
@@ -501,6 +531,7 @@ export class GameSession {
     this.runId = null;
     this.result = null;
     this.stage = null;
+    this.bossIntro = undefined;
     this.magneticRace = null;
     this.sideShooter = null;
     this.time = 0;
@@ -547,19 +578,28 @@ export class GameSession {
       this.retireUnfiredShots();
       this.debris = [];
       const pilots = [...this.players.values()].filter(pilotCanFly);
-      this.magneticRace = new MagneticRace(pilots, section.obstacles);
+      this.magneticRace = new MagneticRace(pilots, section.obstacles, section.spider);
       for (const pilot of pilots) {
         pilot.steering = NEUTRAL;
         pilot.raceControls = NEUTRAL_RACE;
+        pilot.collectedOrbs.clear();
       }
+      if (section.spider) this.announceBoss('spider', this.time);
     } else if (next.kind === 'combat') {
       const pilots = this.pilotedShips();
       this.wavePilots = Math.max(1, pilots.length);
       const tuning = DIFFICULTIES[this.difficulty].combat;
       const enemies = tuning.escort && next.escort ? [next.enemy, next.escort] : [next.enemy];
       this.dropRandom = randomFor(this.courseSeed, `drops:${next.id}`);
-      const formation = next.id === 'inspection' || next.enemy === 'moon' ? undefined : randomFor(this.courseSeed, `formation:${next.id}`);
+      const formation = next.id === 'inspection' || isMathBoss(next.enemy) ? undefined : randomFor(this.courseSeed, `formation:${next.id}`);
       this.enemies = makeWave(enemies, pilots.map(player => player.id), this.time, tuning, () => ++this.serial, formation);
+      const boss = this.enemies.at(0);
+      if (boss && isMathBoss(boss.kind)) {
+        this.bossIntro = {
+          age: 0, duration: BOSS_INTRO_SECONDS, enemyId: boss.id, kind: boss.kind,
+          line: bossArrival(boss.kind, randomFor(this.courseSeed, `boss:${boss.kind}:arrival`)),
+        };
+      }
       for (const player of this.players.values()) {
         player.collectedOrbs.clear();
         if (player.weaponCycle.mode !== 'reviewing') player.weaponCycle = { mode: 'rearming', readyAt: this.time + 0.45 };
@@ -607,8 +647,14 @@ export class GameSession {
 
   private surveyMagneticSection(startAt: number) {
     const station = trackDistance(startAt, this.track);
+    const spider = planSprintSpider(this.difficulty, randomFor(this.courseSeed, 'sprint-spider'));
+    // The leg rows take the place of ordinary plates here. Keep the red
+    // mines and the later roll gates on the authored grade lines.
+    const obstacles = magneticObstacles(this.difficulty, randomFor(this.courseSeed, 'magnetic-sprint'))
+      .filter(obstacle => obstacle.kind === 'mine' || obstacle.slotHalfArc !== undefined ||
+        obstacle.distance < spider.distance - 26 || obstacle.distance > spider.cell.distance + 4);
     const magnetic = {
-      startAt, station, exitAt: null, obstacles: magneticObstacles(this.difficulty, randomFor(this.courseSeed, 'magnetic-sprint')),
+      startAt, station, exitAt: null, obstacles, spider,
     };
     this.track = { ...this.track, magnetic };
     return magnetic;
@@ -673,7 +719,7 @@ export class GameSession {
         if (struck && shatters) shattered.add(obstacle.id);
       }
       if (pilotCanFly(player)) {
-        if (player.shield > 0 && (this.stage?.kind === 'recovery' || sideMove)) this.collectShieldOrbs(player, from, to, previousTime, marks);
+        if (player.shield > 0 && this.shieldOrbs.length) this.collectShieldOrbs(player, from, to, previousTime, marks);
         sweeps?.set(player.id, { from, to, inSpacesuit: player.inSpacesuit });
       }
     }
@@ -762,15 +808,24 @@ export class GameSession {
     for (const orb of this.shieldOrbs) {
       if (player.collectedOrbs.size >= ORBS_PER_PILOT) return;
       if (player.collectedOrbs.has(orb.id)) continue;
-      const contact = shieldOrbContact(orb, from, to, previousTime, this.time, this.stageStarted, this.track, marks);
+      // Regular kill drops wait at the head of the recovery stretch.
+      // Anchored cells from a boss or Gallery wreck are live immediately.
+      const recoveryAt = this.stage?.kind === 'recovery' ? this.stageStarted : null;
+      if (orb.anchor === undefined && recoveryAt === null) continue;
+      const contact = shieldOrbContact(orb, from, to, previousTime, this.time, recoveryAt, this.track, marks);
       if (contact === null) continue;
       const at = previousTime + (this.time - previousTime) * contact;
-      const position = shieldOrbPosition(orb, at, this.track, this.stageStarted);
-      const restored = Math.min(SHIELD_PER_ORB, MAX_SHIELD - player.shield);
-      player.collectedOrbs.add(orb.id);
-      player.shield += restored;
-      this.emit({ type: 'shield-pickup', actorId: player.id, shieldPickup: { orbId: orb.id, at, position, restored } });
+      const position = shieldOrbPosition(orb, at, this.track, recoveryAt);
+      this.restoreShield(player, orb.id, at, position);
     }
+  }
+
+  private restoreShield(player: Player, orbId: number, at: number, position: ShieldOrbPosition): void {
+    if (player.collectedOrbs.has(orbId) || player.collectedOrbs.size >= ORBS_PER_PILOT) return;
+    const restored = Math.min(SHIELD_PER_ORB, MAX_SHIELD - player.shield);
+    player.collectedOrbs.add(orbId);
+    player.shield += restored;
+    this.emit({ type: 'shield-pickup', actorId: player.id, shieldPickup: { orbId, at, position, restored } });
   }
 
   private combatTick(): void {
@@ -804,11 +859,11 @@ export class GameSession {
 
   private issueQuestion(player: Player): void {
     const target = mathTarget(this.enemies, player.id);
-    if (target) openMathShot(player, ++this.serial, target.id, this.time, player.questions);
+    if (target) openMathShot(player, ++this.serial, target.id, this.time, player.questions, isMathBoss(target.kind) ? target.kind : undefined);
   }
 
   private armBomb(player: Player): void {
-    if (this.phase !== 'flying' || this.flightMode !== 'math-tunnel' ||
+    if (this.phase !== 'flying' || this.bossIntro || this.flightMode !== 'math-tunnel' ||
       !player.bomb || !pilotCanFly(player) || player.weaponCycle.mode === 'reviewing') return;
     player.armed = !player.armed;
     // Choosing B in combat replaces the current shot once. Consuming the item
@@ -914,10 +969,29 @@ export class GameSession {
   }
 
   private damageEnemy(enemy: Enemy, amount: number, actorId: string): void {
-    if (hitEnemy(enemy, amount) && enemy.shield === 0) {
+    const before = enemyPhase(enemy);
+    if (!hitEnemy(enemy, amount)) return;
+    if (enemy.shield === 0) {
       this.recordKill(enemy, actorId);
       this.shieldOrbs.push(...scatterShieldOrbs(enemy, this.time, this.wavePilots, this.dropRandom, () => ++this.serial));
+      return;
     }
+    if (!isMathBoss(enemy.kind)) return;
+    const after = enemyPhase(enemy);
+    if (before === after) return;
+    const anchor = trackDistance(this.time, this.track);
+    for (const phase of [2, 3] as const) {
+      if (before >= phase || after < phase) continue;
+      this.shieldOrbs.push(ventBossShield(enemy, phase, this.time, anchor, ++this.serial, this.difficulty === 1));
+      this.announceBoss(enemy.kind, this.time, enemy.id, phase);
+    }
+    enemy.attackAt = Math.max(enemy.attackAt, this.time + 0.95);
+  }
+
+  private announceBoss(boss: BossId, at: number, enemyId?: number, phase?: 2 | 3, hitPosition?: GameEvent['hitPosition']): void {
+    const random = randomFor(this.courseSeed, `boss:${boss}:${phase ?? 'arrival'}`);
+    const line = phase ? bossVent(phase, random) : bossArrival(boss, random);
+    this.emit({ type: phase ? 'boss-phase' : 'boss-cue', boss, enemyId, hitPosition, reaction: { at, line } });
   }
 
   private recordKill(enemy: Pick<Enemy, 'id' | 'kind'>, actorId: string, wreckPosition?: GameEvent['wreckPosition']): void {
@@ -937,6 +1011,7 @@ export class GameSession {
     this.phase = reason === 'complete' ? 'won' : 'lost';
     this.paused = false;
     this.dialogue = null;
+    this.bossIntro = undefined;
     this.shieldOrbs = [];
     if (reason === 'wipe') for (const pilot of this.players.values()) pilot.inSpacesuit = false;
     this.retireUnfiredShots();

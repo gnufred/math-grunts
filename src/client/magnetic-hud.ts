@@ -23,6 +23,7 @@ export const magneticHudMarkup = `
         <b id="magnetic-pace"></b>
       </div>
       <p class="magnetic-slot" id="magnetic-slot" hidden></p>
+      <p class="magnetic-slot" id="magnetic-spider" hidden></p>
     </div>
     <div id="magnetic-results" hidden>
       <div class="magnetic-head">
@@ -78,6 +79,7 @@ export class MagneticHud {
       `${me.speed > MAGNETIC_SPEED.cruise + 2 ? t('Boost') : me.speed < MAGNETIC_SPEED.cruise - 2 ? t('Slow') : t('Cruise')} ${Math.round(me.speed)}` : '');
     const inSpacesuit = state.players.some(player => player.id === state.selfId && player.inSpacesuit);
     this.showSlot(state, entry ? undefined : me, inSpacesuit);
+    this.showSpider(state, entry ? undefined : me?.distance, inSpacesuit);
     const meter = this.get('magnetic-progress');
     meter.style.setProperty('--magnetic-progress', String(progress));
     meter.setAttribute('aria-valuenow', String(Math.floor(progress * 100)));
@@ -88,7 +90,24 @@ export class MagneticHud {
       (event.actorId === state.selfId || event.targetId === state.selfId));
     const rivalId = hit?.actorId === state.selfId ? hit.targetId : hit?.actorId;
     const rival = state.players.find(player => player.id === rivalId);
+    if (hit?.boss === 'spider') return t('Spider strike · Speed lost');
     return rival ? t('Bumped {name} · Speed lost', { name: PILOTS[rival.pilot].name }) : t('Impact · Speed lost');
+  }
+
+  private showSpider(state: Snapshot, distance: number | undefined, inSpacesuit: boolean): void {
+    const spider = state.track.magnetic?.spider;
+    const start = spider?.legs.at(0);
+    const end = spider?.legs.at(-1);
+    const label = this.get('magnetic-spider');
+    label.hidden = true;
+    if (!spider || !start || !end || distance === undefined) return;
+    if (distance > start.distance - 50 && distance < end.distance + 1.5) {
+      label.hidden = false;
+      this.text('magnetic-spider', t('Lien Spider · Steer around the claws'));
+    } else if (!inSpacesuit && distance >= end.distance + 1.5 && distance < spider.cell.distance + 1.1) {
+      label.hidden = false;
+      this.text('magnetic-spider', t('Blue shield cell on the wall'));
+    }
   }
 
   private showSlot(state: Snapshot, racer: { angle: number; distance: number; roll: number } | undefined, inSpacesuit: boolean): void {

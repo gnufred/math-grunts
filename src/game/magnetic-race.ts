@@ -11,6 +11,8 @@ import type { PlayerView } from '../shared/model.ts';
 import { MINE_RADIUS } from '../shared/obstacles.ts';
 import { advanceRoll, FLIGHT_HULL, hullRadius, pilotHull, ROLL_GATE_HULL, sweptHull } from '../shared/ship-roll.ts';
 import type { RollDirection } from '../shared/ship-roll.ts';
+import { SPIDER_CELL_READY_AT, SPIDER_LEG_HALF_DEPTH, spiderLegAngle } from '../shared/sprint-spider.ts';
+import type { SpiderLeg, SprintSpider } from '../shared/sprint-spider.ts';
 import type { Difficulty } from './difficulty.ts';
 import { integer } from './random.ts';
 import type { Random } from './random.ts';
@@ -29,9 +31,10 @@ const REBOUND = 1.38;
 const REBOUND_DECAY = 7.6;
 const CONTACT_EPSILON = 1e-8;
 
-type ReportImpact = (pilot: string, opponent?: string) => void;
+type ReportImpact = (pilot: string, opponent?: string, boss?: 'spider') => void;
 // Returning true keeps the racer on the cylinder in their jetpack suit.
 type ReportMine = (pilot: string, raceAge: number) => boolean;
+type ReportSpiderCell = (pilot: string, raceAge: number) => void;
 
 type PlatePosition = readonly [fromStart: number, angle: number];
 interface SprintPlate {
@@ -80,6 +83,25 @@ export function magneticObstacles(difficulty: Difficulty, random: Random): Magne
     angle: side * (angles[layout] + (random() - 0.5) * 0.18), halfArc: MINE_RADIUS / MAGNETIC_SHIP_RADIUS,
   }));
   return [...plates, ...mines].sort((a, b) => a.distance - b.distance);
+}
+
+export function planSprintSpider(difficulty: Difficulty, random: Random): SprintSpider {
+  const mirror = random() < 0.5 ? -1 : 1;
+  const offset = (random() - 0.5) * 3.2;
+  const legs: SpiderLeg[] = [122, 134, 148, 161].flatMap((distance, index) => [-1, 1].map(side => {
+    const inward = side === mirror * (index % 2 === 0 ? 1 : -1);
+    // Both feet stay clear of the default floor line on the easiest routes.
+    // On stronger routes the alternating front claw can rake across it.
+    const base = difficulty <= 2 ? (inward ? 1.52 : 1.86) :
+      (inward ? 0.83 - (difficulty - 3) * 0.13 : 1.48 + index * 0.09);
+    return {
+      distance: distance + offset, angle: side * base,
+      swing: side * (0.18 + difficulty * 0.041), halfArc: 0.17 + difficulty * 0.038,
+      offset: index * 1.22 + (side < 0 ? 2.14 : 0),
+    };
+  }));
+  return { distance: 141 + offset, angle: Math.PI + mirror * 0.16, legs,
+    cell: { distance: 175 + offset, angle: mirror * 0.46 } };
 }
 
 interface Pace {
@@ -159,6 +181,21 @@ function clipsPlate(obstacle: MagneticObstacle, sweep: RaceSweep): boolean {
   return magneticPlateArcs(obstacle).some(panel => Math.abs(angleBetween(panel.angle, center)) <= panel.halfArc + reach);
 }
 
+function clipsSpiderLeg(leg: SpiderLeg, sweep: RaceSweep, elapsed: number): boolean {
+  const body = pilotHull(sweep.inSpacesuit);
+  const depth = SPIDER_LEG_HALF_DEPTH + body.z;
+  const from = Math.max(0, (leg.distance - depth - sweep.distance) / sweep.forward);
+  const to = Math.min(sweep.fraction, (leg.distance + depth - sweep.distance) / sweep.forward);
+  if (from > to) return false;
+  const relative = (at: number) => angleBetween(spiderLegAngle(leg, elapsed + sweep.delta * at), sweep.angle + sweep.turn * at);
+  const near = relative(from);
+  const mid = near + angleBetween(near, relative((from + to) / 2));
+  const far = near + angleBetween(near, relative(to));
+  const span = sweptHull(body, sweep.roll, advanceRoll(sweep.roll, sweep.rollDirection, sweep.delta * sweep.fraction));
+  const reach = leg.halfArc + span.x / MAGNETIC_SHIP_RADIUS;
+  return Math.min(near, mid, far) <= reach && Math.max(near, mid, far) >= -reach;
+}
+
 // Match the speed at both ends of a guided stretch so the tunnel keeps
 // scrolling through the launch and the pack can merge without a cut.
 function glide(start: Pace, end: Pace, age: number, duration: number): Pace {
@@ -175,6 +212,7 @@ export class MagneticRace {
   private readonly plates: readonly MagneticObstacle[];
   private readonly mines: readonly MagneticObstacle[];
   private readonly racers: Racer[];
+  private readonly spider?: SprintSpider;
   private readonly mineLosses = new Set<string>();
   private touching = new Set<number>();
   private age = 0;
@@ -183,9 +221,10 @@ export class MagneticRace {
   private standings: MagneticStanding[] = [];
   phase: MagneticRaceView['phase'] = 'entry';
 
-  constructor(pilots: readonly Pick<PlayerView, 'id' | 'roll' | 'inSpacesuit'>[], obstacles: readonly MagneticObstacle[]) {
+  constructor(pilots: readonly Pick<PlayerView, 'id' | 'roll' | 'inSpacesuit'>[], obstacles: readonly MagneticObstacle[], spider?: SprintSpider) {
     this.plates = obstacles.filter(obstacle => obstacle.kind !== 'mine');
     this.mines = obstacles.filter(obstacle => obstacle.kind === 'mine');
+    this.spider = spider;
     this.racers = pilots.map(({ id, roll, inSpacesuit }, slot) => ({
       id, slot, roll, inSpacesuit, angle: GRID_ANGLES[slot], distance: 0, speed: FORWARD_SPEED,
       penaltyUntil: 0, orbitRebound: 0, impacts: new Set(),
@@ -210,7 +249,8 @@ export class MagneticRace {
     return this.racers.map(({ id, slot }) => ({ id, x: FORMATION_X[slot] }));
   }
 
-  advance(delta: number, drivers: ReadonlyMap<string, MagneticControls>, hit: ReportImpact, hitMine?: ReportMine): number {
+  advance(delta: number, drivers: ReadonlyMap<string, MagneticControls>, hit: ReportImpact, hitMine?: ReportMine,
+    catchSpiderCell?: ReportSpiderCell): number {
     const active = new Map([...drivers].filter(([id]) => !this.mineLosses.has(id)));
     let remaining = delta;
     while (remaining > 0 && !this.done) {
@@ -222,7 +262,7 @@ export class MagneticRace {
       const hadDrivers = active.size > 0;
       const hadShips = this.racers.some(racer => !racer.inSpacesuit && active.has(racer.id));
       if (phase === 'racing') {
-        ({ advanced, finished } = this.flyTogether(step, active, hit, hitMine));
+        ({ advanced, finished } = this.flyTogether(step, active, hit, hitMine, catchSpiderCell));
         this.elapsed += advanced;
       }
       this.age += advanced;
@@ -248,7 +288,8 @@ export class MagneticRace {
     return delta - remaining;
   }
 
-  private flyTogether(delta: number, drivers: Map<string, MagneticControls>, hit: ReportImpact, hitMine?: ReportMine) {
+  private flyTogether(delta: number, drivers: Map<string, MagneticControls>, hit: ReportImpact, hitMine?: ReportMine,
+    catchSpiderCell?: ReportSpiderCell) {
     const reboundTime = -Math.expm1(-REBOUND_DECAY * delta) / REBOUND_DECAY;
     const moves: RaceMove[] = this.racers.flatMap(racer => {
       const controls = drivers.get(racer.id);
@@ -283,12 +324,23 @@ export class MagneticRace {
       const sweep = {
         distance: before, forward: distance, angle: racer.angle, turn, roll: racer.roll, inSpacesuit: racer.inSpacesuit, rollDirection, delta, fraction,
       };
-      const obstacle = this.plates.find(candidate => !racer.impacts.has(candidate.distance) && clipsPlate(candidate, sweep));
+      const plate = this.plates.find(candidate => !racer.impacts.has(candidate.distance) && clipsPlate(candidate, sweep));
+      const leg = plate ? undefined :
+        this.spider?.legs.find(leg => !racer.impacts.has(leg.distance) && clipsSpiderLeg(leg, sweep, this.elapsed));
+      const obstacle = plate ?? leg;
       if (obstacle) {
         racer.impacts.add(obstacle.distance);
         racer.speed = Math.min(racer.speed * 0.60, MAGNETIC_SPEED.brake);
         racer.penaltyUntil = this.elapsed + advanced + IMPACT_SECONDS;
-        hit(racer.id);
+        hit(racer.id, undefined, leg ? 'spider' : undefined);
+      }
+      const cell = this.spider?.cell;
+      if (cell && !racer.inSpacesuit && !strikes.has(racer) && before < cell.distance && racer.distance >= cell.distance) {
+        const crossing = (cell.distance - before) / distance;
+        const angle = racer.angle + turn * crossing;
+        if (this.elapsed + delta * crossing >= SPIDER_CELL_READY_AT && Math.abs(angleBetween(cell.angle, angle)) < 0.31) {
+          catchSpiderCell?.(racer.id, this.age + delta * crossing);
+        }
       }
       racer.angle += turn * fraction;
       racer.orbitRebound *= reboundRemaining;

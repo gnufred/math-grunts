@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Boss encounters in 7.0.0
+
+The Math Tunnel bosses now reveal their hulls while the squad fans out on a held rail. The reveal clock advances independently, then the contract resumes at the same station. The Warden's first model hid its lit ring behind the front cap, so the backing plate moved aft. The tug's barrels now extend beyond its hull, and the spider's claws have lit fingers at the same angles and depths the racer collision checks use.
+
+The first balance pass wore down pilots who stayed centered and took six seconds per answer. The easiest route now brings the first vented cell into the center lane and places the tug's volley higher in the Gallery. Forty-eight seeded solo simulations cleared that route at that pace without steering. The smallest remaining shield was 8. Faster and higher-ranked play can still collect armor vents in the other lanes.
+
+Chromium verified a complete solo route, the squad's visual movement with the contract clock held, a worked distributive-property miss, a successful difference-of-squares shot, and the steady reduced-motion view. Two Chromium cockpits and two automated pilots on one WebSocket server cleared the hardest route in 2:03.87. The crew shared the bilingual reveals, held one with the leader's pause, collected a live Math Tunnel cell, defeated the tug, triggered a claw slowdown, and collected the spider's cell before agreeing on the standings. All 93 tests passed on Node 22.18 and 24. Strict lint, the package and archive check, and the Pages build passed.
+
 ## Shared keyboard guide in 6.2.0
 
 The cockpit used separate listeners for flight keys and answer focus, and each HUD spelled out its own keycaps. The keyboard catalog now supplies actions and flight axes to the event handler and the shared guide. The top dialog gets keyboard priority, so Tab navigates Controls while a draft waits in the cockpit. Closing the guide returns focus to its menu, and returning to flight restores the answer field.

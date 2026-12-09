@@ -124,7 +124,7 @@ void test('leaving releases the seat immediately in the bay and after an active 
   assert.deepEqual(game.snapshot(crew[0]).players.map(player => player.id), [...crew.slice(0, 3), 'next']);
 });
 
-void test('early weapon upgrades keep the ordered lessons through the linked boss', () => {
+void test('early weapon upgrades keep the ordered lessons through the new encounters', () => {
   const game = start(1);
   const skills = [];
   for (let index = 0; index < 9; index++) {
@@ -135,7 +135,6 @@ void test('early weapon upgrades keep the ordered lessons through the linked bos
       assert.equal(question.weapon, 2);
       assert.match(question.expressions[0], /^\d+ \+ \d+$/u);
     }
-    if (index === 8) assert.equal(state.enemies[0].phase, 2);
     game.command(crew[0], { type: 'answer', question: question.id, values: question.expressions.map(solve) });
     if (index === 0) {
       const shot = expectPresent(game.snapshot(crew[0]).events.find(event => event.type === 'shot'));
@@ -147,6 +146,39 @@ void test('early weapon upgrades keep the ordered lessons through the linked bos
     'two-numbers', 'two-numbers', 'three-numbers', 'three-numbers', 'multiply', 'multiply',
     'multiply-first', 'multiply-first', 'parentheses',
   ]);
+});
+
+void test('the shared boss reveal holds both clocks, then live shield cells repair each pilot once', () => {
+  const game = start(2);
+  const [pilot, wing] = crew;
+  const intro = until(game, state => state.bossIntro?.kind === 'warden', { size: 2 });
+  assert.deepEqual(intro.bossIntro, game.snapshot(wing).bossIntro);
+  assert.equal(intro.question, null);
+  game.tick(0.7);
+  const playing = game.snapshot(pilot);
+  assert.equal(playing.time, intro.time);
+  assert.equal(playing.stage?.age, intro.stage?.age);
+  assert.ok(expectPresent(playing.bossIntro).age >= 0.7);
+  game.command(pilot, { type: 'set-paused', paused: true });
+  const held = game.snapshot(pilot);
+  game.tick(8);
+  assert.deepEqual(game.snapshot(pilot), held);
+  game.command(pilot, { type: 'set-paused', paused: false });
+  const live = until(game, state => state.stage?.id === 'canteen' && state.players[0].shield < 100,
+    { size: 2, answer: false });
+  assert.equal(live.bossIntro, undefined);
+  const vent = until(game, state => state.events.some(event => event.type === 'boss-phase' && event.boss === 'warden'),
+    { size: 2 });
+  const cell = expectPresent(vent.shieldOrbs.find(orb => orb.anchor !== undefined));
+  assert.equal(vent.stage?.kind, 'combat');
+  assert.ok(game.snapshot(wing).shieldOrbs.some(orb => orb.id === cell.id));
+  const caught = until(game, state => state.events.filter(event => event.shieldPickup?.orbId === cell.id).length === 2,
+    { size: 2, answer: false });
+  assert.equal(caught.stage?.kind, 'combat');
+  const picks = caught.events.filter(event => event.shieldPickup?.orbId === cell.id);
+  assert.deepEqual(picks.map(event => event.actorId), [pilot, wing]);
+  assert.ok(picks.every(event => (event.shieldPickup?.restored ?? 0) > 0));
+  assert.equal(game.snapshot(wing).shieldOrbs.some(orb => orb.id === cell.id), false);
 });
 
 void test('a missed shot puts only its pilot in review, including when that pilot rejoins', () => {
@@ -679,7 +711,7 @@ void test('a solo and four-pilot crew can finish a full course and reset run gea
     const boss = until(game, snap => snap.stage?.id === 'joint-property' && snap.enemies.length > 0,
       { size, pose: flyHardRoutes, avoidSprintMines: true });
     assert.equal(boss.enemies.length, 1);
-    assert.equal(boss.enemies[0].maxShield, Math.round(145 * size * DIFFICULTIES[5].combat.shield));
+    assert.equal(boss.enemies[0].maxShield, Math.round(ENEMIES.moon.shield * size * DIFFICULTIES[5].combat.shield));
     assert.deepEqual(boss.track.junctions.map(junction => junction.passages.pressure.mouthWidth),
       [2, 3, 4, 5].map(level => DIFFICULTIES[level as 2 | 3 | 4 | 5].mouthWidth));
     const done = until(game, snap => snap.phase === 'won', { size, pose: flyHardRoutes });
@@ -687,7 +719,7 @@ void test('a solo and four-pilot crew can finish a full course and reset run gea
     assert.equal(result.crewSize, size);
     assert.equal(result.route, 'pressure');
     assert.ok(result.time > 35 && result.time < 125);
-    assert.ok(result.kills >= 5 * size + 1);
+    assert.ok(result.kills >= 3 * size + 3);
     game.command(crew[0], { type: 'lobby' });
     const reset = game.snapshot(crew[0]);
     assert.equal(reset.phase, 'lobby');
@@ -870,6 +902,10 @@ void test('a short blaster tap shared over the gallery clears a patrol and both 
   const [host, guest] = crew;
   until(game, state => state.stage?.id === 'inspection' && state.stage.age >= 6.35,
     { size: 2, x: 0, answer: false });
+  // Keep the inspection damage for this Gallery repair check by using a
+  // lane outside the Math bosses' easy-route cells.
+  until(game, state => state.stage?.id === 'property-junction-bypass', { size: 2,
+    pose: state => ({ x: state.stage?.kind === 'fork' ? 0 : 3.18, y: 0 }) });
   const entry = until(game, state => state.flightMode === 'side-shooter', { size: 2, x: 0 });
   assert.ok(entry.players.every(player => player.shield < 100));
   assert.equal(entry.question, null);
@@ -991,13 +1027,14 @@ void test('all three gallery layouts can be drawn and keep their patrol and obst
     const plan = (grade: 1 | 3, crewSize: number) => planGallery(grade, crewSize, randomFor(seed, 'seizure-gallery'));
     const harder = plan(3, 4);
     assert.deepEqual(harder, plan(3, 4));
-    assert.equal(harder.patrols.length, 13);
+    assert.equal(harder.patrols.length, 14);
     assert.equal(harder.debris.length, 2);
     assert.ok(harder.patrols.some(row => row.maneuver === 'climb'));
     assert.ok(harder.patrols.some(row => row.maneuver === 'dive'));
     const easier = plan(1, 1);
     assert.deepEqual(easier.debris, []);
-    assert.equal(easier.patrols.length, 6);
+    assert.equal(easier.patrols.length, 7);
+    assert.equal(easier.patrols.filter(row => row.kind === 'repo-tug').length, 1);
     openingKinds.add(easier.patrols.map(row => row.kind).join(','));
     for (const grade of [1, 2, 3, 4, 5] as const) {
       const mines = planGallery(grade, 1, randomFor(seed, 'seizure-gallery')).debris.filter(item => item.kind === 'mine');

@@ -1,9 +1,11 @@
 import {
   BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DodecahedronGeometry,
-  DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, OctahedronGeometry, SphereGeometry, Sprite,
+  Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, OctahedronGeometry, SphereGeometry, Sprite,
   SpriteMaterial, TorusGeometry,
 } from 'three';
 import type { DebrisView, EnemyKind } from '../shared/model.ts';
+import { isMathBoss } from '../shared/boss-encounters.ts';
+import { BossHull } from './boss-meshes.ts';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
 import type { PickupItem } from '../shared/model.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
@@ -37,6 +39,7 @@ function part(geometry: BufferGeometry, material: MeshStandardMaterial | MeshBas
 }
 
 export function enemyMesh(kind: EnemyKind): Group {
+  if (isMathBoss(kind) || kind === 'repo-tug') return new BossHull(kind);
   const model = new Group();
   const dark = matte('#36313d');
   const hot = glow('#ff9f75');
@@ -70,41 +73,18 @@ export function enemyMesh(kind: EnemyKind): Group {
     for (let i = 0; i < 5; i++) model.add(part(box, ceramic, i * 0.31 - 0.42, 0.7, 0.99, 0.17, 0.07, 0.05));
     return model;
   }
-  if (kind === 'goose') {
-    const feather = matte('#d7d3bd');
-    const beak = matte('#d98252');
-    model.add(part(stone, feather, 0, 0, 0, 0.89, 0.45, 1.07));
-    model.add(part(pipe, feather, 0, 0.68, 0.54, 0.24, 0.96, 0.23));
-    model.add(part(stone, feather, 0, 1.22, 0.66, 0.37, 0.23, 0.42));
-    const bill = part(cone, beak, 0, 1.15, 1.15, 0.24, 0.58, 0.15);
-    bill.rotation.x = Math.PI / 2;
-    model.add(bill);
-    for (const sign of [-1, 1]) {
-      const wing = part(stone, feather, sign * 1.08, -0.02, -0.2, 1.13, 0.19, 0.6);
-      wing.rotation.z = sign * 0.28;
-      model.add(wing, part(box, dark, sign * 0.63, -0.15, -0.1, 0.31, 0.29, 0.83));
-    }
-    return model;
-  }
-
-  const purple = matte('#867289');
-  const red = matte('#a37577');
-  purple.side = DoubleSide;
-  red.side = DoubleSide;
-  const half = new SphereGeometry(1, 12, 7, Math.PI * 0.5, Math.PI);
-  half.userData.ownedByModel = true;
-  const left = part(half, purple, -0.52, 0.5, 0, 3.6, 3.6, 3.6);
-  const right = part(half, red, 0.52, 0.5, 0, 3.6, 3.6, 3.6);
-  left.rotation.y = Math.PI;
-  model.add(left, right);
-  const openLeft = part(pipe, dark, -0.54, 0.5, 0, 3.45, 0.12, 3.45);
-  const openRight = part(pipe, dark, 0.54, 0.5, 0, 3.45, 0.12, 3.45);
-  openLeft.rotation.z = openRight.rotation.z = Math.PI / 2;
-  model.add(openLeft, openRight);
-  model.add(part(jewel, glow('#ffc587'), 0, 0.6, 0.55, 0.38, 2.9, 1.51));
+  const feather = matte('#d7d3bd');
+  const beak = matte('#d98252');
+  model.add(part(stone, feather, 0, 0, 0, 0.89, 0.45, 1.07));
+  model.add(part(pipe, feather, 0, 0.68, 0.54, 0.24, 0.96, 0.23));
+  model.add(part(stone, feather, 0, 1.22, 0.66, 0.37, 0.23, 0.42));
+  const bill = part(cone, beak, 0, 1.15, 1.15, 0.24, 0.58, 0.15);
+  bill.rotation.x = Math.PI / 2;
+  model.add(bill);
   for (const sign of [-1, 1]) {
-    model.add(part(box, dark, sign * 2.02, -0.54, 2.83, 1.23, 0.47, 1.58));
-    model.add(part(box, hot, sign * 2.02, -0.55, 3.64, 0.68, 0.16, 0.14));
+    const wing = part(stone, feather, sign * 1.08, -0.02, -0.2, 1.13, 0.19, 0.6);
+    wing.rotation.z = sign * 0.28;
+    model.add(wing, part(box, dark, sign * 0.63, -0.15, -0.1, 0.31, 0.29, 0.83));
   }
   return model;
 }

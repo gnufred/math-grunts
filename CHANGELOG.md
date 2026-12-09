@@ -2,6 +2,13 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 7.0.0
+
+- Fight Write-Off Warden and Compounding Error in the Math Tunnel, then finish the contract against a rebuilt Divorced Moon. The bosses reveal themselves in short shared cinematics and vent shield cells as their armor cracks.
+- Practice the distributive property and difference of squares with the top weapon after the earlier lessons. Misses still show the worked answer.
+- Take on the Foreclosure Tug in the Seizure Gallery and fly past the Lien Spider's moving claws in the Magnetic Sprint. The claws slow riders, and a shield cell lands beyond the spider.
+- Hear shared English and French crew calls selected from seeded variants. The new course has fresh solo and crew record slots, and multiplayer uses protocol 17.
+
 ## 6.2.0
 
 - Open **Controls** from the launch bay or in-flight menu to see the keyboard guide in English or French. In flight, the guide starts on the current mode.

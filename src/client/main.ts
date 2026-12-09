@@ -100,6 +100,7 @@ function update(snapshot: Snapshot): void {
     damage.clear();
   }
   const magneticPhase = snapshot.phase === 'flying' ? snapshot.magneticRace?.phase : undefined;
+  if (snapshot.bossIntro && (!samePilot || snapshot.bossIntro.enemyId !== state?.bossIntro?.enemyId)) audio.bossReveal();
   if (magneticPhase !== state?.magneticRace?.phase) {
     if (magneticPhase === 'racing' || magneticPhase === 'regroup') audio.sprint(magneticPhase);
   }

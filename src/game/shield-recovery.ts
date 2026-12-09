@@ -1,4 +1,5 @@
 import { enemyFlightOffset } from '../shared/enemy-flight.ts';
+import { isMathBoss } from '../shared/boss-encounters.ts';
 import { clamp } from '../shared/model.ts';
 import type { EnemyKind, ShieldOrb, ShieldOrbPosition, TrackView } from '../shared/model.ts';
 import { ORBS_PER_PILOT, shieldOrbPosition } from '../shared/shield-orbs.ts';
@@ -22,7 +23,7 @@ const ORB_REACH = { x: 1.55, y: 1.05, distance: 1.9 };
 export function scatterShieldOrbs(enemy: Enemy, time: number, pilots: number, random: Random, nextId: () => number): ShieldOrb[] {
   const { x, y, depth } = enemyFlightOffset(enemy, time);
   const side = Math.sign(enemy.x) || (random() < 0.5 ? 1 : -1);
-  const count = enemy.kind === 'moon' ? ORBS_PER_PILOT : enemy.kind === 'cutlet' ? 1 : Math.ceil(ORBS_PER_PILOT / pilots);
+  const count = isMathBoss(enemy.kind) ? ORBS_PER_PILOT : enemy.kind === 'cutlet' ? 1 : Math.ceil(ORBS_PER_PILOT / pilots);
   const first = count === ORBS_PER_PILOT ? 0 : integer(random, 0, LANDINGS.length - 1);
   const stagger = (random() - 0.5) * 2.3;
   return Array.from({ length: count }, (_, index) => {
@@ -32,6 +33,16 @@ export function scatterShieldOrbs(enemy: Enemy, time: number, pilots: number, ra
       landing: { x: clamp(enemy.x * 0.63 + side * landing.x, -5.7, 5.7), y: landing.y, depth: landing.depth + stagger },
     };
   });
+}
+
+export function ventBossShield(enemy: Enemy, phase: 2 | 3, time: number, anchor: number, id: number, centerLane: boolean): ShieldOrb {
+  const { x, y, depth } = enemyFlightOffset(enemy, time);
+  // An anchored cell flies back from the boss and can be collected while the
+  // squad is still shooting. The later layer puts its cell on the other side.
+  return {
+    id, enemyId: enemy.id, releasedAt: time, anchor, origin: { x, y, depth },
+    landing: phase === 2 ? { x: centerLane ? 0.55 : 1.8, y: 0.48, depth: 14.1 } : { x: -1.85, y: 0.86, depth: 19.2 },
+  };
 }
 
 export function scatterSideShieldOrb(enemy: { id: number; kind: EnemyKind }, wreck: ShieldOrbPosition, time: number, id: number, random: Random): ShieldOrb {
@@ -44,7 +55,7 @@ export function scatterSideShieldOrb(enemy: { id: number; kind: EnemyKind }, wre
 }
 
 export function shieldOrbContact(orb: ShieldOrb, from: FlightPoint, to: FlightPoint, previousTime: number, time: number,
-  recoveryAt: number, track: TrackView, marks: Landmarks): number | null {
+  recoveryAt: number | null, track: TrackView, marks: Landmarks): number | null {
   const before = shieldOrbPosition(orb, previousTime, track, recoveryAt);
   const after = shieldOrbPosition(orb, time, track, recoveryAt);
   if (to.distance < Math.min(before.station, after.station) - ORB_REACH.distance ||

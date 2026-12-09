@@ -29,6 +29,14 @@ Flying through a weapon gate sets the damage immediately. The rank sets how far 
 
 The bomb draws from completed skills available to the current weapon, with basic addition and subtraction filling any extra slots. Regular shots advance the sequence. Enemy fire stays live during questions and review. Shield repairs come from flying through orbs dropped by wrecks.
 
+## Boss lessons
+
+Compounding Error offers the distributive property to pilots who have reached parentheses with Compound Interest. Its example splits a factor across the terms in brackets. For example, `3 × (2 + 4) = 6 + 12 = 18`. Pilots can also evaluate the brackets first and submit the same integer.
+
+The Divorced Moon offers the difference of squares after two correct parentheses or distribution shots. For example, `(3 + 1) × (3 − 1) = 9 − 1 = 8`. The worked answer walks through the individual groups and the multiplication. The introductory prompts add five seconds for reading the example.
+
+The current weapon sets each pilot's available skills throughout the encounter. A pilot on the Staple Gun can clear every boss with two-number arithmetic. Math Bombs keep their regular review pool.
+
 ## Reviewing a missed shot
 
 A wrong answer or timeout replaces the firing form with the exact problem and its answer. A number line shows the starting point, the direction and size of the move, and the result. For multiplication, the dots show the number of groups and how many go in each group. Multi-step problems highlight the operation to do first and show what to write after replacing it with its result.

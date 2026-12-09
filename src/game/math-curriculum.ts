@@ -1,4 +1,5 @@
 import type { MathSkill, WeaponRank, WorkedSolution } from '../shared/model.ts';
+import type { MathBossKind } from '../shared/boss-encounters.ts';
 import { explainArithmetic, operation } from './math-solution.ts';
 import { integer, pick } from './random.ts';
 import type { Random } from './random.ts';
@@ -84,6 +85,32 @@ function parentheses(random: Random, correct: number): Problem {
     add ? '(1 + 3) × 2 → 4 × 2 = 8' : '(5 − 1) × 2 → 4 × 2 = 8');
 }
 
+function distribute(random: Random, correct: number): Problem {
+  const factor = integer(random, 2, 5);
+  const left = integer(random, 3, 7);
+  const right = integer(random, 2, correct % 2 ? left - 1 : 5);
+  const sign = correct % 2 ? '−' : '+';
+  return practiceProblem(operation(factor, '×', operation(left, sign, right)),
+    'Multiply each number inside the brackets by the number outside, then combine the results.',
+    sign === '+' ? '3 × (2 + 4) = 6 + 12 = 18' : '2 × (9 − 3) = 18 − 6 = 12');
+}
+
+function differenceOfSquares(random: Random): Problem {
+  const a = integer(random, 4, 9);
+  const b = integer(random, 2, a - 1);
+  return practiceProblem(operation(operation(a, '+', b), '×', operation(a, '−', b)),
+    'The sum times the difference equals the difference of the squares. You can also solve both groups first.',
+    '(3 + 1) × (3 − 1) = 9 − 1 = 8');
+}
+
+const DISTRIBUTION: Lesson = {
+  skill: 'distribution', label: 'Distributive property', rank: 3, correctToAdvance: 2, practiceSeconds: 17, generate: distribute,
+};
+const DIFFERENCE_OF_SQUARES: Lesson = {
+  skill: 'difference-of-squares', label: 'Difference of squares', rank: 3, correctToAdvance: 2, practiceSeconds: 19,
+  generate: differenceOfSquares,
+};
+
 // Each tier keeps the earlier steps available and raises the limit on how far
 // a pilot can advance. Two correct shots fit the opening fight. The number
 // is a pacing choice for the game, and can be tuned per lesson.
@@ -95,10 +122,18 @@ export const LESSONS: readonly [Lesson, ...Lesson[]] = [
   { skill: 'parentheses', label: 'Parentheses first', rank: 3, correctToAdvance: 2, practiceSeconds: 16, generate: parentheses },
 ];
 
-export function currentLesson(rank: WeaponRank, practice: MathPractice): { lesson: Lesson; next?: Lesson } {
+export function currentLesson(rank: WeaponRank, practice: MathPractice, boss?: MathBossKind): { lesson: Lesson; next?: Lesson } {
   const eligible = LESSONS.filter(lesson => lesson.rank <= rank);
   const pending = eligible.findIndex(lesson => (practice[lesson.skill] ?? 0) < lesson.correctToAdvance);
   const index = pending < 0 ? eligible.length - 1 : pending;
+  // Keep the weapon's earlier work in order. The late bosses give a new
+  // way to read a grouped expression once the pilot is ready for brackets.
+  if (eligible[index].skill === 'parentheses') {
+    if (boss === 'compound') return { lesson: DISTRIBUTION };
+    if (boss === 'moon' && Math.max(practice.parentheses ?? 0, practice.distribution ?? 0) >= 2) {
+      return { lesson: DIFFERENCE_OF_SQUARES };
+    }
+  }
   return { lesson: eligible[index], next: eligible[index + 1] };
 }
 

@@ -6,7 +6,7 @@ import {
 import { enemyFlightOffset } from '../shared/enemy-flight.ts';
 import { clamp, PILOTS, pilotCanFly } from '../shared/model.ts';
 import type { DebrisImpact, EnemyKind, GameEvent, PickupResult, PickupView, PilotId, ShieldPickup, Snapshot, WeaponFire } from '../shared/model.ts';
-import { angleBetween, MAGNETIC_SHIP_RADIUS, MAGNETIC_SPEED, magneticHullRadius, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
+import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_SHIP_RADIUS, MAGNETIC_SPEED, magneticHullRadius, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
 import type { MagneticRacerView } from '../shared/magnetic-track.ts';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { constrainToTunnel } from '../game/collision.ts';
@@ -31,6 +31,9 @@ import { MagneticField, MagneticScenery } from './magnetic-scenery.ts';
 import { MineMesh } from './mine-mesh.ts';
 import { SideShooterScene, turnSideCamera } from './side-shooter-scene.ts';
 import { observedSprintThrottle, SprintPropulsion } from './sprint-propulsion.ts';
+import { BOSS_INTRO_SECONDS, isMathBoss } from '../shared/boss-encounters.ts';
+import { BossHull } from './boss-meshes.ts';
+import { SPIDER_CELL_ID } from '../shared/sprint-spider.ts';
 import { shipBreakupSeconds } from './ship-loss.ts';
 import type { ShipLoss } from './ship-loss.ts';
 import {
@@ -131,6 +134,7 @@ export class TunnelScene {
   private marks: Landmarks = [];
   private receivedAt = 0;
   private lastFrame = 0;
+  private introReceivedAt = 0;
   private needsDraw = true;
   private renderedTime = 0;
   private lastEvent = 0;
@@ -219,6 +223,7 @@ export class TunnelScene {
     if (this.state?.time !== state?.time || this.state?.phase !== state?.phase || this.state?.paused !== state?.paused) {
       this.receivedAt = now;
     }
+    if (this.state?.bossIntro?.age !== state?.bossIntro?.age || this.state?.paused !== state?.paused) this.introReceivedAt = now;
     this.state = state;
     this.syncEnemies(state);
     // Keep the previous model positions until this packet's bursts have an
@@ -263,10 +268,14 @@ export class TunnelScene {
     const follow = localRacer ?? racers.find(racer => racer.id === state?.leaderId) ?? racers.at(0);
     const section = state?.track.magnetic;
     const sprinting = follow && section ? { follow, station: section.station, contact: magneticRoundness(follow.distance) } : null;
+    const intro = state?.bossIntro;
+    const introAge = intro ? intro.age + (state.paused ? 0 : clamp(now - this.introReceivedAt, 0, 0.07)) : 0;
+    const reel = intro ? clamp(introAge / intro.duration, 0, 1) : 1;
+    const cinematic = intro && !this.reduceMotion.matches ? Math.sin(Math.PI * reel) ** 2 : 0;
     const distance = sprinting ? sprinting.station + sprinting.follow.distance :
       atBay ? 2.2 : trackDistance(flightTime, state.track);
     const speed = state?.phase === 'flying' ? (follow?.speed ?? trackSpeed(flightTime, state.track)) : FORWARD_SPEED;
-    const scenerySpeed = comms ? COMMS_SPEED * (this.reduceMotion.matches ? 0.5 : 1) : speed;
+    const scenerySpeed = comms ? COMMS_SPEED * (this.reduceMotion.matches ? 0.5 : 1) : intro ? 2 : speed;
     const boost = follow ? clamp((speed - MAGNETIC_SPEED.cruise) / (MAGNETIC_SPEED.boost - MAGNETIC_SPEED.cruise), 0, 1) :
       clamp((speed / FORWARD_SPEED - 1) / 2.8, 0, 1);
     const sprintThrottle = state?.phase === 'flying' && state.magneticRace?.phase === 'racing' &&
@@ -276,14 +285,14 @@ export class TunnelScene {
     else if (!state?.paused) this.sprintLens += (lensTarget - this.sprintLens) * -Math.expm1(-10 * dt);
     // Speed cues change the lens only. The camera and craft still use the
     // same stations, collision line, and magnetic orbit.
-    const fov = this.baseFov + (this.reduceMotion.matches ? 0 : this.sprintLens + (sprinting ? 0 : 6 * boost));
+    const fov = this.baseFov + (this.reduceMotion.matches ? 0 : this.sprintLens + (sprinting ? 0 : 6 * boost)) - 4.8 * cinematic;
     const center = railX(distance, this.marks);
     const side = state?.sideShooter;
     const sideAge = state?.stage ? flightTime - (state.time - state.stage.age) : 0;
     const sideMix = side ? sideTurnBlend(sideAge) : 0;
 
     const ahead = comms ? center : railX(distance + 16, this.marks);
-    this.aimCamera(atBay, comms, now, dt, center, ahead, fov, follow?.angle ?? 0, sprinting?.contact ?? 0, sideMix);
+    this.aimCamera(atBay, comms, now, dt, center, ahead, fov, follow?.angle ?? 0, sprinting?.contact ?? 0, sideMix, cinematic);
     this.setFog(distance, state, dt, sprinting?.contact ?? 0, sideMix);
     this.track.group.visible = !comms;
     this.commsTrack.group.visible = comms;
@@ -294,7 +303,9 @@ export class TunnelScene {
       this.commsTrack.draw(distance + this.sceneryOffset);
     } else {
       this.track.draw(distance);
-      this.magneticScenery.draw(distance, flightTime, this.reduceMotion.matches);
+      const raceElapsed = section && state.magneticRace ?
+        Math.min(state.magneticRace.elapsed, Math.max(0, flightTime - section.startAt - MAGNETIC_ENTRY_SECONDS)) : 0;
+      this.magneticScenery.draw(distance, flightTime, this.reduceMotion.matches, raceElapsed);
     }
     this.dustDistance += scenerySpeed * dt;
     this.drawDust(center, (atBay ? 0.035 : comms ? 0.25 : 0.32) * (1 - 0.7 * sideMix), boost);
@@ -304,13 +315,14 @@ export class TunnelScene {
       this.drawMagneticShips(state, racers, sprinting.follow, sprinting.station, now, state.paused ? 0 : dt, shake, sprintThrottle);
     } else {
       this.drawShips(state, distance, speed, now, dt, shake, sideMix);
+      if (cinematic > 0) this.poseSquad(cinematic);
       if (!comms) {
-        this.drawEnemies(state, distance, flightTime, now);
+        this.drawEnemies(state, distance, flightTime, now, introAge, reel);
         this.drawPickups(state, distance, now);
         this.shieldOrbs.draw(state, flightTime, distance, this.marks);
         this.drawDebris(state, distance, flightTime);
         if (side) this.sideScene.draw(side, distance, center, flightTime, state.time, now, this.reduceMotion.matches);
-        else if (!state.paused) this.escortFire(state, flightTime, { now, railAt: distance, reduced: this.reduceMotion.matches });
+        else if (!state.paused && !intro) this.escortFire(state, flightTime, { now, railAt: distance, reduced: this.reduceMotion.matches });
       }
     }
     this.effects.draw(now, distance);
@@ -321,6 +333,10 @@ export class TunnelScene {
   private flightTime(now: number, dt: number): number {
     if (!this.state) return 0;
     if (this.state.paused) return this.renderedTime;
+    if (this.state.bossIntro) {
+      this.renderedTime = this.state.time;
+      return this.renderedTime;
+    }
     if (this.state.phase !== 'flying') {
       this.renderedTime = this.state.time;
       return this.renderedTime;
@@ -340,14 +356,14 @@ export class TunnelScene {
   }
 
   private aimCamera(atBay: boolean, comms: boolean, now: number, dt: number, center: number, ahead: number,
-    fov: number, angle: number, contact: number, sideMix: number): void {
+    fov: number, angle: number, contact: number, sideMix: number, cinematic: number): void {
     const y = 3.52 + Math.sin(now * 1.45) * (comms ? 0.085 : 0.032);
     const orbit = magneticPoint(angle, 2.45);
     // Frame the wall contact below the hull, with room for the sprint HUD.
     const aim = magneticPoint(angle, 3.8);
-    this.camera.position.set(center + orbit.x * contact, y + (orbit.y - y) * contact, 11.6);
+    this.camera.position.set(center + orbit.x * contact + cinematic * 0.47, y + (orbit.y - y) * contact + cinematic * 0.54, 11.6);
     const target = new Vector3(atBay ? 0 : center + (ahead - center) * 0.69 + aim.x * contact,
-      0.68 + (aim.y - 0.68) * contact, -24);
+      0.68 + (aim.y - 0.68) * contact + cinematic * 0.68, -24);
     if (sideMix > 0) turnSideCamera(this.camera, target, center, sideMix, fov);
     if (this.wreckFocus && now >= this.wreckFocus.until) this.wreckFocus = null;
     if (this.wreckFocus) {
@@ -488,7 +504,7 @@ export class TunnelScene {
       ship.lead = state.sideShooter ? ship.lead + (lead - ship.lead) * ease : 0;
       ship.roll += (player.roll - ship.roll) * (this.reduceMotion.matches ? 1 : 1 - Math.exp(-34 * dt));
       this.positionShip(ship, railX(distance + ship.lead, this.marks), x, y, -ship.lead, dt, ease, ship.roll);
-      ship.hull.rotation.z = ship.roll;
+      ship.hull.rotation.set(0, 0, ship.roll);
       ship.hull.position.set(0, 0, 0);
       if (ship.hull instanceof Spacesuit) {
         ship.propulsion.drawCruise(now, this.reduceMotion.matches, clamp(speed / FORWARD_SPEED - 0.7, 0, 1));
@@ -516,6 +532,8 @@ export class TunnelScene {
       if (Math.hypot(dodge.x - base.x, dodge.y - base.y) > 0.1) dodging++;
       const { position } = constrainToTunnel(dodge, station, this.marks);
       this.positionShip(ship, railX(station, this.marks), position.x, position.y + FLIGHT_CENTER_Y, z, dt, ease);
+      ship.hull.position.set(0, 0, 0);
+      ship.hull.rotation.set(0, 0, 0);
       ship.propulsion.hide();
     }
     this.canvas.dataset.escortsDodging = String(dodging);
@@ -602,21 +620,42 @@ export class TunnelScene {
     }
   }
 
-  private drawEnemies(state: Snapshot, distance: number, time: number, now: number): void {
+  private poseSquad(amount: number): void {
+    for (const [index, ship] of [...this.ships.values()].entries()) {
+      const side = index % 2 ? -1 : 1;
+      const hull = ship.hull;
+      // Fan out through the reveal and ease back onto the authoritative rail.
+      hull.position.x = side * amount * (ship.escortSlot === undefined ? 0.24 : 0.76);
+      hull.position.y += (0.32 - index * 0.09) * amount;
+      hull.position.z += index * 0.46 * amount;
+      hull.rotation.x = -0.13 * amount;
+      hull.rotation.z += side * 0.23 * amount;
+    }
+  }
+
+  private drawEnemies(state: Snapshot, distance: number, time: number, now: number, introAge: number, reel: number): void {
     for (const enemy of state.enemies) {
       const model = this.enemies.get(enemy.id);
       if (!model) continue;
       const { group } = model;
-      const boss = enemy.kind === 'moon';
+      const boss = isMathBoss(enemy.kind);
+      const reduced = this.reduceMotion.matches;
+      const reveal = state.bossIntro?.enemyId === enemy.id;
+      const remaining = reveal && !reduced ? (1 - reel) ** 2 : 0;
+      const flourish = reveal && !reduced ? Math.sin(Math.PI * reel) : 0;
+      const poseTime = boss ? (reveal ? introAge : time - enemy.spawnedAt + BOSS_INTRO_SECONDS) : time;
       const { x, y, depth, arrival } = enemyFlightOffset(enemy, time);
-      group.position.set(railX(distance + depth, this.marks) + x, FLIGHT_CENTER_Y + y,
-        -depth - recoilOffset(model.recoil, now, this.reduceMotion.matches));
-      group.rotation.z = Math.sin(time * 2.1 + enemy.id) * (boss ? 0.035 : 0.16);
-      group.rotation.y = Math.sin(time * 1.2 + enemy.id) * 0.18;
-      const scale = (boss ? 1.42 : 1.24) * (0.36 + 0.64 * Math.sqrt(arrival));
+      group.position.set(railX(distance + depth, this.marks) + x + remaining * 1.8, FLIGHT_CENTER_Y + y + remaining * 1.4,
+        -depth - 16 * remaining - recoilOffset(model.recoil, now, reduced));
+      group.rotation.x = -0.19 * remaining;
+      group.rotation.z = (boss && reduced ? 0 : Math.sin(poseTime * 2.1 + enemy.id) * (boss ? 0.035 : 0.16)) + remaining * 0.23;
+      group.rotation.y = (boss && reduced ? 0 : Math.sin(poseTime * 1.2 + enemy.id) * 0.18) - remaining * 0.72;
+      const scale = (boss ? 1.50 : 1.24) * (0.36 + 0.64 * Math.sqrt(arrival));
       group.scale.setScalar(scale);
       const timeToFire = enemy.attackingIn + state.time - time;
-      model.charge.draw(clamp(1 - timeToFire / (boss ? 0.95 : 0.68), 0, 1));
+      const charge = clamp(1 - timeToFire / (boss ? 1.20 : 0.68), 0, 1);
+      model.charge.draw(reveal ? 0 : charge);
+      if (group instanceof BossHull) group.draw(poseTime, enemy.phase, reveal ? 0.90 * flourish : charge, reduced);
     }
   }
 
@@ -729,6 +768,7 @@ export class TunnelScene {
       this.playWeapon(event, event.fire, time);
       return;
     }
+    const state = this.state;
     const hostile = event.enemyId === undefined ? undefined : this.enemies.get(event.enemyId);
     const ship = event.actorId ? this.ships.get(event.actorId)?.group.position : undefined;
     const target = event.targetId ? this.ships.get(event.targetId)?.group.position : undefined;
@@ -753,10 +793,16 @@ export class TunnelScene {
       if (wreck && this.state) {
         const railAt = trackDistance(this.renderedTime, this.state.track);
         const destroyAt = placeShieldOrb(new Vector3(), wreck, railAt, this.marks);
-        this.explodeEnemy(destroyAt, undefined, time, event.id, railAt);
+        this.explodeEnemy(destroyAt, event.enemyKind, time, event.id, railAt);
       } else if (hostile) {
         this.explodeEnemy(hostile.group.position, hostile.kind, time, event.id);
       }
+    }
+    if (event.type === 'boss-phase' && event.reaction && state && state.time - event.reaction.at < 0.58) {
+      const railAt = trackDistance(this.renderedTime, state.track);
+      const origin = event.hitPosition ? placeShieldOrb(new Vector3(), event.hitPosition, railAt, this.marks) : hostile?.group.position;
+      if (origin) this.effects.burst(origin, 2.28, ['#ebffff', SHIELD_ORB_COLOR, '#3e95a9'], time, event.id,
+        event.hitPosition ? railAt : undefined);
     }
     if (event.type === 'bomb' && ship) {
       const success = !event.failure;
@@ -785,7 +831,7 @@ export class TunnelScene {
       const origins = fire.platform === 'spacesuit' ? [actor.hull instanceof Spacesuit ?
         actor.hull.muzzle.getWorldPosition(new Vector3()) : actor.hull.localToWorld(SPACESUIT_MUZZLE.clone())] :
         [actor.hull.localToWorld(new Vector3(-x, y, z)), actor.hull.localToWorld(new Vector3(x, y, z))];
-      const contact = hostile.group.position.clone().add(new Vector3(0, 0.23, hostile.kind === 'moon' ? 2.2 : 0.82));
+      const contact = hostile.group.position.clone().add(new Vector3(0, 0.23, isMathBoss(hostile.kind) ? 2.05 : 0.82));
       this.laserVolley(origins, contact, style, frame, event.id);
       return;
     }
@@ -805,7 +851,7 @@ export class TunnelScene {
     } else if (event.type === 'impact' && hostile && event.targetId) {
       const target = this.ships.get(event.targetId)?.group.position;
       if (!target) return;
-      const hostileStyle = hostile.kind === 'moon' ? BOSS_FIRE : ENEMY_FIRE;
+      const hostileStyle = isMathBoss(hostile.kind) ? BOSS_FIRE : ENEMY_FIRE;
       const contact = target.clone().add(new Vector3(0, 0.31, -0.77));
       this.laserVolley(hostile.charge.origins(), contact, hostileStyle, frame, event.id);
       hostile.recoil = { at: now, distance: hostileStyle.recoil };
@@ -827,6 +873,10 @@ export class TunnelScene {
       this.effects.burst(enemy.clone().add(new Vector3(-2.7, 1.3, 0.8)), 4.65, 'fire', time + 0.12, seed + 7);
       this.effects.burst(enemy.clone().add(new Vector3(2.4, -0.3, 0.3)), 4.3, 'math', time + 0.29, seed + 13);
       this.effects.burst(enemy.clone().add(new Vector3(0, 0.58, 1.4)), 7.1, 'fire', time + 0.47, seed + 23);
+    } else if (kind && (isMathBoss(kind) || kind === 'repo-tug')) {
+      this.effects.burst(enemy, 4.8, 'fire', time, seed, railAt);
+      this.effects.burst(enemy.clone().add(new Vector3(-1.5, 0.72, 0.76)), 3.2, 'fire', time + 0.19, seed + 4, railAt);
+      this.effects.burst(enemy.clone().add(new Vector3(1.7, -0.37, 0.53)), 2.5, 'math', time + 0.37, seed + 10, railAt);
     } else {
       this.effects.burst(enemy, 2.2, 'fire', time, seed, railAt);
       this.effects.burst(enemy.clone().add(new Vector3(0.36, 0.34, 0.9)), 1.3, 'fire', time + 0.16, seed + 1, railAt);
@@ -871,7 +921,10 @@ export class TunnelScene {
     const state = this.state;
     if (state?.phase !== 'flying' || state.time - pickup.at > PICKUP_CUE_MAX_AGE) return;
     const distance = trackDistance(this.renderedTime, state.track);
-    const origin = placeShieldOrb(new Vector3(), pickup.position, distance, this.marks);
+    const racePickup = pickup.orbId === SPIDER_CELL_ID;
+    if (racePickup && !ship) return;
+    const origin = racePickup && ship ? ship.clone().add(new Vector3(0, 0.1, 0)) :
+      placeShieldOrb(new Vector3(), pickup.position, distance, this.marks);
     this.effects.burst(origin, 1.05, ['#e5ffff', SHIELD_ORB_COLOR, '#53adc5'], time, seed);
     if (ship && pickup.restored > 0) {
       this.effects.transferPickup(origin, ship, pickupIconTexture('shield'), SHIELD_ORB_COLOR, time);

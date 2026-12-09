@@ -1,6 +1,7 @@
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import { clamp, pilotDamageScale } from '../shared/model.ts';
 import type { DebrisPlacement, EnemyKind, Steering, WeaponPlatform } from '../shared/model.ts';
+import type { MathBossKind } from '../shared/boss-encounters.ts';
 import { MINE_RADIUS } from '../shared/obstacles.ts';
 import { BLASTER_SPEED, HOSTILE_BOLT_SPEED, SIDE_PATROL_SPEED, SIDE_SECONDS, SIDE_TURN_SECONDS, sideTurnBlend } from '../shared/side-shooter.ts';
 import type { SideBoltView, SideEnemyView, SidePoint, SideShooterView } from '../shared/side-shooter.ts';
@@ -18,13 +19,14 @@ const PILOT_REACH = { x: 1.36, y: 0.5, distance: 0.98 };
 const SUIT_REACH = { x: SPACESUIT_HULL.x, y: SPACESUIT_HULL.y, distance: SPACESUIT_HULL.z };
 const FIRING_END = SIDE_SECONDS - SIDE_TURN_SECONDS;
 
-type PatrolKind = Exclude<EnemyKind, 'moon'>;
+type PatrolKind = Exclude<EnemyKind, MathBossKind>;
 
 const PATROL_HULL: Record<PatrolKind, { centerY: number; height: number; depth: number }> = {
   auditor: { centerY: 0.28, height: 0.78, depth: 1.2 },
   printer: { centerY: 0.12, height: 0.82, depth: 1.65 },
   goose: { centerY: 0.5, height: 0.95, depth: 1.3 },
   cutlet: { centerY: 0.12, height: 0.7, depth: 1.25 },
+  'repo-tug': { centerY: 0.04, height: 1.31, depth: 2.85 },
 };
 
 interface PatrolPlan {
@@ -107,6 +109,8 @@ interface SideEvents {
   impact(pilotId: string, enemyId: number, damage: number, point: SidePoint): void;
   hit(enemyId: number, actorId: string, platform: WeaponPlatform, point: SidePoint): void;
   destroy(enemy: Pick<Patrol, 'id' | 'kind'>, actorId: string, point: SidePoint): void;
+  bossArrival?(id: number): void;
+  bossVent?(id: number, point: SidePoint): void;
 }
 
 export function planGallery(difficulty: Difficulty, crewSize: number, random: Random): GalleryPlan {
@@ -135,6 +139,7 @@ export function planGallery(difficulty: Difficulty, crewSize: number, random: Ra
     );
     debris.sort((a, b) => a.at - b.at);
   }
+  patrols.push({ at: 8.68, kind: 'repo-tug', y: difficulty === 1 ? 2.44 : scrapHigh ? 1.68 : 1.12 });
   return {
     patrols: patrols.map((row, index) => index === 0 ? row : { ...row,
       at: row.at + (random() - 0.5) * 0.28, y: row.y + (random() - 0.5) * 0.20,
@@ -145,6 +150,10 @@ export function planGallery(difficulty: Difficulty, crewSize: number, random: Ra
 
 function patrolPoint(enemy: Patrol, age: number): SidePoint {
   const elapsed = Math.max(0, age - enemy.at);
+  if (enemy.kind === 'repo-tug') {
+    return { station: enemy.entryStation + elapsed * FORWARD_SPEED - 2.4 * Math.min(elapsed, 1),
+      y: enemy.y + 0.72 * Math.sin(elapsed * 1.28) };
+  }
   const progress = clamp(elapsed / 1.65, 0, 1);
   const maneuver = enemy.maneuver === 'climb' ? 1.72 : enemy.maneuver === 'dive' ? -1.72 : 0;
   const y = enemy.y + maneuver * progress * progress * (3 - 2 * progress) + 0.26 * Math.sin(elapsed * 2.6);
@@ -221,9 +230,13 @@ export class SideShooter {
     }
     for (let plan = this.schedule.at(0); plan && plan.at <= age; plan = this.schedule.at(0)) {
       this.schedule.shift();
-      const health = Math.round(ENEMIES[plan.kind].shield * (1 + (this.difficulty - 1) * 0.08));
-      this.enemies.push({ ...plan, id: this.nextId(), entryStation: this.station + plan.at * FORWARD_SPEED + 17 + (plan.spacing ?? 0),
-        shield: health, maxShield: health, attackAt: plan.at + 0.86, fired: false });
+      const tug = plan.kind === 'repo-tug';
+      const crewScale = tug ? 1 + (this.pilots.size - 1) * 0.30 : 1;
+      const health = Math.round(ENEMIES[plan.kind].shield * (1 + (this.difficulty - 1) * 0.08) * crewScale);
+      const id = this.nextId();
+      this.enemies.push({ ...plan, id, entryStation: this.station + plan.at * FORWARD_SPEED + 17 + (plan.spacing ?? 0),
+        shield: health, maxShield: health, attackAt: plan.at + (tug ? ENEMIES['repo-tug'].first : 0.86), fired: false });
+      if (tug) events.bossArrival?.(id);
     }
     for (const [id, sweep] of pilots) {
       const pilot = this.pilots.get(id);
@@ -253,16 +266,21 @@ export class SideShooter {
 
     this.enemies = this.enemies.filter(enemy => enemy.shield > 0 && patrolPoint(enemy, age).station >= rail - 12);
     for (const enemy of this.enemies) {
-      if (enemy.fired || age < enemy.attackAt) continue;
+      const tug = enemy.kind === 'repo-tug';
+      if ((!tug && enemy.fired) || age < enemy.attackAt) continue;
       enemy.fired = true;
       const at = patrolPoint(enemy, age);
-      const origin = { y: at.y, station: at.station - 0.8 };
-      const id = this.nextId();
-      this.bolts.push({
-        id, owner: enemy.id, platform: 'enemy', bornAt: age, speed: HOSTILE_BOLT_SPEED,
-        damage: this.difficulty >= 3 ? 9 : 6, origin,
-      });
-      events.patrolFire(id, enemy.id, origin);
+      if (tug) enemy.attackAt = age + ENEMIES['repo-tug'].interval - (enemy.shield <= enemy.maxShield / 2 ? 0.48 : 0);
+      const lanes = tug ? (this.difficulty >= 4 ? [-1.12, 0, 1.12] : [-1.08, 1.08]) : [0];
+      for (const offset of lanes) {
+        const origin = { y: at.y + offset, station: at.station - (tug ? 2.4 : 0.8) };
+        const id = this.nextId();
+        this.bolts.push({
+          id, owner: enemy.id, platform: 'enemy', bornAt: age, speed: HOSTILE_BOLT_SPEED,
+          damage: this.difficulty >= 3 ? 9 : 6, origin,
+        });
+        events.patrolFire(id, enemy.id, origin);
+      }
     }
   }
 
@@ -271,7 +289,8 @@ export class SideShooter {
       pilots: [...this.pilots.values()].map(({ id, lead }) => ({ id, lead })),
       enemies: this.enemies.map<SideEnemyView>(enemy => ({
         ...patrolPoint(enemy, this.age), id: enemy.id, kind: enemy.kind, shield: enemy.shield, maxShield: enemy.maxShield,
-        charge: enemy.fired ? 0 : clamp(1 - (enemy.attackAt - this.age) / 0.52, 0, 1),
+        charge: enemy.fired && enemy.kind !== 'repo-tug' ? 0 :
+          clamp(1 - (enemy.attackAt - this.age) / (enemy.kind === 'repo-tug' ? 0.88 : 0.52), 0, 1),
       })),
       bolts: this.bolts.map<SideBoltView>(bolt => ({
         ...boltPoint(bolt, this.age), id: bolt.id, platform: bolt.platform, age: this.age - bolt.bornAt,
@@ -296,11 +315,15 @@ export class SideShooter {
       }
     }
     if (!first) return false;
+    const armor = first.shield;
     hitEnemy(first, bolt.damage);
     if (first.shield === 0) {
       this.kills++;
       events.destroy(first, bolt.owner, patrolPoint(first, this.age));
     } else {
+      if (first.kind === 'repo-tug' && armor > first.maxShield / 2 && first.shield <= first.maxShield / 2) {
+        events.bossVent?.(first.id, patrolPoint(first, this.age));
+      }
       events.hit(first.id, bolt.owner, bolt.platform, { station: from.distance + (to.distance - from.distance) * firstContact, y: to.y });
     }
     return true;

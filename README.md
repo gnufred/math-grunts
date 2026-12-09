@@ -34,6 +34,18 @@ Open **Controls** from the launch bay or in-flight menu to see the keyboard shor
 
 Refreshing or reconnecting in the same tab reclaims your pilot seat while the room still has it reserved. Returning to the launch bay releases your seat when the crew is in its lobby.
 
+### Boss encounters
+
+| Boss | Encounter |
+|---|---|
+| **Write-Off Warden** | Crack the vault's sliding armor with math shots after the first junction. Collect the shield cells it vents while you fight. |
+| **Compounding Error** | Fight a spinning calculator in the Math Tunnel. A pilot who has reached grouped expressions with the top weapon practices the distributive property here. |
+| **Foreclosure Tug** | Aim the regular blaster at the tug in the Seizure Gallery. It fires volleys across several heights, vents a shield cell at half health, and can be destroyed before the 18-second pass ends. |
+| **Lien Spider** | Orbit past eight moving claws in the Magnetic Sprint. A claw strike costs speed. A blue cell lands on the wall past the spider, and the first finisher still sets the standings. |
+| **The Divorced Moon** | Break the last boss's split hull in the Math Tunnel. Advanced pilots can meet the difference of squares once they have practiced grouped problems. |
+
+Math bosses get a short, synchronized reveal that holds the contract clock before the guns go live. The crew draws a bilingual line for each encounter. The Gallery and Sprint calls play over live flight.
+
 ### Flying in a spacesuit in co-op
 
 A destroyed ship ejects its pilot while a teammate still has a ship. Fly your color-coded spacesuit with the normal controls for the current mode. You keep your gear and open math question, and your cockpit shows **Suit** beside your portrait. Shield orbs repair ships.
@@ -50,7 +62,7 @@ The crew wipes when its last piloted ship is lost. In solo play, the ship's brea
 - Take all four Pressure Lines to reach the route with red spiky mines. They destroy any ship that touches them, even at full shield. The rest of the crew can keep flying, and each mine stays armed for the next pilot.
 - Each run changes the tunnel layouts, gear rows, enemy formations, gallery patrol routes, and sprint plate placement. The room shares one layout for each section, and the next junction offers two layouts different from the one you just flew.
 - Gear gates show their lane, damage, and math skills. Fly through the lane to equip a weapon or stow a Math Bomb. Use the countdown and alignment cue to line up before the crossing.
-- Cyan orbs repair up to 10 shield each, with a limit of three per pilot per recovery stretch or gallery pass. Math encounters give the squad 3.25 seconds to collect once the wave clears. In the gallery, collect drops as you fly past. Every pilot can use the same orb once.
+- Cyan orbs repair up to 10 shield each. Math boss cells are collectible as soon as the broken armor releases them, and ordinary wreck drops wait for the recovery stretch. The three-orb allowance per pilot covers the fight and recovery together. The Gallery has its own three-orb allowance, and the spider releases one cell per pilot. Every pilot can use the same orb once.
 - A wall scrape costs 8 shield and debris costs 14. A continuous scrape registers once until you pull away. Loose debris shatters, while pillars and barriers stay solid. Your ship jolts on impact and the screen edges tint briefly. System reduced motion disables the jolt and edge tint.
 - On the hardest routes, hold a roll to take a cyan gap edge-on, then release to level out. You can climb over the math tunnel gate or orbit around the sprint plates if you miss the line for the gap.
 - Plate hits and crew contact in the sprint cost speed. Give other pilots room when passing, or trade some of your speed to ram a rival. A pair has to separate before it can collide again.

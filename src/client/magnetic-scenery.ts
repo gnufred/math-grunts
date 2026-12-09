@@ -12,6 +12,8 @@ import { profileX, TUNNEL_POINTS } from '../shared/track-layout.ts';
 import type { ChannelProfile } from '../shared/track-layout.ts';
 import { isMesh, releaseModel } from './release-model.ts';
 import { MineMesh } from './mine-mesh.ts';
+import { SPIDER_LEG_HALF_DEPTH, SPIDER_LEG_INNER_RADIUS } from '../shared/sprint-spider.ts';
+import { SprintSpiderMesh } from './sprint-spider-mesh.ts';
 
 const SUBDIVISIONS = 8;
 const RAILS = TUNNEL_POINTS.flatMap(([x, y], facet) => {
@@ -121,6 +123,7 @@ export class MagneticScenery {
   readonly group = new Group();
   private station: number | undefined;
   private fixtures: { group: Group; distance: number }[] = [];
+  private spider?: SprintSpiderMesh;
 
   sync(section: MagneticSection | undefined): void {
     if (section?.station === this.station) return;
@@ -129,6 +132,7 @@ export class MagneticScenery {
       if (fixture.group instanceof MineMesh) releaseModel(fixture.group);
       else fixture.group.traverse(model => { if (isMesh(model)) model.geometry.dispose(); });
     }
+    if (this.spider) releaseModel(this.spider);
     this.group.clear();
     this.fixtures = section ? [
       { group: gate(false), distance: MAGNETIC_START },
@@ -136,11 +140,16 @@ export class MagneticScenery {
       { group: gate(true), distance: MAGNETIC_FINISH },
     ] : [];
     for (const fixture of this.fixtures) this.group.add(fixture.group);
+    this.spider = section?.spider && new SprintSpiderMesh(section.spider, halfArc =>
+      sector(0, halfArc, SPIDER_LEG_INNER_RADIUS, MAGNETIC_RADIUS - 0.13, SPIDER_LEG_HALF_DEPTH * 2)
+        .translate(0, -MAGNETIC_CENTER_Y, 0));
+    if (this.spider) this.group.add(this.spider);
   }
 
-  draw(distance: number, time: number, reducedMotion: boolean): void {
+  draw(distance: number, time: number, reducedMotion: boolean, raceElapsed = 0): void {
     if (this.station === undefined) return;
     const local = distance - this.station;
+    this.spider?.draw(local, raceElapsed, reducedMotion);
     for (const fixture of this.fixtures) {
       const z = local - fixture.distance;
       fixture.group.position.z = z;

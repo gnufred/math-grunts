@@ -1,6 +1,7 @@
 import { clamp } from './model.ts';
 import { hullRadius, pilotHull, ROLL_GATE_HULL } from './ship-roll.ts';
 import type { RollDirection } from './ship-roll.ts';
+import type { SprintSpider } from './sprint-spider.ts';
 
 export const MAGNETIC_CENTER_Y = 1.55;
 export const MAGNETIC_RADIUS = 7.25;
@@ -19,6 +20,7 @@ export interface MagneticSection {
   readonly station: number;
   readonly exitAt: number | null;
   readonly obstacles: readonly MagneticObstacle[];
+  readonly spider?: SprintSpider;
 }
 
 export interface MagneticControls {

@@ -1,5 +1,6 @@
 import type { MagneticRaceView, MagneticSection } from './magnetic-track.ts';
 import type { SideGallery, SideShooterView } from './side-shooter.ts';
+import type { BossId, BossIntro, BossPhase, MathBossKind } from './boss-encounters.ts';
 
 export const MAX_PILOTS = 4;
 export const MAX_SHIELD = 100;
@@ -17,10 +18,10 @@ export type PilotId = keyof typeof PILOTS;
 export type WeaponRank = 1 | 2 | 3;
 export type WeaponPlatform = 'ship' | 'spacesuit' | 'enemy';
 export type PickupItem = WeaponRank | 'bomb';
-export type MathSkill = 'two-numbers' | 'three-numbers' | 'multiply' | 'multiply-first' | 'parentheses';
+export type MathSkill = 'two-numbers' | 'three-numbers' | 'multiply' | 'multiply-first' | 'parentheses' | 'distribution' | 'difference-of-squares';
 export type ArithmeticOperator = '+' | '−' | '×';
 export type Route = 'bypass' | 'pressure';
-export type EnemyKind = 'auditor' | 'printer' | 'goose' | 'cutlet' | 'moon';
+export type EnemyKind = 'auditor' | 'printer' | 'goose' | 'cutlet' | 'repo-tug' | MathBossKind;
 export type Phase = 'lobby' | 'flying' | 'dialogue' | 'won' | 'lost';
 export type FlightMode = 'math-tunnel' | 'magnetic-sprint' | 'side-shooter';
 
@@ -83,7 +84,7 @@ export interface EnemyView {
   maxShield: number;
   attackingIn: number;
   targetIds: string[];
-  phase: 1 | 2;
+  phase: BossPhase;
 }
 
 export interface QuestionView {
@@ -229,7 +230,7 @@ export type StageView = {
 export interface GameEvent {
   id: number;
   type: 'shot' | 'blaster' | 'patrol-fire' | 'blaster-hit' | 'impact' | 'destroy' | 'bomb' | 'misfire' | 'pickup' | 'shield-pickup' | 'route' | 'timeout' |
-    'down' | 'spacesuit-down' | 'race-bump';
+    'down' | 'spacesuit-down' | 'race-bump' | 'boss-cue' | 'boss-phase';
   actorId?: string;
   targetId?: string;
   enemyId?: number;
@@ -245,6 +246,7 @@ export interface GameEvent {
   wreckPosition?: ShieldOrbPosition;
   debrisImpact?: DebrisImpact;
   reaction?: { at: number; line: StoryLine };
+  boss?: BossId;
   text?: string;
 }
 
@@ -284,6 +286,7 @@ export interface Snapshot {
   question: QuestionView | null;
   mathReview: MathReview | null;
   dialogue: DialogueView | null;
+  bossIntro?: BossIntro;
   result: RunResult | null;
   events: GameEvent[];
 }
