@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 2.0.0
+
+- The public solo campaign opens in the crew bay. Choose one of four pilots, inspect their ship below the portrait, and launch the contract.
+- Race the Magnetic Sprint before the boss. The chosen route sets the obstacles, and the first finisher locks the standings for the crew.
+- Press Esc for the game menu. The squad leader can pause the entire run. The last ship breaks apart before the crew wipe results appear.
+
 ## 1.3.0
 
 - Choose any of the four pilots and their ship before launching solo. Solo, solo replays, and crew rooms share the crew bay.
