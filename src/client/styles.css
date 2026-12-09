@@ -94,6 +94,12 @@ p, h1, h2 { margin: 0; }
 }
 .bay h1 em { font-style: normal; color: var(--lime); }
 .tagline { color: #e9dcd4; font-size: clamp(1.02rem, 1.8vw, 1.44rem); font-weight: 620; }
+.content-warning {
+  display: flex; align-items: center; gap: 10px; width: fit-content; max-width: 100%; padding: 8px 10px;
+  border: 1px solid #ffb38980; background: #30242a; color: var(--paper); font-size: 0.81rem; line-height: 1.4;
+}
+.content-warning strong { flex: none; color: var(--amber); font: 800 1rem/1 var(--mono); }
+.bay-title .content-warning { margin-top: 15px; }
 .bay-controls { max-width: 990px; width: 88%; }
 .mode-deck { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .mode-deck:has(.mode-card:only-child) { grid-template-columns: minmax(0, 315px); }
@@ -579,6 +585,11 @@ kbd {
   .talk-content { padding: 8px; }
   .talk-header span { font-size: 0.53rem; }
   .result-actions button, .result-actions kbd { font-size: 0.65rem; }
+}
+
+@media (max-width: 530px) and (max-height: 640px) {
+  .bay { padding-top: 72px; gap: 20px; }
+  .bay-title .content-warning { margin-top: 10px; }
 }
 
 @media (max-height: 490px) {

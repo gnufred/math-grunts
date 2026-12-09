@@ -65,6 +65,15 @@ function bestTimeKey(crewSize: number): string {
   return `math-grunts:best:course-${version}:${crewSize}`;
 }
 
+const contentWarning = `
+  <div class="content-warning" role="note">
+    <strong>18+</strong>
+    <div>
+      <p lang="en">Strong language and mature themes.</p>
+      <p lang="fr">Langage grossier et thèmes adultes.</p>
+    </div>
+  </div>`;
+
 function uiTemplate(): string {
   const sourceUrl = import.meta.env.VITE_SOURCE_URL;
   const version = sourceUrl ? `<a class="game-version" href="${esc(sourceUrl)}">${t('v{version} source', { version: APP_VERSION })}</a>` :
@@ -89,6 +98,7 @@ function uiTemplate(): string {
         <p class="eyebrow"><span class="short-rule"></span> ${t('SEWAGE INTAKE / SALVAGE CONTRACT')}</p>
         <h1>MATH<br><em>GRUNTS</em></h1>
         <p class="tagline">${t('Do the math. Get out alive.')}</p>
+        ${contentWarning}
       </div>
       <div class="bay-controls">
         <div class="mode-deck">
@@ -113,6 +123,7 @@ function uiTemplate(): string {
       <form class="join-box heavy-panel" id="join-form">
         <div class="panel-top"><span>${t('PRIVATE CREW')}</span><button type="button" class="text-button" data-action="cancel-join">${t('Back')} <kbd>${t('Esc')}</kbd></button></div>
         <h2 id="join-heading">${t('Join crew')}</h2>
+        ${contentWarning}
         <label for="crew-code" class="eyebrow">${t('Room code')}</label>
         <input id="crew-code" name="crew-code" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" required placeholder="${t('6 characters')}">
         <button class="primary" type="submit">${t('Join crew')} <kbd>${t('Enter')}</kbd></button>

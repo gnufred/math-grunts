@@ -2,6 +2,10 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Bilingual content warning in 3.1.1
+
+The launch bay and direct crew invitations show the same **18+** notice with language tags for both lines. The first layout pushed the language selector below the fold on a short phone, so compact screens use tighter launch spacing. Chromium verified that the warning and selector fit at 320 × 568, that both lines stay visible after switching languages, and that the notice appears on direct invitations. All 84 tests and both production builds passed.
+
 ## French localization in 3.1.0
 
 French cockpit dialogue sits beside its English counterpart. A second read checked each exchange and dossier remark for meaning, voice, and continuity. That pass restored cargo names where an early translation had used a generic reference, kept route reactions tied to the route actually flown, and checked that each payoff still answers its contract's fraud. All 96 exchange variants, 18 contracts, and 120 dossier remarks have French text.
