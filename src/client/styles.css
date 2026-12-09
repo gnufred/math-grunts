@@ -215,6 +215,14 @@ kbd {
 }
 .race-panel > strong { font-size: .96rem; line-height: 1.15; }
 .race-time { color: var(--lime); font: 760 1rem/1.1 var(--mono); white-space: nowrap; }
+.flight-score {
+  flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 2px 6px; padding-top: 4px; border-top: 1px solid var(--line); color: var(--muted);
+  font: .73rem/1.22 var(--mono); font-variant-numeric: tabular-nums;
+}
+.flight-score strong { color: var(--lime); white-space: nowrap; }
+.flight-score strong[data-negative="true"] { color: #ffba97; }
+#score-grade { flex-basis: 100%; }
 .race-route { flex-basis: 100%; font-size: .81rem; color: var(--muted); line-height: 1.25; }
 .race-route[data-spacesuit="true"] { color: #ffe2b5; }
 

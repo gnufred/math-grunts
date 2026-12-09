@@ -1,4 +1,5 @@
 import type { BossId } from './boss-encounters.ts';
+import type { CourseScoreReport } from './course-score.ts';
 import type { Difficulty, PilotId, Route, SteeringMode } from './model.ts';
 
 export interface BossResolution {
@@ -24,6 +25,8 @@ export interface ModeTotals {
   attempted: number;
   shieldRestored: number;
   shipsLost: number;
+  damageDealt: number;
+  damageTaken: number;
 }
 
 export interface PilotStats extends Readonly<ModeTotals> {
@@ -37,4 +40,7 @@ export interface RunReport {
   readonly pilots: readonly PilotStats[];
   readonly shieldRestored: number;
   readonly shipsLost: number;
+  readonly damageDealt: number;
+  readonly damageTaken: number;
+  readonly score: CourseScoreReport;
 }

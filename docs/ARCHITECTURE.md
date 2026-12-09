@@ -11,7 +11,8 @@ The browser's local connection and the Node room server advance the same `GameSe
 | [CourseRoute](../src/game/course-route.ts) | Plans and locks branches, records the current grade, and surveys Gallery and Sprint entrances and the shared turnout. |
 | [Rail flight](../src/game/rail-flight.ts) | Advances pilot movement and roll, resolves swept wall and debris contacts, and supplies Gallery projectile sweeps. |
 | [Protocol](../src/shared/protocol.ts) | Defines commands and room messages. Parse transport envelopes at the boundary, and keep gameplay rules in the session. |
-| [Journal](../src/game/run-journal.ts) | Records the route, bosses, answers, kills, repairs, ship losses, and per-pilot Sprint progress. Derive HUD recaps and the debrief from these totals. |
+| [Journal](../src/game/run-journal.ts) | Records the route, bosses, answers, kills, damage, repairs, ship losses, and per-pilot Sprint progress. Supplies mode recaps and the debrief. |
+| [Run scoring](../src/game/run-scoring.ts) | Tracks each room’s grade and score in the authoritative session. Sends the live total and current room to all seats, and the room-by-room history at debrief. |
 
 A launch uses the same four pilot IDs and formation order with one to four humans. Every cockpit gets a seeded autopilot competency so a connection drop can hand over the same position, equipment, private question, and stats. Offline seats keep flying while any human is connected. A wipe requires the loss of the last intact ship. [Autopilot](../src/game/autopilot.ts) · [Competency and motion profiles](../src/game/autopilot-profile.ts)
 
@@ -19,7 +20,7 @@ One live socket owns a reservation. The room replaces it on resume, rejects comm
 
 ## Course and encounters
 
-Normal and Math Challenges start at grade 1. The left choice reduces the grade and the right raises it, within 1–5. Neutral chooses the bypass. Both minigames in a mixed run inherit the final choice. Standalone Race and Gallery use the selected starting grade and the same stages as Normal. Keep the grade number on the debrief map. [Course schedule](../src/game/course.ts) · [Difficulty](../src/game/difficulty.ts)
+Normal and Math Challenges start at grade 1. The left choice reduces the grade and the right raises it, within 1–5. Neutral chooses the bypass. Both minigames in a mixed run inherit the final choice. Standalone Race and Gallery use the selected starting grade and the same stages as Normal. The cockpit, fork previews, and debrief show the multiplier at each grade. [Course schedule](../src/game/course.ts) · [Difficulty](../src/game/difficulty.ts)
 
 - Room recipes set the first eligible grade, bends, constriction, scrap, saw and pillar rows, and gear lane. Each fork shows two distinct layouts and excludes the one the crew just flew. Keep an escape line through grade 1 and place roll gates on straight track. The shared profile joins the split and merge at the same center and width. Separate seed streams keep scenery, cats, math, and combat changes from rerolling each other. [Navigation recipes](../src/game/navigation-rooms.ts) · [Track profile](../src/shared/track-layout.ts) · [Rail speed](../src/shared/flight-path.ts) · [Random streams](../src/game/random.ts)
 - Build and hit-test hazards with the same bounds. Loose debris shatters after all pilots in that tick resolve contact. The saw and cat settle at their surveyed lane before impact. Tight routes add cyan roll slots and red lethal mines. A mine stays armed for every pilot. Keep essential motion legible under reduced motion. [Swept collision](../src/game/collision.ts) · [Obstacle shapes](../src/shared/obstacles.ts) · [Hull projection](../src/shared/ship-roll.ts)
@@ -30,6 +31,12 @@ Normal and Math Challenges start at grade 1. The left choice reduces the grade a
 - Fast Math gives each pilot private targets and prompt streams. Same-tier seats use the same seeded questions. The last enemy of each wave uses a tile target with any valid ordering of distinct tiles accepted. Reveal its worked example on a miss. [Fast Math](../src/game/fast-math.ts) · [Tile targets](../src/game/fast-math-target.ts)
 - Keep the unrounded boss durability calculation centralized and apply the boss multiplier after rounding the ordinary pool. Reveal Warden and Compounding Error on the moving rail. The Divorced Moon reveal holds the rail. Use the same armor thresholds for the art, shield drops, and gameplay. Gallery and Sprint boss cues are live radio. [Encounter tuning](../src/game/encounter.ts) · [Boss phases](../src/shared/boss-encounters.ts) · [Boss models](../src/client/boss-meshes.ts)
 - Dialogue holds the simulation clock, hazards, and attacks while pilots steer. Draw the separate scrolling radio corridor with future branches out of view. A card advances after every connected human confirms or after 18 seconds. The scoreboard is an overlay driven by the completed section's totals when the next mode begins. Keep presentation and controls on the live stage. [Scene](../src/client/scene.ts) · [Section recap](../src/client/mode-recap-hud.ts)
+
+### Scoring and room boundaries
+
+The authored schedule sets the room count at launch. Normal has 13 rooms, Math Challenges has 11, and each standalone flight mode has one. A fork keeps its room open when the chosen branch starts and scores the whole passage at the locked grade. Recovery stays with its encounter. Story cards hold the flight clock and score between rooms. A wipe or cutoff banks the interrupted room’s points and marks it as uncleared.
+
+Commit dealt damage at the point enemy shields are reduced and taken damage at the point pilot shields are reduced. Use the actual amount removed so overkill, shield repair, and duplicate destruction or impact events cannot change the accounting. The Sprint latches the first finish time from the race clock as regroup starts. Its score is 400 times the ratio of the unobstructed cruise time to the first finish time. A Sprint cut short before a finish earns zero. The room’s weighted score rounds once to a signed integer, and the run sums those integers. Fast Math uses its own per-target tier points. [Score formulas](../src/shared/course-score.ts) · [Room tracking](../src/game/run-scoring.ts)
 
 ## Cockpit and controls
 

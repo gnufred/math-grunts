@@ -14,6 +14,7 @@ import { t } from './locale.ts';
 import { FAST_MATH_MISS_DAMAGE, FAST_MATH_SECONDS, FAST_MATH_TARGETS, FAST_MATH_TIERS } from '../shared/fast-math.ts';
 import type { FastMathTier } from '../shared/fast-math.ts';
 import { fastMathTierName } from './fast-math-hud.ts';
+import { scoreGradeLabel } from './score-hud.ts';
 
 const PILOT_IDS = Object.keys(PILOTS) as PilotId[];
 const MODE_LABELS = {
@@ -64,7 +65,7 @@ export const crewBayMarkup = `
         </label>
         <label id="lobby-contract-grade-option" hidden>${t('contract.practiceGrade')}
           <select id="lobby-contract-grade" aria-describedby="lobby-contract-owner">
-            ${CONTRACT_GRADES.map(grade => `<option value="${grade}">${t('debrief.difficultyGrade', { grade })}</option>`).join('')}
+            ${CONTRACT_GRADES.map(grade => `<option value="${grade}">${scoreGradeLabel(grade)}</option>`).join('')}
           </select>
         </label>
         <label id="lobby-tier-option" hidden>${t('fastMath.difficulty')}

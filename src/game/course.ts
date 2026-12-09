@@ -22,6 +22,12 @@ export const COURSE_RECORD_VERSION = 18;
 const GALLERY = { kind: 'side', id: 'seizure-gallery', label: wireText('mode.sideShooter'), seconds: SIDE_SECONDS } as const;
 const SPRINT = { kind: 'magnetic', id: 'magnetic-sprint', label: wireText('mode.magneticSprint') } as const;
 
+export function countRooms(steps: readonly CourseStep[]): number {
+  // A fork owns its later branch. Dialogue and recovery use the surrounding
+  // course schedule without adding rooms to it.
+  return steps.filter(step => step.kind !== 'dialogue' && step.kind !== 'finish').length;
+}
+
 export function planContract(seed: number, format: ContractFormat = 'mixed'): CourseStep[] {
   // A standalone run schedules the same stage the mixed contract does.
   if (format === 'race') return [SPRINT];

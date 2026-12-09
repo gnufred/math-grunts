@@ -24,13 +24,24 @@ Use **Mode** in the Crew Bay. The host can switch to or from Fast Math. The squa
 
 | Mode | What you fly |
 |---|---|
-| **Normal · Mixed modes** | The full route through the Math Tunnel, Seizure Gallery, and Magnetic Sprint. |
-| **Math Challenges** | The four Math Tunnel junctions, weapon pickups, and math bosses, through the Divorced Moon and the salvage exit. |
+| **Normal · Mixed modes** | A 13-room route through the Math Tunnel, Seizure Gallery, and Magnetic Sprint. |
+| **Math Challenges** | 11 rooms with four junctions, weapon pickups, and math bosses, through the Divorced Moon and the salvage exit. |
 | **Race** | Start at magnetic lock and race through the Magnetic Sprint. The first finisher locks standings, then a short regroup leads to the debrief. |
-| **Side Shooter** | Start at the Seizure Gallery entrance and survive the 18-second blaster run. The debrief shows your crew’s kills and repairs. |
+| **Side Shooter** | Start at the Seizure Gallery entrance and survive the 18-second blaster run. |
 | **Fast Math** | Clear a personal board of 18 targets for points in a 60-second round. |
 
 Race and Side Shooter offer all five difficulty grades in the Crew Bay. Each uses the same hazards, bosses, controls, and math bonuses as its section of Normal. The selected format and practice difficulty stay in the Crew Bay between runs.
+
+### Squad scoring
+
+The cockpit shows your room, the squad's running score, and the current grade. Each fork shows the grade you would enter on either branch. Damage from all four pilots, including autopilots, counts toward the squad.
+
+| Room | Base points |
+|---|---|
+| **Math Tunnel and Seizure Gallery** | Enemy shield removed minus crew shield lost. Flight hazards and bomb backblast count as shield lost. Repairs restore shields without changing the score. |
+| **Magnetic Sprint** | The first pilot across the line sets the squad's score. A cruise-speed time earns about 400 base points and a faster finish earns more. |
+
+Grades 1 through 5 multiply the room’s points by **×1.00, ×1.25, ×1.50, ×1.75, and ×2.00**. Each room adds its rounded result to the total, including any penalty. A fork and its chosen passage count as one room. Recovery belongs to its fight, and the score holds while the crew talks.
 
 ## Play or host a crew
 
@@ -111,7 +122,7 @@ A wrong answer or timeout spends the shot and opens a worked answer. Select **Co
 
 A two-second scoreboard at the bottom of the cockpit shows each pilot’s stats as the next mode begins. Flight, controls, and the clock keep running through the handoff. Magnetic Sprint shows standings during the regroup glide. Fast Math and completed contracts open their results screens as soon as the round or run ends.
 
-The debrief shows flight time, crew totals, and each pilot’s answers, kills, repairs, and ship losses where those stats apply. It also shows each racer’s Sprint result and boosts. The route map traces mode changes, passages, and bosses across five difficulty lanes. Select **Route map** on a small screen to jump to it. Flight time follows the contract clock, which holds during shared pauses, comms, and the Divorced Moon reveal.
+The debrief shows the squad score, flight time, and each pilot’s damage, repairs, and other stats for the modes flown. The route map shows what each room contributed, alongside its grade, mode, bosses, and elapsed course time. It marks the room where a wipe or cutoff ended the run. Select **Route map** on a small screen to jump to it. Flight time follows the contract clock, which holds during shared pauses, comms, and the Divorced Moon reveal.
 
 Use **Review last answer** to open a pending worked solution from the debrief. Cleared Normal runs record a local best for the current course version.
 

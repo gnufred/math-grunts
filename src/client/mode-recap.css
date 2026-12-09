@@ -19,6 +19,8 @@
 .mode-recap-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; }
 .mode-recap-head h2 { margin: 0; color: var(--recap-accent); font: 720 0.88rem/1.2 var(--mono); }
 .mode-recap-head span, .mode-recap small { color: var(--muted); }
+.mode-recap-head span b { color: var(--recap-accent); }
+.mode-recap-head span b[data-negative="true"] { color: #ffba97; }
 
 .recap-stats {
   width: 100%; margin-top: 4px; border-collapse: collapse; table-layout: fixed;

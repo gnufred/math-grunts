@@ -112,6 +112,7 @@ interface SideEvents {
   fire(pilotId: string, platform: FriendlyBolt['platform'], origin: SidePoint, power: GalleryPower): void;
   patrolFire(boltId: number, enemyId: number, origin: SidePoint): void;
   impact(pilotId: string, enemyId: number, damage: number, point: SidePoint): void;
+  damageDealt(pilotId: string, amount: number): void;
   hit(enemyId: number, actorId: string, platform: WeaponPlatform, point: SidePoint, power: GalleryPower): void;
   destroy(enemy: Pick<Patrol, 'id' | 'kind'>, actorId: string, point: SidePoint): void;
   bossArrival?(id: number): void;
@@ -345,7 +346,8 @@ export class SideShooter {
     }
     if (!first) return false;
     const armor = first.shield;
-    hitEnemy(first, bolt.damage);
+    const damage = hitEnemy(first, bolt.damage);
+    events.damageDealt(bolt.owner, damage);
     if (first.shield === 0) {
       this.kills++;
       events.destroy(first, bolt.owner, patrolPoint(first, this.age));

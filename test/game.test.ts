@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GameSession } from '../src/game/session.ts';
+import { countRooms, planContract } from '../src/game/course.ts';
 import type { ContractSelection } from '../src/shared/contract-format.ts';
 import { BOMB, WEAPONS } from '../src/game/math.ts';
 import { DIFFICULTIES } from '../src/game/difficulty.ts';
@@ -9,12 +10,13 @@ import { planGallery, SideShooter } from '../src/game/side-shooter.ts';
 import { planGalleryMath } from '../src/game/gallery-math.ts';
 import { randomFor } from '../src/game/random.ts';
 import { getEasterEgg } from '../src/game/story/easter-eggs.ts';
-import { SPACESUIT_DAMAGE_SCALE, clamp } from '../src/shared/model.ts';
+import { MAX_SHIELD, SPACESUIT_DAMAGE_SCALE, clamp } from '../src/shared/model.ts';
 import type { ShieldOrb, Snapshot, Steering } from '../src/shared/model.ts';
 import { DEBRIS_DAMAGE, EASY_TUNNEL_DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
 import { BRANCH_SECONDS, FORWARD_SPEED, JUNCTION_SECONDS, MERGE_EXIT_SECONDS, PORTAL_AFTER_DECISION, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
 import { GALLERY_MATH_REACH, GALLERY_POWER_DAMAGE } from '../src/shared/gallery-math.ts';
 import type { GalleryMathRow } from '../src/shared/gallery-math.ts';
+import { roomPoints, scoreMultiplier } from '../src/shared/course-score.ts';
 import { angleBetween, MAGNETIC_FINISH, MAGNETIC_LENGTH, MAGNETIC_RESULTS_SECONDS } from '../src/shared/magnetic-track.ts';
 import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../src/shared/shield-orbs.ts';
 import { SIDE_SECONDS } from '../src/shared/side-shooter.ts';
@@ -176,7 +178,14 @@ void test('a standalone Gallery keeps firing and goes straight to its debrief be
   assert.equal(result.reason, 'complete');
   assert.equal(result.time, SIDE_SECONDS);
   assert.ok(result.kills > 0);
-  const { waypoints } = expectPresent(result.report);
+  const { waypoints, score, damageDealt, damageTaken } = expectPresent(result.report);
+  const galleryScore = expectPresent(score.rooms[0]);
+  assert.equal(score.completed, 1);
+  assert.equal(score.roomCount, 1);
+  assert.ok(damageDealt > 0);
+  assert.deepEqual(galleryScore.basis, { kind: 'damage', dealt: damageDealt, taken: damageTaken });
+  assert.equal(score.total, galleryScore.points);
+  assert.equal(score.total, Math.round(damageDealt - damageTaken));
   assert.deepEqual(waypoints.flatMap(waypoint => waypoint.kind === 'mode' ? [waypoint.mode] : []), ['side-shooter']);
   assert.ok(waypoints.some(waypoint => waypoint.kind === 'boss' && waypoint.boss === 'repo-tug'));
   game.command(pilot, { type: 'lobby' });
@@ -215,18 +224,43 @@ void test('Race launches into magnetic entry and finishes the room after the sha
   assert.equal(section.mathGates.length, 2);
   const regroup = until(game, state => state.magneticRace?.phase === 'regroup', { size: 2, avoidSprintMines: true });
   assert.equal(regroup.question, null);
-  const standings = expectPresent(regroup.magneticRace).standings;
+  const { standings, elapsed } = expectPresent(regroup.magneticRace);
+  const liveScore = expectPresent(regroup.score);
+  const sprint = expectPresent(liveScore.current);
+  assert.deepEqual(sprint.basis, { kind: 'sprint', firstFinishSeconds: elapsed });
+  assert.equal(sprint.grade, 5);
+  assert.equal(sprint.points, roomPoints(sprint.basis, 5));
+  assert.ok(sprint.points > 0 && elapsed < regroup.time);
+  assert.deepEqual(game.snapshot(guest).score, liveScore);
   assert.equal(standings.at(0)?.place, 1);
   assert.deepEqual(game.snapshot(guest).magneticRace?.standings, standings);
-  game.tick(MAGNETIC_RESULTS_SECONDS);
+  game.tick(MAGNETIC_RESULTS_SECONDS / 2);
+  assert.deepEqual(game.snapshot(host).score, liveScore);
+  game.tick(MAGNETIC_RESULTS_SECONDS / 2);
   const result = expectPresent(game.snapshot(host).result);
   assert.equal(result.reason, 'complete');
   assert.deepEqual(game.snapshot(guest).result, result);
-  const { waypoints } = expectPresent(result.report);
+  const { waypoints, score } = expectPresent(result.report);
+  assert.equal(score.total, sprint.points);
+  assert.equal(score.completed, 1);
+  assert.deepEqual(score.rooms[0].basis, sprint.basis);
   assert.deepEqual(waypoints.at(0), { kind: 'mode', mode: 'magnetic-sprint', at: 0, grade: 5 });
   assert.ok(waypoints.some(waypoint =>
     waypoint.kind === 'boss' && waypoint.boss === 'spider' && waypoint.resolution?.outcome === 'passed'));
   assert.equal(trackDistance(result.time, game.snapshot(host).track), MAGNETIC_LENGTH);
+});
+
+void test('room counts ignore the seeded position of dialogue and room points scale across all five grades', () => {
+  for (const seed of [1, 3, 517, 5509]) {
+    assert.equal(countRooms(planContract(seed)), 13);
+    assert.equal(countRooms(planContract(seed, 'math-challenges')), 11);
+  }
+  assert.deepEqual(([1, 2, 3, 4, 5] as const).map(scoreMultiplier), [1, 1.25, 1.5, 1.75, 2]);
+  assert.equal(roomPoints({ kind: 'damage', dealt: 4, taken: 5 }, 3), -2);
+  assert.equal(roomPoints({ kind: 'damage', dealt: 4, taken: 4.1 }, 3), 0);
+  assert.equal(roomPoints({ kind: 'sprint', firstFinishSeconds: null }, 5), 0);
+  assert.ok(roomPoints({ kind: 'sprint', firstFinishSeconds: 6 }, 2) >
+    roomPoints({ kind: 'sprint', firstFinishSeconds: 8 }, 2));
 });
 
 void test('Math Challenges keep all four junctions and reach the original final boss', () => {
@@ -252,7 +286,10 @@ void test('Math Challenges keep all four junctions and reach the original final 
   assert.ok(expectPresent(reveal.bossIntro).age > expectPresent(moon.bossIntro).age);
   const end = mathOnly(state => state.result !== null);
   const result = expectPresent(end.result);
-  const waypoints = expectPresent(result.report).waypoints;
+  const { score, waypoints } = expectPresent(result.report);
+  assert.equal(score.roomCount, 11);
+  assert.equal(score.completed, 11);
+  assert.ok(score.rooms.every(room => room.mode === 'math-tunnel'));
   assert.equal(result.reason, 'complete');
   assert.deepEqual(waypoints.flatMap(waypoint => waypoint.kind === 'boss' ? [waypoint.boss] : []),
     ['warden', 'compound', 'moon']);
@@ -569,6 +606,7 @@ void test('a wrong shot spends the chance to fire, and the next correct shot lea
   assert.equal(missed.question, null);
   assert.equal(missed.players[0].shield, damaged.players[0].shield);
   assert.deepEqual(missed.enemies, damaged.enemies);
+  assert.deepEqual(missed.score, damaged.score);
   const last = missed.events.length - 1;
   assert.equal(missed.events[last].type, 'misfire');
   assert.deepEqual(missed.events[last].failure, { reason: 'wrong-answer', at: damaged.time });
@@ -767,6 +805,13 @@ void test('the live fork passes from combat to Vesper’s shared route without a
   assert.equal(locked.route, 'pressure');
   assert.equal(game.snapshot(crew[1]).route, 'pressure');
   assert.deepEqual(locked.track, game.snapshot(crew[1]).track);
+  const forkRoom = expectPresent(fork.score?.current);
+  const branchRoom = expectPresent(locked.score?.current);
+  assert.equal(branchRoom.number, forkRoom.number);
+  assert.equal(branchRoom.id, forkRoom.id);
+  assert.equal(forkRoom.grade, 1);
+  assert.equal(branchRoom.grade, 2);
+  assert.equal(branchRoom.route, 'pressure');
   assert.ok(Math.abs(locked.time - expectPresent(locked.stage).age - forkStarted - fork.stage.duration) < 1e-8);
   assert.ok(locked.time < junction.splitAt);
   // The shared rail follows Vesper's choice, but each pilot still has to fit.
@@ -780,6 +825,9 @@ void test('the live fork passes from combat to Vesper’s shared route without a
   assert.equal(passed.stage?.id, 'junction-pressure');
   assert.equal(passed.dialogue, null);
   assert.equal(passed.events.filter(event => event.type === 'route').length, 1);
+  const impactRoom = expectPresent(passed.score?.current);
+  assert.deepEqual(impactRoom.basis, { kind: 'damage', dealt: 0, taken: WALL_DAMAGE });
+  assert.equal(impactRoom.points, -Math.round(WALL_DAMAGE * 1.25));
 
   const atMerge = until(game, snap => snap.time >= junction.mergeAt, { size: 2, x: 0 });
   assert.equal(atMerge.stage?.id, 'junction-pressure');
@@ -926,6 +974,7 @@ void test('a successful Math Bomb hits every target and leaves the pilot shield 
   game.command(crew[0], { type: 'arm' });
   const armed = expectPresent(game.snapshot(crew[0]).question);
   assert.equal(armed.weapon, 'bomb');
+  const before = expectPresent(game.snapshot(crew[0]).score?.current);
   game.command(crew[0], { type: 'answer', question: armed.id, values: armed.expressions.map(solve) });
   const after = game.snapshot(crew[0]);
   const blast = after.events.findIndex(event => event.type === 'bomb');
@@ -933,6 +982,9 @@ void test('a successful Math Bomb hits every target and leaves the pilot shield 
   assert.equal(bombBackblastFor(after, blast), null);
   assert.equal(after.players[0].shield, fight.players[0].shield);
   assert.equal(after.enemies.length, 0);
+  const room = expectPresent(after.score?.current);
+  assert.equal(room.number, before.number);
+  assert.equal(room.points - before.points, fight.enemies.reduce((total, enemy) => total + enemy.shield, 0));
 });
 
 void test('a fatal backblast reports the actual shield loss and keeps the cause on the results screen', () => {
@@ -993,6 +1045,15 @@ void test('a solo and four-pilot crew can finish a full course and reset run gea
       return flyHardRoutes(state);
     };
     const options = { size, pose, avoidSprintMines: true };
+    const comms = until(game, snap => snap.stage?.id === 'recovery-canteen' && snap.phase === 'dialogue', options);
+    const heldScore = expectPresent(comms.score);
+    assert.equal(heldScore.completed, 4);
+    assert.equal(heldScore.current, null);
+    assert.ok(heldScore.total > 0);
+    game.tick(0.35);
+    const duringComms = game.snapshot(crew[0]);
+    assert.equal(duringComms.time, comms.time);
+    assert.deepEqual(duringComms.score, heldScore);
     const galleryEntry = until(game, snap => snap.modeRecap?.mode === 'math-tunnel', options);
     const opening = expectPresent(galleryEntry.modeRecap);
     assert.equal(opening.mode, 'math-tunnel');
@@ -1041,7 +1102,19 @@ void test('a solo and four-pilot crew can finish a full course and reset run gea
     assert.equal(result.kills, opening.stats.kills + gallery.stats.kills + 1);
     assert.ok(result.attempted > opening.stats.attempted);
     assert.ok(result.correct > opening.stats.correct);
-    const { waypoints, pilots } = expectPresent(result.report);
+    const { waypoints, pilots, score, damageDealt, damageTaken } = expectPresent(result.report);
+    assert.equal(score.completed, 13);
+    assert.equal(score.roomCount, 13);
+    assert.equal(score.total, score.rooms.reduce((total, room) => total + room.points, 0));
+    assert.deepEqual(score.rooms.map(room => [room.id, room.grade]), [
+      ['intake', 1], ['inspection', 1], ['junction', 2], ['canteen', 2], ['salvage-junction', 3], ['impound', 3],
+      ['maintenance-junction', 4], ['arbitration', 4], ['property-junction', 5], ['seizure-gallery', 5],
+      ['magnetic-sprint', 5], ['joint-property', 5], ['egress', 5],
+    ]);
+    assert.equal(opening.stats.points, score.rooms.slice(0, 9).reduce((total, room) => total + room.points, 0));
+    assert.equal(gallery.stats.points, score.rooms[9].points);
+    assert.equal(damageDealt, pilots.reduce((total, pilot) => total + pilot.damageDealt, 0));
+    assert.equal(damageTaken, pilots.reduce((total, pilot) => total + pilot.damageTaken, 0));
     assert.equal(pilots.length, 4);
     assert.equal(pilots.reduce((total, pilot) => total + pilot.correct, 0), result.correct);
     assert.equal(pilots.reduce((total, pilot) => total + pilot.kills, 0), result.kills);
@@ -1382,6 +1455,7 @@ void test('Gallery shots keep the power and body scale they had at launch', () =
     fire: () => undefined,
     patrolFire: () => undefined,
     hit: () => undefined,
+    damageDealt: () => undefined,
     impact: () => undefined,
     destroy: () => assert.fail('The printer should survive both test shots.'),
   };
@@ -1434,6 +1508,10 @@ void test('gallery bolts damage a pilot in their lane and higher-grade debris us
   assert.ok(expectPresent(hit.amount) > 0);
   assert.equal(hit.fire?.platform, 'enemy');
   assert.ok(hit.hitPosition);
+  const taken = underFire.players.reduce((total, member) => total + MAX_SHIELD - member.shield, 0);
+  const galleryRoom = expectPresent(underFire.score?.current);
+  assert.deepEqual(galleryRoom.basis, { kind: 'damage', dealt: 0, taken });
+  assert.equal(galleryRoom.points, -Math.round(taken * 1.5));
 
   const debrisRun = start(4, 517, contract);
   const scrap = expectPresent(debrisRun.snapshot(pilot).debris.find(obstacle => obstacle.kind === 'scrap'));
@@ -1692,6 +1770,11 @@ void test('shield loss can wipe the crew, and the five-minute active clock is a 
   assert.ok(wipe.pilots.every(pilot => pilot.shipsLost === 1));
   assert.equal(wipe.shieldRestored, 0);
   assert.deepEqual(wipe.waypoints, [{ kind: 'mode', mode: 'math-tunnel', at: 0, grade: 1 }]);
+  assert.equal(wipe.score.completed, 1);
+  const interrupted = expectPresent(wipe.score.rooms.at(-1));
+  assert.equal(interrupted.cleared, false);
+  assert.deepEqual(interrupted.basis, { kind: 'damage', dealt: 0, taken: MAX_SHIELD * 4 + wipe.score.rooms[0].points });
+  assert.equal(wipe.score.total, -MAX_SHIELD * 4);
 
   const stalled = start(4);
   const soleTarget = until(stalled, snap => snap.stage?.id === 'inspection' && snap.enemies.length > 0, { size: 4 });

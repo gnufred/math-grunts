@@ -55,6 +55,7 @@ function cockpit(state: Snapshot) {
   const prompt = state.question;
   const review = state.mathReview;
   const result = state.result;
+  const score = state.score;
   return {
     phase: state.phase,
     mode: state.flightMode,
@@ -63,6 +64,9 @@ function cockpit(state: Snapshot) {
     paused: state.paused || undefined,
     route: state.route ?? undefined,
     recap: state.modeRecap?.mode,
+    score: score ? {
+      total: score.total, cleared: score.completed, rooms: score.roomCount, current: score.current,
+    } : undefined,
     crew: state.players.map(pilot => ({
       pilot: pilot.pilot, shield: pilot.shield, weapon: pilot.weapon,
       suit: pilot.inSpacesuit || undefined, autopilot: pilot.autopilot,
@@ -74,7 +78,10 @@ function cockpit(state: Snapshot) {
     review: review ? { question: review.questionId, reason: review.reason, answers: review.problems.map(problem => ({
       expression: problem.solution.expression, answer: problem.solution.answer,
     })) } : undefined,
-    result: result ? { reason: result.reason, kills: result.kills, correct: result.correct, attempted: result.attempted } : undefined,
+    result: result ? {
+      reason: result.reason, kills: result.kills, correct: result.correct, attempted: result.attempted,
+      roomScores: result.report?.score.rooms,
+    } : undefined,
   };
 }
 

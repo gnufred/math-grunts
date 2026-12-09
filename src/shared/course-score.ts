@@ -1,0 +1,57 @@
+import { MAGNETIC_FINISH, MAGNETIC_SPEED, MAGNETIC_START } from './magnetic-track.ts';
+import type { Difficulty, Route, SteeringMode } from './model.ts';
+
+const SPRINT_CRUISE_POINTS = 400;
+const SPRINT_CRUISE_SECONDS = (MAGNETIC_FINISH - MAGNETIC_START) / MAGNETIC_SPEED.cruise;
+const GRADE_MULTIPLIER_STEP = 0.25;
+
+export type ScoreBasis =
+  | { readonly kind: 'damage'; readonly dealt: number; readonly taken: number }
+  | { readonly kind: 'sprint'; readonly firstFinishSeconds: number | null };
+
+export interface RoomScore {
+  readonly number: number;
+  readonly id: string;
+  readonly label: string;
+  readonly mode: SteeringMode;
+  readonly grade: Difficulty;
+  readonly route?: Route;
+  readonly startedAt: number;
+  readonly basis: ScoreBasis;
+  readonly points: number;
+}
+
+export interface ScoredRoom extends RoomScore {
+  readonly endedAt: number;
+  readonly cleared: boolean;
+}
+
+export interface ScoreProgress {
+  readonly total: number;
+  readonly completed: number;
+  readonly roomCount: number;
+  readonly current: RoomScore | null;
+}
+
+export interface CourseScoreReport {
+  readonly total: number;
+  readonly completed: number;
+  readonly roomCount: number;
+  readonly rooms: readonly ScoredRoom[];
+}
+
+export function scoreMultiplier(grade: Difficulty): number {
+  return 1 + (grade - 1) * GRADE_MULTIPLIER_STEP;
+}
+
+export function baseRoomPoints(basis: ScoreBasis): number {
+  if (basis.kind === 'damage') return basis.dealt - basis.taken;
+  const seconds = basis.firstFinishSeconds;
+  return seconds !== null && seconds > 0 ? SPRINT_CRUISE_POINTS * SPRINT_CRUISE_SECONDS / seconds : 0;
+}
+
+export function roomPoints(basis: ScoreBasis, grade: Difficulty): number {
+  const weighted = baseRoomPoints(basis) * scoreMultiplier(grade);
+  const whole = Math.round(Math.abs(weighted));
+  return whole === 0 ? 0 : whole * Math.sign(weighted);
+}

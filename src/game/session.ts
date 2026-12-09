@@ -18,7 +18,7 @@ import { JUNCTION_SECONDS, trackDistance } from '../shared/flight-path.ts';
 import { FLIGHT_CENTER_Y } from '../shared/track-layout.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
 import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../shared/shield-orbs.ts';
-import { planContract } from './course.ts';
+import { countRooms, planContract } from './course.ts';
 import type { CourseStep, ForkStep } from './course.ts';
 import { ROUTE_NAME_KEYS } from './navigation-rooms.ts';
 import { CourseRoute } from './course-route.ts';
@@ -368,8 +368,10 @@ export class GameSession {
         }
       }
       if (this.time >= this.stageStarted + this.stage.seconds) {
-        if (this.stage.kind === 'fork') this.commitRoute();
-        this.nextStep();
+        if (this.stage.kind === 'fork') {
+          this.commitRoute();
+          this.nextStep('branch');
+        } else this.nextStep();
       }
     }
   }
@@ -397,13 +399,14 @@ export class GameSession {
         this.restoreShield(pilot, SPIDER_CELL_ID, section.startAt + age, { x, y: y - FLIGHT_CENTER_Y, station: section.station + cell.distance });
       });
     this.time = Math.min(end, this.time + spent);
+    const reachedFinish = phase !== 'regroup' && race.phase === 'regroup';
+    if (reachedFinish) this.recordSprint(race);
     if (this.finishIfWiped()) return;
     if (this.time >= RUN_LIMIT) {
       this.finish('limit');
       return;
     }
-    if (phase !== 'regroup' && race.phase === 'regroup') {
-      this.recordSprint(race);
+    if (reachedFinish) {
       // These offsets only take effect once the ships leave the curved wall.
       for (const { id, x } of race.formation()) {
         const player = this.crew.get(id);
@@ -418,7 +421,8 @@ export class GameSession {
   }
 
   private recordSprint(race: MagneticRace): void {
-    const { racers, standings } = race.view();
+    const { racers, standings, phase, elapsed } = race.view();
+    if (phase === 'regroup') this.journal.scoring.finishSprint(elapsed);
     for (const racer of racers) {
       const standing = standings.find(row => row.id === racer.id);
       this.journal.finishSprint(racer.id, {
@@ -441,6 +445,7 @@ export class GameSession {
     this.movePilots(end - previous, previous, sweeps);
     if (this.finishIfWiped()) return;
     side.advance(end - this.stageStarted, sweeps, {
+      damageDealt: (id, amount) => { this.journal.dealDamage(id, amount); },
       fire: (actorId, platform, point, galleryPower) => {
         this.emit({ type: 'blaster', actorId, fire: { platform, galleryPower, at: end, origin: { ...point, x: 0 } } });
       },
@@ -514,7 +519,7 @@ export class GameSession {
       revision: this.revision, runId: this.runId, phase: this.phase, paused: this.paused, code: this.code,
       selfId: id, hostId: this.hostId, leaderId: this.leaderId,
       players, time: this.time, route: this.course.lastChoice, stage, track: { ...this.course.track }, debris: this.debris.slice(),
-      flightMode: this.flightMode, modeRecap,
+      flightMode: this.flightMode, modeRecap, score: this.journal.scoring.progress(),
       matchMode: this.matchMode, contract: this.contract,
       fastMathTier: player?.fastMathTier ?? 'basic', fastMath,
       magneticRace: this.magneticRace?.view(player && pilotCanFly(player) ? id : undefined) ?? null,
@@ -536,18 +541,20 @@ export class GameSession {
     const fastMath = this.matchMode === 'fast-math';
     const mathTunnel = includesMathTunnel(this.contract.format);
     const seed = this.newSeed();
+    const plan = fastMath ? [] : planContract(seed, this.contract.format);
     const occupied = this.crew.size;
     this.crew.launch(seed, fastMath);
     this.revision += this.crew.size - occupied;
     const crew = this.crew.flight;
-    this.resetRun(new CourseRoute(seed, fastMath || mathTunnel ? STARTING_DIFFICULTY : this.contract.grade), new RunJournal(crew));
+    this.resetRun(new CourseRoute(seed, fastMath || mathTunnel ? STARTING_DIFFICULTY : this.contract.grade),
+      new RunJournal(crew, countRooms(plan)));
     // Keep dialogue on its own stream so another math attempt can't change
     // the story we already committed to for this run.
     this.storyRandom = seededRandom(seed ^ 0x85ebca6b);
     this.reactionRandom = randomFor(seed, 'crew-loss');
     this.job = pick(this.storyRandom, JOBS);
     this.runId = crypto.randomUUID();
-    this.remaining = fastMath ? [] : planContract(seed, this.contract.format);
+    this.remaining = plan;
     if (fastMath) {
       this.fastMath = new FastMathMatch(crew.map(({ id, pilot, fastMathTier }) => ({ id, pilot, tier: fastMathTier })), seed, () => ++this.serial);
       this.phase = 'flying';
@@ -602,8 +609,9 @@ export class GameSession {
     this.events = [];
   }
 
-  private nextStep(): void {
+  private nextStep(boundary: 'room' | 'branch' = 'room'): void {
     if (this.stage?.kind === 'recovery') this.shieldOrbs = [];
+    if (boundary === 'room') this.journal.scoring.close(this.time);
     const next = this.remaining.shift();
     if (!next || next.kind === 'finish') {
       this.finish('complete');
@@ -626,6 +634,9 @@ export class GameSession {
     this.stageStarted = this.time;
     this.phase = 'flying';
     this.journal.enterMode(mode, this.time, this.course.grade);
+    if (boundary === 'room') {
+      this.journal.scoring.open({ id: next.id, label: next.label, mode, grade: this.course.grade }, this.time);
+    }
     switch (next.kind) {
       case 'fork': this.course.openFork(next, this.time); break;
       case 'side': this.beginSideShooter(next.id); break;
@@ -772,6 +783,7 @@ export class GameSession {
     const leader = this.crew.get(this.leaderId);
     const { route, passage } = this.course.lockFork(leader && pilotCanFly(leader) ? leader.x : 0);
     this.remaining.unshift(passage.travel);
+    this.journal.scoring.lockPassage(route, passage.difficulty);
     this.journal.choosePassage(this.stage.label, route, this.time, passage.difficulty);
     this.emit({ type: 'route', route, text: `${wireText(ROUTE_NAME_KEYS[route])} locked` });
   }
@@ -940,6 +952,7 @@ export class GameSession {
     if (player.shield <= 0) return false;
     const actual = Math.min(player.shield, damage);
     player.shield -= actual;
+    this.journal.takeDamage(player.id, actual);
     this.emit({ type: 'impact', targetId: player.id, source, amount: actual, ...details });
     if (player.shield > 0) return true;
     this.journal.loseShip(player.id);
@@ -965,7 +978,9 @@ export class GameSession {
 
   private damageEnemy(enemy: Enemy, amount: number, actorId: string): void {
     const before = enemyPhase(enemy);
-    if (!hitEnemy(enemy, amount)) return;
+    const damage = hitEnemy(enemy, amount);
+    if (!damage) return;
+    this.journal.dealDamage(actorId, damage);
     if (enemy.shield === 0) {
       this.recordKill(enemy, actorId);
       const anchor = trackDistance(this.time, this.course.track);
@@ -1005,6 +1020,7 @@ export class GameSession {
 
   private finish(reason: RunResult['reason'], bombFailure?: MathFailureReason): void {
     if (this.magneticRace && this.magneticRace.phase !== 'regroup') this.recordSprint(this.magneticRace);
+    this.journal.scoring.close(this.time, reason === 'complete');
     this.phase = reason === 'complete' ? 'won' : 'lost';
     this.paused = false;
     this.dialogue = null;

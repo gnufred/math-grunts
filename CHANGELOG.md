@@ -2,6 +2,13 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 20.0.0
+
+- Score each room for the squad. Math Tunnel and Gallery count damage dealt minus damage taken. Magnetic Sprint awards more points for a faster first finish.
+- Fly a 13-room Normal run or an 11-room Math Challenges run. Standalone Gallery and Sprint each show the score of their one room.
+- See the grade and its ×1.00 to ×2.00 multiplier in the cockpit, preview it at forks, and review each room’s contribution on the debrief map. Story dialogue holds the score.
+- Multiplayer rooms use protocol 27. Update the browser and room server together.
+
 ## 19.0.0
 
 - Fly longer, seeded tunnel rooms with curved passages, scrap, spinning saws, and the occasional flying cat.

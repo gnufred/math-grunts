@@ -5,6 +5,7 @@ export const MODE_RECAP_SECONDS = 2;
 export interface SectionStats extends Readonly<ModeTotals> {
   readonly seconds: number;
   readonly pilots: readonly PilotStats[];
+  readonly points: number;
 }
 
 export interface ModeRecapView {

@@ -24,6 +24,7 @@ import { MathConsole, mathConsoleMarkup } from './math-console.ts';
 import { FlightGuide } from './flight-guide.ts';
 import { FastMathHud, fastMathLiveMarkup, fastMathResultMarkup } from './fast-math-hud.ts';
 import { ModeRecapHud, modeRecapMarkup } from './mode-recap-hud.ts';
+import { ScoreHud, scoreHudMarkup } from './score-hud.ts';
 import { CrewBay, crewBayMarkup } from './crew-bay.ts';
 import { MagneticHud, magneticHudMarkup } from './magnetic-hud.ts';
 import { SideShooterHud, sideShooterHudMarkup } from './side-shooter-hud.ts';
@@ -149,6 +150,7 @@ function uiTemplate(): string {
           <strong id="stage-label">${t('stage.intake')}</strong>
           <span class="race-clock" id="race-clock"><span class="visually-hidden">${t('debrief.flightTime')}</span>
             <time id="race-time" class="race-time">00:00.00</time></span>
+          ${scoreHudMarkup}
           <span id="race-route" class="race-route" hidden></span>
         </div>
         <section id="crew-panel" class="crew-panel heavy-panel" style="--repair:${SHIELD_ORB_COLOR}" aria-label="${t('roster.title')}">
@@ -250,6 +252,7 @@ export class CockpitUI {
   private readonly flightGuide: FlightGuide;
   private readonly fastMathHud: FastMathHud;
   private readonly modeRecapHud: ModeRecapHud;
+  private readonly scoreHud: ScoreHud;
   private readonly crewBay: CrewBay;
   private readonly crewShields: CrewShields;
   private readonly crewReactions: CrewReactions;
@@ -288,6 +291,7 @@ export class CockpitUI {
     this.flightGuide = new FlightGuide(this.get('stage-guide'));
     this.fastMathHud = new FastMathHud(this.get('fast-math-live'), this.get('fast-math-result'));
     this.modeRecapHud = new ModeRecapHud(this.get('mode-recap'), this.get('mode-recap-content'), this.root);
+    this.scoreHud = new ScoreHud(this.get('flight-score'));
     this.crewBay = new CrewBay(this.get('lobby'), actions.action);
     this.crewShields = new CrewShields(this.get('crew-shields'));
     this.crewReactions = new CrewReactions(this.get('crew-reaction'));
@@ -606,6 +610,7 @@ export class CockpitUI {
     const canFly = pilotCanFly(self);
     const side = state.flightMode === 'side-shooter';
     this.setText('stage-label', stage);
+    this.scoreHud.render(state.score, state.phase === 'dialogue' || state.paused);
     const contractTimer = includesMathTunnel(state.contract.format);
     this.get('race-clock').hidden = !contractTimer && state.flightMode !== 'math-tunnel';
     let routeInfo = contractTimer && state.time >= RUN_LIMIT - 15 ?

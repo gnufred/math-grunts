@@ -31,8 +31,8 @@
   padding: clamp(13px, 2.4vw, 23px);
 }
 #result-scroll {
-  display: grid; grid-template: "overview route" auto "totals route" 1fr "pilots pilots" auto / minmax(0, .85fr) minmax(0, 1.65fr);
-  align-items: start; gap: 12px clamp(13px, 3vw, 30px);
+  display: grid; grid-template: "summary route" auto "pilots pilots" auto / minmax(0, .85fr) minmax(0, 1.65fr);
+  align-items: start; align-content: start; gap: 12px clamp(13px, 3vw, 30px);
 }
 .result-scroll:focus-visible { outline: 2px solid var(--lime); outline-offset: -2px; }
 
@@ -41,7 +41,7 @@
 .result[data-reason="wipe"] { animation: reveal-wipe 220ms ease-out; }
 @keyframes reveal-wipe { from { opacity: 0; } to { opacity: 1; } }
 
-.debrief-overview { grid-area: overview; }
+.debrief-summary { grid-area: summary; display: grid; gap: 12px; }
 .debrief-overview h2 {
   margin: 0 0 5px;
   font-size: clamp(1.85rem, 3.6vw, 3.2rem);
@@ -52,28 +52,29 @@
 .debrief-contract, .result-cause { color: var(--muted); font-size: .79rem; line-height: 1.35; }
 .result-cause { color: #ffafb7; margin-top: 5px; }
 .debrief-clock {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
   margin: 11px 0 0;
   padding: 8px 0;
   border-block: 1px solid var(--debrief-border);
 }
-.debrief-clock span, .debrief-totals h3, .debrief-route-key {
+.debrief-clock dt, .debrief-totals-head h3, .debrief-route-key {
   margin: 0;
   color: var(--muted);
   font-size: .79rem;
   font-weight: 710;
   line-height: 1.3;
 }
-.result-time {
+.debrief-clock dd { margin: 4px 0 0; }
+.result-number {
   color: var(--result-accent);
-  font: 750 clamp(1.8rem, 3.2vw, 2.95rem)/1 var(--mono);
+  font: 750 clamp(1.23rem, 2.24vw, 1.92rem)/1 var(--mono);
   letter-spacing: -.055em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.debrief-totals { grid-area: totals; }
+.result-score[data-negative="true"], .debrief-room-score[data-negative="true"] { color: #ffafb7; }
 #debrief-show-route { display: none; }
 .result-stats {
   display: grid;
@@ -119,6 +120,7 @@
   min-width: 0;
 }
 .debrief-route h3 { margin: 0 0 10px; font-size: 1.32rem; line-height: 1.1; letter-spacing: -.025em; }
+.debrief-room-progress { margin: -4px 0 8px; color: var(--muted); font-size: .79rem; }
 .debrief-route-key, .debrief-waypoint {
   display: grid;
   grid-template-columns: var(--trace-width) minmax(0, 1fr) var(--time-width);
@@ -130,7 +132,7 @@
   border-top: 1px solid var(--debrief-border);
 }
 .debrief-route-key > span:first-child { text-align: center; }
-.debrief-route-key > span:nth-child(3), .debrief-waypoint time { text-align: right; }
+.debrief-route-key > span:nth-child(3), .debrief-row-metrics { text-align: right; }
 .debrief-levels {
   grid-column: 1;
   display: grid;
@@ -194,19 +196,21 @@
 .debrief-label strong { color: var(--point-color); font-size: .84rem; line-height: 1.16; overflow-wrap: anywhere; }
 .debrief-waypoint[data-kind="junction"] .debrief-label strong { color: var(--paper); }
 .debrief-label small { color: var(--muted); font-size: .79rem; line-height: 1.2; }
+.debrief-row-metrics { display: grid; justify-items: end; gap: 4px; padding-block: 4px; }
 .debrief-waypoint time { color: #d6cdd7; font: 670 .7rem/1 var(--mono); font-variant-numeric: tabular-nums; }
+.debrief-room-score { color: var(--lime); font: 710 .73rem/1.1 var(--mono); white-space: nowrap; }
 .debrief-legacy { display: grid; gap: 8px; color: var(--muted); font-size: .88rem; }
 
 @media (max-width: 670px) {
-  #result-scroll { grid-template: "overview" "totals" "pilots" "route" / minmax(0, 1fr); gap: 12px; }
+  #result-scroll { grid-template: "summary" "pilots" "route" / minmax(0, 1fr); gap: 12px; }
   .debrief-overview h2 { text-wrap: wrap; }
-  .debrief-clock { margin-top: 8px; padding: 6px 0; gap: 3px; }
+  .debrief-clock { margin-top: 8px; padding: 6px 0; }
   .debrief-totals-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   #debrief-show-route { display: inline-flex; min-height: 44px; padding-inline: 8px; font-size: .79rem; }
   .result-stats { margin-top: 5px; }
   .result-stats div { padding: 6px 7px; }
   .debrief-pilots .pilot-stats { font-size: .74rem; }
-  .debrief-route { --trace-width: 73px; --time-width: 55px; --map-gap: 6px; }
+  .debrief-route { --trace-width: 64px; --time-width: 73px; --map-gap: 6px; }
   .debrief-route h3 { margin-bottom: 6px; }
   .debrief-waypoint time { font-size: .7rem; }
   .result-actions { align-items: stretch; }

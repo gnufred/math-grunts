@@ -7,7 +7,7 @@ import { numberLabel, percentLabel, t } from './locale.ts';
 
 type PilotIdentity = Pick<PlayerView, 'id' | 'pilot'>;
 type CrewState = Pick<Snapshot, 'players' | 'selfId'>;
-export type PilotMetric = 'math' | 'kills' | 'shieldRestored' | 'shipsLost' | 'sprint';
+export type PilotMetric = 'math' | 'kills' | 'damageDealt' | 'damageTaken' | 'damage' | 'shieldRestored' | 'shipsLost' | 'sprint';
 
 export function pilotLabel(pilot: PilotIdentity, state: CrewState): string {
   const { name } = PILOTS[pilot.pilot];
@@ -26,6 +26,10 @@ function sprintSummary(sprint: PilotStats['sprint']): string {
 const METRICS = {
   math: { label: 'stats.solved', value: ({ correct, attempted }: PilotStats) => `${numberLabel(correct)}/${numberLabel(attempted)}` },
   kills: { label: 'stats.kills', value: ({ kills }: PilotStats) => numberLabel(kills) },
+  damageDealt: { label: 'score.dealt', value: ({ damageDealt }: PilotStats) => numberLabel(damageDealt) },
+  damageTaken: { label: 'score.taken', value: ({ damageTaken }: PilotStats) => numberLabel(damageTaken) },
+  damage: { label: 'score.damageBoth', value: ({ damageDealt, damageTaken }: PilotStats) =>
+    `${numberLabel(damageDealt)} / ${numberLabel(damageTaken)}` },
   shieldRestored: { label: 'stats.repairs', value: ({ shieldRestored }: PilotStats) => numberLabel(shieldRestored) },
   shipsLost: { label: 'debrief.shipsLost', value: ({ shipsLost }: PilotStats) => numberLabel(shipsLost) },
   sprint: { label: 'mode.magneticSprint', value: ({ sprint }: PilotStats) => sprintSummary(sprint) },

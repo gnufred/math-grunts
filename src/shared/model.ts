@@ -3,6 +3,7 @@ import type { GalleryMathPickup, GalleryPower } from './gallery-math.ts';
 import type { SideGallery, SideShooterView } from './side-shooter.ts';
 import type { BossId, BossIntro, BossPhase, MathBossKind } from './boss-encounters.ts';
 import type { RunReport } from './run-report.ts';
+import type { ScoreProgress } from './course-score.ts';
 import type { ModeRecapView } from './mode-recap.ts';
 import type { FastMathTier, FastMathView, MatchMode } from './fast-math.ts';
 import type { NumberTarget } from './number-target.ts';
@@ -306,6 +307,7 @@ export interface Snapshot {
   track: TrackView;
   flightMode: FlightMode;
   modeRecap?: ModeRecapView;
+  score: ScoreProgress | null;
   matchMode: MatchMode;
   contract: ContractSelection;
   fastMathTier: FastMathTier;

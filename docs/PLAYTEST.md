@@ -11,6 +11,17 @@ npm run --silent qa -- fast-math --until tiles --json
 
 The default seed is 517. Use `--seed` and share the seed, mode, pilot count, and checkpoint when recording a repro. `--pilots` selects scripted human seats, with autopilots flying the rest of the crew. `--grade` sets the starting grade for standalone Gallery and Race. Use `--route pressure` to progress through the harder branches in Normal or Math Challenges. Run `npm run --silent qa -- --help` for marker names and options.
 
+## Check scoring in each mode
+
+```sh
+npm run --silent qa -- math --until result --json
+npm run --silent qa -- gallery --grade 3 --until result --json
+npm run --silent qa -- race --grade 3 --until result --json
+npm run --silent qa -- normal --until result --json
+```
+
+`score.current` shows the active room’s grade, damage or first finish time, and weighted points. At debrief, `result.roomScores` lists those inputs for every room reached. Compare damage or race time at the same grade when tuning rules across the standalone and mixed contracts.
+
 ## Inspect a specific interaction
 
 Start `npm run --silent qa -- math --interactive` to see the lobby and enter commands. Add `--until shot` to start at a question. The same commands work through stdin for an agent or script.

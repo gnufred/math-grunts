@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Shared room scores in 20.0.0
+
+The schedule gives Normal 13 rooms and Math Challenges 11. The fork, branch, and merge share a score at the chosen grade. Combat and recovery share a room, with shield repair recorded separately from damage. Story cards hold the clock and the score. Wipes and cutoffs preserve the interrupted room’s points.
+
+The first debrief layout let the expanded route map overlap the pilot table on desktop. Grouping the run summary in one grid cell lets the pilot table start below the map. The phone layout puts the table and map in sequence and leaves space for four-digit room scores.
+
+Seeded CLI runs cleared all three standalone flight modes and Normal. The pressure-route script with seed 517 wiped at the Divorced Moon at 174.95 seconds on both 19.0.0 and 20.0.0. The maintained hard-route test cleared all 13 rooms with both one and four human seats. A scripted Sprint at grade 1 earned 400 points in 8.42 seconds at cruise and 612 in 5.50 seconds with boost. Chromium checked the Normal score and route map on desktop, the French Gallery at 320 pixels, and matching Sprint scores and finish times in two localhost WebSocket clients.
+
 ## Runtime boundaries and playtesting in 18.0.1
 
 The session delegates seat lifecycle to the crew roster, track survey to the course route, and swept contacts to rail flight. One reset path clears run state before launch and after debrief. The math console keeps answer focus and acknowledgement state across the UI's menu and flight updates. The room client checks frame envelopes and waits for the seat acknowledgement before passing a snapshot to the cockpit.

@@ -5,6 +5,7 @@ import type { PlayerView, Snapshot, SteeringMode } from '../shared/model.ts';
 import { escapeHtml } from './dom.ts';
 import { numberLabel, percentLabel, t, timecode } from './locale.ts';
 import { sectionStatsTable } from './pilot-stats.ts';
+import { pointsDeltaLabel, scoreGradeLabel } from './score-hud.ts';
 
 const titles = {
   'math-tunnel': 'mode.mathTunnel',
@@ -16,6 +17,7 @@ interface RecapContent {
   mode: SteeringMode;
   seconds: number;
   remaining: number;
+  points: number;
   body: string;
 }
 
@@ -39,8 +41,8 @@ function contentFor(state: Snapshot): RecapContent | null {
   if (recap) {
     const stats = recap.stats;
     const body = sectionStatsTable(stats.pilots, state.selfId,
-      recap.mode === 'math-tunnel' ? ['math', 'kills', 'shieldRestored'] : ['kills', 'shieldRestored', 'shipsLost']);
-    return { mode: recap.mode, seconds: stats.seconds, remaining: recap.endedAt + MODE_RECAP_SECONDS - state.time, body };
+      recap.mode === 'math-tunnel' ? ['math', 'damageDealt', 'damageTaken'] : ['kills', 'damageDealt', 'damageTaken']);
+    return { mode: recap.mode, seconds: stats.seconds, remaining: recap.endedAt + MODE_RECAP_SECONDS - state.time, points: stats.points, body };
   }
 
   const race = state.magneticRace;
@@ -57,10 +59,12 @@ function contentFor(state: Snapshot): RecapContent | null {
     if (total && boosts !== undefined) score += ` · ${t('stats.boosts', { count: numberLabel(boosts) })}`;
     return scoreLine(player, state, row.place, score);
   });
+  const scored = state.score?.current;
   return {
     mode: 'magnetic-sprint', seconds: race.elapsed, remaining: MODE_RECAP_SECONDS - race.phaseAge,
+    points: scored?.points ?? 0,
     body: `<ol class="mode-recap-scores" aria-label="${t('sprint.standings')}">${rows.join('')}</ol>
-      <small>${t('sprint.reforming')}</small>`,
+      <small>${scored ? `${scoreGradeLabel(scored.grade)} · ` : ''}${t('sprint.reforming')}</small>`,
   };
 }
 
@@ -87,7 +91,9 @@ export class ModeRecapHud {
       return;
     }
     this.root.dataset.mode = recap.mode;
-    const markup = `<header class="mode-recap-head"><h2>${t(titles[recap.mode])}</h2><span>${timecode(recap.seconds)}</span></header>${recap.body}`;
+    const markup = `<header class="mode-recap-head"><h2>${t(titles[recap.mode])}</h2>
+      <span><b data-negative="${String(recap.points < 0)}">${pointsDeltaLabel(recap.points)}</b> · ${timecode(recap.seconds)}</span>
+      </header>${recap.body}`;
     if (markup !== this.lastMarkup) {
       this.lastMarkup = markup;
       this.content.innerHTML = markup;
