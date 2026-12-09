@@ -21,6 +21,7 @@ import { pickupIconMarkup } from './pickup-icons.ts';
 import { MathReviewPanel } from './math-review.ts';
 import { FlightGuide } from './flight-guide.ts';
 import { FastMathHud, fastMathLiveMarkup, fastMathPoints, fastMathResultMarkup, fastMathTierName } from './fast-math-hud.ts';
+import { ModeRecapHud, modeRecapMarkup } from './mode-recap-hud.ts';
 import { CrewBay, crewBayMarkup } from './crew-bay.ts';
 import { MagneticHud, magneticHudMarkup } from './magnetic-hud.ts';
 import { SideShooterHud, sideShooterHudMarkup } from './side-shooter-hud.ts';
@@ -138,6 +139,7 @@ function uiTemplate(): string {
 
     <div id="flight" class="flight" hidden>
       ${fastMathLiveMarkup}
+      ${modeRecapMarkup}
       <div class="race-panel heavy-panel">
         <p id="stage-label" class="eyebrow">${t('stage.intake')}</p>
         <strong id="race-time" class="race-time">00:00.00</strong>
@@ -257,6 +259,7 @@ export class CockpitUI {
   private readonly mathReview: MathReviewPanel;
   private readonly flightGuide: FlightGuide;
   private readonly fastMathHud: FastMathHud;
+  private readonly modeRecapHud: ModeRecapHud;
   private readonly crewBay: CrewBay;
   private readonly crewShields: CrewShields;
   private readonly crewReactions: CrewReactions;
@@ -293,6 +296,7 @@ export class CockpitUI {
     this.mathReview = new MathReviewPanel(this.get('math-review'), actions.continueMathReview);
     this.flightGuide = new FlightGuide(this.get('stage-guide'));
     this.fastMathHud = new FastMathHud(this.get('fast-math-live'), this.get('fast-math-result'));
+    this.modeRecapHud = new ModeRecapHud(this.get('mode-recap'), this.get('mode-recap-content'));
     this.crewBay = new CrewBay(this.get('lobby'), actions.action);
     this.crewShields = new CrewShields(this.get('crew-shields'));
     this.crewReactions = new CrewReactions(this.get('crew-reaction'));
@@ -462,7 +466,9 @@ export class CockpitUI {
     const previous = this.state;
     const wasPaused = previous?.paused;
     const enteringCrewBay = state?.phase === 'lobby' && (previous?.phase !== 'lobby' || previous.code !== state.code);
-    const clockChanged = previous?.runId !== state?.runId || previous?.phase !== state?.phase || wasPaused !== state?.paused;
+    const coasting = Boolean(state?.modeRecap);
+    const clockChanged = previous?.runId !== state?.runId || previous?.phase !== state?.phase ||
+      wasPaused !== state?.paused || Boolean(previous?.modeRecap) !== coasting;
     if (clockChanged || previous?.time !== state?.time) this.updatedAt = performance.now();
     if (clockChanged) this.shownTime = state?.time ?? 0;
     if (previous?.runId !== state?.runId || !state?.mathReview) this.resultReviewOpen = false;
@@ -479,6 +485,7 @@ export class CockpitUI {
     this.root.dataset.stage = state?.stage?.id ?? '';
     this.root.dataset.stageKind = state?.stage?.kind ?? '';
     this.root.dataset.flightMode = state?.flightMode ?? '';
+    this.root.dataset.modeRecap = String(coasting);
     this.root.dataset.run = state?.runId ?? '';
     this.root.dataset.time = String(state?.time ?? 0);
     this.renderGameMenu(state);
@@ -513,10 +520,11 @@ export class CockpitUI {
     this.magneticHud.render(view === 'flight' ? state : null);
     this.sideHud.render(view === 'flight' ? state : null);
     this.renderEvents(state);
-    const question = view === 'flight' && phase === 'flying' && (state?.flightMode === 'math-tunnel' || state?.fastMath) ? state.question : null;
+    const question = view === 'flight' && phase === 'flying' && !coasting &&
+      (state?.flightMode === 'math-tunnel' || state?.fastMath) ? state.question : null;
     this.renderMath(question, self?.inSpacesuit ?? false, state?.fastMath ? state.fastMathTier : undefined);
     this.renderDialogue(view === 'flight' ? state : null);
-    this.renderMathReview(showingBreakup || state?.bossIntro ? null : state);
+    this.renderMathReview(showingBreakup || state?.bossIntro || coasting ? null : state);
     this.renderBossIntro(view === 'flight' ? state : null);
     const resultPanel = this.get('result');
     const showResults = view === 'result' && !this.mathReviewVisible;
@@ -524,7 +532,8 @@ export class CockpitUI {
     const revealResult = resultPanel.hidden && showSalvageResult;
     resultPanel.hidden = !showSalvageResult;
     if (state && showSalvageResult) this.renderResult(state);
-    this.fastMathHud.render(state, view === 'flight', showResults);
+    this.fastMathHud.render(state, view === 'flight' && !coasting, showResults);
+    this.modeRecapHud.render(view === 'flight' ? state : null);
     if (revealResult) resultPanel.focus({ preventScroll: true });
     if (wasPaused && !state?.paused && view === 'flight') this.restoreFlightFocus();
   }
@@ -575,7 +584,7 @@ export class CockpitUI {
       this.crewBay.draw(now);
       return;
     }
-    const advancing = state.phase === 'flying' && !state.paused && !state.bossIntro;
+    const advancing = state.phase === 'flying' && !state.paused && !state.bossIntro && !state.modeRecap;
     const estimate = state.time + clamp((now - this.updatedAt) / 1000, 0, 0.1);
     // Steering and answer acknowledgements can repeat a simulation timestamp.
     // Interpolate between ticks without stepping the visible clock backward.
@@ -648,7 +657,7 @@ export class CockpitUI {
     }
     this.crewShields.render(state);
     this.renderTarget(state, self);
-    if (state.flightMode !== 'math-tunnel' || !canFly) this.flightGuide.hide();
+    if (state.flightMode !== 'math-tunnel' || !canFly || state.modeRecap) this.flightGuide.hide();
     else this.flightGuide.render(state, self);
   }
 

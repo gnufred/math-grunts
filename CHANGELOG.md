@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 8.1.0
+
+- See a two-second recap when a mode ends. Math Tunnel and Seizure Gallery show crew stats for the section just flown while the ships coast and can still steer. Magnetic Sprint standings appear during the existing regroup glide, and Fast Math previews the settled scores before the full results.
+
 ## 8.0.0
 
 - Choose **Fast Math** in the Crew Bay for a short solo drill or a competitive room. Clear 18 targets in 60 seconds, earn more points on harder equations, and keep an eye on the shield cost of missed or expired answers.

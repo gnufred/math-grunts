@@ -324,11 +324,11 @@ kbd {
 }
 .magnetic-hud[data-impact="true"] { border-top-color: var(--amber); }
 .magnetic-hud[data-impact="true"] #magnetic-status { color: var(--amber); }
-.magnetic-head, .magnetic-controls, .magnetic-rejoin {
+.magnetic-head, .magnetic-controls {
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px;
 }
 .magnetic-head strong { color: var(--magnetic-accent); font-size: 0.85rem; }
-.magnetic-head span, .magnetic-rejoin span { font-variant-numeric: tabular-nums; }
+.magnetic-head span { font-variant-numeric: tabular-nums; }
 .magnetic-progress { height: 4px; background: #72bbc638; margin: 7px 0; }
 .magnetic-progress i {
   display: block; height: 100%; background: var(--magnetic-accent);
@@ -337,14 +337,6 @@ kbd {
 .magnetic-controls { font-size: 0.68rem; }
 .magnetic-controls b { color: var(--magnetic-accent); }
 .magnetic-slot { margin: 6px 0 0; color: var(--magnetic-accent); font-size: 0.72rem; }
-#magnetic-ranks { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 2px; }
-#magnetic-ranks li {
-  display: grid; grid-template-columns: 2ch 1fr auto; gap: 7px;
-  padding: 3px 6px; border-left: 2px solid var(--pilot); background: #ffffff0f;
-}
-#magnetic-ranks li[data-self="true"] { background: #76ecdc26; }
-#magnetic-ranks b { color: var(--pilot); }
-.magnetic-rejoin { color: var(--muted); font-size: 0.69rem; }
 
 .cockpit[data-flight-mode="side-shooter"] .loadout,
 .cockpit[data-flight-mode="side-shooter"] .flight-keys { display: none; }

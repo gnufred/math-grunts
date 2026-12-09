@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## In-flight recaps in 8.1.0
+
+The cockpit’s combat feed rolls over before a section ends. The session now records kills, math attempts, actual shield repairs, and ship losses in the same journal as the debrief. Each mode entry marks the baseline for the next recap. The Math Tunnel and Gallery coast on the held corridor used by comms, with steering active and combat and contract time held. The Sprint card fits into the first two seconds of the existing regroup glide. Fast Math holds the settled score board for two seconds before opening its results and worked-answer review.
+
+A solo Chromium flight verified arrow steering and tunnel movement with the clock held. Two Chromium cockpits and two automated pilots on one WebSocket server saw both Math Tunnel splits, the Gallery recap, the Sprint standings, and the final debrief on a complete grade-five run. The Sprint card closed while the regroup glide was still moving. A second four-seat room verified Fast Math’s scores in both languages before the full results, and the French cards fit at 320 pixels. All 101 tests passed on Node 22.18 and 24. Strict lint, package and archive verification, and the Pages build passed.
+
 ## Fast Math in 8.0.0
 
 The room owns the round clock and each pilot’s question, targets, shield, and score. Same-tier pilots get identical seeded question sequences. A miss shows the answer beside the live score board, and the full worked answer is available after the round. The first 3D formation read as a single cluster, so the final layout gives each wave two heights and draws a ring around the current target.

@@ -63,6 +63,7 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
       input.directionChanged();
       return;
     }
+    if (state?.modeRecap) return;
     const blasterFocus = !control || control.id === 'touch-fire' || held.has(key);
     if (matchesBinding(key, 'blaster') && state?.phase === 'flying' && mode === 'side-shooter' && blasterFocus) {
       event.preventDefault();

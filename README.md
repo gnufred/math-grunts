@@ -85,7 +85,9 @@ Enemies keep attacking while you type, and their muzzles glow before a shot. Pra
 
 A wrong answer or timeout spends the shot and opens a worked answer. Select **Continue** to return to the weapon. Arm a collected Math Bomb from the cockpit. It deals 70 damage to every enemy from a ship when all three answers are correct within 18 seconds. A wrong or late answer can cost each ship up to 25 shield. [Math progression](MATH-PROGRESSION.md)
 
-The end-of-run debrief shows the route you flew across five difficulty lanes. Each waypoint marks the flight time of a mode change, chosen passage, or named boss encounter. The crew totals cover solved math shots, enemies destroyed, shield points recovered, and ships lost. Flight time follows the contract clock, which holds during shared pauses and cinematics.
+A two-second card at each Math Tunnel and Seizure Gallery exit shows the section time and crew stats. You can steer while the tunnel scrolls, with the contract clock, combat, and hazards held. Magnetic Sprint shows standings during the regroup glide. Fast Math shows the final points briefly in flight before opening its results screen.
+
+The end-of-run debrief shows the route you flew across five difficulty lanes. Each waypoint marks the flight time of a mode change, chosen passage, or named boss encounter. The crew totals cover solved math shots, enemies destroyed, shield points recovered, and ships lost. Flight time follows the contract clock, which holds during shared pauses, cinematics, and the tunnel and gallery recaps.
 
 Use **Review last answer** to open a pending worked solution from the debrief. Cleared runs record a local best for their crew size and course version.
 

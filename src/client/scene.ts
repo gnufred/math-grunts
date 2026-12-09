@@ -103,6 +103,10 @@ function flightHull(pilot: PilotId, inSpacesuit: boolean, composited: boolean): 
   return { hull, propulsion };
 }
 
+function holdsCourseRail(state: Snapshot | null): boolean {
+  return state?.phase === 'dialogue' || Boolean(state?.modeRecap);
+}
+
 export class TunnelScene {
   private readonly renderer: WebGLRenderer;
   private readonly canvas: HTMLCanvasElement;
@@ -112,7 +116,7 @@ export class TunnelScene {
   }));
   private readonly camera = new PerspectiveCamera(65, 1, 0.12, 170);
   private readonly track = new TunnelTrack();
-  private readonly commsTrack = new TunnelTrack();
+  private readonly coastingTrack = new TunnelTrack();
   private readonly magneticScenery = new MagneticScenery();
   private readonly magneticMotion = new MagneticMotion();
   private readonly sideScene = new SideShooterScene();
@@ -167,7 +171,7 @@ export class TunnelScene {
     this.hangar.add(shipMesh('vesper'));
     this.fastMathTarget.visible = false;
     this.courseObjects.add(this.shieldOrbs.group, this.sideScene.group, this.fastMathTarget);
-    this.scene.add(this.hangar, this.track.group, this.commsTrack.group, this.courseObjects, this.magneticScenery.group, this.effects.group);
+    this.scene.add(this.hangar, this.track.group, this.coastingTrack.group, this.courseObjects, this.magneticScenery.group, this.effects.group);
     this.makeDust();
     this.resize(canvas);
     new ResizeObserver(() => { this.resize(canvas); }).observe(canvas);
@@ -211,20 +215,21 @@ export class TunnelScene {
     this.sideScene.sync(state?.sideShooter ?? null);
     this.magneticScenery.sync(state?.track.magnetic);
     this.magneticMotion.sync(state?.magneticRace ?? null, now);
-    const wasComms = this.state?.phase === 'dialogue';
-    if (state?.phase === 'dialogue' && (!wasComms || newRun)) {
+    const wasHeld = holdsCourseRail(this.state);
+    const held = holdsCourseRail(state);
+    if (state && held && (!wasHeld || newRun)) {
       const station = trackDistance(state.time, state.track);
       const { channel, profile } = flightSection(station, this.marks);
       // Scroll one cross-section from the held route. The real course keeps
       // its branches and hazards ready behind this view.
-      this.commsTrack.setCorridor(channel, profile);
-    } else if (wasComms && state?.phase !== 'dialogue') {
+      this.coastingTrack.setCorridor(channel, profile);
+    } else if (wasHeld && !held) {
       // Keep every nearby rib and light at its last visual position when the
       // scan of the real track resumes at the same race station.
       this.track.setSceneryOffset(this.sceneryOffset);
-      this.commsTrack.clearCells();
+      this.coastingTrack.clearCells();
     }
-    if (this.state?.time !== state?.time || this.state?.phase !== state?.phase || this.state?.paused !== state?.paused) {
+    if (this.state?.time !== state?.time || this.state?.phase !== state?.phase || this.state?.paused !== state?.paused || wasHeld !== held) {
       this.receivedAt = now;
     }
     if (this.state?.bossIntro?.age !== state?.bossIntro?.age || this.state?.paused !== state?.paused) this.introReceivedAt = now;
@@ -264,7 +269,7 @@ export class TunnelScene {
     const dt = this.lastFrame ? clamp(now - this.lastFrame, 0, 0.075) : 1 / 60;
     this.lastFrame = now;
     const atBay = !state || state.phase === 'lobby';
-    const comms = state?.phase === 'dialogue';
+    const held = holdsCourseRail(state);
     const flightTime = this.flightTime(now, dt);
     const racers = this.magneticMotion.sample(now);
     const me = state?.players.find(player => player.id === state.selfId && player.connected);
@@ -280,7 +285,8 @@ export class TunnelScene {
     const distance = sprinting ? sprinting.station + sprinting.follow.distance :
       atBay ? 2.2 : trackDistance(flightTime, state.track);
     const speed = state?.phase === 'flying' ? (follow?.speed ?? trackSpeed(flightTime, state.track)) : FORWARD_SPEED;
-    const scenerySpeed = comms ? COMMS_SPEED * (this.reduceMotion.matches ? 0.5 : 1) : intro ? 2 : speed;
+    const coastSpeed = state?.modeRecap ? FORWARD_SPEED : COMMS_SPEED;
+    const scenerySpeed = held ? coastSpeed * (this.reduceMotion.matches ? 0.5 : 1) : intro ? 2 : speed;
     const boost = follow ? clamp((speed - MAGNETIC_SPEED.cruise) / (MAGNETIC_SPEED.boost - MAGNETIC_SPEED.cruise), 0, 1) :
       clamp((speed / FORWARD_SPEED - 1) / 2.8, 0, 1);
     const sprintThrottle = state?.phase === 'flying' && state.magneticRace?.phase === 'racing' &&
@@ -296,16 +302,16 @@ export class TunnelScene {
     const sideAge = state?.stage ? flightTime - (state.time - state.stage.age) : 0;
     const sideMix = side ? sideTurnBlend(sideAge) : 0;
 
-    const ahead = comms ? center : railX(distance + 16, this.marks);
-    this.aimCamera(atBay, comms, now, dt, center, ahead, fov, follow?.angle ?? 0, sprinting?.contact ?? 0, sideMix, cinematic);
+    const ahead = held ? center : railX(distance + 16, this.marks);
+    this.aimCamera(atBay, held, now, dt, center, ahead, fov, follow?.angle ?? 0, sprinting?.contact ?? 0, sideMix, cinematic);
     this.setFog(distance, state, dt, sprinting?.contact ?? 0, sideMix);
-    this.track.group.visible = !comms;
-    this.commsTrack.group.visible = comms;
-    this.courseObjects.visible = !atBay && !comms && !sprinting;
-    this.magneticScenery.group.visible = !atBay && !comms;
-    if (comms) {
+    this.track.group.visible = !held;
+    this.coastingTrack.group.visible = held;
+    this.courseObjects.visible = !atBay && !held && !sprinting;
+    this.magneticScenery.group.visible = !atBay && !held;
+    if (held) {
       this.sceneryOffset += scenerySpeed * dt;
-      this.commsTrack.draw(distance + this.sceneryOffset);
+      this.coastingTrack.draw(distance + this.sceneryOffset);
     } else {
       this.track.draw(distance);
       const raceElapsed = section && state.magneticRace ?
@@ -313,7 +319,7 @@ export class TunnelScene {
       this.magneticScenery.draw(distance, flightTime, this.reduceMotion.matches, raceElapsed);
     }
     this.dustDistance += scenerySpeed * dt;
-    this.drawDust(center, (atBay ? 0.035 : comms ? 0.25 : 0.32) * (1 - 0.7 * sideMix), boost);
+    this.drawDust(center, (atBay ? 0.035 : held ? 0.25 : 0.32) * (1 - 0.7 * sideMix), boost);
     this.hangar.visible = atBay;
     if (atBay) this.drawHangar(now, dt);
     else if (sprinting) {
@@ -321,7 +327,7 @@ export class TunnelScene {
     } else {
       this.drawShips(state, distance, speed, now, dt, shake, sideMix);
       if (cinematic > 0) this.poseSquad(cinematic);
-      if (!comms) {
+      if (!held) {
         this.drawEnemies(state, distance, flightTime, now, introAge, reel);
         this.drawPickups(state, distance, now);
         this.shieldOrbs.draw(state, flightTime, distance, this.marks);
@@ -338,7 +344,7 @@ export class TunnelScene {
   private flightTime(now: number, dt: number): number {
     if (!this.state) return 0;
     if (this.state.paused) return this.renderedTime;
-    if (this.state.bossIntro) {
+    if (this.state.bossIntro || this.state.modeRecap) {
       this.renderedTime = this.state.time;
       return this.renderedTime;
     }
@@ -360,9 +366,9 @@ export class TunnelScene {
     return this.renderedTime;
   }
 
-  private aimCamera(atBay: boolean, comms: boolean, now: number, dt: number, center: number, ahead: number,
+  private aimCamera(atBay: boolean, held: boolean, now: number, dt: number, center: number, ahead: number,
     fov: number, angle: number, contact: number, sideMix: number, cinematic: number): void {
-    const y = 3.52 + Math.sin(now * 1.45) * (comms ? 0.085 : 0.032);
+    const y = 3.52 + Math.sin(now * 1.45) * (held ? 0.085 : 0.032);
     const orbit = magneticPoint(angle, 2.45);
     // Frame the wall contact below the hull, with room for the sprint HUD.
     const aim = magneticPoint(angle, 3.8);
@@ -396,7 +402,7 @@ export class TunnelScene {
     if (state?.stage?.id === 'joint-property' || state?.stage?.id === 'recovery-joint-property') accent = '#3b2b4a';
     this.fogColor.lerp(this.desiredFog.set(accent), 1 - Math.exp(-2.2 * dt));
     this.fog.color.copy(this.fogColor);
-    const range = state?.phase === 'dialogue' ? COMMS_VISIBILITY : FLIGHT_VISIBILITY;
+    const range = holdsCourseRail(state) ? COMMS_VISIBILITY : FLIGHT_VISIBILITY;
     this.fog.near = 14 + sideMix * 13;
     this.fog.far += (range - this.fog.far) * (1 - Math.exp(-3.2 * dt));
   }

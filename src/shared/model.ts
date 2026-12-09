@@ -2,6 +2,7 @@ import type { MagneticRaceView, MagneticSection } from './magnetic-track.ts';
 import type { SideGallery, SideShooterView } from './side-shooter.ts';
 import type { BossId, BossIntro, BossPhase, MathBossKind } from './boss-encounters.ts';
 import type { RunReport } from './run-report.ts';
+import type { ModeRecapView } from './mode-recap.ts';
 import type { FastMathTier, FastMathView, MatchMode } from './fast-math.ts';
 
 export const MAX_PILOTS = 4;
@@ -284,6 +285,7 @@ export interface Snapshot {
   stage: StageView | null;
   track: TrackView;
   flightMode: FlightMode;
+  modeRecap?: ModeRecapView;
   matchMode: MatchMode;
   fastMathTier: FastMathTier;
   fastMath: FastMathView | null;

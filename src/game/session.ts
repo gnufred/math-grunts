@@ -4,7 +4,7 @@ import type { RoomErrorKey } from '../shared/i18n/wire-text.ts';
 import { clamp, MAX_PILOTS, MAX_SHIELD, PILOTS, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
 import type {
   DebrisPlacement, DebrisView, DialogueView, FlightMode, GameEvent, ImpactSource, MathFailureReason, Phase, PickupView, PilotId, PlayerView, Route, RunResult,
-  ShieldOrb, ShieldOrbPosition, Snapshot, StageView, Steering, StoryLine, TrackView,
+  ShieldOrb, ShieldOrbPosition, Snapshot, StageView, Steering, SteeringMode, StoryLine, TrackView,
 } from '../shared/model.ts';
 import type { FlightControls, GameInput } from '../shared/protocol.ts';
 import { BOSS_INTRO_SECONDS, isMathBoss } from '../shared/boss-encounters.ts';
@@ -47,6 +47,8 @@ import { RunJournal } from './run-journal.ts';
 import { FastMathMatch } from './fast-math.ts';
 import { FAST_MATH_TIERS } from '../shared/fast-math.ts';
 import type { FastMathTier, MatchMode } from '../shared/fast-math.ts';
+import { MODE_RECAP_SECONDS } from '../shared/mode-recap.ts';
+import type { ModeRecapView } from '../shared/mode-recap.ts';
 
 const DIALOGUE_AUTO_ADVANCE = 18;
 const MAX_EVENTS = 32;
@@ -86,6 +88,12 @@ interface SessionOptions {
   seed?: () => number;
 }
 
+function courseMode(kind: ActiveStage['kind']): SteeringMode {
+  if (kind === 'side') return 'side-shooter';
+  if (kind === 'magnetic') return 'magnetic-sprint';
+  return 'math-tunnel';
+}
+
 // The same rules run in the browser for solo and on the server for co-op. The
 // client only renders the public snapshot and sends intent, never damage or time.
 export class GameSession {
@@ -96,6 +104,7 @@ export class GameSession {
   private paused = false;
   private matchMode: MatchMode = 'salvage';
   private fastMath: FastMathMatch | null = null;
+  private modeRecap: ModeRecapView | undefined;
   private readonly newSeed: () => number;
   private storyRandom: Random = seededRandom(0);
   private reactionRandom: Random = seededRandom(0);
@@ -125,7 +134,6 @@ export class GameSession {
   private debris: DebrisView[] = [];
   private result: RunResult | null = null;
   private crewSize = 1;
-  private counters = { kills: 0, correct: 0, attempted: 0 };
   private journal = new RunJournal();
   private events: GameEvent[] = [];
 
@@ -208,7 +216,7 @@ export class GameSession {
     const player = this.players.get(id);
     if (!player?.connected) return 'room.error.pilotDisconnected';
     if (input.type === 'set-paused') return this.setPaused(player, input.paused);
-    if (this.paused) return;
+    if (this.paused || (this.modeRecap && input.type !== 'drive')) return;
     this.revision++;
     switch (input.type) {
       case 'drive': {
@@ -306,14 +314,25 @@ export class GameSession {
     if (this.phase !== 'flying') return;
 
     this.revision++;
-    if (this.fastMath) {
-      this.time = this.fastMath.advance(this.time + delta);
-      this.finishFastMath();
-    } else if (this.stage) this.advanceFlight(this.time + delta);
+    this.advanceFlight(this.time + delta);
   }
 
   private advanceFlight(end: number): void {
-    while (this.phase === 'flying' && this.stage && this.time < end) {
+    while (this.phase === 'flying' && this.time < end) {
+      if (this.modeRecap) {
+        // A recap holds the active clock and hazards, like a crew radio call.
+        // Consume its wall time before advancing the next combat stage.
+        const spent = Math.min(end - this.time, this.modeRecap.remaining);
+        end -= spent;
+        this.coastThroughRecap(spent);
+        continue;
+      }
+      if (this.fastMath) {
+        this.time = this.fastMath.advance(end);
+        this.finishFastMath();
+        continue;
+      }
+      if (!this.stage) return;
       if (this.bossIntro) {
         // Consume wall time on the shared shot. The contract, rail, and
         // enemy clocks resume at the same instant for every seat.
@@ -498,7 +517,7 @@ export class GameSession {
       revision: this.revision, runId: this.runId, phase: this.phase, paused: this.paused, code: this.code,
       online: Boolean(this.code), selfId: id, hostId: this.hostId, leaderId: this.leaderId,
       players, time: this.time, route: this.route, stage, track: { ...this.track }, debris: this.debris.slice(),
-      flightMode: this.flightMode,
+      flightMode: this.flightMode, modeRecap: this.modeRecap,
       matchMode: this.matchMode, fastMathTier: player?.fastMathTier ?? 'basic', fastMath,
       magneticRace: this.magneticRace?.view() ?? null,
       sideShooter: this.sideShooter?.view() ?? null,
@@ -545,6 +564,7 @@ export class GameSession {
     this.bossIntro = undefined;
     this.magneticRace = null;
     this.sideShooter = null;
+    this.modeRecap = undefined;
     this.stageStarted = 0;
     this.result = null;
     this.route = null;
@@ -557,7 +577,6 @@ export class GameSession {
     this.shieldOrbs = [];
     this.remaining = fastMath ? [] : planContract(randomFor(seed, 'contract'));
     this.events = [];
-    this.counters = { kills: 0, correct: 0, attempted: 0 };
     this.journal = new RunJournal();
     this.crewSize = crew.length;
     for (const [index, member] of [...this.players.values()].entries()) {
@@ -592,7 +611,9 @@ export class GameSession {
   }
 
   private finishFastMath(): void {
-    if (this.fastMath?.finished) this.phase = 'won';
+    if (this.phase === 'flying' && this.fastMath?.finished && !this.modeRecap) {
+      this.modeRecap = { mode: 'fast-math', remaining: MODE_RECAP_SECONDS };
+    }
   }
 
   private returnToBay(): void {
@@ -606,6 +627,7 @@ export class GameSession {
     this.magneticRace = null;
     this.sideShooter = null;
     this.fastMath = null;
+    this.modeRecap = undefined;
     this.time = 0;
     this.enemies = [];
     this.shieldOrbs = [];
@@ -627,6 +649,35 @@ export class GameSession {
   }
 
   private nextStep(): void {
+    const next = this.remaining.at(0);
+    const mode = this.journal.mode;
+    // The Sprint reports its standings during its existing regroup glide.
+    const leavingMode = !next || next.kind === 'finish' || (next.kind !== 'dialogue' && courseMode(next.kind) !== mode);
+    if ((mode === 'math-tunnel' || mode === 'side-shooter') && leavingMode) {
+      this.modeRecap = {
+        mode,
+        remaining: MODE_RECAP_SECONDS,
+        stats: this.journal.sectionStats(this.time),
+      };
+      return;
+    }
+    this.enterNextStep();
+  }
+
+  private coastThroughRecap(delta: number): void {
+    const recap = this.modeRecap;
+    if (!recap) return;
+    if (recap.mode !== 'fast-math') this.movePilots(delta);
+    if (delta < recap.remaining) {
+      this.modeRecap = { ...recap, remaining: recap.remaining - delta };
+      return;
+    }
+    this.modeRecap = undefined;
+    if (recap.mode === 'fast-math') this.phase = 'won';
+    else this.enterNextStep();
+  }
+
+  private enterNextStep(): void {
     if (this.stage?.kind === 'recovery') this.shieldOrbs = [];
     const next = this.remaining.shift();
     if (!next || next.kind === 'finish') {
@@ -640,8 +691,7 @@ export class GameSession {
     this.stage = next.kind === 'fork' ? { ...next, seconds: JUNCTION_SECONDS } : next;
     this.stageStarted = this.time;
     this.phase = 'flying';
-    const mode = next.kind === 'side' ? 'side-shooter' : next.kind === 'magnetic' ? 'magnetic-sprint' : 'math-tunnel';
-    this.journal.enterMode(mode, this.time, this.difficulty);
+    this.journal.enterMode(courseMode(next.kind), this.time, this.difficulty);
     if (next.kind === 'fork') {
       this.openJunction(next);
     } else if (next.kind === 'side') {
@@ -772,7 +822,7 @@ export class GameSession {
       player.x = contact.position.x;
       player.y = contact.position.y;
       if (contact.clearance >= WALL_REARM_DISTANCE) player.touchingWall = false;
-      // Comms keeps the same wall limits. Damage contacts resume with the rail.
+      // Coasting keeps the same wall limits. Damage contacts resume with the rail.
       if (!advancing) continue;
       if (contact.hit) {
         if (!player.touchingWall && this.time >= player.wallReadyAt) {
@@ -965,8 +1015,7 @@ export class GameSession {
     rearmSolvedShot(player, prompt, this.time);
     const { targetId, weapon } = prompt;
     const damageScale = pilotDamageScale(player.inSpacesuit);
-    this.counters.attempted++;
-    this.counters.correct++;
+    this.journal.attemptShot(true);
     if (weapon === 'bomb') {
       this.emit({ type: 'bomb', actorId: player.id, text: 'Math Bomb detonated' });
       for (const enemy of this.enemies) this.damageEnemy(enemy, BOMB.damage * damageScale, player.id);
@@ -995,7 +1044,7 @@ export class GameSession {
     const cycle = mathReviewCycle(question, failedAnswer, player.shield, this.time);
     const { review } = cycle;
     player.weaponCycle = cycle;
-    this.counters.attempted++;
+    this.journal.attemptShot(false);
     const failure = { reason: review.reason, at: this.time };
     if (review.weapon === 'bomb') {
       this.emit({ type: 'bomb', actorId: player.id, failure, text: 'Bomb backblast · crew hit' });
@@ -1079,7 +1128,7 @@ export class GameSession {
   }
 
   private recordKill(enemy: Pick<Enemy, 'id' | 'kind'>, actorId: string, wreckPosition?: GameEvent['wreckPosition']): void {
-    this.counters.kills++;
+    this.journal.destroyEnemy();
     if (isMathBoss(enemy.kind) || enemy.kind === 'repo-tug') this.journal.resolveBoss(enemy.kind, 'defeated', this.time);
     this.emit({ type: 'destroy', actorId, enemyId: enemy.id, enemyKind: enemy.kind, wreckPosition, text: `${en[ENEMIES[enemy.kind].nameKey]} cleared` });
   }
@@ -1097,12 +1146,13 @@ export class GameSession {
     this.paused = false;
     this.dialogue = null;
     this.bossIntro = undefined;
+    this.modeRecap = undefined;
     this.shieldOrbs = [];
     if (reason === 'wipe') for (const pilot of this.players.values()) pilot.inSpacesuit = false;
     this.retireUnfiredShots();
     this.result = {
       reason, time: this.time, route: this.route, crewSize: this.crewSize, job: this.job.label,
-      ...this.counters, report: this.journal.finish(),
+      ...this.journal.combatTotals(), report: this.journal.finish(),
     };
     if (bombFailure) this.result.bombFailure = bombFailure;
   }

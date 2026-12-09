@@ -1,8 +1,7 @@
 import {
-  angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_PLATE_HALF_DEPTH, MAGNETIC_RESULTS_SECONDS, MAGNETIC_SPEED,
+  angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_PLATE_HALF_DEPTH, MAGNETIC_SPEED,
   magneticProgress, magneticSlotHullArc,
 } from '../shared/magnetic-track.ts';
-import type { MagneticRaceView } from '../shared/magnetic-track.ts';
 import { pilotHull, ROLL_GATE_HULL } from '../shared/ship-roll.ts';
 import { PILOTS, pilotCanFly } from '../shared/model.ts';
 import type { Snapshot } from '../shared/model.ts';
@@ -11,34 +10,23 @@ import { flightKeyHints } from './control-guide.ts';
 
 export const magneticHudMarkup = `
   <section id="magnetic-hud" class="magnetic-hud heavy-panel" aria-label="${t('mode.magneticSprint')}" hidden>
-    <div id="magnetic-live">
-      <div class="magnetic-head">
-        <strong id="magnetic-status" role="status"></strong>
-        <span id="magnetic-position"></span>
-        <span id="magnetic-time"></span>
-      </div>
-      <div id="magnetic-progress" class="magnetic-progress" role="progressbar" aria-label="${t('sprint.progress')}"><i></i></div>
-      <div class="magnetic-controls">
-        ${flightKeyHints('magnetic-sprint')}
-        <b id="magnetic-pace"></b>
-      </div>
-      <p class="magnetic-slot" id="magnetic-slot" hidden></p>
-      <p class="magnetic-slot" id="magnetic-spider" hidden></p>
+    <div class="magnetic-head">
+      <strong id="magnetic-status" role="status"></strong>
+      <span id="magnetic-position"></span>
+      <span id="magnetic-time"></span>
     </div>
-    <div id="magnetic-results" hidden>
-      <div class="magnetic-head">
-        <strong id="magnetic-winner" role="status"></strong>
-        <span id="magnetic-finish-time"></span>
-      </div>
-      <ol id="magnetic-ranks" aria-label="${t('sprint.standings')}"></ol>
-      <p class="magnetic-rejoin">${t('sprint.reforming')} <span id="magnetic-rejoin-time"></span></p>
+    <div id="magnetic-progress" class="magnetic-progress" role="progressbar" aria-label="${t('sprint.progress')}"><i></i></div>
+    <div class="magnetic-controls">
+      ${flightKeyHints('magnetic-sprint')}
+      <b id="magnetic-pace"></b>
     </div>
+    <p class="magnetic-slot" id="magnetic-slot" hidden></p>
+    <p class="magnetic-slot" id="magnetic-spider" hidden></p>
   </section>`;
 
 export class MagneticHud {
   private readonly root: HTMLElement;
   private readonly elements = new Map<string, HTMLElement>();
-  private resultsShown = false;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -47,22 +35,8 @@ export class MagneticHud {
 
   render(state: Snapshot | null): void {
     const race = state?.phase === 'flying' ? state.magneticRace : null;
-    this.root.hidden = !race;
-    if (!race || !state) {
-      this.resultsShown = false;
-      return;
-    }
-
-    const closing = race.phase === 'regroup';
-    this.get('magnetic-live').hidden = closing;
-    this.get('magnetic-results').hidden = !closing;
-    if (closing) {
-      this.root.dataset.impact = 'false';
-      if (!this.resultsShown) this.showStandings(state, race);
-      this.resultsShown = true;
-      this.text('magnetic-rejoin-time', secondsLabel(Math.max(0, MAGNETIC_RESULTS_SECONDS - race.phaseAge), 1));
-      return;
-    }
+    this.root.hidden = !race || race.phase === 'regroup';
+    if (!race || !state || race.phase === 'regroup') return;
 
     const rivals = race.racers.filter(racer => state.players.some(player =>
       player.id === racer.id && player.connected && pilotCanFly(player)));
@@ -129,33 +103,6 @@ export class MagneticHud {
     const ready = aimed && Math.abs(offset) + magneticSlotHullArc(racer.roll) < slot.slotHalfArc;
     this.text('magnetic-slot', ready ? t('sprint.gapAligned') : aimed ? t('sprint.gapRoll') :
       t(offset < 0 ? 'sprint.gapLeftWithRoll' : 'sprint.gapRightWithRoll'));
-  }
-
-  private showStandings(state: Snapshot, { standings, elapsed }: MagneticRaceView): void {
-    const winners = standings.filter(row => row.place === 1);
-    const winner = state.players.find(player => player.id === winners.at(0)?.id);
-    this.text('magnetic-winner', !state.online ? t('sprint.clear') : winners.length > 1 ? t('sprint.tie') :
-      winner ? t('sprint.winner', { name: PILOTS[winner.pilot].name }) : t('sprint.results'));
-    this.text('magnetic-finish-time', secondsLabel(elapsed, 2));
-    const entries: HTMLLIElement[] = [];
-    for (const row of standings) {
-      const player = state.players.find(member => member.id === row.id);
-      if (!player) continue;
-      const pilot = PILOTS[player.pilot];
-      const item = document.createElement('li');
-      item.style.setProperty('--pilot', pilot.color);
-      if (row.id === state.selfId) item.dataset.self = 'true';
-      const place = document.createElement('b');
-      place.textContent = row.place === null ? '—' : String(row.place);
-      const name = document.createElement('strong');
-      name.textContent = pilot.name + (row.id === state.selfId ? t('roster.youSuffix') : '');
-      const progress = document.createElement('span');
-      progress.textContent = row.place === null ? t(player.connected && !pilotCanFly(player) ? 'flight.shipDestroyed' : 'roster.offline') :
-        row.place === 1 ? t('sprint.finished') : `${Math.floor(magneticProgress(row.distance) * 100)}%`;
-      item.append(place, name, progress);
-      entries.push(item);
-    }
-    this.get('magnetic-ranks').replaceChildren(...entries);
   }
 
   private text(id: string, value: string): void {

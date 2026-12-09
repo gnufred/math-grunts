@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { GameSession } from '../src/game/session.ts';
 import { FAST_MATH_MISS_DAMAGE, FAST_MATH_SECONDS, FAST_MATH_TARGETS } from '../src/shared/fast-math.ts';
 import type { FastMathTier } from '../src/shared/fast-math.ts';
+import { MODE_RECAP_SECONDS } from '../src/shared/mode-recap.ts';
 import { parseClientMessage } from '../src/shared/protocol.ts';
 import { expectPresent } from './expect-present.ts';
 import { solve } from './solve.ts';
@@ -82,10 +83,21 @@ void test('advanced points can beat an earlier clear and an idle pilot cannot pr
     clear(game, ids[1]);
   }
   assert.deepEqual([...skills], ['parentheses', 'distribution', 'difference-of-squares']);
-  game.tick(99);
+  game.tick(48);
+  const recap = game.snapshot(ids[0]);
+  assert.equal(recap.phase, 'flying');
+  assert.equal(recap.question, null);
+  assert.deepEqual(recap.modeRecap, { mode: 'fast-math', remaining: MODE_RECAP_SECONDS });
+  assert.deepEqual(game.snapshot(ids[1]).modeRecap, recap.modeRecap);
+  game.tick(MODE_RECAP_SECONDS / 2);
+  assert.equal(game.snapshot(ids[0]).time, recap.time);
+  assert.equal(game.snapshot(ids[0]).phase, 'flying');
+  game.tick(MODE_RECAP_SECONDS / 2);
   const result = game.snapshot(ids[0]);
   assert.equal(result.phase, 'won');
   assert.equal(result.time, 51);
+  assert.equal(result.modeRecap, undefined);
+  assert.deepEqual(result.fastMath?.scores, recap.fastMath?.scores);
   assert.deepEqual(expectPresent(result.fastMath).scores.map(pilot => [pilot.id, pilot.points, pilot.place]),
     [[ids[1], 21, 1], [ids[0], 18, 2]]);
 });

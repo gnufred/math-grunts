@@ -13,6 +13,7 @@ import { FORWARD_SPEED, trackDistance, trackSpeed } from '../src/shared/flight-p
 import { angleBetween, MAGNETIC_FINISH, MAGNETIC_LENGTH, MAGNETIC_RESULTS_SECONDS } from '../src/shared/magnetic-track.ts';
 import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../src/shared/shield-orbs.ts';
 import { SIDE_SECONDS } from '../src/shared/side-shooter.ts';
+import { MODE_RECAP_SECONDS } from '../src/shared/mode-recap.ts';
 import { bombBackblastFor } from '../src/client/weapon-feedback.ts';
 import { newShipLosses } from '../src/client/ship-loss.ts';
 import { expectPresent } from './expect-present.ts';
@@ -708,18 +709,57 @@ void test('a fatal backblast reports the actual shield loss and keeps the cause 
 void test('a solo and four-pilot crew can finish a full course and reset run gear', () => {
   for (const size of [1, 4]) {
     const game = start(size);
+    const options = { size, pose: flyHardRoutes, avoidSprintMines: true };
+    const beforeGallery = until(game, snap => snap.modeRecap?.mode === 'math-tunnel', options);
+    const opening = expectPresent(beforeGallery.modeRecap);
+    assert.equal(opening.mode, 'math-tunnel');
+    assert.ok(opening.remaining > MODE_RECAP_SECONDS - 0.051);
+    assert.ok(opening.stats.correct > 0);
+    assert.equal(beforeGallery.question, null);
+    for (const id of crew.slice(1, size)) assert.deepEqual(game.snapshot(id).modeRecap, opening);
+
+    game.command(crew[0], { type: 'drive', x: 0, y: 1 });
+    game.tick(0.2);
+    const coasting = game.snapshot(crew[0]);
+    assert.ok(coasting.players[0].y > beforeGallery.players[0].y);
+    assert.equal(coasting.time, beforeGallery.time);
+    assert.deepEqual(coasting.events, beforeGallery.events);
+    assert.deepEqual(coasting.players.map(player => player.shield), beforeGallery.players.map(player => player.shield));
+    const remaining = expectPresent(coasting.modeRecap).remaining;
+    assert.ok(Math.abs(remaining - (opening.remaining - 0.2)) < 1e-8);
+    game.command(crew[0], { type: 'set-paused', paused: true });
+    game.tick(3);
+    assert.deepEqual(game.snapshot(crew[0]).modeRecap, coasting.modeRecap);
+    game.command(crew[0], { type: 'set-paused', paused: false });
+
+    const beforeSprint = until(game, snap => snap.modeRecap?.mode === 'side-shooter', options);
+    const gallery = expectPresent(beforeSprint.modeRecap);
+    assert.equal(gallery.mode, 'side-shooter');
+    assert.equal(gallery.stats.attempted, 0);
+    assert.ok(Math.abs(gallery.stats.seconds - SIDE_SECONDS) < 1e-8);
     const boss = until(game, snap => snap.stage?.id === 'joint-property' && snap.enemies.length > 0,
-      { size, pose: flyHardRoutes, avoidSprintMines: true });
+      options);
     assert.equal(boss.enemies.length, 1);
     assert.equal(boss.enemies[0].maxShield, Math.round(ENEMIES.moon.shield * size * DIFFICULTIES[5].combat.shield));
     assert.deepEqual(boss.track.junctions.map(junction => junction.passages.pressure.mouthWidth),
       [2, 3, 4, 5].map(level => DIFFICULTIES[level as 2 | 3 | 4 | 5].mouthWidth));
-    const done = until(game, snap => snap.phase === 'won', { size, pose: flyHardRoutes });
+    const beforeDebrief = until(game, snap => snap.modeRecap?.mode === 'math-tunnel', options);
+    const closing = expectPresent(beforeDebrief.modeRecap);
+    assert.equal(closing.mode, 'math-tunnel');
+    assert.equal(closing.stats.kills, 1);
+    assert.ok(closing.stats.correct > 0);
+    game.tick(closing.remaining + 0.01);
+    const done = game.snapshot(crew[0]);
+    assert.equal(done.phase, 'won');
+    assert.equal(done.time, beforeDebrief.time);
     const result = expectPresent(done.result);
     assert.equal(result.crewSize, size);
     assert.equal(result.route, 'pressure');
     assert.ok(result.time > 35 && result.time < 125);
     assert.ok(result.kills >= 3 * size + 3);
+    assert.equal(result.kills, opening.stats.kills + gallery.stats.kills + closing.stats.kills);
+    assert.equal(result.attempted, opening.stats.attempted + closing.stats.attempted);
+    assert.equal(result.correct, opening.stats.correct + closing.stats.correct);
     const { waypoints } = expectPresent(result.report);
     assert.deepEqual(waypoints.filter(point => point.kind === 'mode').map(({ mode, grade }) => [mode, grade]),
       [['math-tunnel', 1], ['side-shooter', 5], ['magnetic-sprint', 5], ['math-tunnel', 5]]);
@@ -949,13 +989,19 @@ void test('a short blaster tap shared over the gallery clears a patrol and both 
   assert.deepEqual(game.snapshot(guest).shieldOrbs, hit.shieldOrbs);
   const orbs = until(game, state => state.events.some(event => event.type === 'shield-pickup' &&
     event.actorId === guest && event.id > wreck.id), { size: 2 });
+  let repaired = 0;
   for (const id of [host, guest]) {
     const pickups = orbs.events.filter(event => event.actorId === id && event.id > wreck.id && event.shieldPickup);
     assert.equal(pickups.length, 1);
     const pickup = expectPresent(pickups[0].shieldPickup);
     assert.ok(pickup.restored > 0);
     assert.equal(pickup.orbId, hit.shieldOrbs[0].id);
+    repaired += pickup.restored;
   }
+  const recap = expectPresent(until(game, state => state.modeRecap?.mode === 'side-shooter', { size: 2 }).modeRecap);
+  assert.equal(recap.mode, 'side-shooter');
+  assert.equal(recap.stats.kills, 1);
+  assert.equal(recap.stats.shieldRestored, repaired);
   const next = until(game, state => state.magneticRace !== null, { size: 2 });
   assert.ok(Math.abs((next.time - expectPresent(next.stage).age) - (entryTime + SIDE_SECONDS)) < 1e-8);
   assert.equal(next.flightMode, 'magnetic-sprint');
