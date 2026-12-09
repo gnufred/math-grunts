@@ -113,7 +113,7 @@ export class CrewRoster {
     return this.seats.delete(id);
   }
 
-  launch(seed: number, fastMath: boolean): void {
+  launch(seed: number): void {
     const byPilot = new Map([...this.members].map(seat => [seat.pilot, seat]));
     this.formation = PILOT_ORDER.map((pilot, index) => {
       const seat = byPilot.get(pilot) ?? this.addSeat(`autopilot:${pilot}`, pilot, true, false);
@@ -121,7 +121,7 @@ export class CrewRoster {
       seat.controller = new Autopilot(rating, randomFor(seed, `autopilot:${pilot}`));
       if (!seat.reserved) seat.fastMathTier = rating >= 4 ? 'standard' : 'basic';
       resetLoadout(seat);
-      seat.x = fastMath ? 0 : FORMATION_X[index];
+      seat.x = FORMATION_X[index];
       seat.y = 0;
       seat.questions = { random: randomFor(seed, `math:${pilot}`), previous: [] };
       seat.touchingWall = false;

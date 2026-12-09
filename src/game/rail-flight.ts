@@ -32,7 +32,7 @@ interface RailContacts {
   collectShields: (pilot: CrewPilot, from: FlightPoint, to: FlightPoint, marks: Landmarks) => void;
 }
 
-export function advanceRailCrew(pilots: readonly CrewPilot[], tick: RailTick, contacts: RailContacts): DebrisView[] {
+export function advanceRailCrew(pilots: readonly CrewPilot[], tick: RailTick, contacts?: RailContacts): DebrisView[] {
   const { track, grade, time, previousTime, seconds, stageAge, gallery, sweeps } = tick;
   const advancing = time > previousTime;
   const before = trackDistance(previousTime, track);
@@ -55,8 +55,8 @@ export function advanceRailCrew(pilots: readonly CrewPilot[], tick: RailTick, co
     pilot.x = wall.position.x;
     pilot.y = wall.position.y;
     if (wall.clearance >= WALL_REARM_DISTANCE) pilot.touchingWall = false;
-    // Comms keeps steering and wall limits while holding damage contacts.
-    if (!advancing) continue;
+    // Comms and Fast Math keep steering and wall limits without resolving contacts.
+    if (!advancing || !contacts) continue;
     if (wall.hit) {
       if (!pilot.touchingWall && time >= pilot.wallReadyAt) {
         contacts.damage(pilot, WALL_DAMAGE, 'wall');

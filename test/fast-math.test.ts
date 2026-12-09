@@ -5,6 +5,7 @@ import { FAST_MATH_MISS_DAMAGE, FAST_MATH_SECONDS, FAST_MATH_TARGETS } from '../
 import type { FastMathTier } from '../src/shared/fast-math.ts';
 import type { NumberTarget } from '../src/shared/number-target.ts';
 import { parseClientMessage } from '../src/shared/protocol.ts';
+import { targetRoll } from '../src/shared/ship-roll.ts';
 import { expectPresent } from './expect-present.ts';
 import { solve } from './solve.ts';
 
@@ -76,10 +77,47 @@ void test('Fast Math launch authority and per-pilot targets survive invalid or s
   assert.equal(score(game, ids[0]).points, 2);
   assert.deepEqual(game.snapshot(ids[1]).question, other);
   assert.deepEqual(game.snapshot(ids[1]).enemies, second.enemies);
-  assert.deepEqual(game.snapshot(ids[1]).events, []);
+  const shot = expectPresent(game.snapshot(ids[0]).events.find(event => event.type === 'shot'));
+  assert.equal(shot.enemyId, own.targetId);
+  assert.deepEqual(game.snapshot(ids[1]).events, [{ id: shot.id, type: 'shot', actorId: ids[0], fire: shot.fire }]);
   clear(game, ids[0], 5);
   assert.equal(game.snapshot(ids[0]).enemies.length, 6);
   assert.ok(game.snapshot(ids[0]).enemies.every(enemy => first.enemies.every(target => target.id !== enemy.id)));
+});
+
+void test('Fast Math shares real crew poses while shield and math progress belong to each board', () => {
+  const [pilot, wingmate] = ids;
+  const game = open('basic', 'standard');
+  const launch = game.snapshot(pilot);
+  assert.equal(launch.players.length, 4);
+  assert.equal(new Set(launch.players.map(member => member.x)).size, 4);
+  const crew = (id: string) => expectPresent(game.snapshot(wingmate).players.find(member => member.id === id));
+  const initialWingmate = crew(wingmate);
+  game.command(pilot, { type: 'drive', x: 1, y: 0 });
+  game.command(wingmate, { type: 'drive', x: 0, y: 1, roll: -1 });
+  game.tick(3);
+  assert.ok(crew(pilot).x > 5 && crew(pilot).x < 9);
+  assert.ok(crew(wingmate).y > initialWingmate.y);
+  assert.equal(crew(wingmate).roll, targetRoll(-1));
+  assert.deepEqual(game.snapshot(pilot).players, game.snapshot(wingmate).players);
+  assert.deepEqual(game.snapshot(pilot).question, launch.question);
+  assert.equal(crew(pilot).shield, 100);
+  assert.equal(score(game, pilot).attempted, 0);
+
+  clear(game, wingmate, FAST_MATH_TARGETS);
+  assert.equal(score(game, wingmate).status, 'cleared');
+  const top = crew(wingmate).y;
+  game.command(wingmate, { type: 'drive', x: 0, y: -1 });
+  for (let miss = 0; miss < 4; miss++) {
+    const question = expectPresent(game.snapshot(pilot).question);
+    game.command(pilot, { type: 'answer', question: question.id, values: ['-9999'] });
+  }
+  const stopped = crew(pilot);
+  assert.equal(stopped.shield, 0);
+  game.command(pilot, { type: 'drive', x: -1, y: 0 });
+  game.tick(0.25);
+  assert.deepEqual(crew(pilot), stopped);
+  assert.ok(crew(wingmate).y < top);
 });
 
 void test('advanced points can beat an earlier clear and an idle pilot cannot prolong a round', () => {

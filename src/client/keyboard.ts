@@ -79,6 +79,10 @@ export const flightKeyboard: Readonly<Record<SteeringMode, FlightBindings>> = {
   'magnetic-sprint': { horizontal, vertical: ['brake', 'boost'], roll },
 };
 
+export function flightSteeringMode(mode: FlightMode): SteeringMode {
+  return mode === 'fast-math' ? 'math-tunnel' : mode;
+}
+
 const keys = Object.entries<Key>(KEYBOARD_KEYS) as [KeyboardKey, Key][];
 
 export function readKeyboardKey(event: Pick<KeyboardEvent, 'key' | 'shiftKey'>): KeyboardKey | undefined {
@@ -100,8 +104,7 @@ export function bindingHeld(held: ReadonlySet<KeyboardKey>, action: KeyboardActi
 }
 
 export function isSteeringKey(mode: FlightMode, key: KeyboardKey): boolean {
-  if (mode === 'fast-math') return false;
-  const { horizontal, vertical, roll } = flightKeyboard[mode];
+  const { horizontal, vertical, roll } = flightKeyboard[flightSteeringMode(mode)];
   return [...horizontal, ...vertical, ...(roll ?? [])].some(action => matchesBinding(key, action));
 }
 

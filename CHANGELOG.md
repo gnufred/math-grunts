@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 26.0.0
+
+- Fly Fast Math with the full crew. Human and autopilot pilots share the tunnel, steering, roll, and visible fire while solving their own boards.
+- Multiplayer protocol 33 shares Fast Math crew flight. Use matching browser and room server builds.
+
 ## 25.0.1
 
 - Replace the tunnel cat with the Repo Clamp, a repossession drone with articulated jaws and a Junk Yard exhibit.

@@ -62,7 +62,7 @@ export class Autopilot {
     }
 
     const fastMath = state.flightMode === 'fast-math';
-    const inputs: GameInput[] = fastMath ? [] : [{ type: 'drive', ...tunnelAutopilot(state, pilot, this.profile) }];
+    const inputs: GameInput[] = [{ type: 'drive', ...tunnelAutopilot(state, pilot, this.profile) }];
     if (state.bossIntro) return inputs;
     if (state.mathReview) inputs.push({ type: 'continue-math-review', question: state.mathReview.questionId });
     if (state.question) {

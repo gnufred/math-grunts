@@ -75,6 +75,7 @@ export const fr = {
   'controls.continueDetail': 'Avancez le dialogue ou fermez l’explication.',
   'controls.fire': 'Tirer',
   'controls.flight': 'Commandes de vol',
+  'controls.fastMathSteering': 'Pilotez pendant les calculs.',
   'controls.fastMathSubmit': 'Tirez avec une réponse saisie ou un calcul complet.',
   'controls.numberTile': 'Tuiles chiffrées',
   'controls.numberTileDetail': 'Tapez le chiffre d’une tuile pour l’ajouter ou la retirer.',

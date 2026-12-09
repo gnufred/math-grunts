@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Fast Math crew flight in 26.0.0
+
+Fast Math scored all four pilots while its renderer hid the wingmates and its input path held their positions at the center. The mode now uses the regular launch formation, tunnel steering, and wingmate rendering. Each board owns its shield penalties. The room shares ship poses and forward shot cues, and the cockpit keeps its own targets, answers, and impacts. The portrait camera frames the crew above the answer console.
+
+Chromium verified autopilot fire and touch steering on a 320 × 568 French solo cockpit. Two Chromium cockpits and two more localhost WebSocket seats saw the same moving squad, including a keyboard roll with an answer focused. After a ship loss, both cockpits drew three ships and kept all four score rows. Finish times and results matched 25.0.1 in 40 paired seeded runs across all five contracts. Strict lint, 139 tests, the package archive, and the Pages build passed.
+
 ## Repo Clamp in 25.0.1
 
 The Repo Clamp replaces the pouncing cat with a First & Final repossession drone. Four jaws open during the lunge. The Junk Yard now fits the deployed pose so the jaws stay in frame through the preview.

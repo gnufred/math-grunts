@@ -72,6 +72,7 @@ export const en = {
   'controls.continueDetail': 'Advance the conversation or close the answer review.',
   'controls.fire': 'Fire',
   'controls.flight': 'Flight controls',
+  'controls.fastMathSteering': 'Steer while solving questions.',
   'controls.fastMathSubmit': 'Fire with a typed answer or a complete tile equation.',
   'controls.numberTile': 'Number tiles',
   'controls.numberTileDetail': 'Press the digit on a tile to add or remove it.',

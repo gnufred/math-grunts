@@ -25,6 +25,8 @@ const guide: Readonly<Record<GuideSection, { title: PlainMessageKey; rows: reado
   'fast-math': {
     title: 'mode.fastMath',
     rows: [
+      { actions: directionActions('math-tunnel'), label: 'controls.steer', detail: 'controls.fastMathSteering' },
+      { actions: flightKeyboard['math-tunnel'].roll ?? [], label: 'controls.roll', detail: 'controls.rollDetail' },
       { actions: ['numberTile'], label: 'controls.numberTile', detail: 'controls.numberTileDetail' },
       { actions: ['submitMath'], label: 'controls.submitAnswers', detail: 'controls.fastMathSubmit' },
     ],

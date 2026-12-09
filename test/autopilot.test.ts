@@ -194,7 +194,7 @@ void test('a human can eject in local play when autopilots still have ships', ()
   assert.ok(game.status().events.some(event => event.type === 'blaster' && event.actorId === self && event.fire?.platform === 'spacesuit'));
 });
 
-void test('autopilots play their own Fast Math boards with accurate attempts and no leaked shots', () => {
+void test('autopilots fly and play their Fast Math boards with public shots and private targets', () => {
   const game = new GameSession({ seed });
   game.addPlayer(host);
   game.command(host, { type: 'match-mode', mode: 'fast-math' });
@@ -206,6 +206,9 @@ void test('autopilots play their own Fast Math boards with accurate attempts and
     assert.ok(board.question);
     assert.ok(board.enemies.every(enemy => start.enemies.every(target => target.id !== enemy.id)));
   }
+  game.tick(0.5);
+  const flying = game.snapshot(host);
+  assert.ok(flying.players.filter(player => player.autopilot).every(player => player.y !== 0));
   game.tick(64);
   const state = game.snapshot(host);
   const match = expectPresent(state.fastMath);
@@ -214,5 +217,6 @@ void test('autopilots play their own Fast Math boards with accurate attempts and
   assert.equal(match.scores.find(score => score.id === host)?.attempted, 4);
   assert.ok(match.scores.some(score => score.id !== host && score.cleared > 6));
   assert.ok(match.scores.every(score => score.attempted >= score.cleared));
-  assert.ok(state.events.every(event => event.actorId === host));
+  assert.ok(state.events.length > 0);
+  assert.ok(state.events.every(event => event.type === 'shot' && event.enemyId === undefined && event.fire));
 });

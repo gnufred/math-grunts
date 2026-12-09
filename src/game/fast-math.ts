@@ -65,6 +65,8 @@ export class FastMathMatch {
     return [...this.pilots.values()].every(pilot => pilot.status !== 'solving');
   }
 
+  canFly(id: string): boolean { return (this.pilots.get(id)?.shield ?? 0) > 0; }
+
   targets(id: string): EnemyView[] { return this.pilots.get(id)?.targets.slice() ?? []; }
   prompt(id: string): Question['prompt'] | null { return this.pilots.get(id)?.question?.prompt ?? null; }
   review(id: string): MathReview | null { return this.finished ? this.pilots.get(id)?.review ?? null : null; }

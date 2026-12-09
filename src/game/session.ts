@@ -198,7 +198,7 @@ export class GameSession {
     this.revision++;
     switch (input.type) {
       case 'drive': {
-        if (this.magneticRace || this.fastMath) break;
+        if (this.magneticRace) break;
         const x = clamp(input.x, -1, 1);
         const y = clamp(input.y, -1, 1);
         const length = Math.max(1, Math.hypot(x, y));
@@ -337,7 +337,9 @@ export class GameSession {
   private advanceFlight(end: number): void {
     while (this.phase === 'flying' && this.time < end) {
       if (this.fastMath) {
+        const previous = this.time;
         this.time = this.fastMath.advance(end);
+        this.movePilots(this.time - previous, previous);
         this.finishFastMath();
         continue;
       }
@@ -580,8 +582,19 @@ export class GameSession {
         weaponCycle?.mode === 'answering' ? weaponCycle.question.prompt : null,
       mathReview: this.fastMath ? this.fastMath.review(id) : weaponCycle?.mode === 'reviewing' ? weaponCycle.review : null,
       dialogue: this.dialogueFor(id), bossIntro: this.bossIntro, result: this.result,
-      events: this.events.filter(event => (!this.fastMath && !event.galleryPickup) || event.actorId === id),
+      events: this.eventsFor(id),
     };
+  }
+
+  private eventsFor(id: string): GameEvent[] {
+    if (!this.fastMath) return this.events.filter(event => !event.galleryPickup || event.actorId === id);
+    // Crew can see a wingmate fire. The target, impact and worked answer are private to that board.
+    return this.events.flatMap(event => {
+      if (event.actorId === id) return [event];
+      if (event.type !== 'shot' || !event.fire) return [];
+      const { at, platform, rank } = event.fire;
+      return [{ id: event.id, type: 'shot', actorId: event.actorId, fire: { at, platform, rank } }];
+    });
   }
 
   private start(player: CrewPilot): RoomErrorKey | undefined {
@@ -593,7 +606,7 @@ export class GameSession {
     const seed = this.newSeed();
     const plan = fastMath ? [] : planContract(seed, this.contract.format);
     const occupied = this.crew.size;
-    this.crew.launch(seed, fastMath);
+    this.crew.launch(seed);
     this.revision += this.crew.size - occupied;
     const crew = this.crew.flight;
     this.resetRun(new CourseRoute(seed), new RunJournal(crew, countRooms(plan)));
@@ -798,10 +811,12 @@ export class GameSession {
 
   private movePilots(seconds: number, previousTime = this.time, sweeps?: Map<string, PilotSweep>): void {
     const contacts = sweeps ?? (this.bombDrop && this.time > previousTime ? new Map<string, PilotSweep>() : undefined);
-    this.debris = advanceRailCrew(this.crew.flying(), {
+    const match = this.fastMath;
+    const flying = match ? this.crew.flight.filter(pilot => match.canFly(pilot.id)) : this.crew.flying();
+    this.debris = advanceRailCrew(flying, {
       seconds, previousTime, sweeps: contacts, time: this.time, stageAge: this.time - this.stageStarted,
       track: this.course.track, grade: this.course.grade, gallery: this.sideShooter, debris: this.debris,
-    }, {
+    }, match ? undefined : {
       damage: (pilot, amount, source, impact) => this.damagePilot(pilot, amount, source, impact ? { debrisImpact: impact } : {}),
       collectShields: (pilot, from, to, marks) => {
         if (this.shieldOrbs.length) this.collectShieldOrbs(pilot, from, to, previousTime, marks);

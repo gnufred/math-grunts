@@ -1,5 +1,4 @@
-.cockpit[data-flight-mode="fast-math"] :is(.flight-instruments, .flight-keys, .touch-control) { display: none; }
-.cockpit[data-flight-mode="fast-math"] { --flight-base-bottom: clamp(10px, 3dvh, 30px); }
+.cockpit[data-flight-mode="fast-math"] .flight-instruments { display: none; }
 .fast-math-live {
   position: absolute; top: var(--hud-top); left: 50%; width: min(94%, 690px); translate: -50% 0;
   display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); align-items: start; gap: 8px;

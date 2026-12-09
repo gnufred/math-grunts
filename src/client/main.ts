@@ -22,7 +22,7 @@ import { CockpitUI } from './ui.ts';
 import { PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
 import { CREW_ROOMS_AVAILABLE } from './site.ts';
 import { language, t } from './locale.ts';
-import { bindingHeld, bindingKeys, flightKeyboard, keyboardSteering } from './keyboard.ts';
+import { bindingHeld, bindingKeys, flightKeyboard, flightSteeringMode, keyboardSteering } from './keyboard.ts';
 import type { KeyboardKey } from './keyboard.ts';
 import { bindKeyboard } from './keyboard-input.ts';
 import { VerticalControls } from './vertical-controls.ts';
@@ -311,7 +311,7 @@ function controlRoll(mode: SteeringMode): RollDirection {
 }
 
 function steeringActive(): boolean {
-  if (!document.hasFocus() || !state || state.fastMath || state.paused || !ui.canOpenGameMenu || ui.localModalOpen) return false;
+  if (!document.hasFocus() || !state || state.paused || !ui.canOpenGameMenu || ui.localModalOpen) return false;
   const { selfId, players } = state;
   return players.some(pilot => pilot.id === selfId && pilot.connected && pilotCanFly(pilot));
 }
@@ -334,8 +334,7 @@ function releaseFlightInput(): void {
 
 function updateDirection(now = performance.now()): void {
   const magnetic = state?.phase === 'flying' ? state.magneticRace : null;
-  const flightMode = state?.flightMode ?? 'math-tunnel';
-  const mode = !steeringActive() || flightMode === 'fast-math' || magnetic?.phase === 'regroup' ? 'idle' : flightMode;
+  const mode = !steeringActive() || magnetic?.phase === 'regroup' ? 'idle' : flightSteeringMode(state?.flightMode ?? 'math-tunnel');
   const desired = mode === 'idle' ? still : verticalControls.apply(mode, controlDirection(mode));
   const desiredRoll = mode === 'idle' ? 0 : controlRoll(mode);
   // Repeat only a held input. This also repairs a lost first steering message

@@ -32,7 +32,7 @@ import { SideShooterHud, sideShooterHudMarkup } from './side-shooter-hud.ts';
 import { ControlGuide, controlsMarkup, flightKeyHints, keyShortcuts, primaryKey } from './control-guide.ts';
 import { bindSoundSettings, soundSettingsMarkup } from './sound-settings.ts';
 import type { SoundChannel } from './sound-preferences.ts';
-import { flightKeyboard } from './keyboard.ts';
+import { flightKeyboard, flightSteeringMode } from './keyboard.ts';
 import type { VerticalControls } from './vertical-controls.ts';
 import { CREW_ROOMS_AVAILABLE, portraitUrl, SITE_BASE } from './site.ts';
 import {
@@ -570,8 +570,8 @@ export class CockpitUI {
     else this.get('pause-indicator').before(comms);
   }
 
-  private renderVerticalTouchControls(mode: FlightMode): void {
-    if (mode === 'fast-math') return;
+  private renderVerticalTouchControls(flightMode: FlightMode): void {
+    const mode = flightSteeringMode(flightMode);
     const magnetic = mode === 'magnetic-sprint';
     const inverted = this.verticalControls.isInverted(mode);
     const [down, up] = flightKeyboard[mode].vertical;

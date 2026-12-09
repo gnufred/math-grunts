@@ -141,6 +141,8 @@ Use **Review last answer** to open a pending worked solution from the debrief. C
 
 Choose **Fast Math** in the Crew Bay for a four-pilot, 60-second match. The host selects the mode and each human chooses their math difficulty. Each pilot starts with 100 shield and sees their own 18 targets in waves of six.
 
+Fly with the whole squad and steer or roll while solving. You can see your wingmates fire when they answer correctly. Each cockpit has its own questions, targets, and score. Only missed or expired answers cost shield.
+
 | Difficulty | Problems | Points per target |
 | --- | --- | --- |
 | **Basic** | Addition and subtraction with two numbers, plus addition tiles | 1 |
@@ -149,7 +151,7 @@ Choose **Fast Math** in the Crew Bay for a four-pilot, 60-second match. The host
 
 Build an equation to clear the last target in every wave. For example, with `? + ? = 10`, pick two tiles that add to ten. Tap a tile or press the digit printed on it to fill the slots from left to right. Select it again to take it out. Each tile can be used once.
 
-Press **Enter**, **Space**, or **Fire** to submit a typed answer or a complete tile equation. Each correct answer destroys one target. A wrong answer or the 12-second question timer costs 25 shield, then the next question opens. Losing your shield or clearing your board stops your own round and preserves your points. The match finishes when all pilots stop or the common clock reaches 60 seconds. Highest score wins. On equal points, the pilot who reached that score first wins, with a shared place for equal times.
+Press **Enter**, **Space**, or **Fire** to submit a typed answer or a complete tile equation. Each correct answer destroys one target. A wrong answer or the 12-second question timer costs 25 shield, then the next question opens. Your board closes when you clear all 18 targets or run out of shield. You keep the points you earned. The match finishes when all boards close or the common clock reaches 60 seconds. Highest score wins. On equal points, the pilot who reached that score first wins, with a shared place for equal times.
 
 </details>
 

@@ -56,6 +56,7 @@ const COMMS_VISIBILITY = 68;
 const FLIGHT_VISIBILITY = 128;
 const DEBRIS_EFFECT_MAX_AGE = 0.45;
 const WEAPON_EFFECT_MAX_AGE = 0.36;
+const FAST_MATH_WINGMATE_SHOT_LENGTH = 32;
 // The twin origins sit at the pods, blade roots, grabber tips, and split bow respectively.
 const SHIP_MUZZLES: Record<PilotId, readonly [x: number, y: number, z: number]> = {
   vesper: [1.32, 0.32, -0.78],
@@ -401,7 +402,9 @@ export class TunnelScene {
 
   private aimCamera(atBay: boolean, held: boolean, now: number, dt: number, center: number, ahead: number,
     fov: number, angle: number, contact: number, sideMix: number, cinematic: number): void {
-    const y = 3.52 + Math.sin(now * 1.45) * (held ? 0.085 : 0.032);
+    // Keep the squad above the answer console and touch controls on narrow screens.
+    const narrowFastMath = this.state?.flightMode === 'fast-math' && this.camera.aspect < 0.68;
+    const y = (narrowFastMath ? 1.87 : 3.52) + Math.sin(now * 1.45) * (held ? 0.085 : 0.032);
     const orbit = magneticPoint(angle, 2.45);
     // Frame the wall contact below the hull, with room for the sprint HUD.
     const aim = magneticPoint(angle, 3.8);
@@ -460,8 +463,7 @@ export class TunnelScene {
   }
 
   private syncShips(state: Snapshot | null): void {
-    const active = state?.runId ? state.players.filter(player =>
-      pilotCanFly(player) && (!state.fastMath || player.id === state.selfId)) : [];
+    const active = state?.runId ? state.players.filter(pilotCanFly) : [];
     const ids = new Set(active.map(player => player.id));
     const distance = trackDistance(state?.time ?? 0, state?.track);
     const center = railX(distance, this.marks);
@@ -882,15 +884,24 @@ export class TunnelScene {
     };
     const actor = event.actorId ? this.ships.get(event.actorId) : undefined;
     const hostile = event.enemyId === undefined ? undefined : this.enemies.get(event.enemyId);
-    if (event.type === 'shot' && actor && hostile) {
+    const wingmateShot = state.fastMath && event.actorId !== state.selfId && event.enemyId === undefined;
+    if (event.type === 'shot' && actor && (hostile || wingmateShot)) {
       const style = mathFireStyle(fire.platform, fire.rank, PILOTS[actor.pilot].color);
       actor.recoil = { at: now, distance: style.recoil };
       const [x, y, z] = SHIP_MUZZLES[actor.pilot];
       const origins = fire.platform === 'spacesuit' ? [actor.hull instanceof Spacesuit ?
         actor.hull.muzzle.getWorldPosition(new Vector3()) : actor.hull.localToWorld(SPACESUIT_MUZZLE.clone())] :
         [actor.hull.localToWorld(new Vector3(-x, y, z)), actor.hull.localToWorld(new Vector3(x, y, z))];
-      const contact = hostile.group.position.clone().add(new Vector3(0, 0.23, isMathBoss(hostile.kind) ? 2.05 : 0.82));
-      this.laserVolley(origins, contact, style, frame, event.id);
+      if (hostile) {
+        const contact = hostile.group.position.clone().add(new Vector3(0, 0.23, isMathBoss(hostile.kind) ? 2.05 : 0.82));
+        this.laserVolley(origins, contact, style, frame, event.id);
+      } else {
+        // Wingmates' private targets are outside this pilot's view.
+        for (const origin of origins) {
+          const end = origin.clone().addScaledVector(TOWARD_PATROL, FAST_MATH_WINGMATE_SHOT_LENGTH);
+          this.effects.weapons.laser(origin, end, style, frame);
+        }
+      }
       return;
     }
 

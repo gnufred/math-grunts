@@ -2,7 +2,7 @@
 
 Open **Controls** in the launch bay or in-flight menu for the current keys. The guide covers all game modes and menu navigation in English and French. The in-flight guide opens on the active mode. Keycaps in flight and in menus come from the same defaults as the keyboard input. [Keyboard catalog](src/client/keyboard.ts)
 
-To make Up dive and Down climb, enable **Invert vertical controls** on the **Math Tunnel** or **Seizure Gallery** tab. Each mode saves its own setting in your browser and applies it to keyboard, controller, and touch steering.
+To make Up dive and Down climb, enable **Invert vertical controls** on the **Math Tunnel** or **Seizure Gallery** tab. Fast Math uses the Math Tunnel setting. These preferences apply to keyboard, controller, and touch steering.
 
 ## Keyboard behavior
 
@@ -12,7 +12,7 @@ To make Up dive and Down climb, enable **Invert vertical controls** on the **Mat
 - At a junction the squad leader steers toward the easier or harder opening. A centered leader picks the easier passage. The selection applies to the whole squad.
 - In the Seizure Gallery, tap fire for one pulse or hold for continuous fire. Use normal steering to fly through the equation with the correct result for more blaster power. Fly between the cells to skip a choice. Focused buttons and links keep their native keyboard activation.
 - In the Magnetic Sprint, horizontal steering follows the wall. Boost and brake control speed, and either roll turns the hull on edge. For a math boost, remember the passing equation and steer through its numbered answer lane. Brake still works during the burst. The squad returns to the regular tunnel controls after the standings.
-- In Fast Math, type an answer or press the numbers printed on the tiles to fill the equation from left to right. Press a tile’s number again to remove it. Enter or Space fires when the equation is filled. Use Tab to focus a tile or the Fire button and activate it with Enter or Space. The round clock keeps running through the game menu. Use **Review last answer** in the results for the full solution to your last miss.
+- In Fast Math, steer with the arrows and roll with A or D while you solve. Type an answer or press the numbers printed on the tiles to fill the equation from left to right. Press a tile’s number again to remove it. Enter or Space fires when the equation is filled. Use Tab to focus a tile or the Fire button and activate it with Enter or Space. The round clock keeps running through the game menu. Use **Review last answer** in the results for the full solution to your last miss.
 - The game menu releases held flight inputs. Opening Controls from that menu keeps it underneath the guide. Only the current squad leader can pause or resume a crew.
 - In **Sound**, use Tab to choose a slider, the arrow keys to adjust its level, and Escape to close the panel. Closing Sound or the game menu returns the keyboard to the active answer, Continue, or flight. Any current answer draft is preserved.
 - In the launch bay, use the selection and confirm shortcuts or focus and activate the individual buttons. Use native text entry in the crew-code form. The back shortcut closes the join form and crew dossier, or returns from the crew bay to the launch bay. At debrief, the host can confirm to return the crew to the bay.
@@ -26,7 +26,7 @@ To make Up dive and Down climb, enable **Invert vertical controls** on the **Mat
 | Math Tunnel | Stick or D-pad to steer, bumpers to roll, south button to submit or continue, west button to use a Math Bomb. | Arrows to steer, Roll buttons, and the cockpit's Fire, Math Bomb, and Continue buttons. |
 | Seizure Gallery | Stick or D-pad to steer, south button to fire or submit an answer, and west button to use a Math Bomb. | Arrows to steer, Fire for single or held shots, and Math Bomb when carried. |
 | Magnetic Sprint | Stick or D-pad to orbit horizontally and boost or brake vertically. Bumpers roll. | Orbit arrows and Boost, Brake, and Roll buttons. |
-| Fast Math | South button submits a typed answer or a complete tile equation. | Type the answer or tap number tiles, then tap Fire. |
+| Fast Math | Stick or D-pad to steer, bumpers to roll, south button to submit. | Arrows to steer, Roll buttons, and the cockpit's Fire button after filling an answer. |
 
 Use the same mode controls after ejecting into a spacesuit. Type math answers using the keyboard or your device's text input. Switching away from the game releases flight inputs. Release held controller action buttons before resuming with a fresh press.
 
