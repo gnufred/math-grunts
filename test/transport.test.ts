@@ -35,7 +35,8 @@ void test('solo stays in the crew bay until the selected pilot launches', t => {
     connection.command({ type: 'start' });
     assert.equal(latest().phase, 'dialogue');
     assert.ok(latest().runId);
-    assert.equal(latest().players[0].pilot, 'molt');
+    assert.equal(latest().players.find(player => player.id === latest().selfId)?.pilot, 'molt');
+    assert.equal(latest().players.filter(player => player.autopilot).length, 3);
     assert.equal(latest().leaderId, latest().selfId);
   } finally {
     connection.close();

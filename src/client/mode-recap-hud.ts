@@ -1,9 +1,11 @@
 import { magneticProgress } from '../shared/magnetic-track.ts';
 import { MODE_RECAP_SECONDS } from '../shared/mode-recap.ts';
 import { PILOTS, pilotCanFly } from '../shared/model.ts';
-import type { PilotId, Snapshot, SteeringMode } from '../shared/model.ts';
+import type { PlayerView, Snapshot, SteeringMode } from '../shared/model.ts';
+import { escapeHtml } from './dom.ts';
 import { fastMathPoints } from './fast-math-hud.ts';
 import { numberLabel, percentLabel, t, timecode } from './locale.ts';
+import { pilotLabel, pilotStatsTable } from './pilot-stats.ts';
 
 const titles = {
   'math-tunnel': 'mode.mathTunnel',
@@ -25,11 +27,10 @@ export const modeRecapMarkup = `
     <div class="mode-recap-track" aria-hidden="true"><i></i></div>
   </aside>`;
 
-function scoreLine(pilotId: PilotId, own: boolean, place: number | null, score: string, autopilot?: true): string {
-  const { name, color } = PILOTS[pilotId];
-  return `<li data-self="${String(own)}" style="--pilot:${color}">
+function scoreLine(pilot: Pick<PlayerView, 'id' | 'pilot'>, state: Snapshot, place: number | null, score: string): string {
+  return `<li data-self="${String(pilot.id === state.selfId)}" style="--pilot:${PILOTS[pilot.pilot].color}">
     <b>${place === null ? '—' : numberLabel(place)}</b>
-    <strong>${name}${own ? t('roster.youSuffix') : autopilot ? ` · ${t('roster.autopilot')}` : ''}</strong><span>${score}</span>
+    <strong>${escapeHtml(pilotLabel(pilot, state))}</strong><span>${score}</span>
   </li>`;
 }
 
@@ -38,42 +39,34 @@ function contentFor(state: Snapshot): RecapContent | null {
   const recap = state.modeRecap;
   if (recap?.mode === 'fast-math' && state.fastMath) {
     const rows = state.fastMath.scores.map(score =>
-      scoreLine(score.pilot, score.id === state.selfId, score.place, fastMathPoints(score.points),
-        state.players.find(player => player.id === score.id)?.autopilot));
+      scoreLine(score, state, score.place, fastMathPoints(score.points)));
     return { mode: recap.mode, seconds: state.time, remaining: recap.remaining, body: `<ol class="mode-recap-scores">${rows.join('')}</ol>` };
   }
   if (recap && recap.mode !== 'fast-math') {
     const stats = recap.stats;
-    const items = [
-      { label: t('debrief.enemiesDestroyed'), value: numberLabel(stats.kills) },
-      { label: t('debrief.shieldRestored'), value: numberLabel(stats.shieldRestored) },
-    ];
-    if (recap.mode === 'math-tunnel') {
-      items.unshift({ label: t('debrief.mathShotsSolved'), value: `${numberLabel(stats.correct)} / ${numberLabel(stats.attempted)}` });
-    } else items.push({ label: t('debrief.shipsLost'), value: numberLabel(stats.shipsLost) });
-    const body = `<dl class="mode-recap-stats">${items.map(({ label, value }) =>
-      `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
+    const body = pilotStatsTable(stats.pilots, state,
+      recap.mode === 'math-tunnel' ? ['math', 'kills', 'shieldRestored'] : ['kills', 'shieldRestored', 'shipsLost']);
     return { mode: recap.mode, seconds: stats.seconds, remaining: recap.remaining, body };
   }
 
   const race = state.magneticRace;
   if (race?.phase !== 'regroup' || race.phaseAge >= MODE_RECAP_SECONDS) return null;
+  const total = state.track.magnetic?.mathGates.length ?? 0;
   const rows = race.standings.flatMap(row => {
     const player = state.players.find(member => member.id === row.id);
     if (!player) return [];
     let score = t('sprint.finished');
     if (row.place === null) {
-      score = !player.connected ? t('roster.offline') : !pilotCanFly(player) ? t('flight.shipDestroyed') : t('recap.didNotFinish');
+      score = !pilotCanFly(player) ? t('flight.shipDestroyed') : t('recap.didNotFinish');
     } else if (row.place > 1) score = percentLabel(Math.floor(magneticProgress(row.distance) * 100) / 100);
-    return scoreLine(player.pilot, row.id === state.selfId, row.place, score, player.autopilot);
+    const boosts = race.racers.find(racer => racer.id === row.id)?.mathBoosts;
+    if (total && boosts !== undefined) score += ` · ${t('stats.boosts', { count: numberLabel(boosts) })}`;
+    return scoreLine(player, state, row.place, score);
   });
-  const self = race.racers.find(racer => racer.id === state.selfId);
-  const total = state.track.magnetic?.mathGates.length ?? 0;
-  const boosts = self && total > 0 ? `<small>${t('sprintMath.count', { count: numberLabel(self.mathBoosts), total: numberLabel(total) })}</small>` : '';
   return {
     mode: 'magnetic-sprint', seconds: race.elapsed, remaining: MODE_RECAP_SECONDS - race.phaseAge,
     body: `<ol class="mode-recap-scores" aria-label="${t('sprint.standings')}">${rows.join('')}</ol>
-      <div class="mode-recap-notes"><small>${t('sprint.reforming')}</small>${boosts}</div>`,
+      <small>${t('sprint.reforming')}</small>`,
   };
 }
 

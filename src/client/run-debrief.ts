@@ -1,13 +1,15 @@
 import { ROUTE_NAME_KEYS } from '../game/course.ts';
 import { JOBS } from '../game/story.ts';
 import { BOSS_NAME_KEYS } from '../shared/boss-encounters.ts';
-import type { Difficulty, RunResult, SteeringMode } from '../shared/model.ts';
+import type { Difficulty, RunResult, Snapshot, SteeringMode } from '../shared/model.ts';
 import type { RunWaypoint } from '../shared/run-report.ts';
 import { includesMathTunnel } from '../shared/contract-format.ts';
 import type { ContractFormat } from '../shared/contract-format.ts';
 import { keyShortcuts, primaryKey } from './control-guide.ts';
 import { escapeHtml, requireElement } from './dom.ts';
 import { language, wireLabel, numberLabel, t, timecode } from './locale.ts';
+import { pilotStatsTable } from './pilot-stats.ts';
+import type { PilotMetric } from './pilot-stats.ts';
 import { MATH_FAILURE_LABELS } from './weapon-feedback.ts';
 
 const OUTCOMES = {
@@ -40,6 +42,10 @@ export const runDebriefMarkup = `
         </div>
         <dl id="result-stats" class="result-stats"></dl>
       </section>
+      <section id="result-pilot-section" class="debrief-pilots" aria-labelledby="result-pilots-title">
+        <h3 id="result-pilots-title">${t('stats.byPilot')}</h3>
+        <div id="result-pilots"></div>
+      </section>
       <section class="debrief-route" aria-labelledby="result-route-title">
         <h3 id="result-route-title" tabindex="-1">${t('debrief.routeMap')}</h3>
         <div id="result-route"></div>
@@ -50,7 +56,7 @@ export const runDebriefMarkup = `
       <div class="debrief-navigation">
         <button type="button" data-action="leave" class="text-button" id="result-leave">${t('debrief.exitToBay')}</button>
         <button type="button" id="result-action" data-action="repeat" class="primary" aria-keyshortcuts="${keyShortcuts('confirm')}">
-          ${t('debrief.runAgain')} ${primaryKey('confirm')}
+          ${t('debrief.returnCrewToBay')} ${primaryKey('confirm')}
         </button>
       </div>
     </div>
@@ -140,7 +146,8 @@ function statsMarkup(result: RunResult, format: ContractFormat): string {
   return metrics.map(({ label, value }) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
 }
 
-export function renderRunDebrief(panel: HTMLElement, result: RunResult, format: ContractFormat): void {
+export function renderRunDebrief(panel: HTMLElement, result: RunResult, state: Snapshot): void {
+  const { format } = state.contract;
   const standalone = format === 'race' || format === 'side-shooter' ? STANDALONE[format] : undefined;
   const completed = result.reason === 'complete' ? standalone?.finished : undefined;
   const outcome = OUTCOMES[result.reason];
@@ -149,5 +156,13 @@ export function renderRunDebrief(panel: HTMLElement, result: RunResult, format: 
     standalone && t(standalone.title));
   requireElement(panel, '#result-route').innerHTML = routeMarkup(result, t(completed ?? outcome.waypoint));
   requireElement(panel, '#result-stats').innerHTML = statsMarkup(result, format);
+  const pilots = result.report?.pilots ?? [];
+  const metrics: PilotMetric[] = [];
+  if (includesMathTunnel(format)) metrics.push('math');
+  if (format !== 'race') metrics.push('kills');
+  metrics.push('shieldRestored', 'shipsLost');
+  if (pilots.some(pilot => pilot.sprint)) metrics.push('sprint');
+  requireElement(panel, '#result-pilot-section').hidden = pilots.length === 0;
+  requireElement(panel, '#result-pilots').innerHTML = pilotStatsTable(pilots, state, metrics);
   requireElement(panel, '#result-scroll').scrollTop = 0;
 }

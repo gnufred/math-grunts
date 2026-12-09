@@ -4,7 +4,7 @@ import { gradeNumberTarget } from './fast-math-target.ts';
 // Work from the displayed expression. A controller needs no access to the weapon's answer key.
 export function solve(expression: string): string {
   const tokens = expression.match(/\d+|[+−×()-]/gu) ?? [];
-  if (tokens.join('') !== expression.replace(/\s+/gu, '')) throw new Error(`Unknown problem: ${expression}`);
+  if (tokens.join('') !== expression.replace(/\s+/gu, '')) throw new SyntaxError(`Unknown problem: ${expression}`);
   let cursor = 0;
 
   function readNumber(): number {
@@ -12,10 +12,10 @@ export function solve(expression: string): string {
     if (token === '−' || token === '-') return -readNumber();
     if (token === '(') {
       const group = readSum();
-      if (tokens[cursor++] !== ')') throw new Error(`Unclosed group: ${expression}`);
+      if (tokens[cursor++] !== ')') throw new SyntaxError(`Unclosed group: ${expression}`);
       return group;
     }
-    if (!token || !/^\d+$/.test(token)) throw new Error(`Expected number: ${expression}`);
+    if (!token || !/^\d+$/.test(token)) throw new SyntaxError(`Expected number: ${expression}`);
     return Number(token);
   }
 
@@ -39,8 +39,17 @@ export function solve(expression: string): string {
   }
 
   const result = readSum();
-  if (cursor !== tokens.length) throw new Error(`Extra tokens: ${expression}`);
+  if (cursor !== tokens.length) throw new SyntaxError(`Extra tokens: ${expression}`);
   return String(result);
+}
+
+export function trySolve(expression: string): string | undefined {
+  try {
+    return solve(expression);
+  } catch (error) {
+    // Unknown formats can time out or pass by while the autopilot keeps flying.
+    if (!(error instanceof SyntaxError)) throw error;
+  }
 }
 
 export function chooseNumberTiles(target: NumberTarget, correct: boolean, selected: readonly string[] = []): string[] | undefined {

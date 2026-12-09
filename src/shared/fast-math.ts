@@ -13,7 +13,7 @@ export const FAST_MATH_SECONDS = 60;
 export const FAST_MATH_TARGETS = 18;
 export const FAST_MATH_MISS_DAMAGE = 25;
 
-export type FastMathStatus = 'solving' | 'cleared' | 'shield-lost' | 'time-up' | 'left';
+export type FastMathStatus = 'solving' | 'cleared' | 'shield-lost' | 'time-up';
 
 export interface FastMathScore {
   id: string;
@@ -21,6 +21,7 @@ export interface FastMathScore {
   tier: FastMathTier;
   points: number;
   cleared: number;
+  attempted: number;
   shield: number;
   status: FastMathStatus;
   place: number | null;

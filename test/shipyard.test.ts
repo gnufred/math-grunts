@@ -20,30 +20,27 @@ function player(pilot: PilotId, facts: Partial<PlayerView> = {}): PlayerView {
   };
 }
 
-void test('the roster distinguishes autopilot ships from unused seats', () => {
+void test('the four-pilot roster shows current shields, ejections and losses through a controller change', () => {
+  const players = [
+    player('vesper'),
+    player('tali', { connected: false, autopilot: 3, shield: 80 }),
+    player('molt', { connected: false, autopilot: 1, shield: 0, inSpacesuit: true }),
+    player('general', { shield: 0 }),
+  ];
   const slots = crewSlots({
-    players: [player('vesper'), player('tali', { autopilot: true, shield: 80 })], selfId: 'vesper', leaderId: 'vesper',
+    players, selfId: 'vesper', leaderId: 'vesper',
   });
   assert.deepEqual(slots.map(slot => slot.pilot), pilots);
   assert.deepEqual(slots.map(slot => [slot.status, slot.shield]), [
-    ['active', 100], ['active', 80], ['empty', null], ['empty', null],
+    ['active', 100], ['active', 80], ['spacesuit', null], ['down', 0],
   ]);
   assert.equal(slots[0].own, true);
   assert.equal(slots[0].lead, true);
-  assert.equal(slots[1].autopilot, true);
-});
-
-void test('an online roster distinguishes empty, disconnected and destroyed ships', () => {
-  const players = [player('vesper', { shield: 65 }), player('molt', { connected: false }), player('general', { shield: 0 })];
-  const slots = crewSlots({ players, selfId: 'general', leaderId: 'vesper' });
-  assert.deepEqual(slots.map(slot => [slot.status, slot.shield]), [
-    ['active', 65], ['empty', null], ['offline', null], ['down', 0],
-  ]);
-  assert.equal(slots[3].own, true);
-  const suit = crewSlots({ players: [player('vesper', { shield: 0, inSpacesuit: true })],
-    selfId: 'vesper', leaderId: 'vesper' })[0];
-  assert.equal(suit.status, 'spacesuit');
-  assert.equal(suit.shield, null);
+  assert.equal(slots[1].autopilot, 3);
+  assert.equal(slots[2].autopilot, 1);
+  players[1] = { ...players[1], connected: true, autopilot: undefined };
+  const resumed = crewSlots({ players, selfId: 'tali', leaderId: 'vesper' })[1];
+  assert.deepEqual(resumed, { ...slots[1], autopilot: undefined, own: true });
 });
 
 void test('the shipyard and the game can construct four different named hulls with distinct colors', () => {

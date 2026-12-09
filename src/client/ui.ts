@@ -7,7 +7,7 @@ import { includesMathTunnel } from '../shared/contract-format.ts';
 import { CODE_PATTERN } from '../shared/protocol.ts';
 import { FAST_MATH_TIERS } from '../shared/fast-math.ts';
 import type { FastMathTier } from '../shared/fast-math.ts';
-import { SPACESUIT_DAMAGE_SCALE, clamp, MAX_PILOTS, PILOTS, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
+import { SPACESUIT_DAMAGE_SCALE, clamp, PILOTS, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
 import type { FlightMode, GameEvent, PickupResult, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
 import { obstacleHalfSize } from '../shared/obstacles.ts';
 import { BOSS_NAME_KEYS, isMathBoss } from '../shared/boss-encounters.ts';
@@ -52,22 +52,18 @@ const modes = [
     { action: 'join', name: t('launch.joinCrew') },
   ] : []),
 ];
-function previousBest(size: number, autopilots = 0): number | null {
+const BEST_TIME_KEY = `math-grunts:best:course-${COURSE_RECORD_VERSION}`;
+
+function previousBest(): number | null {
   try {
-    const stored = localStorage.getItem(bestTimeKey(size, autopilots));
+    const stored = localStorage.getItem(BEST_TIME_KEY);
     const value = stored === null ? 0 : Number(stored);
     return Number.isFinite(value) && value > 0 ? value : null;
   } catch { return null; }
 }
 
-function saveBest(size: number, autopilots: number, time: number): void {
-  try { localStorage.setItem(bestTimeKey(size, autopilots), String(time)); } catch { /* Private sessions can still race. */ }
-}
-
-function bestTimeKey(crewSize: number, autopilots: number): string {
-  const version = crewSize - autopilots === 1 ? COURSE_RECORD_VERSION.solo : COURSE_RECORD_VERSION.crew;
-  const key = `math-grunts:best:course-${version}:${crewSize}`;
-  return autopilots > 0 ? `${key}:autopilots-${autopilots}` : key;
+function saveBest(time: number): void {
+  try { localStorage.setItem(BEST_TIME_KEY, String(time)); } catch { /* Private sessions can still race. */ }
 }
 
 const contentWarning = `
@@ -124,7 +120,7 @@ function uiTemplate(): string {
             </select>
           </label>
         </div>
-        <div class="dock-best"><span id="bay-record" hidden><span id="bay-best-label">${t('launch.soloBest')}</span>
+        <div class="dock-best"><span id="bay-record" hidden><span>${t('launch.bestTime')}</span>
           <strong id="bay-best"></strong></span>${version}</div>
       </footer>
     </section>
@@ -573,9 +569,7 @@ export class CockpitUI {
     if (view !== 'bay' && this.joinVisible) this.hideJoin();
 
     if (view === 'bay') {
-      const crewBest = previousBest(MAX_PILOTS, MAX_PILOTS - 1);
-      const best = crewBest ?? previousBest(1);
-      this.setText('bay-best-label', t(crewBest === null ? 'launch.soloBest' : 'launch.autopilotBest'));
+      const best = previousBest();
       this.get('bay-record').hidden = best === null;
       this.setText('bay-best', best === null ? '' : timecode(best));
     }
@@ -632,7 +626,7 @@ export class CockpitUI {
     }
     for (const id of ['flight', 'math', 'math-review', 'dialogue']) this.get(id).inert = paused;
 
-    const leader = state?.players.find(player => player.id === state.leaderId && player.connected && pilotCanFly(player));
+    const leader = state?.players.find(player => player.id === state.leaderId && player.connected);
     const canPause = active && !state?.fastMath && Boolean(leader && leader.id === state?.selfId);
     const pause = this.get('game-menu-pause');
     const resume = this.get('game-menu-resume');
@@ -648,7 +642,7 @@ export class CockpitUI {
     this.get('pause-indicator').hidden = !paused || this.gameMenuVisible;
     this.setText('pause-note', paused ? (canPause ? t('pause.openToResume') : note) : '');
     const status = paused ? (canPause ? t('pause.runPaused') : note) : active ?
-      (state?.fastMath ? t('fastMath.menuLive') : state?.online ? t('pause.crewInFlight') : t('pause.soloInFlight')) : '';
+      (state?.fastMath ? t('fastMath.menuLive') : t('pause.crewInFlight')) : '';
     this.get('game-menu-status').hidden = !status;
     this.setText('game-menu-status', status);
   }
@@ -890,9 +884,8 @@ export class CockpitUI {
       this.get('talk-line').textContent = storyText(dialogue);
     }
     const button = this.get('talk-advance', HTMLButtonElement);
-    const alive = state.players.some(player => player.id === state.selfId && pilotCanFly(player));
-    button.disabled = dialogue.advanced || !alive;
-    const text = dialogue.advanced || !alive ? t('comms.readyCount', { ready: dialogue.ready, total: dialogue.total }) :
+    button.disabled = dialogue.advanced;
+    const text = dialogue.advanced ? t('comms.readyCount', { ready: dialogue.ready, total: dialogue.total }) :
       `${t('common.continue')} ${primaryKey('continue')}`;
     if (button.innerHTML !== text) button.innerHTML = text;
   }
@@ -920,16 +913,15 @@ export class CockpitUI {
     if (state.runId !== this.resultId) {
       this.resultId = state.runId;
       if (result.reason === 'complete' && state.contract.format === 'mixed') {
-        const { crewSize, autopilotCount, time } = result;
-        const previous = previousBest(crewSize, autopilotCount);
-        if (previous === null || previous > time) saveBest(crewSize, autopilotCount, time);
+        const previous = previousBest();
+        if (previous === null || previous > result.time) saveBest(result.time);
       }
-      renderRunDebrief(this.get('result'), result, state.contract.format);
+      renderRunDebrief(this.get('result'), result, state);
     }
     const primary = this.get('result-action', HTMLButtonElement);
     this.get('result-review').hidden = !state.mathReview;
-    primary.disabled = state.online && state.hostId !== state.selfId;
-    const text = primary.disabled ? t('debrief.waitForHost') : `${t(state.online ? 'debrief.returnCrewToBay' : 'debrief.runAgain')} ${primaryKey('confirm')}`;
+    primary.disabled = state.hostId !== state.selfId;
+    const text = primary.disabled ? t('debrief.waitForHost') : `${t('debrief.returnCrewToBay')} ${primaryKey('confirm')}`;
     if (primary.innerHTML !== text) primary.innerHTML = text;
   }
 

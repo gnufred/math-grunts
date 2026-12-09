@@ -2,6 +2,16 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Shared four-pilot crew in 16.0.0
+
+The browser and room server already ran the same fixed-step simulation. Optional crew fill changed encounter size, and a connection drop could suspend a cockpit or trigger a wipe. Launch now creates the same four seats for every transport and mode. A seat preserves its position, loadout, math prompt, and scores across controller changes. The controller reads the public cockpit view at 150 ms intervals and uses the ordinary steering and weapon commands. A seeded competency rating changes its reaction time, accuracy, hazard lookahead, and handling.
+
+The journal credits kills, answers, repairs, and ship losses to each seat. It records Sprint progress when the race finishes or the run ends. Crew and section totals come from those entries. Fast Math keeps per-seat attempts, clears, and points on each private board. Tests check the four-seat baseline, the seeded layouts, and controller handoffs in the middle of combat and racing.
+
+Sixteen seeded grade-one Normal runs finished with three autopilots and a scripted human answering after four seconds. The same seeds produced 11 automated ship losses in grade-five Sprint and 8 in grade-five Gallery. In Gallery, one of those crews wiped while the scripted human stayed on the center line. This gives future autopilot tuning a baseline for both easy routes and hard hazards.
+
+Chromium verified the French Pages build at 320 pixels and the installed package on localhost. Two browser clients shared a Sprint and Fast Math. A disconnected racer covered more than ten track units before resuming the same seat. Four human clients launched a second race, then one deliberately left and the remaining three received matching four-pilot results. Strict lint, 125 tests on Node 22 and 24, and both production builds passed.
+
 ## MIDI score and Music Garage in 14.5.0
 
 The score uses one D Dorian motif and a shared 144 BPM grid. The Math Tunnel leaves space between phrases, the Gallery runs on syncopation, the Sprint presents its lead in the first bar, and the boss cue moves the motif into brass. Seven editable Standard MIDI files and the DAW handoff live in [music/](music/README.md).

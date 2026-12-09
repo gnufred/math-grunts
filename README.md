@@ -16,7 +16,7 @@ A sentient toilet is shooting at your salvage ship. Your cannon needs the answer
 2. Steer with the arrow keys. Type your answer and press **Space** to fire. **Space** also advances crew dialogue.
 3. At a junction, steer left for an easier passage or right for a tougher one. Fly through gear gates to equip a weapon and collect cyan orbs to repair your shield.
 
-Normal starts with three autopilot wingmates in solo play. Use **Fill empty seats with autopilots** in the Crew Bay to decide whether to take them along. Open **Meet the crew** above the pilot cards to see their full portraits and ships. Click the current comment for the next one, or pause the three-second rotation to read at your own pace.
+Every run launches all four pilots. Play solo with three autopilots, or bring friends to take up to three of those seats. Open **Meet the crew** above the pilot cards to see their full portraits and ships. Click the current comment for the next one, or pause the three-second rotation to read at your own pace.
 
 ## Fly the contract
 
@@ -40,7 +40,7 @@ For online crews, run the game server with Node.js 22.18 or newer. Download the 
 npm exec --yes --package='./gnufred-math-grunts-VERSION.tgz' -- math-grunts
 ```
 
-Choose **Host a room** from the launch bay. Share a link with **Copy invite**, or tell your crew the six-character code for **Join a room**. Each guest selects **Ready up** before the host selects **Start run**. In Normal and Math Challenges, a human pilot must fly Vesper when the crew has more than one human. [Local launch bay](http://127.0.0.1:5173)
+Choose **Host a room** from the launch bay. Share a link with **Copy invite**, or tell your crew the six-character code for **Join a room**. Each guest selects **Ready up** before the host selects **Start run**. [Local launch bay](http://127.0.0.1:5173)
 
 The server binds to `127.0.0.1:5173` by default. Set `MG_HOST` and `MG_PORT` to choose another address or port. Friends need a server address they can reach. The browser build and WebSocket endpoint share one origin. For an HTTPS reverse proxy, enable WebSocket upgrades and preserve the original `Host` header. The package is also available as `@gnufred/math-grunts` to accounts with access. [GitHub Packages npm registry guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry)
 
@@ -51,11 +51,9 @@ Each pilot can choose **English** or **Français** from **Language** in the laun
 <details>
 <summary>Route choices, weapons, boss encounters, and repairs</summary>
 
-Autopilots fly, shoot, and take damage through the same simulation as human pilots. They count toward encounter size and race standings, and they ready story dialogue automatically. Route choices and shared pause stay with the human squad leader. Normal best times are tracked separately for each mix of human and automated pilots.
+Autopilots steer, answer, shoot, and race alongside you. Each draws a competency rating from 1 to 5 per run, affecting reaction time, accuracy, and handling. Look for the rating by the pilot’s name. The human squad leader controls routes and shared pause. Normal tracks one best time per browser across solo and room runs.
 
-The host can fill open seats with autopilots at launch, including in Fast Math. Seats held for reconnecting pilots stay reserved.
-
-In Normal and Math Challenges, defeat the Divorced Moon and reach the salvage exit with at least one piloted ship. The stopwatch runs during active flight, with a five-minute cutoff for the contract. Story conversations hold the clock, enemies, and pickups while you can still steer. Each connected human pilot who can fly selects **Continue** to ready the shared line. Runs launched with two or more humans can also advance a line after 18 seconds. If you reconnect, you see the current line, and the room remembers any **Continue** it accepted for that line. When a ship is lost, a crewmate reacts over the radio.
+In Normal and Math Challenges, defeat the Divorced Moon and reach the salvage exit with at least one intact ship. The stopwatch runs during active flight, with a five-minute cutoff for the contract. Story conversations hold the clock, enemies, and pickups while you can still steer. The shared line advances when each connected human selects **Continue** or after 18 seconds. If you reconnect, you see the current line, and the room remembers any **Continue** it accepted for that line. When a ship is lost, a crewmate reacts over the radio.
 
 | Flight mode | How to play |
 |---|---|
@@ -69,7 +67,7 @@ The Magnetic Sprint has two optional math boosts. Read the passing equation and 
 
 Open **Controls** from the launch bay or in-flight menu to see the shortcuts and set **Invert vertical controls** separately for the Math Tunnel and Seizure Gallery. The in-flight menu can return you to the launch bay. The current squad leader can pause or resume for everyone. In co-op, a pilot can leave while the others keep flying. [Keyboard, controller, and touch behavior](KEYBOARD.md)
 
-Refreshing or reconnecting in the same tab reclaims your pilot seat while the room still has it reserved. If the seat moves to another tab, the old tab returns to the launch bay and refreshes there. Returning to the launch bay releases your seat when the crew is in its lobby.
+If you lose your connection, your autopilot takes over while the others keep flying. Reconnecting restores you to the same seat, with its current position, gear, and scores. The room holds when everyone disconnects. If you leave from the menu, your autopilot finishes the run and the seat opens for a new player in the bay.
 
 ### Boss encounters
 
@@ -110,9 +108,9 @@ Enemies keep attacking while you type, and their muzzles glow before a shot. Pra
 
 A wrong answer or timeout spends the shot and opens a worked answer. Select **Continue** to return to the weapon. Arm a collected Math Bomb from the cockpit. It deals 70 damage to every enemy from a ship when all three answers are correct within 18 seconds. A wrong or late answer can cost each ship up to 25 shield. [Math progression](MATH-PROGRESSION.md)
 
-A two-second card at each Math Tunnel and Seizure Gallery exit shows the section time and crew stats. You can steer while the tunnel scrolls, with the contract clock, combat, and hazards held. Magnetic Sprint shows standings during the regroup glide. Fast Math shows the final points briefly in flight before opening its results screen.
+A two-second card at each Math Tunnel and Seizure Gallery exit shows the section time and each pilot’s stats. You can steer while the tunnel scrolls, with the contract clock, combat, and hazards held. Magnetic Sprint shows standings during the regroup glide. Fast Math shows the final points briefly in flight before opening its results screen.
 
-The debrief shows flight time and crew stats. The route map traces mode changes, passages, and bosses across five difficulty lanes. Select **Route map** on a small screen to jump to it. Flight time follows the contract clock, which holds during shared pauses, cinematics, and the tunnel and gallery recaps.
+The debrief shows flight time, crew totals, and each pilot’s answers, kills, repairs, and ship losses where those stats apply. It also shows each racer’s Sprint result and boosts. The route map traces mode changes, passages, and bosses across five difficulty lanes. Select **Route map** on a small screen to jump to it. Flight time follows the contract clock, which holds during shared pauses, cinematics, and the tunnel and gallery recaps.
 
 Use **Review last answer** to open a pending worked solution from the debrief. Cleared Normal runs record a local best for their crew size and course version.
 
@@ -123,7 +121,7 @@ Use **Review last answer** to open a pending worked solution from the debrief. C
 <details>
 <summary>Scoring, tiers, and number tiles</summary>
 
-Choose **Fast Math** in the Crew Bay for a 60-second match or solo practice. In a room, the host selects the mode and each pilot chooses their own math difficulty. Each pilot starts with 100 shield and sees their own 18 targets in waves of six.
+Choose **Fast Math** in the Crew Bay for a four-pilot, 60-second match. The host selects the mode and each human chooses their math difficulty. Each pilot starts with 100 shield and sees their own 18 targets in waves of six.
 
 | Difficulty | Problems | Points per target |
 | --- | --- | --- |

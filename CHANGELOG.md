@@ -2,6 +2,13 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 16.0.0
+
+- Every launch fields the same four pilot seats with one to four humans. Autopilots get a seeded competency rating and fly, fight, solve equations, and race through the shared rules.
+- A dropped or departed connection hands its cockpit to an autopilot. Reconnecting restores the same seat with the progress it made in the meantime.
+- Show per-pilot performance in section recaps, Salvage debriefs, and Fast Math results. Start a common Normal best-time record for the four-pilot course.
+- Rooms use protocol 24. Update the browser and room server together.
+
 ## 15.0.0
 
 - The soundtrack release brings seven original MIDI cues and the Music Garage into the game. Audition and download the tracks from the launch bay.

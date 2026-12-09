@@ -5,6 +5,7 @@ import type { Snapshot } from '../shared/model.ts';
 import { keyShortcuts, primaryKey } from './control-guide.ts';
 import { escapeHtml, requireElement } from './dom.ts';
 import { language, numberLabel, secondsLabel, singular, t, timecode } from './locale.ts';
+import { pilotLabel } from './pilot-stats.ts';
 import { MATH_FAILURE_LABELS } from './weapon-feedback.ts';
 
 const TIER_LABELS = {
@@ -12,7 +13,7 @@ const TIER_LABELS = {
 } as const satisfies Record<FastMathTier, string>;
 const STATUS_LABELS = {
   solving: 'fastMath.solving', cleared: 'fastMath.cleared', 'shield-lost': 'fastMath.shieldLost',
-  'time-up': 'fastMath.timeUp', left: 'fastMath.withdrew',
+  'time-up': 'fastMath.timeUp',
 } as const satisfies Record<FastMathStatus, string>;
 const winnerList = new Intl.ListFormat(language);
 
@@ -62,20 +63,16 @@ export const fastMathResultMarkup = `
     </div>
   </section>`;
 
-function pilotName(score: FastMathScore, state: Snapshot): string {
-  const pilot = PILOTS[score.pilot].name;
-  return state.players.some(player => player.id === score.id && player.autopilot) ? `${pilot} · ${t('roster.autopilot')}` : pilot;
-}
-
 function scoreRows(scores: readonly FastMathScore[], state: Snapshot, final: boolean): string {
   return scores.map(score => {
     const own = score.id === state.selfId;
     const status = final || score.status !== 'solving' ? t(STATUS_LABELS[score.status]) : fastMathTierName(score.tier);
-    const detail = final ? `${fastMathTierName(score.tier)} · ${status} · ${t('fastMath.progress', { cleared: score.cleared, total: FAST_MATH_TARGETS })}` : status;
+    const solved = t('stats.mathResult', { correct: numberLabel(score.cleared), attempted: numberLabel(score.attempted) });
+    const detail = final ? `${fastMathTierName(score.tier)} · ${status} · ${solved}` : status;
     const place = score.place === null ? '' : `#${score.place}`;
     return `<li data-self="${String(own)}">
-      ${final && scores.length > 1 ? `<b class="fast-math-place">${place}</b>` : ''}
-      <span><strong>${escapeHtml(pilotName(score, state))}${own ? t('roster.youSuffix') : ''}</strong><small>${detail}</small></span>
+      ${final ? `<b class="fast-math-place">${place}</b>` : ''}
+      <span><strong>${escapeHtml(pilotLabel(score, state))}</strong><small>${detail}</small></span>
       <b class="fast-math-points">${fastMathPoints(score.points)}</b>
     </li>`;
   }).join('');
@@ -147,19 +144,16 @@ export class FastMathHud {
   }
 
   private renderResult(state: Snapshot, match: FastMathView): void {
-    const competitive = match.scores.length > 1;
-    const winners = match.scores.filter(score => score.place === 1).map(score => pilotName(score, state));
-    const self = match.scores.find(score => score.id === state.selfId);
-    const title = competitive ? winners.length > 1 ? t('fastMath.sharedWin', { names: winnerList.format(winners) }) :
-      winners[0] ? t('fastMath.winner', { name: winners[0] }) : t('fastMath.noWinner') :
-      t(self ? STATUS_LABELS[self.status] : 'fastMath.practiceResult');
-    requireElement(this.result, '#fast-math-result-kicker').textContent = t(competitive ? 'fastMath.rankedResult' : 'fastMath.practiceResult');
+    const winners = match.scores.filter(score => score.place === 1).map(score => PILOTS[score.pilot].name);
+    const title = winners.length > 1 ? t('fastMath.sharedWin', { names: winnerList.format(winners) }) :
+      winners[0] ? t('fastMath.winner', { name: winners[0] }) : t('fastMath.noWinner');
+    requireElement(this.result, '#fast-math-result-kicker').textContent = t('fastMath.rankedResult');
     requireElement(this.result, '#fast-math-title').textContent = title;
     requireElement(this.result, '#fast-math-result-time').textContent = timecode(state.time);
     this.finalScores.innerHTML = scoreRows(match.scores, state, true);
     requireElement(this.result, '#fast-math-review').hidden = !state.mathReview;
-    this.again.disabled = state.online && state.hostId !== state.selfId;
-    const label = this.again.disabled ? t('debrief.waitForHost') : t(state.online ? 'debrief.returnCrewToBay' : 'debrief.runAgain');
+    this.again.disabled = state.hostId !== state.selfId;
+    const label = this.again.disabled ? t('debrief.waitForHost') : t('debrief.returnCrewToBay');
     this.again.innerHTML = `${escapeHtml(label)} ${this.again.disabled ? '' : primaryKey('confirm')}`;
   }
 }

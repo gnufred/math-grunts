@@ -430,7 +430,7 @@ export class TunnelScene {
 
   private syncShips(state: Snapshot | null): void {
     const active = state?.runId ? state.players.filter(player =>
-      player.connected && pilotCanFly(player) && (!state.fastMath || player.id === state.selfId)) : [];
+      pilotCanFly(player) && (!state.fastMath || player.id === state.selfId)) : [];
     const ids = new Set(active.map(player => player.id));
     const distance = trackDistance(state?.time ?? 0, state?.track);
     const center = railX(distance, this.marks);

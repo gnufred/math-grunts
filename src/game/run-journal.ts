@@ -1,15 +1,35 @@
 import type { BossId } from '../shared/boss-encounters.ts';
-import type { Difficulty, Route, SteeringMode } from '../shared/model.ts';
-import type { BossResolution, RunReport, RunWaypoint } from '../shared/run-report.ts';
-import type { ModeTotals, SectionStats } from '../shared/mode-recap.ts';
+import type { Difficulty, PlayerView, Route, SteeringMode } from '../shared/model.ts';
+import type { BossResolution, ModeTotals, PilotStats, RunReport, RunWaypoint, SprintResult } from '../shared/run-report.ts';
+import type { SectionStats } from '../shared/mode-recap.ts';
+
+const EMPTY_TOTALS: ModeTotals = { kills: 0, correct: 0, attempted: 0, shieldRestored: 0, shipsLost: 0 };
+
+type PilotEntry = Pick<PlayerView, 'id' | 'pilot'> & ModeTotals & { sprint?: SprintResult };
+
+function sum(rows: Iterable<Readonly<ModeTotals>>): ModeTotals {
+  const total = { ...EMPTY_TOTALS };
+  for (const row of rows) {
+    total.kills += row.kills;
+    total.correct += row.correct;
+    total.attempted += row.attempted;
+    total.shieldRestored += row.shieldRestored;
+    total.shipsLost += row.shipsLost;
+  }
+  return total;
+}
 
 // Keep the full flown route outside the bounded combat-event feed sent during flight.
 export class RunJournal {
   private readonly waypoints: RunWaypoint[] = [];
+  private readonly pilots: Map<string, PilotEntry>;
   private currentMode: SteeringMode | undefined;
-  private readonly totals: ModeTotals = { kills: 0, correct: 0, attempted: 0, shieldRestored: 0, shipsLost: 0 };
   private modeStartedAt = 0;
-  private baseline: ModeTotals = { ...this.totals };
+  private readonly baseline = new Map<string, ModeTotals>();
+
+  constructor(crew: readonly Pick<PlayerView, 'id' | 'pilot'>[] = []) {
+    this.pilots = new Map(crew.map(({ id, pilot }) => [id, { id, pilot, ...EMPTY_TOTALS }]));
+  }
 
   get mode(): SteeringMode | undefined { return this.currentMode; }
 
@@ -17,7 +37,7 @@ export class RunJournal {
     if (mode === this.currentMode) return;
     this.currentMode = mode;
     this.modeStartedAt = at;
-    this.baseline = { ...this.totals };
+    for (const [id, pilot] of this.pilots) this.baseline.set(id, { ...pilot });
     this.waypoints.push({ kind: 'mode', mode, at, grade });
   }
 
@@ -38,34 +58,43 @@ export class RunJournal {
     }
   }
 
-  attemptShot(correct: boolean): void {
-    this.totals.attempted++;
-    if (correct) this.totals.correct++;
+  attemptShot(id: string, correct: boolean): void {
+    const pilot = this.entry(id);
+    pilot.attempted++;
+    if (correct) pilot.correct++;
   }
 
-  destroyEnemy(): void { this.totals.kills++; }
-  repairShield(amount: number): void { this.totals.shieldRestored += amount; }
-  loseShip(): void { this.totals.shipsLost++; }
+  destroyEnemy(id: string): void { this.entry(id).kills++; }
+  repairShield(id: string, amount: number): void { this.entry(id).shieldRestored += amount; }
+  loseShip(id: string): void { this.entry(id).shipsLost++; }
+  finishSprint(id: string, result: SprintResult): void { this.entry(id).sprint = result; }
 
   sectionStats(at: number): SectionStats {
-    const { baseline, totals } = this;
-    return {
-      seconds: at - this.modeStartedAt,
-      kills: totals.kills - baseline.kills,
-      correct: totals.correct - baseline.correct,
-      attempted: totals.attempted - baseline.attempted,
-      shieldRestored: totals.shieldRestored - baseline.shieldRestored,
-      shipsLost: totals.shipsLost - baseline.shipsLost,
-    };
+    const pilots = Array.from(this.pilots.values(), (row): PilotStats => {
+      const before = this.baseline.get(row.id) ?? EMPTY_TOTALS;
+      return {
+        id: row.id, pilot: row.pilot, kills: row.kills - before.kills, correct: row.correct - before.correct,
+        attempted: row.attempted - before.attempted, shieldRestored: row.shieldRestored - before.shieldRestored,
+        shipsLost: row.shipsLost - before.shipsLost,
+      };
+    });
+    return { seconds: at - this.modeStartedAt, pilots, ...sum(pilots) };
   }
 
   combatTotals(): Pick<ModeTotals, 'kills' | 'correct' | 'attempted'> {
-    const { kills, correct, attempted } = this.totals;
+    const { kills, correct, attempted } = sum(this.pilots.values());
     return { kills, correct, attempted };
   }
 
   finish(): RunReport {
-    const { shieldRestored, shipsLost } = this.totals;
-    return { waypoints: this.waypoints.slice(), shieldRestored, shipsLost };
+    const pilots = Array.from(this.pilots.values(), (pilot): PilotStats => ({ ...pilot }));
+    const { shieldRestored, shipsLost } = sum(pilots);
+    return { waypoints: this.waypoints.slice(), pilots, shieldRestored, shipsLost };
+  }
+
+  private entry(id: string): PilotEntry {
+    const pilot = this.pilots.get(id);
+    if (!pilot) throw new Error(`Missing run journal entry for pilot ${id}.`);
+    return pilot;
   }
 }

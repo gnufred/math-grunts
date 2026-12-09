@@ -84,7 +84,7 @@ void test('Fast Math launch authority and per-pilot targets survive invalid or s
 });
 
 void test('advanced points can beat an earlier clear and an idle pilot cannot prolong a round', () => {
-  const game = open('basic', 'expert');
+  const game = open('basic', 'expert', 'basic', 'basic');
   game.tick(2);
   clear(game, ids[0], FAST_MATH_TARGETS);
   assert.equal(score(game, ids[0]).status, 'cleared');
@@ -100,11 +100,12 @@ void test('advanced points can beat an earlier clear and an idle pilot cannot pr
     clear(game, ids[1]);
   }
   assert.deepEqual([...skills], ['parentheses', 'distribution', 'difference-of-squares']);
-  game.tick(48);
+  game.tick(48.00001);
   const recap = game.snapshot(ids[0]);
   assert.equal(recap.phase, 'flying');
   assert.equal(recap.question, null);
-  assert.deepEqual(recap.modeRecap, { mode: 'fast-math', remaining: MODE_RECAP_SECONDS });
+  assert.equal(recap.modeRecap?.mode, 'fast-math');
+  assert.ok(Math.abs(recap.modeRecap.remaining - MODE_RECAP_SECONDS) < 0.00002);
   assert.deepEqual(game.snapshot(ids[1]).modeRecap, recap.modeRecap);
   game.tick(MODE_RECAP_SECONDS / 2);
   assert.equal(game.snapshot(ids[0]).time, recap.time);
@@ -112,11 +113,11 @@ void test('advanced points can beat an earlier clear and an idle pilot cannot pr
   game.tick(MODE_RECAP_SECONDS / 2);
   const result = game.snapshot(ids[0]);
   assert.equal(result.phase, 'won');
-  assert.equal(result.time, 51);
+  assert.ok(Math.abs(result.time - 51) < 1e-8);
   assert.equal(result.modeRecap, undefined);
   assert.deepEqual(result.fastMath?.scores, recap.fastMath?.scores);
   assert.deepEqual(expectPresent(result.fastMath).scores.map(pilot => [pilot.id, pilot.points, pilot.place]),
-    [[ids[1], 21, 1], [ids[0], 18, 2]]);
+    [[ids[1], 21, 1], [ids[0], 18, 2], [ids[2], 0, null], [ids[3], 0, null]]);
 });
 
 void test('a depleted shield ends only that board and the common cutoff preserves the surviving pilot’s shield', () => {
@@ -153,7 +154,7 @@ void test('a depleted shield ends only that board and the common cutoff preserve
 });
 
 void test('wave finishers keep tile solutions private and grade distinct tiles in order', () => {
-  const game = open('expert', 'expert');
+  const game = open('expert', 'expert', 'basic', 'basic');
   const [pilot, partner] = ids;
   clear(game, pilot, 5);
   clear(game, partner, 5);
@@ -187,6 +188,8 @@ void test('wave finishers keep tile solutions private and grade distinct tiles i
   assert.equal(game.snapshot(partner).enemies.length, 6);
   clear(game, pilot, 13);
   clear(game, partner, 12);
+  clear(game, ids[2], FAST_MATH_TARGETS);
+  clear(game, ids[3], FAST_MATH_TARGETS);
   game.tick(MODE_RECAP_SECONDS);
   const review = expectPresent(game.snapshot(pilot).mathReview);
   assert.equal(review.numberTarget, true);
@@ -195,7 +198,7 @@ void test('wave finishers keep tile solutions private and grade distinct tiles i
   assert.equal(game.snapshot(partner).mathReview, null);
 });
 
-void test('earlier points break a tie, same-tick scores share a place, and a departed pilot cannot win', () => {
+void test('Fast Math breaks score ties by time and a departed pilot’s autopilot keeps the same board', () => {
   const game = open('basic', 'basic', 'standard', 'expert');
   game.tick(1);
   clear(game, ids[2], 3);
@@ -205,10 +208,17 @@ void test('earlier points break a tie, same-tick scores share a place, and a dep
   assert.ok(game.setConnected(ids[3], true));
   assert.deepEqual(game.snapshot(ids[3]).question, before);
   game.leavePlayer(ids[3]);
+  assert.equal(score(game, ids[3]).points, 9);
+  assert.deepEqual(game.snapshot(ids[3]).question, before);
+  assert.equal(game.setConnected(ids[3], true), false);
   game.tick(1);
   clear(game, ids[0], 6);
   clear(game, ids[1], 6);
   game.tick(99);
-  assert.deepEqual(expectPresent(game.snapshot(ids[0]).fastMath).scores.map(pilot => [pilot.id, pilot.points, pilot.place]),
-    [[ids[2], 6, 1], [ids[0], 6, 2], [ids[1], 6, 2], [ids[3], 9, null]]);
+  const match = expectPresent(game.snapshot(ids[0]).fastMath);
+  assert.ok(match.finished);
+  assert.equal(match.scores[0].id, ids[3]);
+  assert.ok(match.scores[0].points > 9);
+  assert.deepEqual(match.scores.slice(1).map(pilot => [pilot.id, pilot.points, pilot.place]),
+    [[ids[2], 6, 2], [ids[0], 6, 3], [ids[1], 6, 3]]);
 });

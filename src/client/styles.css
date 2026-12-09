@@ -169,10 +169,6 @@ kbd {
 .lobby-match-options label { display: grid; max-width: 100%; gap: 4px; color: var(--muted); font-size: .82rem; font-weight: 650; }
 .lobby-match-options select { min-width: 122px; font-size: .95rem; }
 .lobby-match-options select:disabled { opacity: .8; }
-.lobby-match-options .crew-autopilot-option {
-  display: flex; align-items: center; gap: 7px; min-height: 44px; color: var(--paper); font-size: .88rem; cursor: pointer;
-}
-.crew-autopilot-option input { margin: 0; width: 17px; height: 17px; flex: none; accent-color: var(--lime); }
 .pilot-section h3 { font-size: 1rem; margin: 0; }
 .pilot-picker { position: relative; }
 .pilot-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
@@ -626,7 +622,6 @@ kbd {
   .lobby-setup p { font-size: .85rem; }
   .lobby-match-options { gap: 3px 7px; }
   .lobby-match-options select { min-width: 0; font-size: .85rem; }
-  .lobby-match-options .crew-autopilot-option { font-size: .83rem; }
   .pilot-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
   .pilot-card { display: grid; grid-template: "portrait info" auto "ship info" 1fr / 42% minmax(0, 1fr); }
   .pilot-portrait { grid-area: portrait; }

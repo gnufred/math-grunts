@@ -22,8 +22,8 @@ export type CourseStep = TravelStep | ForkStep
   | { kind: 'side'; id: string; label: string; seconds: number }
   | { kind: 'finish' };
 
-// Solo and crew records can move independently when their times stop being comparable.
-export const COURSE_RECORD_VERSION = { solo: 12, crew: 14 } as const;
+// Full crews share the same record rules on both transports.
+export const COURSE_RECORD_VERSION = 15;
 
 const GALLERY = { kind: 'side', id: 'seizure-gallery', label: wireText('mode.sideShooter'), seconds: SIDE_SECONDS } as const;
 const SPRINT = { kind: 'magnetic', id: 'magnetic-sprint', label: wireText('mode.magneticSprint') } as const;

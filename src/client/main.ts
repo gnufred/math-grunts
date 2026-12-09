@@ -242,9 +242,6 @@ function action(name: string, value?: string): void {
       if (isContractGrade(grade)) send({ type: 'contract-grade', grade });
       break;
     }
-    case 'set-autopilot-crew':
-      if (value === 'true' || value === 'false') send({ type: 'set-autopilot-crew', enabled: value === 'true' });
-      break;
     case 'fast-math-tier':
       if (isFastMathTier(value)) send({ type: 'fast-math-tier', tier: value });
       break;

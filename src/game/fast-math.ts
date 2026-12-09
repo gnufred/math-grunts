@@ -31,6 +31,7 @@ interface PilotRound extends Entrant {
   calculationsDrawn: number;
   previousCalculation: string[];
   cleared: number;
+  attempted: number;
   shield: number;
   scoredAt: number;
   status: FastMathStatus;
@@ -51,7 +52,7 @@ export class FastMathMatch {
       // Separate streams give pilots on the same tier the same queue, regardless of answer speed.
       const pilot: PilotRound = {
         ...entrant, calculations: randomFor(seed, `fast-math:${entrant.tier}`),
-        numberTargets: randomFor(seed, `fast-math-targets:${entrant.tier}`), calculationsDrawn: 0, previousCalculation: [], cleared: 0,
+        numberTargets: randomFor(seed, `fast-math-targets:${entrant.tier}`), calculationsDrawn: 0, previousCalculation: [], cleared: 0, attempted: 0,
         shield: MAX_SHIELD, scoredAt: 0, stoppedAt: 0, status: 'solving', targets: [], question: null, review: null, miss: null,
       };
       this.pilots.set(pilot.id, pilot);
@@ -71,11 +72,6 @@ export class FastMathMatch {
   dismissReview(id: string, questionId: number): void {
     const pilot = this.pilots.get(id);
     if (this.finished && pilot?.review?.questionId === questionId) pilot.review = null;
-  }
-
-  leave(id: string, at: number): void {
-    const pilot = this.pilots.get(id);
-    if (!this.finished && pilot) this.stop(pilot, 'left', at);
   }
 
   advance(to: number): number {
@@ -106,6 +102,7 @@ export class FastMathMatch {
     const target = pilot.targets.shift();
     if (!target) throw new Error('A Fast Math question needs one live target.');
     pilot.cleared++;
+    pilot.attempted++;
     pilot.scoredAt = at;
     pilot.miss = null;
     if (pilot.cleared === FAST_MATH_TARGETS) this.stop(pilot, 'cleared', at);
@@ -120,16 +117,15 @@ export class FastMathMatch {
     const finished = this.finished;
     const players = [...this.pilots.values()];
     const points = (pilot: PilotRound) => FAST_MATH_TIERS[pilot.tier].points * pilot.cleared;
-    const standings = finished ? players.filter(pilot => pilot.status !== 'left')
-      .sort((a, b) => points(b) - points(a) || a.scoredAt - b.scoredAt) : [];
-    const order = finished ? [...standings, ...players.filter(pilot => pilot.status === 'left')] : players;
+    const standings = finished ? players.sort((a, b) => points(b) - points(a) || a.scoredAt - b.scoredAt) : [];
+    const order = finished ? standings : players;
     return {
       finished, miss: this.pilots.get(id)?.miss ?? null,
       scores: order.map(pilot => {
-        const { id, pilot: name, tier, cleared, shield, status, scoredAt } = pilot;
+        const { id, pilot: name, tier, cleared, attempted, shield, status, scoredAt } = pilot;
         const score = points(pilot);
         const place = score > 0 ? standings.findIndex(other => points(other) === score && other.scoredAt === scoredAt) : -1;
-        return { id, pilot: name, tier, cleared, shield, status, points: score, place: status !== 'left' && place >= 0 ? place + 1 : null };
+        return { id, pilot: name, tier, cleared, attempted, shield, status, points: score, place: place >= 0 ? place + 1 : null };
       }),
     };
   }
@@ -175,6 +171,7 @@ export class FastMathMatch {
     pilot.shield -= shieldLost;
     pilot.review = createMathReview(question, failure, shieldLost);
     const { expression, answer } = question.solutions[0];
+    pilot.attempted++;
     const tileTotal = question.prompt.numberTarget && failure.reason === 'wrong-answer' ? failure.submitted[0] : null;
     pilot.miss = { reason: failure.reason, expression, answer, shieldLost, ...(tileTotal === null ? {} : { tileTotal }) };
     if (pilot.shield === 0) this.stop(pilot, 'shield-lost', at);

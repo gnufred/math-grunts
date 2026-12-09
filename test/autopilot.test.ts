@@ -2,53 +2,95 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GameSession } from '../src/game/session.ts';
 import { SessionLoop } from '../src/game/session-loop.ts';
-import { parseClientMessage } from '../src/shared/protocol.ts';
+import type { ContractFormat } from '../src/shared/contract-format.ts';
+import { MAX_SHIELD, PILOTS } from '../src/shared/model.ts';
 import { expectPresent } from './expect-present.ts';
 
-const host = 'host';
-const guest = 'guest';
-const reserved = 'reserved';
+const ids = ['host', 'guest', 'third', 'fourth'];
+const [host, guest, reserved] = ids;
 const seed = () => 517;
 
-void test('the host fills open seats only at launch and keeps reconnecting human seats reserved', () => {
-  const room = new GameSession({ code: 'ABC234', seed });
-  for (const id of [host, guest, reserved]) assert.ok(room.addPlayer(id));
-  room.command(host, { type: 'contract-format', format: 'side-shooter' });
-  assert.equal(parseClientMessage('{"type":"set-autopilot-crew","enabled":"true"}'), null);
-  const fill = { type: 'set-autopilot-crew', enabled: true } as const;
-  assert.equal(room.command(guest, fill), 'room.error.hostSetsAutopilots');
-  room.command(guest, { type: 'ready' });
-  const enable = parseClientMessage(JSON.stringify(fill));
-  assert.ok(enable?.type === 'set-autopilot-crew');
-  assert.equal(room.command(host, enable), undefined);
-  assert.equal(room.command(host, { type: 'start' }), 'room.error.crewNotReady');
-  assert.equal(room.snapshot(host).players.length, 3);
+function prepare(game: GameSession, humans: number, format: ContractFormat): void {
+  for (const id of ids.slice(0, humans)) assert.ok(game.addPlayer(id));
+  game.command(host, { type: 'contract-format', format });
+  for (const id of ids.slice(1, humans)) game.command(id, { type: 'ready' });
+}
 
-  room.setConnected(reserved, false);
-  room.command(guest, { type: 'ready' });
-  assert.equal(room.command(host, { type: 'start' }), undefined);
-  const launch = room.snapshot(host);
-  assert.equal(launch.players.length, 4);
-  assert.equal(launch.leaderId, host);
-  assert.deepEqual(launch.players.filter(player => player.autopilot).map(player => player.pilot), ['general']);
-  assert.equal(launch.players.find(player => player.id === reserved)?.connected, false);
-  assert.ok(room.setConnected(reserved, true));
-  assert.equal(room.snapshot(host).players.find(player => player.id === reserved)?.autopilot, undefined);
-  room.command(host, { type: 'set-autopilot-crew', enabled: false });
-  assert.equal(room.snapshot(host).autopilotCrew, true);
-  room.tick(21);
-  const result = expectPresent(room.snapshot(host).result);
-  assert.equal(result.crewSize, 3);
-  assert.equal(result.autopilotCount, 1);
-  room.command(host, { type: 'lobby' });
-  assert.equal(room.snapshot(host).players.length, 3);
-  assert.ok(room.snapshot(host).players.every(player => !player.autopilot));
-  assert.ok(room.addPlayer('new-human'));
+void test('one to four humans launch the same four cockpit slots and a seeded competency per wingmate', () => {
+  const layouts = [1, 2, 3, 4].map(count => {
+    const game = new GameSession({ code: count > 1 ? 'ABC234' : undefined, seed });
+    prepare(game, count, 'side-shooter');
+    assert.equal(game.snapshot(host).players.length, count);
+    assert.equal(game.command(host, { type: 'start' }), undefined);
+
+    const launch = game.snapshot(host);
+    const bots = launch.players.filter(player => player.autopilot !== undefined);
+    assert.equal(bots.length, 4 - count);
+    assert.ok(bots.every(player => !player.connected && player.shield === MAX_SHIELD));
+    assert.equal(launch.leaderId, host);
+    assert.deepEqual(launch.players.map(player => player.pilot), Object.keys(PILOTS));
+    assert.deepEqual(launch.players.map(player => player.x), [0, -0.75, 0.75, 1.5]);
+    assert.ok(bots.every(bot => game.command(bot.id, { type: 'set-paused', paused: true }) === 'room.error.pilotDisconnected'));
+    return launch;
+  });
+  const ratings = layouts.map(launch => launch.players.at(-1)?.autopilot);
+  assert.ok(ratings[0] && ratings[0] >= 1 && ratings[0] <= 5);
+  assert.deepEqual(ratings, [ratings[0], ratings[0], ratings[0], undefined]);
+  for (const layout of layouts) {
+    assert.deepEqual(layout.track, layouts[0].track);
+    assert.deepEqual(layout.sideShooter?.enemies, layouts[0].sideShooter?.enemies);
+    assert.deepEqual(layout.sideShooter?.mathRows, layouts[0].sideShooter?.mathRows);
+  }
+  const differentRatings = new Set(Array.from({ length: 10 }, (_, index) => {
+    const game = new GameSession({ seed: () => 517 + index });
+    prepare(game, 1, 'side-shooter');
+    game.command(host, { type: 'start' });
+    return game.snapshot(host).players.at(-1)?.autopilot;
+  }));
+  assert.ok(differentRatings.size >= 3);
 });
 
-void test('local and socket-style sessions tick the same four ships and keep route authority with the human', () => {
+void test('a reserved pilot flies on autopilot through launch, reconnects in place and keeps earned stats', () => {
+  const game = new GameSession({ code: 'ABC234', seed });
+  prepare(game, 3, 'side-shooter');
+  game.command(reserved, { type: 'ready' });
+  assert.equal(game.command(host, { type: 'start' }), 'room.error.crewNotReady');
+  assert.ok(game.setConnected(reserved, false));
+  assert.equal(game.command(host, { type: 'start' }), undefined);
+
+  const seat = () => expectPresent(game.snapshot(host).players.find(player => player.id === reserved));
+  assert.equal(seat().connected, false);
+  assert.ok(seat().autopilot);
+  const rating = seat().autopilot;
+  game.tick(7);
+  const automated = seat();
+  assert.ok(automated.y !== 0);
+  assert.ok(game.setConnected(reserved, true));
+  assert.equal(seat().autopilot, undefined);
+  assert.equal(seat().shield, automated.shield);
+  assert.equal(seat().y, automated.y);
+
+  game.setConnected(reserved, false);
+  assert.equal(seat().autopilot, rating);
+  game.setConnected(reserved, true);
+  game.leavePlayer(guest);
+  assert.ok(game.snapshot(host).players.find(player => player.id === guest)?.autopilot);
+  assert.equal(game.setConnected(guest, true), false);
+
+  game.tick(16);
+  const report = expectPresent(game.snapshot(host).result?.report);
+  assert.equal(report.pilots.length, 4);
+  assert.ok(report.pilots.some(pilot => pilot.id === reserved && pilot.kills > 0));
+  assert.ok(report.pilots.some(pilot => pilot.id === guest));
+  assert.equal(report.pilots.reduce((sum, pilot) => sum + pilot.kills, 0), game.snapshot(host).result?.kills);
+  game.command(host, { type: 'lobby' });
+  assert.deepEqual(game.snapshot(host).players.map(player => player.id), [host, reserved]);
+  assert.ok(game.addPlayer('new-human'));
+});
+
+void test('local and socket-style loops share combat and comms when a human flies without Vesper', () => {
   const create = (code?: string) => {
-    const session = new GameSession({ code, seed, autopilotCrew: true });
+    const session = new GameSession({ code, seed });
     session.addPlayer(host);
     session.command(host, { type: 'pilot', pilot: 'tali' });
     session.command(host, { type: 'start' });
@@ -65,52 +107,69 @@ void test('local and socket-style sessions tick the same four ships and keep rou
       now += 50;
     }
   };
-  advance(400);
+  const checkParity = () => {
+    const flight = (loop: SessionLoop) => ({ ...loop.session.snapshot(host), code: null, runId: null });
+    assert.deepEqual(flight(remote), flight(local));
+  };
+  advance(340);
   const waiting = local.session.snapshot(host);
   assert.equal(waiting.hostId, host);
   assert.equal(waiting.leaderId, host);
   const opening = expectPresent(waiting.dialogue);
-  assert.equal(opening.ready, 3);
-  assert.equal(opening.total, 4);
+  assert.equal(opening.ready, 0);
+  assert.equal(opening.total, 1);
   assert.equal(opening.index, 0);
-  assert.equal(remote.session.snapshot(host).dialogue?.index, 0);
-  const advanceComms = (cards: number) => {
-    for (let remaining = cards; remaining > 0; remaining--) {
-      for (const { session } of [local, remote]) {
-        const dialogue = expectPresent(session.snapshot(host).dialogue);
-        session.command(host, { type: 'advance', dialogue: dialogue.id });
-      }
-      advance(4);
+  advance(22);
+  assert.equal(local.session.snapshot(host).dialogue?.index, 1);
+  checkParity();
+
+  for (let step = 0; step < 420; step++) {
+    for (const { session } of [local, remote]) {
+      const dialogue = session.snapshot(host).dialogue;
+      if (dialogue) session.command(host, { type: 'advance', dialogue: dialogue.id });
     }
-  };
-  advanceComms(opening.length);
-  advance(166);
-  advanceComms(expectPresent(local.session.snapshot(host).dialogue).length);
-  advance(10);
+    advance(1);
+    if (local.session.snapshot(host).question) break;
+  }
   const combat = local.session.snapshot(host);
-  const ids = combat.players.filter(player => player.autopilot).map(player => player.id);
+  const botIds = combat.players.filter(player => player.autopilot).map(player => player.id);
   assert.equal(combat.enemies.length, 4);
-  assert.ok(ids.every(id => combat.enemies.some(enemy => enemy.targetIds.includes(id))));
+  assert.ok(botIds.every(id => combat.enemies.some(enemy => enemy.targetIds.includes(id))));
   assert.ok(combat.question);
   advance(140);
   const fired = local.session.snapshot(host);
-  assert.ok(fired.events.some(event => event.type === 'shot' && event.actorId && ids.includes(event.actorId)));
-  assert.ok(fired.events.some(event => event.type === 'impact' && event.targetId && ids.includes(event.targetId)));
-  assert.ok(fired.players.some(player => player.autopilot && player.shield < 100));
-  const other = remote.session.snapshot(host);
-  assert.equal(other.time, fired.time);
-  assert.deepEqual(other.players, fired.players);
-  assert.deepEqual(other.enemies, fired.enemies);
-  assert.deepEqual(other.events, fired.events);
-  assert.equal(local.changedSnapshot(host, fired.revision), undefined);
+  assert.ok(fired.events.some(event => event.type === 'shot' && event.actorId && botIds.includes(event.actorId)));
+  assert.ok(fired.events.some(event => event.type === 'impact' && event.targetId && botIds.includes(event.targetId)));
+  checkParity();
 
-  remote.advance(now + 45000, false);
-  remote.advance(now + 45050);
-  assert.ok(Math.abs(remote.session.snapshot(host).time - other.time - 0.05) < 1e-8);
+  local.session.setConnected(host, false);
+  local.advance(now + 45000);
+  assert.equal(local.session.snapshot(host).time, fired.time);
+  local.session.setConnected(host, true);
+  local.advance(now + 45050);
+  assert.ok(Math.abs(local.session.snapshot(host).time - fired.time - 0.05) < 1e-8);
+});
+
+void test('an unplugged racer follows the same track and comes back to the same race position', () => {
+  const game = new GameSession({ code: 'ABC234', seed });
+  prepare(game, 2, 'race');
+  game.command(host, { type: 'start' });
+  game.tick(2);
+  const racer = () => expectPresent(game.snapshot(host).magneticRace?.racers.find(row => row.id === guest));
+  const before = racer().distance;
+  assert.ok(game.setConnected(guest, false));
+  game.tick(2);
+  assert.ok(racer().distance > before + 30);
+  const driving = racer();
+  assert.ok(game.setConnected(guest, true));
+  assert.deepEqual(racer(), driving);
+  game.tick(20);
+  const rows = expectPresent(game.snapshot(guest).result?.report?.pilots);
+  assert.ok(rows.every(row => row.sprint?.place));
 });
 
 void test('a human can eject in local play when autopilots still have ships', () => {
-  const game = new GameSession({ autopilotCrew: true, seed });
+  const game = new GameSession({ seed });
   game.addPlayer(host);
   game.command(host, { type: 'contract-format', format: 'side-shooter' });
   game.command(host, { type: 'contract-grade', grade: 5 });
@@ -128,26 +187,25 @@ void test('a human can eject in local play when autopilots still have ships', ()
   assert.ok(game.snapshot(host).events.some(event => event.type === 'blaster' && event.actorId === host && event.fire?.platform === 'spacesuit'));
 });
 
-void test('opting into Fast Math opponents gives them independent questions and tile finishers', () => {
-  const game = new GameSession({ autopilotCrew: true, seed });
+void test('autopilots play their own Fast Math boards with accurate attempts and no leaked shots', () => {
+  const game = new GameSession({ seed });
   game.addPlayer(host);
-  assert.equal(game.snapshot(host).autopilotCrew, true);
   game.command(host, { type: 'match-mode', mode: 'fast-math' });
-  assert.equal(game.snapshot(host).autopilotCrew, false);
-  game.command(host, { type: 'set-autopilot-crew', enabled: true });
   game.command(host, { type: 'start' });
   const start = game.snapshot(host);
-  const autopilots = start.players.filter(player => player.autopilot);
-  assert.equal(autopilots.length, 3);
-  for (const player of autopilots) {
-    const board = game.snapshot(player.id);
-    assert.notEqual(board.question?.id, start.question?.id);
+  assert.equal(start.fastMath?.scores.length, 4);
+  for (const pilot of start.players.filter(player => player.autopilot)) {
+    const board = game.snapshot(pilot.id);
+    assert.ok(board.question);
     assert.ok(board.enemies.every(enemy => start.enemies.every(target => target.id !== enemy.id)));
   }
-  game.tick(31);
+  game.tick(64);
   const state = game.snapshot(host);
   const match = expectPresent(state.fastMath);
+  assert.ok(match.finished);
   assert.equal(match.scores.find(score => score.id === host)?.points, 0);
+  assert.equal(match.scores.find(score => score.id === host)?.attempted, 4);
   assert.ok(match.scores.some(score => score.id !== host && score.cleared > 6));
+  assert.ok(match.scores.every(score => score.attempted >= score.cleared));
   assert.ok(state.events.every(event => event.actorId === host));
 });

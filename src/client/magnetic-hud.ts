@@ -45,7 +45,7 @@ export class MagneticHud {
     if (!race || !state || race.phase === 'regroup') return;
 
     const rivals = race.racers.filter(racer => state.players.some(player =>
-      player.id === racer.id && player.connected && pilotCanFly(player)));
+      player.id === racer.id && pilotCanFly(player)));
     const me = rivals.find(racer => racer.id === state.selfId);
     const place = me ? 1 + rivals.filter(racer => racer.distance > me.distance + 1e-6).length : 0;
     const progress = magneticProgress(me?.distance ?? Math.max(0, ...rivals.map(racer => racer.distance)));

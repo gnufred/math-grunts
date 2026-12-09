@@ -51,6 +51,7 @@ import { getEasterEgg } from './story/easter-eggs.ts';
 import { bossArrival, bossVent } from './story/encounter-bosses.ts';
 import { RunJournal } from './run-journal.ts';
 import { Autopilot, AUTOPILOT_UPDATE_SECONDS } from './autopilot.ts';
+import { rollCompetency } from './autopilot-profile.ts';
 import { FastMathMatch } from './fast-math.ts';
 import { FAST_MATH_TIERS } from '../shared/fast-math.ts';
 import type { FastMathTier, MatchMode } from '../shared/fast-math.ts';
@@ -64,8 +65,11 @@ const NEUTRAL_RACE: MagneticControls = { turn: 0, throttle: 0 };
 const SIDE_TICK = 1 / 30;
 const ROLL_TICK = 1 / 60;
 const EJECTION_CLEARANCE_SECONDS = 0.65;
+const PILOT_ORDER = Object.keys(PILOTS) as PilotId[];
 
-interface Player extends PlayerView {
+interface Player extends Omit<PlayerView, 'autopilot'> {
+  reserved: boolean;
+  controller?: Autopilot;
   fastMathTier: FastMathTier;
   spacesuitSafeUntil: number;
   steering: FlightControls;
@@ -93,7 +97,6 @@ interface Dialogue {
 interface SessionOptions {
   code?: string;
   seed?: () => number;
-  autopilotCrew?: boolean;
 }
 
 function courseMode(kind: ActiveStage['kind']): SteeringMode {
@@ -107,9 +110,7 @@ function courseMode(kind: ActiveStage['kind']): SteeringMode {
 export class GameSession {
   readonly code: string | null;
   private readonly players = new Map<string, Player>();
-  private readonly departed = new Set<string>();
-  private readonly autopilots = new Map<string, Autopilot>();
-  private readonly autopilotSettings: Record<MatchMode, boolean>;
+  private flightCrew: Player[] = [];
   private autopilotUpdateIn = 0;
   phase: Phase = 'lobby';
   private paused = false;
@@ -146,74 +147,69 @@ export class GameSession {
   private previousPassage: PassagePlan['layout'] | undefined;
   private debris: DebrisView[] = [];
   private result: RunResult | null = null;
-  private crewSize = 1;
   private journal = new RunJournal();
   private events: GameEvent[] = [];
 
   constructor(options: SessionOptions = {}) {
     this.code = options.code ?? null;
-    this.autopilotSettings = { salvage: options.autopilotCrew ?? false, 'fast-math': false };
     this.newSeed = options.seed ?? (() => crypto.getRandomValues(new Uint32Array(1))[0]);
   }
 
   addPlayer(id: string): boolean {
     if (this.phase !== 'lobby' || this.players.size >= MAX_PILOTS || this.players.has(id)) return false;
     const used = new Set([...this.players.values()].map(player => player.pilot));
-    const pilot = (Object.keys(PILOTS) as PilotId[]).find(candidate => !used.has(candidate));
+    const pilot = PILOT_ORDER.find(candidate => !used.has(candidate));
     if (!pilot) return false;
     this.addSeat(id, pilot, this.players.size === 0);
     return true;
   }
 
-  private addSeat(id: string, pilot: PilotId, ready: boolean, autopilot?: true): void {
-    this.players.set(id, {
-      id, pilot, autopilot, x: 0, y: 0, roll: 0, shield: MAX_SHIELD, inSpacesuit: false, spacesuitSafeUntil: 0, weapon: 1, bomb: false,
-      armed: false, connected: true, ready, fastMathTier: 'basic', steering: NEUTRAL, raceControls: NEUTRAL_RACE,
+  private addSeat(id: string, pilot: PilotId, ready: boolean, reserved = true): Player {
+    const player: Player = {
+      id, pilot, reserved, x: 0, y: 0, roll: 0, shield: MAX_SHIELD, inSpacesuit: false, spacesuitSafeUntil: 0, weapon: 1, bomb: false,
+      armed: false, connected: reserved, ready, fastMathTier: 'basic', steering: NEUTRAL, raceControls: NEUTRAL_RACE,
       weaponCycle: { mode: 'rearming', readyAt: 0 },
       practice: {}, questions: { random: seededRandom(0), previous: [] },
       touchingWall: false, wallReadyAt: 0, debrisHits: new Set(), collectedOrbs: new Set(),
-    });
+    };
+    this.players.set(id, player);
     this.revision++;
+    return player;
   }
 
-  private fillOpenSeats(seed: number): void {
-    if (!this.autopilotSettings[this.matchMode]) return;
+  private assembleCrew(seed: number): Player[] {
     this.autopilotUpdateIn = 0;
-    // A disconnected pilot still owns their seat. Fill only pilot cards that
-    // are free at launch, and leave the roster joinable until then.
-    const reserved = new Set([...this.players.values()].map(player => player.pilot));
-    for (const pilot of Object.keys(PILOTS) as PilotId[]) {
-      if (reserved.has(pilot)) continue;
-      const id = `autopilot:${pilot}`;
-      this.addSeat(id, pilot, true, true);
-      this.autopilots.set(id, new Autopilot(randomFor(seed, id)));
-    }
+    const byPilot = new Map([...this.players.values()].map(player => [player.pilot, player]));
+    // Formation and supply of math questions follow the cockpit, even when
+    // humans joined the bay in a different order or are waiting to reconnect.
+    return PILOT_ORDER.map(pilot => {
+      const seat = byPilot.get(pilot) ?? this.addSeat(`autopilot:${pilot}`, pilot, true, false);
+      const rating = rollCompetency(pilot, randomFor(seed, `competency:${pilot}`));
+      seat.controller = new Autopilot(rating, randomFor(seed, `autopilot:${pilot}`));
+      if (!seat.reserved) seat.fastMathTier = rating >= 4 ? 'standard' : 'basic';
+      return seat;
+    });
   }
 
   setConnected(id: string, connected: boolean): boolean {
     const player = this.players.get(id);
-    if (!player || player.autopilot || (connected && this.departed.has(id))) return false;
+    if (!player?.reserved) return false;
     player.connected = connected;
     player.steering = NEUTRAL;
     player.raceControls = NEUTRAL_RACE;
+    player.controller?.resetIntent();
     this.sideShooter?.releaseFire(id);
-    if (!connected) {
-      player.ready = false;
-      if (!this.fastMath && (this.phase === 'flying' || this.phase === 'dialogue')) this.finishIfWiped();
-    }
+    if (!connected) player.ready = false;
     this.revision++;
     return true;
   }
 
   leavePlayer(id: string): void {
     if (!this.setConnected(id, false)) return;
-    if (this.fastMath) {
-      this.fastMath.leave(id, this.time);
-      this.finishFastMath();
-    }
-    // Keep an active run's pilot in its snapshots and standings. The bay can
-    // drop that pilot as soon as the crew returns and allow a fresh join.
-    if (!this.pruneLobbyPlayer(id)) this.departed.add(id);
+    const seat = this.players.get(id);
+    // Relinquish the invitation immediately. The same cockpit and its stats
+    // stay in the run under autopilot until the crew returns to the bay.
+    if (seat && !this.pruneLobbyPlayer(id)) seat.reserved = false;
   }
 
   pruneLobbyPlayer(id: string): boolean {
@@ -246,6 +242,11 @@ export class GameSession {
   command(id: string, input: GameInput): RoomErrorKey | undefined {
     const player = this.players.get(id);
     if (!player?.connected) return 'room.error.pilotDisconnected';
+    return this.applyInput(player, input);
+  }
+
+  private applyInput(player: Player, input: GameInput): RoomErrorKey | undefined {
+    const { id } = player;
     if (input.type === 'set-paused') return this.setPaused(player, input.paused);
     if (this.paused || (this.modeRecap && input.type !== 'drive')) return;
     this.revision++;
@@ -292,14 +293,6 @@ export class GameSession {
         this.resetReady();
         break;
       }
-      case 'set-autopilot-crew':
-        if (this.phase !== 'lobby') break;
-        if (id !== this.hostId) return 'room.error.hostSetsAutopilots';
-        if (this.autopilotSettings[this.matchMode] !== input.enabled) {
-          this.autopilotSettings[this.matchMode] = input.enabled;
-          this.resetReady();
-        }
-        break;
       case 'fast-math-tier':
         if (this.phase === 'lobby' && this.matchMode === 'fast-math' && player.fastMathTier !== input.tier) {
           player.fastMathTier = input.tier;
@@ -315,7 +308,7 @@ export class GameSession {
         if ((this.phase === 'lost' || this.phase === 'won') && id === this.hostId) this.returnToBay();
         break;
       case 'advance':
-        if (this.dialogue?.id === input.dialogue && pilotCanFly(player)) {
+        if (this.dialogue?.id === input.dialogue && player.connected) {
           this.dialogue.ready.add(id);
           if (this.dialogueReady()) this.advanceDialogue();
         }
@@ -343,7 +336,7 @@ export class GameSession {
   private setPaused(player: Player, paused: boolean): RoomErrorKey | undefined {
     if (this.phase !== 'flying' && this.phase !== 'dialogue') return 'room.error.noActiveRun';
     if (this.fastMath) return 'room.error.fastMathLive';
-    if (player.id !== this.leaderId || !pilotCanFly(player)) return 'room.error.leaderOnly';
+    if (player.id !== this.leaderId) return 'room.error.leaderOnly';
     if (this.paused === paused) return;
     this.paused = paused;
     this.revision++;
@@ -358,12 +351,7 @@ export class GameSession {
   }
 
   tick(delta: number): void {
-    if (this.paused || !Number.isFinite(delta) || delta <= 0) return;
-    if (this.autopilots.size === 0) {
-      this.advanceSimulation(delta);
-      return;
-    }
-    if (this.connectedHumans().length === 0) return;
+    if (this.paused || !Number.isFinite(delta) || delta <= 0 || !this.hostId) return;
 
     // Evaluate intent at fixed intervals even when an adapter delivers a longer tick.
     // The usual simulation still advances flight, contacts, and shot deadlines.
@@ -371,8 +359,9 @@ export class GameSession {
     while (remaining > 0 && (this.phase === 'flying' || this.phase === 'dialogue')) {
       if (this.autopilotUpdateIn <= 0) {
         this.autopilotUpdateIn = AUTOPILOT_UPDATE_SECONDS;
-        for (const [id, controller] of this.autopilots) {
-          for (const input of controller.inputs(this.snapshot(id))) this.command(id, input);
+        for (const player of this.flightCrew) {
+          if (player.connected || !player.controller || !pilotCanFly(player)) continue;
+          for (const input of player.controller.inputs(this.snapshot(player.id))) this.applyInput(player, input);
         }
       }
       const step = Math.min(remaining, this.autopilotUpdateIn);
@@ -389,8 +378,7 @@ export class GameSession {
       // race clock is held, so steering here advances neither hazards nor guns.
       this.movePilots(delta);
       this.dialogue.waited += delta;
-      const crewTimeout = this.crewSize - this.autopilots.size > 1 && this.dialogue.waited >= DIALOGUE_AUTO_ADVANCE;
-      if (this.dialogueReady() || crewTimeout) this.advanceDialogue();
+      if (this.dialogueReady() || this.dialogue.waited >= DIALOGUE_AUTO_ADVANCE) this.advanceDialogue();
       return;
     }
     if (this.phase !== 'flying') return;
@@ -506,6 +494,7 @@ export class GameSession {
       return;
     }
     if (phase !== 'regroup' && race.phase === 'regroup') {
+      this.recordSprint(race);
       // These offsets only take effect once the ships leave the curved wall.
       for (const { id, x } of race.formation()) {
         const player = this.players.get(id);
@@ -516,6 +505,16 @@ export class GameSession {
       this.track = { ...this.track, magnetic: { ...section, exitAt: this.time } };
       this.magneticRace = null;
       this.nextStep();
+    }
+  }
+
+  private recordSprint(race: MagneticRace): void {
+    const { racers, standings } = race.view();
+    for (const racer of racers) {
+      const standing = standings.find(row => row.id === racer.id);
+      this.journal.finishSprint(racer.id, {
+        place: standing?.place ?? null, distance: standing?.distance ?? racer.distance, boosts: racer.mathBoosts,
+      });
     }
   }
 
@@ -585,10 +584,12 @@ export class GameSession {
     const fastMath = this.fastMath?.view(id) ?? null;
     const orbsCollected = player?.collectedOrbs.size ?? 0;
     const targets = this.pilotedShips().map(member => member.id);
-    const players = Array.from(this.players.values(), (
-      { id, pilot, autopilot, x, y, roll, shield, inSpacesuit, weapon, bomb, armed, connected, ready },
+    const roster = this.runId ? this.flightCrew : [...this.players.values()];
+    const players = roster.map((
+      { id, pilot, controller, x, y, roll, shield, inSpacesuit, weapon, bomb, armed, connected, ready },
     ): PlayerView => ({
-      id, pilot, autopilot, x, y, roll, inSpacesuit, weapon, bomb, armed, connected, ready,
+      id, pilot, x, y, roll, inSpacesuit, weapon, bomb, armed, connected, ready,
+      ...(!connected && controller ? { autopilot: controller.rating } : {}),
       shield: fastMath?.scores.find(score => score.id === id)?.shield ?? shield,
     }));
     const stage: StageView | null = this.stage && {
@@ -600,12 +601,12 @@ export class GameSession {
     };
     return {
       revision: this.revision, runId: this.runId, phase: this.phase, paused: this.paused, code: this.code,
-      online: Boolean(this.code), selfId: id, hostId: this.hostId, leaderId: this.leaderId,
+      selfId: id, hostId: this.hostId, leaderId: this.leaderId,
       players, time: this.time, route: this.route, stage, track: { ...this.track }, debris: this.debris.slice(),
       flightMode: this.flightMode, modeRecap: this.modeRecap,
-      matchMode: this.matchMode, contract: this.contract, autopilotCrew: this.autopilotSettings[this.matchMode],
+      matchMode: this.matchMode, contract: this.contract,
       fastMathTier: player?.fastMathTier ?? 'basic', fastMath,
-      magneticRace: this.magneticRace?.view(player?.connected && pilotCanFly(player) ? id : undefined) ?? null,
+      magneticRace: this.magneticRace?.view(player && pilotCanFly(player) ? id : undefined) ?? null,
       sideShooter: this.sideShooter?.view(id) ?? null,
       enemies: this.fastMath ? this.fastMath.targets(id) :
         this.enemies.filter(enemy => enemy.shield > 0).map(enemy => viewEnemy(enemy, targets, this.time)),
@@ -617,20 +618,16 @@ export class GameSession {
     };
   }
 
-  private connectedPlayers(): Player[] {
+  private connectedHumans(): Player[] {
     return [...this.players.values()].filter(player => player.connected);
   }
 
-  private connectedHumans(): Player[] {
-    return this.connectedPlayers().filter(player => !player.autopilot);
-  }
-
   private flyingPilots(): Player[] {
-    return this.connectedPlayers().filter(pilotCanFly);
+    return this.flightCrew.filter(pilotCanFly);
   }
 
   private pilotedShips(): Player[] {
-    return this.connectedPlayers().filter(player => player.shield > 0);
+    return this.flightCrew.filter(player => player.shield > 0);
   }
 
   private start(player: Player): RoomErrorKey | undefined {
@@ -639,13 +636,8 @@ export class GameSession {
     if (humans.some(member => member !== player && !member.ready)) return 'room.error.crewNotReady';
     const fastMath = this.matchMode === 'fast-math';
     const mathTunnel = includesMathTunnel(this.contract.format);
-    if (!fastMath && mathTunnel && humans.length > 1 && !humans.some(member => member.pilot === 'vesper')) {
-      return 'room.error.vesperRequired';
-    }
-
     const seed = this.newSeed();
-    this.fillOpenSeats(seed);
-    const crew = this.connectedPlayers();
+    const crew = this.flightCrew = this.assembleCrew(seed);
     // Keep dialogue on its own stream so another math attempt can't change
     // the story we already committed to for this run.
     this.storyRandom = seededRandom(seed ^ 0x85ebca6b);
@@ -673,14 +665,13 @@ export class GameSession {
     this.shieldOrbs = [];
     this.remaining = fastMath ? [] : planContract(randomFor(seed, 'contract'), this.contract.format);
     this.events = [];
-    this.journal = new RunJournal();
-    this.crewSize = crew.length;
-    for (const [index, member] of [...this.players.values()].entries()) {
+    this.journal = new RunJournal(crew);
+    for (const [index, member] of crew.entries()) {
       member.weaponCycle = { mode: 'rearming', readyAt: 0 };
-      member.questions = { random: randomFor(seed, `math:${index}`), previous: [] };
+      member.questions = { random: randomFor(seed, `math:${member.pilot}`), previous: [] };
       member.collectedOrbs.clear();
       Object.assign(member, {
-        x: fastMath ? 0 : [0, -0.75, 0.75, 1.5][index], y: 0, roll: 0, shield: member.connected ? MAX_SHIELD : 0,
+        x: fastMath ? 0 : [0, -0.75, 0.75, 1.5][index], y: 0, roll: 0, shield: MAX_SHIELD,
         inSpacesuit: false, spacesuitSafeUntil: 0, weapon: 1, bomb: false, armed: false, steering: NEUTRAL, raceControls: NEUTRAL_RACE,
         practice: {}, touchingWall: false, wallReadyAt: 0, debrisHits: new Set(),
       });
@@ -714,10 +705,11 @@ export class GameSession {
 
   private returnToBay(): void {
     this.phase = 'lobby';
-    for (const id of this.departed) this.players.delete(id);
-    this.departed.clear();
-    for (const id of this.autopilots.keys()) this.players.delete(id);
-    this.autopilots.clear();
+    for (const [id, seat] of this.players) {
+      if (!seat.reserved) this.players.delete(id);
+      else seat.controller = undefined;
+    }
+    this.flightCrew = [];
     this.runId = null;
     this.result = null;
     this.stage = null;
@@ -802,7 +794,7 @@ export class GameSession {
       const section = this.track.magnetic ?? this.surveyMagneticSection(this.time);
       this.retireUnfiredShots();
       this.debris = [];
-      const pilots = [...this.players.values()].filter(pilotCanFly);
+      const pilots = this.flightCrew;
       this.magneticRace = new MagneticRace(pilots, section.obstacles, section.spider, (progress, age) => {
         const time = section.startAt + age;
         if (progress === 'reached') this.journal.reachBoss('spider', time, this.difficulty);
@@ -851,7 +843,7 @@ export class GameSession {
     this.debris = [];
     this.shieldOrbs = [];
     const gallery = this.track.sideGallery ?? this.surveySideGallery(this.time);
-    const pilots = [...this.players.values()].filter(pilotCanFly);
+    const pilots = this.flyingPilots();
     const layout = planGallery(this.difficulty, pilots.filter(pilot => pilot.shield > 0).length,
       randomFor(this.courseSeed, 'seizure-gallery'));
     const nextId = () => ++this.serial;
@@ -912,8 +904,7 @@ export class GameSession {
     if (advancing) this.debris = this.debris.filter(obstacle => obstacle.at >= previousTime - 2);
     const shattered = new Set<number>();
 
-    // Only human-controlled, living craft exist in the authoritative player
-    // list. Keep a contact latched while the pilot holds an arrow into a wall.
+    // Keep a contact latched while the pilot holds a heading into a wall.
     for (const player of this.flyingPilots()) {
       const sideMove = this.sideShooter?.move(player.id, player, player.steering, delta, this.time - this.stageStarted);
       const fromStation = before + (sideMove?.previousLead ?? 0);
@@ -971,9 +962,9 @@ export class GameSession {
   }
 
   private dialogueReady(): boolean {
-    // Keep a pilot's Continue for the current card across a reconnect. Only connected pilots count toward the advance.
-    const living = this.flyingPilots();
-    return living.length > 0 && living.every(player => this.dialogue?.ready.has(player.id));
+    // Continue belongs to the reader. A bot taking the controls cannot
+    // overwrite their acknowledgement on the current card.
+    return this.connectedHumans().every(player => this.dialogue?.ready.has(player.id));
   }
 
   private advanceDialogue(): void {
@@ -992,10 +983,10 @@ export class GameSession {
   private dialogueFor(id: string): DialogueView | null {
     if (!this.dialogue) return null;
     const { lines, index, ready } = this.dialogue;
-    const living = this.flyingPilots();
+    const readers = this.connectedHumans();
     return {
       ...lines[index], id: this.dialogue.id, index, length: lines.length,
-      ready: living.filter(player => ready.has(player.id)).length, total: living.length, advanced: ready.has(id),
+      ready: readers.filter(player => ready.has(player.id)).length, total: readers.length, advanced: ready.has(id),
     };
   }
 
@@ -1060,7 +1051,7 @@ export class GameSession {
     const restored = Math.min(SHIELD_PER_ORB, MAX_SHIELD - player.shield);
     player.collectedOrbs.add(orbId);
     player.shield += restored;
-    this.journal.repairShield(restored);
+    this.journal.repairShield(player.id, restored);
     this.emit({ type: 'shield-pickup', actorId: player.id, shieldPickup: { orbId, at, position, restored } });
   }
 
@@ -1118,7 +1109,7 @@ export class GameSession {
     rearmSolvedShot(player, prompt, this.time);
     const { targetId, weapon } = prompt;
     const damageScale = pilotDamageScale(player.inSpacesuit);
-    this.journal.attemptShot(true);
+    this.journal.attemptShot(player.id, true);
     if (weapon === 'bomb') {
       this.emit({ type: 'bomb', actorId: player.id, text: 'Math Bomb detonated' });
       for (const enemy of this.enemies) this.damageEnemy(enemy, BOMB.damage * damageScale, player.id);
@@ -1147,7 +1138,7 @@ export class GameSession {
     const cycle = mathReviewCycle(question, failedAnswer, player.shield, this.time);
     const { review } = cycle;
     player.weaponCycle = cycle;
-    this.journal.attemptShot(false);
+    this.journal.attemptShot(player.id, false);
     const failure = { reason: review.reason, at: this.time };
     if (review.weapon === 'bomb') {
       this.emit({ type: 'bomb', actorId: player.id, failure, text: 'Bomb backblast · crew hit' });
@@ -1183,8 +1174,8 @@ export class GameSession {
     player.shield -= actual;
     this.emit({ type: 'impact', targetId: player.id, source, amount: actual, ...details });
     if (player.shield > 0) return true;
-    this.journal.loseShip();
-    if (this.crewSize > 1 && this.pilotedShips().length) {
+    this.journal.loseShip(player.id);
+    if (this.pilotedShips().length) {
       // The short grace period lets the suit leave the contact that destroyed the ship.
       player.inSpacesuit = true;
       player.spacesuitSafeUntil = at + EJECTION_CLEARANCE_SECONDS;
@@ -1232,20 +1223,20 @@ export class GameSession {
   }
 
   private recordKill(enemy: Pick<Enemy, 'id' | 'kind'>, actorId: string, wreckPosition?: GameEvent['wreckPosition']): void {
-    this.journal.destroyEnemy();
+    this.journal.destroyEnemy(actorId);
     if (isMathBoss(enemy.kind) || enemy.kind === 'repo-tug') this.journal.resolveBoss(enemy.kind, 'defeated', this.time);
     this.emit({ type: 'destroy', actorId, enemyId: enemy.id, enemyKind: enemy.kind, wreckPosition, text: `${en[ENEMIES[enemy.kind].nameKey]} cleared` });
   }
 
   private finishIfWiped(bombFailure?: MathFailureReason): boolean {
-    // A suit cannot keep a contract alive on its own. Preserve an empty
-    // connection list for a refresh, as with an intact solo ship.
-    if (!this.connectedHumans().length || this.pilotedShips().length) return false;
+    // An intact ship can carry the contract on while its human pilot reconnects.
+    if (this.pilotedShips().length) return false;
     this.finish('wipe', bombFailure);
     return true;
   }
 
   private finish(reason: RunResult['reason'], bombFailure?: MathFailureReason): void {
+    if (this.magneticRace && this.magneticRace.phase !== 'regroup') this.recordSprint(this.magneticRace);
     this.phase = reason === 'complete' ? 'won' : 'lost';
     this.paused = false;
     this.dialogue = null;
@@ -1255,8 +1246,8 @@ export class GameSession {
     if (reason === 'wipe') for (const pilot of this.players.values()) pilot.inSpacesuit = false;
     this.retireUnfiredShots();
     this.result = {
-      reason, time: this.time, route: this.route, crewSize: this.crewSize,
-      autopilotCount: this.autopilots.size, job: this.job.label,
+      reason, time: this.time, route: this.route, crewSize: this.flightCrew.length,
+      autopilotCount: this.flightCrew.filter(pilot => !pilot.connected).length, job: this.job.label,
       ...this.journal.combatTotals(), report: this.journal.finish(),
     };
     if (bombFailure) this.result.bombFailure = bombFailure;

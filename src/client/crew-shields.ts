@@ -7,7 +7,7 @@ import { portraitUrl } from './site.ts';
 import { numberLabel, t } from './locale.ts';
 
 const STATUS_TEXT = {
-  active: '', spacesuit: t('roster.suit'), down: t('roster.down'), offline: t('roster.offline'), empty: t('roster.empty'),
+  active: '', spacesuit: t('roster.suit'), down: t('roster.down'),
 } satisfies Record<CrewSlot['status'], string>;
 
 interface ShieldRow {
@@ -32,12 +32,12 @@ export class CrewShields {
       const prior = row.previous;
       if (slot.status !== prior?.status) row.root.dataset.status = slot.status;
       if (slot.own !== prior?.own || slot.lead !== prior.lead || slot.autopilot !== prior.autopilot) {
-        row.root.dataset.autopilot = String(slot.autopilot);
+        row.root.dataset.autopilot = String(slot.autopilot !== undefined);
         row.root.dataset.self = String(slot.own);
         if (slot.own) row.value.id = 'self-shield';
         else row.value.removeAttribute('id');
         row.role.textContent = slot.own ? (slot.lead ? t('roster.youLead') : t('roster.you')) :
-          slot.lead ? t('roster.routeLead') : slot.autopilot ? t('roster.autopilot') : '';
+          slot.lead ? t('roster.routeLead') : slot.autopilot ? t('roster.autopilotRating', { rating: slot.autopilot }) : '';
         row.role.hidden = !row.role.textContent;
       }
 

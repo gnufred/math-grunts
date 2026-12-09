@@ -1,32 +1,35 @@
 import { FORWARD_SPEED, trackDistance, trackSpeed } from '../shared/flight-path.ts';
 import { angleBetween } from '../shared/magnetic-track.ts';
-import type { MagneticControls } from '../shared/magnetic-track.ts';
+import type { MagneticControls, MagneticObstacle } from '../shared/magnetic-track.ts';
 import { clamp, MAX_SHIELD } from '../shared/model.ts';
 import type { DebrisView, PilotId, PlayerView, Snapshot, Steering } from '../shared/model.ts';
 import { obstacleHalfSize } from '../shared/obstacles.ts';
 import type { FlightControls } from '../shared/protocol.ts';
 import { shieldOrbPosition } from '../shared/shield-orbs.ts';
+import { spiderLegAngle } from '../shared/sprint-spider.ts';
 import { trackLandmarks } from '../shared/track-layout.ts';
 import { constrainToTunnel } from './collision.ts';
+import type { FlightProfile } from './autopilot-profile.ts';
 
 const LOOK_AHEAD = 2.2;
 const CLEAR_AFTER = 0.4;
 const FORMATION = {
-  vesper: { x: -0.75, y: 0.15, angle: -0.82, throttle: 0.32 },
-  tali: { x: 2.4, y: 0.45, angle: 1.52, throttle: 0.48 },
-  molt: { x: -2.35, y: -0.48, angle: -1.6, throttle: 0.2 },
-  general: { x: 0.65, y: 1.25, angle: 0.91, throttle: 0.39 },
-} satisfies Record<PilotId, { x: number; y: number; angle: number; throttle: number }>;
+  vesper: { x: -0.75, y: 0.15, angle: -0.82 },
+  tali: { x: 2.4, y: 0.45, angle: 1.52 },
+  molt: { x: -2.35, y: -0.48, angle: -1.6 },
+  general: { x: 0.65, y: 1.25, angle: 0.91 },
+} satisfies Record<PilotId, Steering & { angle: number }>;
 
-function axis(current: number, desired: number): number {
-  return clamp((desired - current) * 1.45, -1, 1);
+function axis(current: number, desired: number, gain: number): number {
+  return clamp((desired - current) * gain, -1, 1);
 }
 
-function nearestObstacle(base: Steering, station: number, obstacles: readonly DebrisView[], speed: number): DebrisView | undefined {
+function nearestObstacle(base: Steering, station: number, obstacles: readonly DebrisView[], speed: number,
+  lookAhead: number): DebrisView | undefined {
   let nearest: DebrisView | undefined;
   for (const obstacle of obstacles) {
     const ahead = (obstacle.station - station) / speed;
-    if (ahead < -CLEAR_AFTER || ahead > LOOK_AHEAD) continue;
+    if (ahead < -CLEAR_AFTER || ahead > lookAhead) continue;
     const size = obstacleHalfSize(obstacle);
     if (Math.abs(base.x - obstacle.x) > size.x + 1.32 || Math.abs(base.y - obstacle.y) > size.y + 0.55) continue;
     if (!nearest || obstacle.station < nearest.station) nearest = obstacle;
@@ -34,9 +37,9 @@ function nearestObstacle(base: Steering, station: number, obstacles: readonly De
   return nearest;
 }
 
-export function avoidObstacle(base: Steering, station: number, obstacle: DebrisView, speed: number): Steering {
+export function avoidObstacle(base: Steering, station: number, obstacle: DebrisView, speed: number, lookAhead = LOOK_AHEAD): Steering {
   const ahead = (obstacle.station - station) / speed;
-  const blend = Math.min(clamp((LOOK_AHEAD - ahead) / 1.62, 0, 1), clamp((ahead + CLEAR_AFTER) / 0.26, 0, 1));
+  const blend = Math.min(clamp((lookAhead - ahead) / (lookAhead - 0.58), 0, 1), clamp((ahead + CLEAR_AFTER) / 0.26, 0, 1));
   const size = obstacleHalfSize(obstacle);
   const ease = blend * blend * (3 - 2 * blend);
   if (obstacle.kind === 'pillar') {
@@ -49,16 +52,20 @@ export function avoidObstacle(base: Steering, station: number, obstacle: DebrisV
 }
 
 function steerAroundDebris(state: Snapshot, pilot: PlayerView, aim: Steering, station: number, speed: number,
-  sideView = false): FlightControls {
-  const obstacle = nearestObstacle(aim, station, state.debris, speed);
+  profile: FlightProfile, sideView = false): FlightControls {
+  const obstacle = nearestObstacle(aim, station, state.debris, speed, profile.lookAhead);
   const gate = obstacle?.kind === 'roll-gate' ? obstacle : undefined;
   const roll = gate ? Math.sign(FORMATION[pilot.pilot].x) < 0 ? -1 : 1 : 0;
-  const preferred = gate ? { x: 0, y: 0 } : obstacle ? avoidObstacle(aim, station, obstacle, speed) : aim;
+  const preferred = gate ? { x: 0, y: 0 } : obstacle ? avoidObstacle(aim, station, obstacle, speed, profile.lookAhead) : aim;
   const { position } = constrainToTunnel(preferred, station, trackLandmarks(state.track), pilot.roll, pilot.inSpacesuit);
-  return { x: sideView ? 0 : axis(pilot.x, position.x), y: axis(pilot.y, position.y), roll };
+  return {
+    x: sideView ? 0 : axis(pilot.x, position.x, profile.steeringGain),
+    y: axis(pilot.y, position.y, profile.steeringGain),
+    roll,
+  };
 }
 
-export function tunnelAutopilot(state: Snapshot, pilot: PlayerView): FlightControls {
+export function tunnelAutopilot(state: Snapshot, pilot: PlayerView, profile: FlightProfile): FlightControls {
   const { stage, track, time } = state;
   const station = trackDistance(time, track);
   const speed = trackSpeed(time, track);
@@ -74,29 +81,49 @@ export function tunnelAutopilot(state: Snapshot, pilot: PlayerView): FlightContr
       .sort((a, b) => a.station - b.station).at(0);
     if (nearby) aim = nearby;
   }
-  return steerAroundDebris(state, pilot, aim, station, speed);
+  return steerAroundDebris(state, pilot, aim, station, speed, profile);
 }
 
-export function galleryAutopilot(state: Snapshot, pilot: PlayerView): FlightControls {
+export function galleryAutopilot(state: Snapshot, pilot: PlayerView, profile: FlightProfile, equationY?: number) {
   const gallery = state.sideShooter;
   const lead = gallery?.pilots.find(pose => pose.id === pilot.id)?.lead ?? 0;
   const station = trackDistance(state.time, state.track) + lead;
   const lane = FORMATION[pilot.pilot].y;
-  const target = gallery?.enemies.filter(enemy => enemy.station > station && Math.abs(enemy.y - lane) < 1.45)
-    .sort((a, b) => a.station - b.station).at(0);
+  const target = gallery?.enemies.filter(enemy => enemy.station > station)
+    .sort((a, b) => Math.abs(a.y - lane) + (a.station - station) * 0.07 -
+      Math.abs(b.y - lane) - (b.station - station) * 0.07).at(0);
   const cell = pilot.shield > 0 && pilot.shield < 55 ?
     state.shieldOrbs.map(orb => shieldOrbPosition(orb, state.time + 0.3, state.track, null))
       .find(orb => orb.station > station && orb.station - station < 18) : undefined;
-  return steerAroundDebris(state, pilot, { x: 0, y: cell?.y ?? target?.y ?? lane }, station, FORWARD_SPEED, true);
+  const firing = Boolean(target && Math.abs(target.y - pilot.y) < 0.8);
+  const drive = steerAroundDebris(state, pilot, { x: 0, y: cell?.y ?? equationY ?? target?.y ?? lane },
+    station, FORWARD_SPEED, profile, true);
+  return { drive, firing };
 }
 
-export function sprintAutopilot(state: Snapshot, pilot: PlayerView): MagneticControls {
-  const racer = state.magneticRace?.racers.find(candidate => candidate.id === pilot.id);
-  if (!racer || state.magneticRace?.phase !== 'racing') return { turn: 0, throttle: 0 };
-  const { angle, throttle } = FORMATION[pilot.pilot];
-  const mines = state.track.magnetic?.obstacles.filter(item =>
-    item.kind === 'mine' && item.distance > racer.distance - 3 && item.distance - racer.distance < 72) ?? [];
-  const lanes = [angle, -0.82, 0.82, -1.55, 1.55, -2.25, 2.25, Math.PI];
-  const clear = lanes.find(lane => mines.every(mine => Math.abs(angleBetween(lane, mine.angle)) > mine.halfArc + 0.32));
-  return { turn: clamp(angleBetween(racer.angle, clear ?? angle) * 4, -1, 1), throttle };
+export function sprintAutopilot(state: Snapshot, pilot: PlayerView, profile: FlightProfile, equationAngle?: number): MagneticControls {
+  const race = state.magneticRace;
+  const track = state.track.magnetic;
+  const racer = race?.racers.find(candidate => candidate.id === pilot.id);
+  if (!race || !racer || !track || race.phase !== 'racing') return { turn: 0, throttle: 0 };
+  const nativeAngle = FORMATION[pilot.pilot].angle;
+  const look = racer.speed * profile.lookAhead;
+  const approaching = ({ distance }: MagneticObstacle) => distance >= racer.distance - 2 && distance - racer.distance < look;
+  const legs: MagneticObstacle[] = track.spider?.legs.filter(approaching).map(leg => ({
+    distance: leg.distance, halfArc: leg.halfArc,
+    angle: spiderLegAngle(leg, race.elapsed + (leg.distance - racer.distance) / Math.max(20, racer.speed)),
+  })) ?? [];
+  const hazards = [...track.obstacles.filter(approaching), ...legs].sort((a, b) => a.distance - b.distance);
+  const next = hazards.at(0);
+  const slot = next?.slotHalfArc !== undefined && profile.lookAhead >= 1.7 && equationAngle === undefined &&
+    Math.abs(angleBetween(racer.angle, next.angle)) < 0.68 ? next : undefined;
+  const clear = (lane: number): boolean => hazards.every(hazard => hazard === slot ||
+    Math.abs(angleBetween(lane, hazard.angle)) > hazard.halfArc + (hazard.kind === 'mine' ? 0.36 : 0.24));
+  const preferred = slot?.angle ?? equationAngle ?? nativeAngle;
+  const lanes = [preferred, nativeAngle, -0.82, 0.82, -1.55, 1.55, -2.25, 2.25, Math.PI];
+  const target = lanes.find(clear) ?? racer.angle;
+  const danger = next && next.distance - racer.distance < 26 && !clear(racer.angle);
+  return { turn: clamp(angleBetween(racer.angle, target) * (2 + profile.steeringGain), -1, 1),
+    throttle: danger ? -0.48 : profile.raceThrottle,
+    roll: target === slot?.angle ? 1 : 0 };
 }

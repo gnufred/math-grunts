@@ -43,7 +43,7 @@ function storeSeat(identity: RoomIdentity | null): void {
 }
 
 export function soloConnection(callbacks: ConnectionCallbacks): GameConnection {
-  const game = new GameSession({ autopilotCrew: true });
+  const game = new GameSession();
   const loop = new SessionLoop(game, performance.now());
   game.addPlayer('local');
   let sentRevision = -1;

@@ -40,23 +40,23 @@ export interface EnemyAttack {
 
 interface Formation {
   lanes: readonly number[];
-  solo: readonly number[];
+  lastShipLanes: readonly number[];
   depths: readonly number[];
   stagger: number;
 }
 
 const INSPECTION: Formation = {
-  lanes: [-3.6, 3.6, -1.6, 1.6, 0, 4.7, -4.7, 0.5], solo: [0], depths: [20, 27, 34], stagger: 0.32,
+  lanes: [-3.6, 3.6, -1.6, 1.6, 0, 4.7, -4.7, 0.5], lastShipLanes: [0], depths: [20, 27, 34], stagger: 0.32,
 };
 const FORMATIONS: readonly Formation[] = [
-  { lanes: [-3.8, -1.1, 1.1, 3.8, 3.5, 1.3, -1.3, -3.5], solo: [-2.7, 2.7], depths: [19, 24, 31, 26], stagger: 0.22 },
-  { lanes: [1.4, -1.4, 4.3, -4.3, -2.9, 2.9, -1.2, 1.2], solo: [1.5, -1.5], depths: [24, 29, 21, 33], stagger: 0.42 },
-  { lanes: [-0.8, 2.1, -3.7, 4.4, 0.9, -2.4, 3.1, -4.3], solo: [0.8, -2.9], depths: [17, 26, 34, 30], stagger: 0.52 },
+  { lanes: [-3.8, -1.1, 1.1, 3.8, 3.5, 1.3, -1.3, -3.5], lastShipLanes: [-2.7, 2.7], depths: [19, 24, 31, 26], stagger: 0.22 },
+  { lanes: [1.4, -1.4, 4.3, -4.3, -2.9, 2.9, -1.2, 1.2], lastShipLanes: [1.5, -1.5], depths: [24, 29, 21, 33], stagger: 0.42 },
+  { lanes: [-0.8, 2.1, -3.7, 4.4, 0.9, -2.4, 3.1, -4.3], lastShipLanes: [0.8, -2.9], depths: [17, 26, 34, 30], stagger: 0.52 },
 ];
 
 function makeEnemy(id: number, kind: EnemyKind, slot: number, groupSize: number, now: number, assignee: string | null,
   tuning: CombatTuning, formation = INSPECTION): Enemy {
-  const lanes = groupSize === 1 ? formation.solo : formation.lanes;
+  const lanes = groupSize === 1 ? formation.lastShipLanes : formation.lanes;
   const info = ENEMIES[kind];
   const boss = isMathBoss(kind);
   const shield = Math.round(info.shield * tuning.shield * (boss ? Math.max(1, groupSize) : 1));
@@ -71,8 +71,8 @@ function makeEnemy(id: number, kind: EnemyKind, slot: number, groupSize: number,
 }
 
 // Replicating the authored pack per pilot increases the number of targets
-// without multiplying the damage from each attack. The solo boss is a single
-// target at any size, so scale its health and threaten each living ship instead.
+// without multiplying the damage from each attack. Bosses stay single targets
+// and gain health for every intact ship they can threaten.
 export function makeWave(kinds: EnemyKind[], pilots: string[], now: number, tuning: CombatTuning, nextId: () => number,
   random?: Random): Enemy[] {
   const formation = random ? pick(random, FORMATIONS) : INSPECTION;

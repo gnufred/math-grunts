@@ -40,7 +40,7 @@ const manifest = {
 };
 const readme = `# MATH GRUNTS
 
-Fly an industrial salvage tunnel, solve arithmetic under fire, and clear the contract solo or with a crew of up to four pilots.
+Fly an industrial salvage tunnel, solve arithmetic under fire, and clear the contract with a four-pilot crew. Bring friends or let autopilots fill the open seats.
 
 Run the installed \`math-grunts\` command with Node.js 22.18 or newer, then open the [launch bay](http://127.0.0.1:5173). Set \`MG_HOST\` and \`MG_PORT\` to change the server address.
 

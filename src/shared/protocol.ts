@@ -17,7 +17,6 @@ export type GameInput =
   | { type: 'contract-format'; format: ContractFormat }
   | { type: 'contract-grade'; grade: Difficulty }
   | { type: 'fast-math-tier'; tier: FastMathTier }
-  | { type: 'set-autopilot-crew'; enabled: boolean }
   | { type: 'ready' }
   | { type: 'start' }
   | { type: 'set-paused'; paused: boolean }
@@ -78,9 +77,6 @@ export function parseClientMessage(json: string): ClientMessage | null {
       return { type: message.type };
     case 'set-paused':
       if (typeof message.paused === 'boolean') return { type: 'set-paused', paused: message.paused };
-      break;
-    case 'set-autopilot-crew':
-      if (typeof message.enabled === 'boolean') return { type: 'set-autopilot-crew', enabled: message.enabled };
       break;
     case 'blaster':
       if (typeof message.firing === 'boolean') return { type: 'blaster', firing: message.firing };

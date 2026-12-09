@@ -21,15 +21,7 @@
 .mode-recap-head h2 { margin: 0; color: var(--recap-accent); font: 720 0.88rem/1.2 var(--mono); }
 .mode-recap-head span, .mode-recap small { color: var(--muted); }
 
-.mode-recap-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-  margin: 7px 0 0;
-}
-.mode-recap-stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 3px; padding: 5px 6px; background: #ffffff10; }
-.mode-recap-stats dt { color: var(--muted); font-size: 0.7rem; }
-.mode-recap-stats dd { margin: 0; color: var(--paper); font-size: 0.92rem; font-weight: 720; }
+.mode-recap .pilot-stats { margin-top: 5px; font-size: .71rem; }
 
 .mode-recap-scores { display: grid; gap: 2px; margin: 6px 0 0; padding: 0; list-style: none; }
 .mode-recap-scores li {
@@ -43,7 +35,6 @@
 .mode-recap-scores b { color: var(--pilot); }
 .mode-recap-scores li[data-self="true"] { background: #dbff8020; }
 .mode-recap small { display: block; margin-top: 4px; }
-.mode-recap-notes { display: flex; justify-content: space-between; gap: 0 8px; flex-wrap: wrap; }
 .mode-recap-track { height: 2px; margin-top: 7px; background: #ffffff21; }
 .mode-recap-track i {
   display: block;

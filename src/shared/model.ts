@@ -33,11 +33,12 @@ export type Phase = 'lobby' | 'flying' | 'dialogue' | 'won' | 'lost';
 export type FlightMode = 'math-tunnel' | 'magnetic-sprint' | 'side-shooter' | 'fast-math';
 export type SteeringMode = Exclude<FlightMode, 'fast-math'>;
 export type Difficulty = 1 | 2 | 3 | 4 | 5;
+export type AutopilotCompetency = 1 | 2 | 3 | 4 | 5;
 
 export interface PlayerView {
   id: string;
   pilot: PilotId;
-  autopilot?: true;
+  autopilot?: AutopilotCompetency;
   x: number;
   y: number;
   roll: number;
@@ -284,7 +285,6 @@ export interface Snapshot {
   runId: string | null;
   phase: Phase;
   paused: boolean;
-  online: boolean;
   code: string | null;
   selfId: string;
   hostId: string;
@@ -298,7 +298,6 @@ export interface Snapshot {
   modeRecap?: ModeRecapView;
   matchMode: MatchMode;
   contract: ContractSelection;
-  autopilotCrew: boolean;
   fastMathTier: FastMathTier;
   fastMath: FastMathView | null;
   magneticRace: MagneticRaceView | null;
