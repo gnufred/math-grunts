@@ -2,6 +2,10 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## README gameplay preview
+
+The preview uses two shots from the WebGL build. A correct answer destroys the Write-Off Warden, followed by Vesper boosting around the Magnetic Sprint tunnel. The first 800 × 500 GIF took 10.1 MiB. The animated WebP keeps all 108 frames in 1.91 MiB and uses a relative image path in the README. Chromium played the 6.75-second animation at desktop and mobile widths, and the public Play link returned the game. [GitHub README image guidance](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax#images)
+
 ## GitHub star link in 14.2.1
 
 The launch bay opens the repository in a new tab, where signed-in players can use GitHub’s Star button. Chromium checked keyboard activation in English at 1200 × 800 and touch activation in French at 320 × 568 on both the packaged server and Pages builds. [GitHub’s starring guide](https://docs.github.com/en/get-started/exploring-projects-on-github/saving-repositories-with-stars#starring-a-repository)

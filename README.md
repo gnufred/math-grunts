@@ -1,28 +1,22 @@
 # MATH GRUNTS
 
-A browser speedrun roguelike for one to four salvage pilots. Do arithmetic while a sentient toilet shoots citations at you, steal the valuable bits, and settle a moon's divorce by destroying both sides of the marital property. The crew has a filthy mouth.
+A sentient toilet is shooting at your salvage ship. Your cannon needs the answer to `4 + 3`.
 
-## Play or host a crew
+**MATH GRUNTS** is a low-poly browser roguelike for one to four pilots working for First & Final Bank. Pick a ship, risk a tighter tunnel for better gear, and see how fast you can get the crew out.
 
-Choose **English** or **Français** from **Language** in the launch bay before joining or starting a run. The game remembers your choice in the browser. Each pilot can read the same crew conversations in their own language.
+**[▶ Play now](https://gnufred.dev/math-grunts/)** · [Fly with friends](#play-or-host-a-crew) · [Controls](KEYBOARD.md)
 
-The public browser build includes solo play and Shipyard. Select **Play solo**, choose a mode and pilot in the Crew Bay, then select **Start run**. [Play MATH GRUNTS](https://gnufred.dev/math-grunts/)
+**18+** for strong language and mature themes. Play in English or French.
 
-**Fill empty seats with autopilots** is on by default for solo Salvage Run. Uncheck it to fly alone, or turn it on as the host of a crew room to fill open seats when you launch. You can also enable it in Fast Math to practice against timed opponents. Seats held for reconnecting pilots stay reserved.
+[![A correct answer breaks apart the Write-Off Warden, then the crew boosts around the Magnetic Sprint tunnel](docs/media/math-grunts-gameplay.webp)](https://gnufred.dev/math-grunts/)
 
-Autopilots fly, shoot, and take damage through the same simulation as human pilots. They count toward encounter size and race standings, and they ready story dialogue automatically. Route choices and shared pause stay with the human squad leader. Normal best times are tracked separately for each mix of human and automated pilots.
+## Your first run
 
-Choose **Meet the crew** in the crew bay to see each pilot on foot, read their story, and view their ship in 3D. Select any of the other three portraits to hear what that crewmate really thinks of them. The dossiers are available in solo and crew rooms.
+1. Choose **Play solo**, pick a pilot, and select **Start run**. **Normal** plays the full contract, including the side-view blaster run and the magnetic race.
+2. Steer with the arrow keys. Type your answer and press **Space** to fire. **Space** also advances crew dialogue.
+3. At a junction, steer left for an easier passage or right for a tougher one. Fly through gear gates to equip a weapon and collect cyan orbs to repair your shield.
 
-For online crews, run the game server with Node.js 22.18 or newer. Download the release's `.tgz` archive. From the directory containing the download, replace `VERSION` with the version in the filename and run the following command. [GitHub releases](https://github.com/gnufred/math-grunts/releases)
-
-```sh
-npm exec --yes --package='./gnufred-math-grunts-VERSION.tgz' -- math-grunts
-```
-
-Choose **Host a room** from the launch bay. Share a link with **Copy invite**, or tell your crew the six-character code for **Join a room**. Each guest selects **Ready up** before the host selects **Start run**. In Normal and Math Challenges, a human pilot must fly Vesper when the crew has more than one human. [Local launch bay](http://127.0.0.1:5173)
-
-The server binds to `127.0.0.1:5173` by default. Set `MG_HOST` and `MG_PORT` to choose another address or port. Friends need a server address they can reach. The browser build and WebSocket endpoint share one origin. For an HTTPS reverse proxy, enable WebSocket upgrades and preserve the original `Host` header. The package is also available as `@gnufred/math-grunts` to accounts with access. [GitHub Packages npm registry guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry)
+Normal starts with three autopilot wingmates in solo play. Use **Fill empty seats with autopilots** in the Crew Bay to decide whether to take them along. Open **Meet the crew** to see each pilot on foot, hear what the others have to say about them, and view their ship in 3D.
 
 ## Fly the contract
 
@@ -37,6 +31,29 @@ Use **Mode** in the Crew Bay. The host can switch to or from Fast Math. The squa
 | **Fast Math** | Clear a personal board of 18 targets for points in a 60-second round. |
 
 Race and Side Shooter offer all five difficulty grades in the Crew Bay. Each uses the same hazards, bosses, controls, and math bonuses as its section of Normal. The selected format and practice difficulty stay in the Crew Bay between runs.
+
+## Play or host a crew
+
+For online crews, run the game server with Node.js 22.18 or newer. Download the release's `.tgz` archive. From the directory containing the download, replace `VERSION` with the version in the filename and run the following command. [GitHub releases](https://github.com/gnufred/math-grunts/releases)
+
+```sh
+npm exec --yes --package='./gnufred-math-grunts-VERSION.tgz' -- math-grunts
+```
+
+Choose **Host a room** from the launch bay. Share a link with **Copy invite**, or tell your crew the six-character code for **Join a room**. Each guest selects **Ready up** before the host selects **Start run**. In Normal and Math Challenges, a human pilot must fly Vesper when the crew has more than one human. [Local launch bay](http://127.0.0.1:5173)
+
+The server binds to `127.0.0.1:5173` by default. Set `MG_HOST` and `MG_PORT` to choose another address or port. Friends need a server address they can reach. The browser build and WebSocket endpoint share one origin. For an HTTPS reverse proxy, enable WebSocket upgrades and preserve the original `Host` header. The package is also available as `@gnufred/math-grunts` to accounts with access. [GitHub Packages npm registry guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry)
+
+Each pilot can choose **English** or **Français** from **Language** in the launch bay. The game remembers your choice, and everyone can read the same crew conversation in their own language.
+
+## Flight reference
+
+<details>
+<summary>Route choices, weapons, boss encounters, and repairs</summary>
+
+Autopilots fly, shoot, and take damage through the same simulation as human pilots. They count toward encounter size and race standings, and they ready story dialogue automatically. Route choices and shared pause stay with the human squad leader. Normal best times are tracked separately for each mix of human and automated pilots.
+
+The host can fill open seats with autopilots at launch, including in Fast Math. Seats held for reconnecting pilots stay reserved.
 
 In Normal and Math Challenges, defeat the Divorced Moon and reach the salvage exit with at least one piloted ship. The stopwatch runs during active flight, with a five-minute cutoff for the contract. Story conversations hold the clock, enemies, and pickups while you can still steer. Each living human pilot selects **Continue** to ready the line. Runs with two or more human pilots can also advance after 18 seconds. When a ship is lost, a crewmate reacts over the radio.
 
@@ -53,20 +70,6 @@ The Magnetic Sprint has two optional math boosts. Read the passing equation and 
 Open **Controls** from the launch bay or in-flight menu to see the shortcuts and set **Invert vertical controls** separately for the Math Tunnel and Seizure Gallery. The in-flight menu can return you to the launch bay. The current squad leader can pause or resume for everyone. In co-op, a pilot can leave while the others keep flying. [Keyboard, controller, and touch behavior](KEYBOARD.md)
 
 Refreshing or reconnecting in the same tab reclaims your pilot seat while the room still has it reserved. If the seat moves to another tab, the old tab returns to the launch bay and refreshes there. Returning to the launch bay releases your seat when the crew is in its lobby.
-
-### Fast Math
-
-Choose **Fast Math** in the Crew Bay for a 60-second match or solo practice. In a room, the host selects the mode and each pilot chooses their own math difficulty. Each pilot starts with 100 shield and sees their own 18 targets in waves of six.
-
-| Difficulty | Problems | Points per target |
-| --- | --- | --- |
-| **Basic** | Addition and subtraction with two numbers, plus addition tiles | 1 |
-| **Standard** | Three numbers, multiplication, and operation order, plus multiplication tiles | 2 |
-| **Expert** | Parentheses, distributive property, and difference of squares, plus multiplication and addition tiles | 3 |
-
-Build an equation to clear the last target in every wave. For example, with `? + ? = 10`, pick two tiles that add to ten. Tap a tile or press the digit printed on it to fill the slots from left to right. Select it again to take it out. Each tile can be used once.
-
-Press **Enter**, **Space**, or **Fire** to submit a typed answer or a complete tile equation. Each correct answer destroys one target. A wrong answer or the 12-second question timer costs 25 shield, then the next question opens. Losing your shield or clearing your board stops your own round and preserves your points. The match finishes when all pilots stop or the common clock reaches 60 seconds. Highest score wins. On equal points, the pilot who reached that score first wins, with a shared place for equal times.
 
 ### Boss encounters
 
@@ -113,6 +116,27 @@ The debrief shows flight time and crew stats. The route map traces mode changes,
 
 Use **Review last answer** to open a pending worked solution from the debrief. Cleared Normal runs record a local best for their crew size and course version.
 
+</details>
+
+### Fast Math
+
+<details>
+<summary>Scoring, tiers, and number tiles</summary>
+
+Choose **Fast Math** in the Crew Bay for a 60-second match or solo practice. In a room, the host selects the mode and each pilot chooses their own math difficulty. Each pilot starts with 100 shield and sees their own 18 targets in waves of six.
+
+| Difficulty | Problems | Points per target |
+| --- | --- | --- |
+| **Basic** | Addition and subtraction with two numbers, plus addition tiles | 1 |
+| **Standard** | Three numbers, multiplication, and operation order, plus multiplication tiles | 2 |
+| **Expert** | Parentheses, distributive property, and difference of squares, plus multiplication and addition tiles | 3 |
+
+Build an equation to clear the last target in every wave. For example, with `? + ? = 10`, pick two tiles that add to ten. Tap a tile or press the digit printed on it to fill the slots from left to right. Select it again to take it out. Each tile can be used once.
+
+Press **Enter**, **Space**, or **Fire** to submit a typed answer or a complete tile equation. Each correct answer destroys one target. A wrong answer or the 12-second question timer costs 25 shield, then the next question opens. Losing your shield or clearing your board stops your own round and preserves your points. The match finishes when all pilots stop or the common clock reaches 60 seconds. Highest score wins. On equal points, the pilot who reached that score first wins, with a shared place for equal times.
+
+</details>
+
 ## Shipyard
 
 Open **Shipyard** from the launch bay to inspect the four playable hulls. Drag to orbit, scroll to zoom, or use a named camera view. Use **Download PNG** to save an image or **Copy preset link** to share the current camera, paint, and proportions. A review link can open a specific hull, for example `/shipyard/?pilot=molt&view=quarter`.
@@ -142,6 +166,8 @@ For a local production server, run `npm run build` and `npm start`. To preview t
 - Architecture, portrait conversion, and the release process are in the contributor guide. [Agent guide](AGENTS.md)
 - Pilot backstories, speech, and recurring story beats are in the crew bible. [Crew bible](CREW.md)
 - Changes by release and the results of past playtests live in the changelog and experiment log. [Changelog](CHANGELOG.md) · [Experiment log](EXPERIMENTS.md)
+
+If you had a good run, a GitHub star helps other pilots find the game. [Star Math Grunts](https://github.com/gnufred/math-grunts)
 
 ## License
 
