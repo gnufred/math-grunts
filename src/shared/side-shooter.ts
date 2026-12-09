@@ -1,10 +1,8 @@
 import { clamp } from './model.ts';
-import type { EnemyKind } from './model.ts';
+import type { EnemyKind, WeaponPlatform } from './model.ts';
 
 export const SIDE_SECONDS = 18;
 export const SIDE_TURN_SECONDS = 1.25;
-export const BLASTER_COLOR = '#dbff80';
-export const HOSTILE_BOLT_COLOR = '#ff8b67';
 export const BLASTER_SPEED = 47;
 export const HOSTILE_BOLT_SPEED = -9.5;
 export const SIDE_PATROL_SPEED = 4.6;
@@ -23,12 +21,12 @@ export interface SideEnemyView extends SidePoint {
   kind: EnemyKind;
   shield: number;
   maxShield: number;
-  windup: boolean;
+  charge: number;
 }
 
 export interface SideBoltView extends SidePoint {
   id: number;
-  hostile: boolean;
+  platform: WeaponPlatform;
   age: number;
 }
 

@@ -17,7 +17,7 @@ export class CueAudio {
       this.tone(118, 49, 0.22, 'triangle', 0.18);
       if (event.source === 'debris') this.tone(780, 225, 0.09, 'sawtooth', 0.055);
     }
-    if (event.type === 'suit-down' && event.targetId === self) this.tone(185, 51, 0.25, 'triangle', 0.11);
+    if (event.type === 'spacesuit-down' && event.targetId === self) this.tone(185, 51, 0.25, 'triangle', 0.11);
     if (event.pickup?.equipped && event.actorId === self) this.tone(300, 640, 0.28, 'sine', 0.14);
     if (event.shieldPickup && event.actorId === self) this.tone(440, 780, 0.21, 'sine', 0.13);
     if (event.type === 'destroy' && event.actorId === self) this.tone(132, 43, 0.27, 'sawtooth', 0.06);

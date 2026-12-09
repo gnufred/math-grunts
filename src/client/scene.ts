@@ -5,7 +5,7 @@ import {
 } from 'three';
 import { enemyFlightOffset } from '../shared/enemy-flight.ts';
 import { clamp, PILOTS, pilotCanFly } from '../shared/model.ts';
-import type { DebrisImpact, EnemyKind, GameEvent, PickupResult, PickupView, PilotId, ShieldPickup, Snapshot } from '../shared/model.ts';
+import type { DebrisImpact, EnemyKind, GameEvent, PickupResult, PickupView, PilotId, ShieldPickup, Snapshot, WeaponFire } from '../shared/model.ts';
 import { angleBetween, MAGNETIC_SHIP_RADIUS, MAGNETIC_SPEED, magneticHullRadius, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
 import type { MagneticRacerView } from '../shared/magnetic-track.ts';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
@@ -14,13 +14,13 @@ import { FlightEffects } from './effects.ts';
 import { debrisMesh, enemyMesh, pickupMesh } from './meshes.ts';
 import { releaseModel } from './release-model.ts';
 import { shipMesh } from './ships/models.ts';
-import { Astronaut } from './ships/astronaut.ts';
+import { Spacesuit, SPACESUIT_MUZZLE } from './ships/spacesuits.ts';
 import { escortDodge } from './escort.ts';
 import { FORWARD_SPEED, trackDistance, trackSpeed } from '../shared/flight-path.ts';
 import { flightSection, FLIGHT_CENTER_Y, railX, trackLandmarks } from '../shared/track-layout.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
-import { BLASTER_COLOR, sideTurnBlend } from '../shared/side-shooter.ts';
+import { sideTurnBlend } from '../shared/side-shooter.ts';
 import { TunnelTrack } from './tunnel.ts';
 import { WingmateLayer } from './wingmate-layer.ts';
 import { PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
@@ -32,6 +32,10 @@ import { MineMesh } from './mine-mesh.ts';
 import { SideShooterScene, turnSideCamera } from './side-shooter-scene.ts';
 import { shipBreakupSeconds } from './ship-loss.ts';
 import type { ShipLoss } from './ship-loss.ts';
+import {
+  blasterStyle, BOSS_FIRE, EnemyCharge, ENEMY_FIRE, ESCORT_FIRE, mathFireStyle, recoilOffset, TOWARD_CREW, TOWARD_PATROL,
+} from './weapon-effects.ts';
+import type { Recoil, WeaponFrame, WeaponStyle } from './weapon-effects.ts';
 
 const PREVIEW_X = 3.8;
 const DUST_COUNT = 34;
@@ -41,6 +45,14 @@ const COMMS_SPEED = 7.5;
 const COMMS_VISIBILITY = 68;
 const FLIGHT_VISIBILITY = 128;
 const DEBRIS_EFFECT_MAX_AGE = 0.45;
+const WEAPON_EFFECT_MAX_AGE = 0.36;
+// The twin origins sit at the pods, blade roots, grabber tips, and split bow respectively.
+const SHIP_MUZZLES: Record<PilotId, readonly [x: number, y: number, z: number]> = {
+  vesper: [1.32, 0.32, -0.78],
+  tali: [0.19, 0.09, -2.25],
+  molt: [1.18, 0.02, -2.19],
+  general: [0.96, 0.23, -2.32],
+};
 const FORMATION = [
   { x: -3.55, y: -0.48, z: -4.4 },
   { x: 3.8, y: 0.19, z: -6.3 },
@@ -58,11 +70,14 @@ interface Ship {
   escortSlot?: number;
   lastShot?: number;
   field?: MagneticField;
+  recoil?: Recoil;
 }
 
 interface Hostile {
   group: Group;
   kind: EnemyKind;
+  charge: EnemyCharge;
+  recoil?: Recoil;
 }
 
 interface Pickup {
@@ -271,12 +286,12 @@ export class TunnelScene {
     } else {
       this.drawShips(state, distance, speed, now, dt, shake, sideMix);
       if (!comms) {
-        this.drawEnemies(state, distance, flightTime);
+        this.drawEnemies(state, distance, flightTime, now);
         this.drawPickups(state, distance, now);
         this.shieldOrbs.draw(state, flightTime, distance, this.marks);
         this.drawDebris(state, distance, flightTime);
-        if (side) this.sideScene.draw(side, distance, center, flightTime, state.time);
-        else if (!state.paused) this.escortFire(state, flightTime, now);
+        if (side) this.sideScene.draw(side, distance, center, flightTime, state.time, now, this.reduceMotion.matches);
+        else if (!state.paused) this.escortFire(state, flightTime, { now, railAt: distance, reduced: this.reduceMotion.matches });
       }
     }
     this.effects.draw(now, distance);
@@ -378,7 +393,7 @@ export class TunnelScene {
     const center = railX(distance, this.marks);
     for (const player of active) {
       const parent = player.id === state?.selfId ? this.scene : this.wingmates.ships;
-      this.addShip(player.id, player.pilot, center, player.x, FLIGHT_CENTER_Y + player.y, parent, player.ejected);
+      this.addShip(player.id, player.pilot, center, player.x, FLIGHT_CENTER_Y + player.y, parent, player.inSpacesuit);
     }
     if (state?.runId && !state.online && active.length) {
       // Solo wingmates belong to the view, not to the session. They occupy no
@@ -397,7 +412,7 @@ export class TunnelScene {
       }
     }
     this.canvas.dataset.ships = String(this.ships.size);
-    this.canvas.dataset.astronauts = String(active.filter(player => player.ejected).length);
+    this.canvas.dataset.spacesuits = String(active.filter(player => player.inSpacesuit).length);
   }
 
   private breakShip(state: Snapshot, loss: ShipLoss, time: number, focus: boolean): void {
@@ -416,19 +431,19 @@ export class TunnelScene {
   }
 
   private addShip(id: string, pilot: PilotId, rail: number, x: number, y: number, parent: Group | Scene,
-    ejected: boolean, escortSlot?: number): void {
+    inSpacesuit: boolean, escortSlot?: number): void {
     const current = this.ships.get(id);
     if (current?.pilot === pilot && current.group.parent === parent) {
-      if ((current.hull instanceof Astronaut) !== ejected) {
+      if ((current.hull instanceof Spacesuit) !== inSpacesuit) {
         // Keep the smoothed rail position and magnetic angle at ejection.
         releaseModel(current.hull);
-        current.hull = ejected ? new Astronaut(pilot) : shipMesh(pilot);
+        current.hull = inSpacesuit ? new Spacesuit(pilot) : shipMesh(pilot);
         current.group.add(current.hull);
       }
       return;
     }
     if (current) releaseModel(current.group);
-    const hull = ejected ? new Astronaut(pilot) : shipMesh(pilot);
+    const hull = inSpacesuit ? new Spacesuit(pilot) : shipMesh(pilot);
     const group = new Group().add(hull);
     group.position.set(rail + x, y, escortSlot === undefined ? 0 : FORMATION[escortSlot].z);
     this.ships.set(id, { group, hull, pilot, localX: x, lead: 0, heading: rail + x, roll: 0, escortSlot });
@@ -452,7 +467,7 @@ export class TunnelScene {
       this.positionShip(ship, railX(distance + ship.lead, this.marks), x, y, -ship.lead, dt, ease, ship.roll);
       ship.hull.rotation.z = ship.roll;
       ship.hull.position.set(0, 0, 0);
-      if (ship.hull instanceof Astronaut) {
+      if (ship.hull instanceof Spacesuit) {
         ship.hull.drawJets(now, clamp(speed / FORWARD_SPEED - 0.7, 0, 1), this.reduceMotion.matches);
       }
       if (player.id === state.selfId) {
@@ -460,6 +475,7 @@ export class TunnelScene {
         ship.hull.position.set(shake * 0.34 * (1 - sideMix), Math.abs(shake) * 0.10, shake * 0.24 * sideMix);
         ship.hull.rotation.z -= shake * 0.13;
       }
+      ship.hull.position.z += recoilOffset(ship.recoil, now, this.reduceMotion.matches);
     }
     let dodging = 0;
     for (const ship of this.ships.values()) {
@@ -492,9 +508,9 @@ export class TunnelScene {
       ship.roll = racer.roll;
       // The pad and camera follow the orbit. Only the hull rolls and lifts
       // inward to leave room for the wing nearest the curved wall.
-      ship.hull.position.set(0, (MAGNETIC_SHIP_RADIUS - magneticHullRadius(ship.roll, player.ejected)) * contact, 0);
+      ship.hull.position.set(0, (MAGNETIC_SHIP_RADIUS - magneticHullRadius(ship.roll, player.inSpacesuit)) * contact, 0);
       ship.hull.rotation.z = ship.roll;
-      if (ship.hull instanceof Astronaut) {
+      if (ship.hull instanceof Spacesuit) {
         ship.hull.drawJets(now, clamp(racer.speed / MAGNETIC_SPEED.boost, 0, 1), this.reduceMotion.matches);
       }
       if (player.id === state.selfId) {
@@ -553,24 +569,28 @@ export class TunnelScene {
       const { x, y, depth } = enemyFlightOffset(enemy, state.time);
       group.position.set(railX(station + depth, this.marks) + x, FLIGHT_CENTER_Y + y, -depth);
       group.scale.setScalar(0.35);
-      this.enemies.set(enemy.id, { group, kind: enemy.kind });
+      const charge = new EnemyCharge(enemy.kind);
+      group.add(charge);
+      this.enemies.set(enemy.id, { group, kind: enemy.kind, charge });
       this.courseObjects.add(group);
     }
   }
 
-  private drawEnemies(state: Snapshot, distance: number, time: number): void {
+  private drawEnemies(state: Snapshot, distance: number, time: number, now: number): void {
     for (const enemy of state.enemies) {
       const model = this.enemies.get(enemy.id);
       if (!model) continue;
       const { group } = model;
       const boss = enemy.kind === 'moon';
       const { x, y, depth, arrival } = enemyFlightOffset(enemy, time);
-      group.position.set(railX(distance + depth, this.marks) + x, FLIGHT_CENTER_Y + y, -depth);
+      group.position.set(railX(distance + depth, this.marks) + x, FLIGHT_CENTER_Y + y,
+        -depth - recoilOffset(model.recoil, now, this.reduceMotion.matches));
       group.rotation.z = Math.sin(time * 2.1 + enemy.id) * (boss ? 0.035 : 0.16);
       group.rotation.y = Math.sin(time * 1.2 + enemy.id) * 0.18;
-      const warn = enemy.attackingIn <= 1.25;
       const scale = (boss ? 1.42 : 1.24) * (0.36 + 0.64 * Math.sqrt(arrival));
-      group.scale.setScalar(scale * (warn ? 1 + Math.sin(time * 25) * 0.04 : 1));
+      group.scale.setScalar(scale);
+      const timeToFire = enemy.attackingIn + state.time - time;
+      model.charge.draw(clamp(1 - timeToFire / (boss ? 0.95 : 0.68), 0, 1));
     }
   }
 
@@ -635,7 +655,7 @@ export class TunnelScene {
     }
   }
 
-  private escortFire(state: Snapshot, time: number, now: number): void {
+  private escortFire(state: Snapshot, time: number, frame: WeaponFrame): void {
     if (state.phase !== 'flying' || !this.enemies.size) return;
     const targets = [...this.enemies.values()];
     for (const ship of this.ships.values()) {
@@ -645,7 +665,9 @@ export class TunnelScene {
       ship.lastShot = cycle;
       const target = targets[ship.escortSlot % targets.length].group.position.clone();
       target.x += ship.escortSlot % 2 ? 0.72 : -0.72;
-      this.effects.beam(ship.group.position, target, PILOTS[ship.pilot].color, now, true);
+      const [x, y, z] = SHIP_MUZZLES[ship.pilot];
+      const origin = ship.hull.localToWorld(new Vector3(ship.escortSlot % 2 ? x : -x, y, z));
+      this.effects.weapons.laser(origin, target, { ...ESCORT_FIRE, color: PILOTS[ship.pilot].color }, frame);
     }
   }
 
@@ -677,11 +699,12 @@ export class TunnelScene {
   }
 
   private effect(event: GameEvent, time: number): void {
+    if (event.fire) {
+      this.playWeapon(event, event.fire, time);
+      return;
+    }
     const hostile = event.enemyId === undefined ? undefined : this.enemies.get(event.enemyId);
-    const enemy = hostile?.group.position;
-    const actor = event.actorId ? this.ships.get(event.actorId) : undefined;
-    const ship = actor?.group.position;
-    const astronaut = actor?.hull instanceof Astronaut ? actor.hull : undefined;
+    const ship = event.actorId ? this.ships.get(event.actorId)?.group.position : undefined;
     const target = event.targetId ? this.ships.get(event.targetId)?.group.position : undefined;
     if (event.pickup) this.playPickup(event.pickup, ship, time, event.id);
     if (event.shieldPickup) this.playShieldPickup(event.shieldPickup, ship, time, event.id);
@@ -690,28 +713,12 @@ export class TunnelScene {
       const contact = ship && target ? ship.clone().lerp(target, 0.5) : ship ?? target;
       if (contact) this.effects.burst(contact, 0.78, ['#fff0c8', '#ffbc73', '#b87854'], time, event.id);
     }
-    if (event.type === 'shot' && ship && enemy) {
-      const muzzle = astronaut?.muzzle.getWorldPosition(new Vector3()) ?? ship;
-      const color = astronaut ? PILOTS[actor.pilot].color : '#dbf38f';
-      this.effects.beam(muzzle, enemy, color, time);
-      this.effects.burst(enemy, 0.64, 'fire', time, event.id);
-    }
-    if (event.type === 'blaster' && ship) {
-      const muzzle = astronaut?.muzzle.getWorldPosition(new Vector3()) ?? ship.clone().add(new Vector3(0, 0, -0.98));
-      this.effects.burst(muzzle, 0.23, ['#ffffde', BLASTER_COLOR], time, event.id);
-    }
-    if (event.type === 'suit-down' && target) {
+    if (event.type === 'spacesuit-down' && target) {
       this.effects.burst(target, 0.72, ['#fff0c8', '#ffbc73', '#b87854'], time, event.id);
     }
-    if (event.hitPosition && this.state) {
-      const railAt = trackDistance(this.renderedTime, this.state.track);
-      const hit = placeShieldOrb(new Vector3(), event.hitPosition, railAt, this.marks);
-      this.effects.burst(hit, 0.6, 'fire', time, event.id, railAt);
-    }
     if (event.type === 'impact' && target && !event.debrisImpact) {
-      if (enemy) this.effects.beam(enemy, target, '#f18882', time);
       if (event.targetId !== this.state?.selfId && this.state?.players.some(player => player.id === event.targetId && player.shield > 0)) {
-        const strength = event.source === 'wall' ? 0.85 : event.source === 'debris' ? 1.6 : enemy ? 1.25 : 2.65;
+        const strength = event.source === 'wall' ? 0.85 : event.source === 'debris' ? 1.6 : 2.65;
         this.effects.burst(target, strength, event.source === 'bomb' ? 'backblast' : 'fire', time, event.id);
       }
     }
@@ -735,6 +742,57 @@ export class TunnelScene {
         }
       }
     }
+  }
+
+  private playWeapon(event: GameEvent, fire: WeaponFire, now: number): void {
+    const state = this.state;
+    if (!state || state.time - fire.at > WEAPON_EFFECT_MAX_AGE) return;
+    const frame = {
+      now, railAt: trackDistance(this.renderedTime, state.track), reduced: this.reduceMotion.matches,
+    };
+    const actor = event.actorId ? this.ships.get(event.actorId) : undefined;
+    const hostile = event.enemyId === undefined ? undefined : this.enemies.get(event.enemyId);
+    if (event.type === 'shot' && actor && hostile) {
+      const style = mathFireStyle(fire.platform, fire.rank, PILOTS[actor.pilot].color);
+      actor.recoil = { at: now, distance: style.recoil };
+      const [x, y, z] = SHIP_MUZZLES[actor.pilot];
+      const origins = fire.platform === 'spacesuit' ? [actor.hull instanceof Spacesuit ?
+        actor.hull.muzzle.getWorldPosition(new Vector3()) : actor.hull.localToWorld(SPACESUIT_MUZZLE.clone())] :
+        [actor.hull.localToWorld(new Vector3(-x, y, z)), actor.hull.localToWorld(new Vector3(x, y, z))];
+      const contact = hostile.group.position.clone().add(new Vector3(0, 0.23, hostile.kind === 'moon' ? 2.2 : 0.82));
+      this.laserVolley(origins, contact, style, frame, event.id);
+      return;
+    }
+
+    const style = blasterStyle(fire.platform);
+    const direction = fire.platform === 'enemy' ? TOWARD_CREW : TOWARD_PATROL;
+    if (fire.origin) {
+      // Use the bolt's published launch pose, even if a patrol or pilot model
+      // disappeared in the same packet.
+      const muzzle = placeShieldOrb(new Vector3(), fire.origin, frame.railAt, this.marks);
+      this.effects.weapons.muzzle(muzzle, direction, style, frame);
+      if (actor) actor.recoil = { at: now, distance: style.recoil };
+      if (event.type === 'patrol-fire' && event.enemyId !== undefined) this.sideScene.patrolFired(event.enemyId, now);
+    } else if (event.hitPosition) {
+      const contact = placeShieldOrb(new Vector3(), event.hitPosition, frame.railAt, this.marks);
+      this.effects.weaponImpact(contact, direction, style, frame, event.id);
+    } else if (event.type === 'impact' && hostile && event.targetId) {
+      const target = this.ships.get(event.targetId)?.group.position;
+      if (!target) return;
+      const hostileStyle = hostile.kind === 'moon' ? BOSS_FIRE : ENEMY_FIRE;
+      const contact = target.clone().add(new Vector3(0, 0.31, -0.77));
+      this.laserVolley(hostile.charge.origins(), contact, hostileStyle, frame, event.id);
+      hostile.recoil = { at: now, distance: hostileStyle.recoil };
+    }
+  }
+
+  private laserVolley(origins: readonly Vector3[], to: Vector3, style: WeaponStyle, frame: WeaponFrame, seed: number): void {
+    const first = origins.at(0);
+    if (!first) return;
+    let delay = 0;
+    for (const origin of origins) delay = Math.max(delay, this.effects.weapons.laser(origin, to, style, frame));
+    const direction = to.clone().sub(first).normalize();
+    this.effects.weaponImpact(to, direction, style, { ...frame, now: frame.now + delay }, seed);
   }
 
   private explodeEnemy(enemy: Vector3, kind: EnemyKind | undefined, time: number, seed: number, railAt?: number): void {

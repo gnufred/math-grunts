@@ -2,9 +2,15 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 6.0.0
+
+- Ship lasers fire from both mounts with wider beams, local muzzle flashes, impact sparks, and visible recoil. Spacesuits fire a thinner single beam.
+- Enemy weapons charge before firing, and Gallery bolts have distinct profiles for ships, spacesuits, and patrols.
+- Use spacesuit naming throughout the game. Multiplayer clients and room servers use protocol revision 16.
+
 ## 5.0.0
 
-- Eject into a crew-colored astronaut suit when your ship is destroyed in co-op. Fly and use the controls for your current mode while the squad has a ship in flight.
+- Eject into a crew-colored spacesuit when your ship is destroyed in co-op. Fly and use the controls for your current mode while the squad has a ship in flight.
 - Fly invincible in the Math Tunnel with quarter-strength math weapons. Use a quarter-strength laser in the Seizure Gallery, and keep racing on the cylinder in the Magnetic Sprint. A damaging hit can disable the suit in either minigame.
 - Co-op has fresh local best-time slots. Multiplayer clients and room servers use protocol revision 15.
 

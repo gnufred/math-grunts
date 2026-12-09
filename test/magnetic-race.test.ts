@@ -6,7 +6,7 @@ import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_FINISH, MAGNETIC_SPEED, 
 import type { MagneticControls } from '../src/shared/magnetic-track.ts';
 import { clamp } from '../src/shared/model.ts';
 
-const lineUp = (...ids: string[]) => ids.map(id => ({ id, roll: 0, ejected: false }));
+const lineUp = (...ids: string[]) => ids.map(id => ({ id, roll: 0, inSpacesuit: false }));
 
 void test('the route grades keep earlier magnetic plates and make later layouts tighter', () => {
   const grades: Difficulty[] = [1, 2, 3, 4, 5];

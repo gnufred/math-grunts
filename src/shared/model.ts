@@ -4,7 +4,7 @@ import type { SideGallery, SideShooterView } from './side-shooter.ts';
 export const MAX_PILOTS = 4;
 export const MAX_SHIELD = 100;
 export const RUN_LIMIT = 300;
-export const ASTRONAUT_DAMAGE_SCALE = 0.25;
+export const SPACESUIT_DAMAGE_SCALE = 0.25;
 
 export const PILOTS = {
   vesper: { name: 'Vesper', role: 'Captain', species: 'Skunk', color: '#c7ed51', description: 'Reads every clause. Breaks the expensive ones.' },
@@ -15,6 +15,7 @@ export const PILOTS = {
 
 export type PilotId = keyof typeof PILOTS;
 export type WeaponRank = 1 | 2 | 3;
+export type WeaponPlatform = 'ship' | 'spacesuit' | 'enemy';
 export type PickupItem = WeaponRank | 'bomb';
 export type MathSkill = 'two-numbers' | 'three-numbers' | 'multiply' | 'multiply-first' | 'parentheses';
 export type ArithmeticOperator = '+' | '−' | '×';
@@ -30,7 +31,7 @@ export interface PlayerView {
   y: number;
   roll: number;
   shield: number;
-  ejected: boolean;
+  inSpacesuit: boolean;
   weapon: WeaponRank;
   bomb: boolean;
   armed: boolean;
@@ -38,12 +39,12 @@ export interface PlayerView {
   ready: boolean;
 }
 
-export function pilotCanFly(pilot: Pick<PlayerView, 'shield' | 'ejected'>): boolean {
-  return pilot.shield > 0 || pilot.ejected;
+export function pilotCanFly(pilot: Pick<PlayerView, 'shield' | 'inSpacesuit'>): boolean {
+  return pilot.shield > 0 || pilot.inSpacesuit;
 }
 
-export function pilotDamageScale(ejected: boolean): number {
-  return ejected ? ASTRONAUT_DAMAGE_SCALE : 1;
+export function pilotDamageScale(inSpacesuit: boolean): number {
+  return inSpacesuit ? SPACESUIT_DAMAGE_SCALE : 1;
 }
 
 export interface Steering {
@@ -184,6 +185,13 @@ export interface DebrisImpact {
 export type ImpactSource = 'enemy' | 'bomb' | 'wall' | 'debris' | 'mine';
 export type MathFailureReason = 'wrong-answer' | 'timeout';
 
+export interface WeaponFire {
+  platform: WeaponPlatform;
+  at: number;
+  rank?: WeaponRank;
+  origin?: ShieldOrbPosition;
+}
+
 export interface MathExpressionPart {
   text: string;
   selected?: true;
@@ -220,8 +228,8 @@ export type StageView = {
 
 export interface GameEvent {
   id: number;
-  type: 'shot' | 'blaster' | 'blaster-hit' | 'impact' | 'destroy' | 'bomb' | 'misfire' | 'pickup' | 'shield-pickup' | 'route' | 'timeout' |
-    'down' | 'suit-down' | 'race-bump';
+  type: 'shot' | 'blaster' | 'patrol-fire' | 'blaster-hit' | 'impact' | 'destroy' | 'bomb' | 'misfire' | 'pickup' | 'shield-pickup' | 'route' | 'timeout' |
+    'down' | 'spacesuit-down' | 'race-bump';
   actorId?: string;
   targetId?: string;
   enemyId?: number;
@@ -229,6 +237,7 @@ export interface GameEvent {
   route?: Route;
   amount?: number;
   source?: ImpactSource;
+  fire?: WeaponFire;
   failure?: { reason: MathFailureReason; at: number };
   pickup?: PickupResult;
   shieldPickup?: ShieldPickup;

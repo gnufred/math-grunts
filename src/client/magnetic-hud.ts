@@ -78,8 +78,8 @@ export class MagneticHud {
     this.text('magnetic-time', secondsLabel(entry ? Math.max(0, MAGNETIC_ENTRY_SECONDS - race.phaseAge) : race.elapsed, entry ? 1 : 2));
     this.text('magnetic-pace', me && !entry ?
       `${me.speed > MAGNETIC_SPEED.cruise + 2 ? t('Boost') : me.speed < MAGNETIC_SPEED.cruise - 2 ? t('Slow') : t('Cruise')} ${Math.round(me.speed)}` : '');
-    const ejected = state.players.some(player => player.id === state.selfId && player.ejected);
-    this.showSlot(state, entry ? undefined : me, ejected);
+    const inSpacesuit = state.players.some(player => player.id === state.selfId && player.inSpacesuit);
+    this.showSlot(state, entry ? undefined : me, inSpacesuit);
     const meter = this.get('magnetic-progress');
     meter.style.setProperty('--magnetic-progress', String(progress));
     meter.setAttribute('aria-valuenow', String(Math.floor(progress * 100)));
@@ -93,8 +93,8 @@ export class MagneticHud {
     return rival ? t('Bumped {name} · Speed lost', { name: PILOTS[rival.pilot].name }) : t('Impact · Speed lost');
   }
 
-  private showSlot(state: Snapshot, racer: { angle: number; distance: number; roll: number } | undefined, ejected: boolean): void {
-    const clearDepth = MAGNETIC_PLATE_HALF_DEPTH + pilotHull(ejected, ROLL_GATE_HULL).z;
+  private showSlot(state: Snapshot, racer: { angle: number; distance: number; roll: number } | undefined, inSpacesuit: boolean): void {
+    const clearDepth = MAGNETIC_PLATE_HALF_DEPTH + pilotHull(inSpacesuit, ROLL_GATE_HULL).z;
     const slot = racer && state.track.magnetic?.obstacles.find(obstacle =>
       obstacle.slotHalfArc !== undefined && obstacle.distance >= racer.distance - clearDepth);
     const visible = Boolean(racer && slot && slot.distance - racer.distance < 78);
@@ -103,7 +103,7 @@ export class MagneticHud {
     if (!racer || !slot?.slotHalfArc || !visible) return;
 
     const offset = angleBetween(racer.angle, slot.angle);
-    if (ejected) {
+    if (inSpacesuit) {
       const fits = Math.abs(offset) + magneticSlotHullArc(racer.roll, true) < slot.slotHalfArc;
       this.text('magnetic-slot', t(fits ? 'Cyan gap · Fly through' : offset < 0 ? 'Cyan gap · Orbit left' : 'Cyan gap · Orbit right'));
       return;

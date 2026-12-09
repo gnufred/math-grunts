@@ -1,25 +1,22 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import type { PerspectiveCamera } from 'three';
 import { clamp } from '../shared/model.ts';
-import {
-  BLASTER_COLOR, BLASTER_SPEED, HOSTILE_BOLT_COLOR, HOSTILE_BOLT_SPEED, SIDE_PATROL_SPEED,
-} from '../shared/side-shooter.ts';
+import { BLASTER_SPEED, HOSTILE_BOLT_SPEED, SIDE_PATROL_SPEED } from '../shared/side-shooter.ts';
 import type { SideShooterView } from '../shared/side-shooter.ts';
 import { FLIGHT_CENTER_Y } from '../shared/track-layout.ts';
 import { enemyMesh } from './meshes.ts';
 import { releaseModel } from './release-model.ts';
+import { blasterBolt, EnemyCharge, ENEMY_FIRE, recoilOffset } from './weapon-effects.ts';
+import type { Recoil } from './weapon-effects.ts';
 
 const LOOK_AHEAD = 6.3;
 const CELL = new BoxGeometry(1, 1, 1);
-const BOLT_TINT = {
-  friendly: new MeshBasicMaterial({ color: BLASTER_COLOR }),
-  hostile: new MeshBasicMaterial({ color: HOSTILE_BOLT_COLOR }),
-};
-
 interface PatrolModel {
   model: Group;
   hull: Group;
   meter: Mesh<BoxGeometry, MeshBasicMaterial>;
+  charge: EnemyCharge;
+  recoil?: Recoil;
 }
 
 function patrolModel(kind: SideShooterView['enemies'][number]['kind']): PatrolModel {
@@ -32,7 +29,9 @@ function patrolModel(kind: SideShooterView['enemies'][number]['kind']): PatrolMo
   plate.scale.set(0.075, 0.115, 1.35);
   meter.position.set(0.12, plate.position.y, 0);
   meter.scale.set(0.04, 0.065, 1.26);
-  return { model: new Group().add(hull, plate, meter), hull, meter };
+  const charge = new EnemyCharge(kind, true);
+  hull.add(charge);
+  return { model: new Group().add(hull, plate, meter), hull, meter, charge };
 }
 
 export function turnSideCamera(camera: PerspectiveCamera, target: Vector3, center: number, mix: number, fov: number): void {
@@ -45,7 +44,7 @@ export function turnSideCamera(camera: PerspectiveCamera, target: Vector3, cente
 export class SideShooterScene {
   readonly group = new Group();
   private readonly patrols = new Map<number, PatrolModel>();
-  private readonly bolts = new Map<number, Mesh>();
+  private readonly bolts = new Map<number, Group>();
 
   sync(side: SideShooterView | null): void {
     const enemyIds = new Set(side?.enemies.map(enemy => enemy.id));
@@ -69,15 +68,19 @@ export class SideShooterScene {
     }
     for (const bolt of side.bolts) {
       if (this.bolts.has(bolt.id)) continue;
-      const model = new Mesh(CELL, bolt.hostile ? BOLT_TINT.hostile : BOLT_TINT.friendly);
-      const thickness = bolt.hostile ? 0.19 : 0.15;
-      model.scale.set(thickness, thickness, bolt.hostile ? 0.92 : 1.26);
+      const model = blasterBolt(bolt.platform);
       this.bolts.set(bolt.id, model);
       this.group.add(model);
     }
   }
 
-  draw(side: SideShooterView, distance: number, center: number, frameTime: number, snapshotTime: number): void {
+  patrolFired(id: number, now: number): void {
+    const patrol = this.patrols.get(id);
+    if (patrol) patrol.recoil = { at: now, distance: ENEMY_FIRE.recoil };
+  }
+
+  draw(side: SideShooterView, distance: number, center: number, frameTime: number, snapshotTime: number, now: number,
+    reduced: boolean): void {
     // Positions arrive in rail coordinates. Sample fast bolts on the same
     // delayed clock as the camera so snapshots don't drag them backward.
     const offset = clamp(frameTime - snapshotTime, -0.075, 0.07);
@@ -86,13 +89,15 @@ export class SideShooterScene {
       if (!patrol) continue;
       patrol.model.position.set(center, enemy.y + FLIGHT_CENTER_Y, distance - enemy.station - offset * SIDE_PATROL_SPEED);
       patrol.hull.rotation.x = 0.16 * Math.sin(frameTime * 2.6 + enemy.id);
+      patrol.hull.position.z = -recoilOffset(patrol.recoil, now, reduced);
+      patrol.charge.draw(enemy.charge);
       const full = enemy.shield / enemy.maxShield;
       patrol.meter.scale.z = 1.26 * full;
       patrol.meter.position.z = 0.63 * (1 - full);
-      patrol.meter.material.color.set(enemy.windup ? '#ffdd91' : '#f08469');
+      patrol.meter.material.color.set(enemy.charge > 0 ? '#ffdd91' : '#f08469');
     }
     for (const bolt of side.bolts) {
-      const speed = bolt.hostile ? HOSTILE_BOLT_SPEED : BLASTER_SPEED;
+      const speed = bolt.platform === 'enemy' ? HOSTILE_BOLT_SPEED : BLASTER_SPEED;
       const model = this.bolts.get(bolt.id);
       if (!model) continue;
       model.position.set(center, bolt.y + FLIGHT_CENTER_Y, distance - bolt.station - Math.max(offset, -bolt.age) * speed);

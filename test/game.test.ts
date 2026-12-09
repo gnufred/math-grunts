@@ -6,7 +6,7 @@ import { DIFFICULTIES } from '../src/game/difficulty.ts';
 import { ENEMIES } from '../src/game/encounter.ts';
 import { planGallery, SideShooter } from '../src/game/side-shooter.ts';
 import { randomFor } from '../src/game/random.ts';
-import { ASTRONAUT_DAMAGE_SCALE, clamp } from '../src/shared/model.ts';
+import { SPACESUIT_DAMAGE_SCALE, clamp } from '../src/shared/model.ts';
 import type { ShieldOrb, Snapshot, Steering } from '../src/shared/model.ts';
 import { DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
 import { FORWARD_SPEED, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
@@ -138,8 +138,9 @@ void test('early weapon upgrades keep the ordered lessons through the linked bos
     if (index === 8) assert.equal(state.enemies[0].phase, 2);
     game.command(crew[0], { type: 'answer', question: question.id, values: question.expressions.map(solve) });
     if (index === 0) {
-      const shot = game.snapshot(crew[0]).events.find(event => event.type === 'shot');
-      assert.equal(shot?.amount, Math.min(WEAPONS[2].damage, state.enemies[0].shield));
+      const shot = expectPresent(game.snapshot(crew[0]).events.find(event => event.type === 'shot'));
+      assert.equal(shot.amount, Math.min(WEAPONS[2].damage, state.enemies[0].shield));
+      assert.deepEqual(shot.fire, { platform: 'ship', at: state.time, rank: 2 });
     }
   }
   assert.deepEqual(skills, [
@@ -653,7 +654,7 @@ void test('a fatal backblast reports the actual shield loss and keeps the cause 
   game.command(crew[0], { type: 'answer', question: armed.id, values: ['-999', '-999', '-999'] });
   const lost = game.snapshot(crew[0]);
   assert.equal(lost.phase, 'lost');
-  assert.equal(lost.players[0].ejected, false);
+  assert.equal(lost.players[0].inSpacesuit, false);
   const result = expectPresent(lost.result);
   assert.equal(result.reason, 'wipe');
   assert.equal(result.bombFailure, 'wrong-answer');
@@ -776,7 +777,7 @@ void test('a mine ejects its pilot in all three modes and the crew shares the ra
     const struck = game.snapshot(pilot);
     assert.equal(struck.phase, 'flying', mode);
     assert.equal(struck.players[0].shield, 0, mode);
-    assert.ok(struck.players[0].ejected, mode);
+    assert.ok(struck.players[0].inSpacesuit, mode);
     assert.ok(struck.players[1].shield > 0, mode);
     const impact = expectPresent(struck.events.find(event => event.type === 'impact' && event.source === 'mine'), mode);
     assert.equal(impact.amount, before.players[0].shield, mode);
@@ -795,7 +796,7 @@ void test('a mine ejects its pilot in all three modes and the crew shares the ra
       assert.ok(afterTurn.angle < beforeTurn.angle);
       const finish = until(game, state => state.magneticRace?.phase === 'regroup', { size: 2, avoidSprintMines: true });
       assert.ok(finish.magneticRace?.standings.every(row => row.place !== null));
-      assert.equal(finish.players[0].ejected, true);
+      assert.equal(finish.players[0].inSpacesuit, true);
     } else {
       game.command(pilot, { type: 'drive', x: 0, y: 1 });
       if (mode === 'side-shooter') game.command(pilot, { type: 'blaster', firing: true });
@@ -804,16 +805,16 @@ void test('a mine ejects its pilot in all three modes and the crew shares the ra
       assert.ok(continuing.players[0].y > struck.players[0].y, mode);
       if (mode === 'side-shooter') {
         assert.ok(continuing.events.some(event => event.type === 'blaster' && event.actorId === pilot));
-        assert.ok(continuing.players[0].ejected);
+        assert.ok(continuing.players[0].inSpacesuit);
         const nextMine = expectPresent(continuing.debris.find(obstacle => obstacle.kind === 'mine' && obstacle.at > continuing.time + 1));
-        for (let frame = 0; frame < 180 && game.snapshot(pilot).players[0].ejected; frame++) {
+        for (let frame = 0; frame < 180 && game.snapshot(pilot).players[0].inSpacesuit; frame++) {
           steer(game, pilot, 0, nextMine.y);
           steer(game, wing, 0, nextMine.y > 0 ? 0 : 1.8);
           game.tick(0.05);
         }
         const grounded = game.snapshot(wing);
-        assert.equal(grounded.players[0].ejected, false);
-        assert.equal(grounded.events.filter(event => event.type === 'suit-down' && event.targetId === pilot).length, 1);
+        assert.equal(grounded.players[0].inSpacesuit, false);
+        assert.equal(grounded.events.filter(event => event.type === 'spacesuit-down' && event.targetId === pilot).length, 1);
         assert.equal(grounded.phase, 'flying');
       }
     }
@@ -836,31 +837,32 @@ void test('a math pilot keeps the live question through ejection and reconnect a
   game.command(pilot, { type: 'continue-math-review', question: review.questionId });
   const open = until(game, state => state.question !== null, { size: 2, answer: false });
   const question = expectPresent(open.question);
-  const lost = until(game, state => state.players[0].ejected, { size: 2, answer: false });
+  const lost = until(game, state => state.players[0].inSpacesuit, { size: 2, answer: false });
   assert.equal(lost.question?.id, question.id);
   assert.equal(lost.players[0].shield, 0);
   assert.equal(lost.leaderId, pilot);
   assert.equal(game.setConnected(pilot, false), true);
   assert.equal(game.setConnected(pilot, true), true);
   assert.equal(game.snapshot(pilot).question?.id, question.id);
-  assert.equal(game.snapshot(pilot).players[0].ejected, true);
+  assert.equal(game.snapshot(pilot).players[0].inSpacesuit, true);
 
   const shield = lost.enemies[0].shield;
   game.command(pilot, { type: 'answer', question: question.id, values: question.expressions.map(solve) });
   const fired = game.snapshot(wing);
-  assert.equal(shield - fired.enemies[0].shield, WEAPONS[1].damage * ASTRONAUT_DAMAGE_SCALE);
+  assert.equal(shield - fired.enemies[0].shield, WEAPONS[1].damage * SPACESUIT_DAMAGE_SCALE);
   const lastShot = expectPresent(fired.events.findLast(event => event.type === 'shot'));
+  assert.deepEqual(lastShot.fire, { platform: 'spacesuit', at: lost.time, rank: 1 });
   game.command(pilot, { type: 'drive', x: 1, y: 0, roll: 1 });
   game.tick(1.3);
   const flying = game.snapshot(pilot);
   assert.ok(flying.players[0].x > lost.players[0].x);
-  assert.ok(flying.players[0].ejected);
+  assert.ok(flying.players[0].inSpacesuit);
   assert.ok(!flying.events.some(event => event.id > lastShot.id && event.targetId === pilot));
   assert.ok(flying.enemies.every(enemy => !enemy.targetIds.includes(pilot)));
   game.setConnected(wing, false);
   const wipe = game.snapshot(pilot);
   assert.equal(wipe.result?.reason, 'wipe');
-  assert.equal(wipe.players[0].ejected, false);
+  assert.equal(wipe.players[0].inSpacesuit, false);
 });
 
 void test('a short blaster tap shared over the gallery clears a patrol and both pilots can collect its drop', () => {
@@ -920,16 +922,17 @@ void test('Gallery shots keep the strength of the body that fired them across ej
   }, () => ++serial);
   const callbacks = {
     fire: () => undefined,
+    patrolFire: () => undefined,
     hit: () => undefined,
     impact: () => undefined,
     destroy: () => assert.fail('The printer should survive both test shots.'),
   };
   let age = 0;
-  const flyTo = (end: number, ejected: boolean) => {
+  const flyTo = (end: number, inSpacesuit: boolean) => {
     while (age < end) {
       const step = Math.min(end, age + 1 / 30);
       gallery.advance(step, new Map([[pilot, {
-        ejected, from: { x: 0, y: 0.22, distance: age * FORWARD_SPEED },
+        inSpacesuit, from: { x: 0, y: 0.22, distance: age * FORWARD_SPEED },
         to: { x: 0, y: 0.22, distance: step * FORWARD_SPEED },
       }]]), callbacks);
       age = step;
@@ -942,11 +945,16 @@ void test('Gallery shots keep the strength of the body that fired them across ej
   flyTo(1.7, false);
   tap();
   flyTo(1.74, false);
+  assert.equal(gallery.view().bolts.find(bolt => bolt.platform !== 'enemy')?.platform, 'ship');
+  flyTo(1.83, true);
+  assert.equal(gallery.view().bolts.find(bolt => bolt.platform !== 'enemy')?.platform, 'ship');
   flyTo(2.4, true);
   assert.equal(gallery.view().enemies[0].shield, ENEMIES.printer.shield - 18);
   tap();
+  flyTo(2.48, true);
+  assert.equal(gallery.view().bolts.find(bolt => bolt.platform !== 'enemy')?.platform, 'spacesuit');
   flyTo(3.35, true);
-  assert.equal(gallery.view().enemies[0].shield, ENEMIES.printer.shield - 18 - 18 * ASTRONAUT_DAMAGE_SCALE);
+  assert.equal(gallery.view().enemies[0].shield, ENEMIES.printer.shield - 18 - 18 * SPACESUIT_DAMAGE_SCALE);
 });
 
 void test('gallery bolts damage a pilot in their lane and higher-grade debris uses the shared shatter', () => {
@@ -955,8 +963,11 @@ void test('gallery bolts damage a pilot in their lane and higher-grade debris us
   const entry = until(game, state => state.flightMode === 'side-shooter', { pose: snap => flyHardRoutes(snap, 'RRLR') });
   const scrap = entry.debris.find(obstacle => obstacle.kind === 'scrap');
   assert.ok(scrap);
-  const armed = until(game, state => Boolean(state.sideShooter?.bolts.some(bolt => bolt.hostile)));
-  const bolt = expectPresent(armed.sideShooter?.bolts.find(projectile => projectile.hostile));
+  const armed = until(game, state => Boolean(state.sideShooter?.bolts.some(bolt => bolt.platform === 'enemy')));
+  const bolt = expectPresent(armed.sideShooter?.bolts.find(projectile => projectile.platform === 'enemy'));
+  const fire = expectPresent(armed.events.find(event => event.type === 'patrol-fire' && event.id === bolt.id)?.fire);
+  assert.equal(fire.platform, 'enemy');
+  assert.ok(fire.origin);
   const before = entry.events.at(-1)?.id ?? 0;
   const underFire = until(game, state => state.events.some(event =>
     event.type === 'impact' && event.source === 'enemy' && event.id > before), { pose: () => ({ x: 0, y: bolt.y }) });
@@ -964,6 +975,8 @@ void test('gallery bolts damage a pilot in their lane and higher-grade debris us
     event.id > before);
   assert.equal(hit?.targetId, pilot);
   assert.ok(expectPresent(hit.amount) > 0);
+  assert.equal(hit.fire?.platform, 'enemy');
+  assert.ok(hit.hitPosition);
 
   const debrisHit = until(game, state => state.events.some(event => event.debrisImpact?.obstacle.id === scrap.id),
     { pose: () => ({ x: 0, y: scrap.y }) });

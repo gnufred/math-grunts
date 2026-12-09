@@ -8,6 +8,8 @@ import { seededRandom } from '../game/random.ts';
 import type { DebrisImpact } from '../shared/model.ts';
 import { DebrisShards } from './debris-shards.ts';
 import { ShipBreakups } from './ship-breakups.ts';
+import { WeaponEffects } from './weapon-effects.ts';
+import type { WeaponFrame, WeaponStyle } from './weapon-effects.ts';
 
 type BurstColor = 'fire' | 'backblast' | 'math';
 
@@ -33,8 +35,8 @@ interface Spark {
 }
 
 interface Pulse {
-  mesh: Mesh | Line;
-  material: MeshBasicMaterial | LineBasicMaterial;
+  mesh: Mesh;
+  material: MeshBasicMaterial;
   at: number;
   life: number;
   size: number;
@@ -54,6 +56,7 @@ interface GearTransfer {
 
 export class FlightEffects {
   readonly group = new Group();
+  readonly weapons = new WeaponEffects();
   private readonly sparks: Spark[] = [];
   private readonly pulses: Pulse[] = [];
   private readonly transfers: GearTransfer[] = [];
@@ -72,31 +75,39 @@ export class FlightEffects {
       size: 0.22, vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false,
     }));
     this.sparkField.frustumCulled = false;
-    this.group.add(this.sparkField, this.debrisShards.mesh, this.shipBreakups.group);
+    this.group.add(this.sparkField, this.debrisShards.mesh, this.shipBreakups.group, this.weapons.group);
   }
 
-  beam(from: Vector3, to: Vector3, color: string, time: number, faint = false): void {
-    const material = new LineBasicMaterial({ color, transparent: true, depthWrite: false, opacity: faint ? 0.4 : 0.9 });
-    const line = new Line(new BufferGeometry().setFromPoints([from.clone(), to.clone()]), material);
-    this.group.add(line);
-    this.pulses.push({ mesh: line, material, at: time, life: faint ? 0.17 : 0.24, size: 0, intensity: faint ? 0.44 : 0.95 });
+  weaponImpact(position: Vector3, direction: Vector3, style: WeaponStyle, frame: WeaponFrame, seed: number): void {
+    this.weapons.impact(position, direction, style, frame);
+    const palette = [style.core, style.color, '#ffb970'];
+    const count = Math.round((frame.reduced ? 4 : 18) * style.impact);
+    // Hot fragments come back off the struck surface instead of following the bolt through it.
+    const rebound = direction.clone().multiplyScalar(-0.65);
+    this.scatter(position, style.impact, palette, frame.now, seed, count, frame.railAt, rebound);
   }
 
   burst(position: Vector3, size: number, color: BurstColor | readonly string[], time: number, seed: number, railAt?: number): void {
     const palette = typeof color === 'string' ? PALETTE[color] : color;
-    const random = seededRandom(seed);
     const count = Math.min(93, Math.round(14 + size * 9));
+    this.scatter(position, size, palette, time, seed, count, railAt);
+    this.pulse(position, size, palette[1], time, 0.53, 0.77, false, undefined, railAt);
+    this.pulse(position, size * 0.66, palette[0], time, 0.28, 0.76, true, undefined, railAt);
+  }
+
+  private scatter(position: Vector3, size: number, palette: readonly string[], time: number, seed: number, count: number,
+    railAt?: number, rebound?: Vector3): void {
+    const random = seededRandom(seed);
     for (let i = 0; i < count; i++) {
-      const direction = new Vector3(random() * 2 - 1, random() * 2 - 0.72, random() * 2 - 1).normalize();
+      const direction = new Vector3(random() * 2 - 1, random() * 2 - 0.72, random() * 2 - 1);
+      if (rebound) direction.add(rebound);
       this.sparks.push({
-        origin: position.clone(), velocity: direction.multiplyScalar((2.1 + random() * 7.8) * (0.62 + size * 0.18)),
+        origin: position.clone(), velocity: direction.normalize().multiplyScalar((2.1 + random() * 7.8) * (0.62 + size * 0.18)),
         color: new Color(palette[Math.floor(random() * palette.length)]), at: time + random() * 0.07,
         life: 0.33 + random() * 0.66 + size * 0.025, railAt,
       });
     }
     if (this.sparks.length > MAX_SPARKS) this.sparks.splice(0, this.sparks.length - MAX_SPARKS);
-    this.pulse(position, size, palette[1], time, 0.53, 0.77, false, undefined, railAt);
-    this.pulse(position, size * 0.66, palette[0], time, 0.28, 0.76, true, undefined, railAt);
   }
 
   pickupBurst(position: Vector3, color: string, time: number, seed: number): void {
@@ -138,6 +149,7 @@ export class FlightEffects {
   }
 
   draw(time: number, distance: number): void {
+    this.weapons.draw(time, distance);
     this.debrisShards.draw(time, distance);
     this.shipBreakups.draw(time);
     this.drawTransfers(time);
@@ -182,6 +194,7 @@ export class FlightEffects {
   }
 
   clear(): void {
+    this.weapons.clear();
     this.debrisShards.clear();
     this.shipBreakups.clear();
     this.sparks.length = 0;
@@ -250,7 +263,6 @@ export class FlightEffects {
 
   private disposePulse(pulse: Pulse): void {
     pulse.mesh.removeFromParent();
-    if (pulse.mesh instanceof Line) pulse.mesh.geometry.dispose();
     pulse.material.dispose();
   }
 }

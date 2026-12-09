@@ -45,7 +45,7 @@ const ROLL_TICK = 1 / 60;
 const EJECTION_CLEARANCE_SECONDS = 0.65;
 
 interface Player extends PlayerView {
-  ejectionSafeUntil: number;
+  spacesuitSafeUntil: number;
   steering: FlightControls;
   raceControls: MagneticControls;
   weaponCycle: WeaponCycle;
@@ -123,7 +123,7 @@ export class GameSession {
     const pilot = (Object.keys(PILOTS) as PilotId[]).find(candidate => !used.has(candidate));
     if (!pilot) return false;
     this.players.set(id, {
-      id, pilot, x: 0, y: 0, roll: 0, shield: MAX_SHIELD, ejected: false, ejectionSafeUntil: 0, weapon: 1, bomb: false, armed: false,
+      id, pilot, x: 0, y: 0, roll: 0, shield: MAX_SHIELD, inSpacesuit: false, spacesuitSafeUntil: 0, weapon: 1, bomb: false, armed: false,
       connected: true, ready: this.players.size === 0, steering: NEUTRAL, raceControls: NEUTRAL_RACE,
       weaponCycle: { mode: 'rearming', readyAt: 0 },
       practice: {}, questions: { random: seededRandom(0), previous: [] },
@@ -337,7 +337,7 @@ export class GameSession {
         const pilot = this.players.get(id);
         if (!pilot) return false;
         this.damagePilot(pilot, MAX_SHIELD, 'mine', {}, section.startAt + age);
-        return pilot.ejected;
+        return pilot.inSpacesuit;
       });
     this.time = Math.min(end, this.time + spent);
     if (this.finishIfWiped()) return;
@@ -373,12 +373,22 @@ export class GameSession {
     this.movePilots(end - previous, previous, sweeps);
     if (this.finishIfWiped()) return;
     side.advance(end - this.stageStarted, sweeps, {
-      fire: actorId => { this.emit({ type: 'blaster', actorId }); },
-      hit: (enemyId, actorId, point) => { this.emit({ type: 'blaster-hit', enemyId, actorId, hitPosition: { ...point, x: 0 } }); },
-      impact: (pilotId, enemyId, damage) => {
+      fire: (actorId, platform, point) => {
+        this.emit({ type: 'blaster', actorId, fire: { platform, at: end, origin: { ...point, x: 0 } } });
+      },
+      patrolFire: (boltId, enemyId, point) => {
+        // The launch notification uses the ID already assigned to its projectile.
+        this.emit({ type: 'patrol-fire', enemyId, fire: { platform: 'enemy', at: end, origin: { ...point, x: 0 } } }, boltId);
+      },
+      hit: (enemyId, actorId, platform, point) => {
+        this.emit({ type: 'blaster-hit', enemyId, actorId, fire: { platform, at: end }, hitPosition: { ...point, x: 0 } });
+      },
+      impact: (pilotId, enemyId, damage, point) => {
         const pilot = this.players.get(pilotId);
         if (!pilot) return;
-        this.damagePilot(pilot, damage, 'enemy', { enemyId });
+        this.damagePilot(pilot, damage, 'enemy', {
+          enemyId, fire: { platform: 'enemy', at: end }, hitPosition: { ...point, x: 0 },
+        });
         if (!pilotCanFly(pilot)) sweeps.delete(pilotId);
       },
       destroy: (enemy, actorId, point) => {
@@ -402,8 +412,8 @@ export class GameSession {
     const orbsCollected = player?.collectedOrbs.size ?? 0;
     const targets = this.pilotedShips().map(member => member.id);
     const players = Array.from(this.players.values(), (
-      { id, pilot, x, y, roll, shield, ejected, weapon, bomb, armed, connected, ready },
-    ): PlayerView => ({ id, pilot, x, y, roll, shield, ejected, weapon, bomb, armed, connected, ready }));
+      { id, pilot, x, y, roll, shield, inSpacesuit, weapon, bomb, armed, connected, ready },
+    ): PlayerView => ({ id, pilot, x, y, roll, shield, inSpacesuit, weapon, bomb, armed, connected, ready }));
     const stage: StageView | null = this.stage && {
       id: this.stage.id, label: this.stage.label,
       age: this.time - this.stageStarted,
@@ -419,7 +429,7 @@ export class GameSession {
       magneticRace: this.magneticRace?.view() ?? null,
       sideShooter: this.sideShooter?.view() ?? null,
       enemies: this.enemies.filter(enemy => enemy.shield > 0).map(enemy => viewEnemy(enemy, targets, this.time)),
-      shieldOrbs: player?.ejected || orbsCollected >= ORBS_PER_PILOT ? [] : this.shieldOrbs.filter(orb => !player?.collectedOrbs.has(orb.id)),
+      shieldOrbs: player?.inSpacesuit || orbsCollected >= ORBS_PER_PILOT ? [] : this.shieldOrbs.filter(orb => !player?.collectedOrbs.has(orb.id)),
       question: weaponCycle?.mode === 'answering' ? weaponCycle.question.prompt : null,
       mathReview: weaponCycle?.mode === 'reviewing' ? weaponCycle.review : null,
       dialogue: this.dialogueFor(id), result: this.result, events: this.events.slice(),
@@ -477,7 +487,7 @@ export class GameSession {
       member.collectedOrbs.clear();
       Object.assign(member, {
         x: [0, -0.75, 0.75, 1.5][index], y: 0, roll: 0, shield: member.connected ? MAX_SHIELD : 0,
-        ejected: false, ejectionSafeUntil: 0, weapon: 1, bomb: false, armed: false, steering: NEUTRAL, raceControls: NEUTRAL_RACE,
+        inSpacesuit: false, spacesuitSafeUntil: 0, weapon: 1, bomb: false, armed: false, steering: NEUTRAL, raceControls: NEUTRAL_RACE,
         practice: {}, touchingWall: false, wallReadyAt: 0, debrisHits: new Set(),
       });
     }
@@ -508,7 +518,7 @@ export class GameSession {
       player.collectedOrbs.clear();
       Object.assign(player, {
         ready: player.id === this.hostId, steering: NEUTRAL, raceControls: NEUTRAL_RACE, shield: MAX_SHIELD, weapon: 1, roll: 0,
-        ejected: false, ejectionSafeUntil: 0, bomb: false, armed: false, practice: {},
+        inSpacesuit: false, spacesuitSafeUntil: 0, bomb: false, armed: false, practice: {},
       });
     }
   }
@@ -633,7 +643,7 @@ export class GameSession {
       const desired = sideMove?.desired ?? steerMathTunnel(player, player.steering, delta);
       const beforeRoll = player.roll;
       player.roll = advanceRoll(beforeRoll, player.steering.roll, delta);
-      const contact = constrainFlight(player, desired, fromStation, toStation, marks, beforeRoll, player.roll, player.ejected);
+      const contact = constrainFlight(player, desired, fromStation, toStation, marks, beforeRoll, player.roll, player.inSpacesuit);
       player.x = contact.position.x;
       player.y = contact.position.y;
       if (contact.clearance >= WALL_REARM_DISTANCE) player.touchingWall = false;
@@ -649,9 +659,9 @@ export class GameSession {
 
       const to = flightPoint(player, toStation, marks);
       for (const obstacle of this.debris) {
-        if (!pilotCanFly(player) || (player.ejected && !sideMove)) break;
+        if (!pilotCanFly(player) || (player.inSpacesuit && !sideMove)) break;
         if (player.debrisHits.has(obstacle.id)) continue;
-        const point = debrisContact(from, to, obstacle, marks, beforeRoll, player.roll, player.ejected);
+        const point = debrisContact(from, to, obstacle, marks, beforeRoll, player.roll, player.inSpacesuit);
         if (!point) continue;
         player.debrisHits.add(obstacle.id);
         if (obstacle.kind === 'mine') {
@@ -664,7 +674,7 @@ export class GameSession {
       }
       if (pilotCanFly(player)) {
         if (player.shield > 0 && (this.stage?.kind === 'recovery' || sideMove)) this.collectShieldOrbs(player, from, to, previousTime, marks);
-        sweeps?.set(player.id, { from, to, ejected: player.ejected });
+        sweeps?.set(player.id, { from, to, inSpacesuit: player.inSpacesuit });
       }
     }
     // All pilots sweeping the object this tick can hit it before it breaks.
@@ -775,7 +785,9 @@ export class GameSession {
       for (const id of attack.targets) {
         const player = this.players.get(id);
         if (!player) continue;
-        this.damagePilot(player, attack.damage, 'enemy', { enemyId: attack.source.id });
+        this.damagePilot(player, attack.damage, 'enemy', {
+          enemyId: attack.source.id, fire: { platform: 'enemy', at: this.time },
+        });
       }
     }
     if (this.finishIfWiped()) return;
@@ -814,7 +826,7 @@ export class GameSession {
   private fireSolvedShot(player: Player, prompt: Question['prompt']): void {
     rearmSolvedShot(player, prompt, this.time);
     const { targetId, weapon } = prompt;
-    const damageScale = pilotDamageScale(player.ejected);
+    const damageScale = pilotDamageScale(player.inSpacesuit);
     this.counters.attempted++;
     this.counters.correct++;
     if (weapon === 'bomb') {
@@ -824,7 +836,10 @@ export class GameSession {
       const target = this.enemies.find(enemy => enemy.id === targetId && enemy.shield > 0) ?? mathTarget(this.enemies, player.id);
       if (target) {
         const damage = WEAPONS[weapon].damage * damageScale;
-        this.emit({ type: 'shot', actorId: player.id, enemyId: target.id, amount: Math.min(target.shield, damage) });
+        this.emit({
+          type: 'shot', actorId: player.id, enemyId: target.id, amount: Math.min(target.shield, damage),
+          fire: { platform: player.inSpacesuit ? 'spacesuit' : 'ship', at: this.time, rank: weapon },
+        });
         this.damageEnemy(target, damage, player.id);
       }
     }
@@ -846,7 +861,7 @@ export class GameSession {
     const failure = { reason: review.reason, at: this.time };
     if (review.weapon === 'bomb') {
       this.emit({ type: 'bomb', actorId: player.id, failure, text: 'Bomb backblast · crew hit' });
-      const backblast = BOMB.backblast * pilotDamageScale(player.ejected);
+      const backblast = BOMB.backblast * pilotDamageScale(player.inSpacesuit);
       for (const member of this.pilotedShips()) this.damagePilot(member, backblast, 'bomb');
       this.finishIfWiped(review.reason);
       return;
@@ -865,12 +880,12 @@ export class GameSession {
   }
 
   private damagePilot(player: Player, damage: number, source: ImpactSource,
-    details: Pick<GameEvent, 'enemyId' | 'debrisImpact'> = {}, at = this.time): boolean {
-    if (player.ejected) {
-      if (this.flightMode === 'math-tunnel' || at < player.ejectionSafeUntil) return false;
-      player.ejected = false;
+    details: Pick<GameEvent, 'enemyId' | 'debrisImpact' | 'fire' | 'hitPosition'> = {}, at = this.time): boolean {
+    if (player.inSpacesuit) {
+      if (this.flightMode === 'math-tunnel' || at < player.spacesuitSafeUntil) return false;
+      player.inSpacesuit = false;
       this.stopPilot(player, at);
-      this.emit({ type: 'suit-down', targetId: player.id, source, ...details });
+      this.emit({ type: 'spacesuit-down', targetId: player.id, source, ...details });
       return true;
     }
     if (player.shield <= 0) return false;
@@ -880,8 +895,8 @@ export class GameSession {
     if (player.shield > 0) return true;
     if (this.code && this.crewSize > 1 && this.pilotedShips().length) {
       // The short grace period lets the suit leave the contact that destroyed the ship.
-      player.ejected = true;
-      player.ejectionSafeUntil = at + EJECTION_CLEARANCE_SECONDS;
+      player.inSpacesuit = true;
+      player.spacesuitSafeUntil = at + EJECTION_CLEARANCE_SECONDS;
     } else {
       this.stopPilot(player, at);
     }
@@ -923,7 +938,7 @@ export class GameSession {
     this.paused = false;
     this.dialogue = null;
     this.shieldOrbs = [];
-    if (reason === 'wipe') for (const pilot of this.players.values()) pilot.ejected = false;
+    if (reason === 'wipe') for (const pilot of this.players.values()) pilot.inSpacesuit = false;
     this.retireUnfiredShots();
     this.result = { reason, time: this.time, route: this.route, crewSize: this.crewSize, job: this.job.label, ...this.counters };
     if (bombFailure) this.result.bombFailure = bombFailure;
@@ -935,8 +950,8 @@ export class GameSession {
     }
   }
 
-  private emit(event: Omit<GameEvent, 'id'>): void {
-    this.events.push({ id: ++this.serial, ...event });
+  private emit(event: Omit<GameEvent, 'id'>, id = ++this.serial): void {
+    this.events.push({ id, ...event });
     if (this.events.length > MAX_EVENTS) this.events.shift();
   }
 }

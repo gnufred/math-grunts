@@ -11,10 +11,11 @@ const SHELL = new SphereGeometry(1, 10, 6);
 const CYLINDER = new CylinderGeometry(1, 1, 1, 7);
 const FLAME = new ConeGeometry(1, 1, 5);
 const UP = new Vector3(0, 1, 0);
+export const SPACESUIT_MUZZLE = new Vector3(0.445, -0.074, -0.962);
 
 type Point = readonly [number, number, number];
 
-export class Astronaut extends Group {
+export class Spacesuit extends Group {
   readonly muzzle = new Object3D();
   private readonly jets: Group[] = [];
 
@@ -98,7 +99,7 @@ export class Astronaut extends Group {
     part(BOX, trim, [0.445, -0.018, -0.638], [0.125, 0.047, 0.232]);
     part(CYLINDER, joints, [0.445, -0.074, -0.845], [0.049, 0.2, 0.049]).rotation.x = Math.PI / 2;
     part(CYLINDER, core, [0.445, -0.074, -0.949], [0.041, 0.025, 0.041]).rotation.x = Math.PI / 2;
-    this.muzzle.position.set(0.445, -0.074, -0.962);
+    this.muzzle.position.copy(SPACESUIT_MUZZLE);
     this.add(this.muzzle);
   }
 

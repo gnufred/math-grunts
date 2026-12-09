@@ -2,9 +2,15 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Weapon effects in 6.0.0
+
+In flight, the math lasers read as thin lines and the Gallery bolts as small bars. Comparing the weapons at the same scale made the launch point and silhouette the clearest cues. Ship fire now leaves two mounts with bright cores, thicker beams, and a short kick. Each spacesuit fires one narrow beam from its handheld laser. Patrols charge visibly before firing. The Gallery keeps those shapes even if the pilot ejects while a bolt is in flight.
+
+The renderer checks covered recoil with reduced motion, charge and impact cues anchored to the tunnel, and the cleanup of expired muzzle effects. Two Chromium cockpits and two WebSocket clients on one machine cleared a full crew contract and observed enemy fire in both the Math Tunnel and the Gallery. A 320-pixel French solo run confirmed that a ship loss still leads to the wipe screen. All 88 tests passed on Node 22.18 and 24.
+
 ## Crew ejection in 5.0.0
 
-The room now tracks an active suit separately from ship shield. The client starts the old hull's breakup and puts the astronaut into the same flight group so steering, camera tracking, math input, and the race clock continue. Mine contact is latched per pilot, and a short grace period gives the suit room to leave the wreck. The last connected ship still determines a wipe.
+The room now tracks an active suit separately from ship shield. The client starts the old hull's breakup and puts the spacesuit into the same flight group so steering, camera tracking, math input, and the race clock continue. Mine contact is latched per pilot, and a short grace period gives the suit room to leave the wreck. The last connected ship still determines a wipe.
 
 The Gallery browser run exposed a shield-full notice that could linger from an orb collected just before ejection. The cockpit now clears that receipt on ejection and shows the suit's damage and vulnerability below the clock. The same low-poly helmet, pack, and laser use each pilot's palette. The suit uses its own dimensions for tunnel walls, bolt sweeps, and the magnetic cylinder.
 

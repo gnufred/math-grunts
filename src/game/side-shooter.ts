@@ -1,10 +1,10 @@
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import { clamp, pilotDamageScale } from '../shared/model.ts';
-import type { DebrisPlacement, EnemyKind, Steering } from '../shared/model.ts';
+import type { DebrisPlacement, EnemyKind, Steering, WeaponPlatform } from '../shared/model.ts';
 import { MINE_RADIUS } from '../shared/obstacles.ts';
 import { BLASTER_SPEED, HOSTILE_BOLT_SPEED, SIDE_PATROL_SPEED, SIDE_SECONDS, SIDE_TURN_SECONDS, sideTurnBlend } from '../shared/side-shooter.ts';
 import type { SideBoltView, SideEnemyView, SidePoint, SideShooterView } from '../shared/side-shooter.ts';
-import { ASTRONAUT_HULL } from '../shared/ship-roll.ts';
+import { SPACESUIT_HULL } from '../shared/ship-roll.ts';
 import { closestContact } from './collision.ts';
 import type { FlightPoint } from './collision.ts';
 import type { Difficulty } from './difficulty.ts';
@@ -15,7 +15,7 @@ import type { Random } from './random.ts';
 const FIRE_INTERVAL = 0.21;
 const BLASTER_DAMAGE = 18;
 const PILOT_REACH = { x: 1.36, y: 0.5, distance: 0.98 };
-const SUIT_REACH = { x: ASTRONAUT_HULL.x, y: ASTRONAUT_HULL.y, distance: ASTRONAUT_HULL.z };
+const SUIT_REACH = { x: SPACESUIT_HULL.x, y: SPACESUIT_HULL.y, distance: SPACESUIT_HULL.z };
 const FIRING_END = SIDE_SECONDS - SIDE_TURN_SECONDS;
 
 type PatrolKind = Exclude<EnemyKind, 'moon'>;
@@ -67,7 +67,7 @@ export interface GalleryPlan {
 export interface PilotSweep {
   from: FlightPoint;
   to: FlightPoint;
-  ejected: boolean;
+  inSpacesuit: boolean;
 }
 
 interface SidePilot {
@@ -89,19 +89,23 @@ interface Patrol extends PatrolPlan {
   fired: boolean;
 }
 
-interface Bolt {
+interface BoltMotion {
   id: number;
-  owner: string | number;
   bornAt: number;
   origin: SidePoint;
   speed: number;
   damage: number;
 }
 
+type FriendlyBolt = BoltMotion & { owner: string; platform: 'ship' | 'spacesuit' };
+type HostileBolt = BoltMotion & { owner: number; platform: 'enemy' };
+type Bolt = FriendlyBolt | HostileBolt;
+
 interface SideEvents {
-  fire(pilotId: string): void;
-  impact(pilotId: string, enemyId: number, damage: number): void;
-  hit(enemyId: number, actorId: string, point: SidePoint): void;
+  fire(pilotId: string, platform: FriendlyBolt['platform'], origin: SidePoint): void;
+  patrolFire(boltId: number, enemyId: number, origin: SidePoint): void;
+  impact(pilotId: string, enemyId: number, damage: number, point: SidePoint): void;
+  hit(enemyId: number, actorId: string, platform: WeaponPlatform, point: SidePoint): void;
   destroy(enemy: Pick<Patrol, 'id' | 'kind'>, actorId: string, point: SidePoint): void;
 }
 
@@ -226,12 +230,14 @@ export class SideShooter {
       if (!pilot || (!pilot.held && !pilot.queued) || age < pilot.fireAt) continue;
       pilot.queued = false;
       pilot.fireAt = age + FIRE_INTERVAL;
-      const muzzle = sweep.ejected ? ASTRONAUT_HULL.z : PILOT_REACH.distance;
-      this.bolts.push({
+      const muzzle = sweep.inSpacesuit ? SPACESUIT_HULL.z : PILOT_REACH.distance;
+      const bolt: FriendlyBolt = {
         id: this.nextId(), owner: id, bornAt: age, speed: BLASTER_SPEED,
-        damage: BLASTER_DAMAGE * pilotDamageScale(sweep.ejected), origin: { station: sweep.to.distance + muzzle, y: sweep.to.y },
-      });
-      events.fire(id);
+        platform: sweep.inSpacesuit ? 'spacesuit' : 'ship',
+        damage: BLASTER_DAMAGE * pilotDamageScale(sweep.inSpacesuit), origin: { station: sweep.to.distance + muzzle, y: sweep.to.y },
+      };
+      this.bolts.push(bolt);
+      events.fire(id, bolt.platform, bolt.origin);
     }
 
     // The swept test is shared with debris and shield drops. A bolt can cross
@@ -240,20 +246,23 @@ export class SideShooter {
       const before = onFlightPlane(boltPoint(bolt, previousAge));
       const after = onFlightPlane(boltPoint(bolt, age));
       if (after.distance < rail - 12 || after.distance > rail + 31) return false;
-      return typeof bolt.owner === 'string'
-        ? !this.hitPatrol(bolt.owner, before, after, Math.max(previousAge, bolt.bornAt), bolt.damage, events)
-        : !this.hitPilot(bolt.owner, before, after, pilots, bolt.damage, events);
+      return bolt.platform === 'enemy'
+        ? !this.hitPilot(bolt, before, after, pilots, events)
+        : !this.hitPatrol(bolt, before, after, Math.max(previousAge, bolt.bornAt), events);
     });
 
     this.enemies = this.enemies.filter(enemy => enemy.shield > 0 && patrolPoint(enemy, age).station >= rail - 12);
     for (const enemy of this.enemies) {
       if (enemy.fired || age < enemy.attackAt) continue;
       enemy.fired = true;
-      const origin = patrolPoint(enemy, age);
+      const at = patrolPoint(enemy, age);
+      const origin = { y: at.y, station: at.station - 0.8 };
+      const id = this.nextId();
       this.bolts.push({
-        id: this.nextId(), owner: enemy.id, bornAt: age, speed: HOSTILE_BOLT_SPEED,
-        damage: this.difficulty >= 3 ? 9 : 6, origin: { ...origin, station: origin.station - 0.8 },
+        id, owner: enemy.id, platform: 'enemy', bornAt: age, speed: HOSTILE_BOLT_SPEED,
+        damage: this.difficulty >= 3 ? 9 : 6, origin,
       });
+      events.patrolFire(id, enemy.id, origin);
     }
   }
 
@@ -262,16 +271,16 @@ export class SideShooter {
       pilots: [...this.pilots.values()].map(({ id, lead }) => ({ id, lead })),
       enemies: this.enemies.map<SideEnemyView>(enemy => ({
         ...patrolPoint(enemy, this.age), id: enemy.id, kind: enemy.kind, shield: enemy.shield, maxShield: enemy.maxShield,
-        windup: !enemy.fired && enemy.attackAt - this.age < 0.4,
+        charge: enemy.fired ? 0 : clamp(1 - (enemy.attackAt - this.age) / 0.52, 0, 1),
       })),
       bolts: this.bolts.map<SideBoltView>(bolt => ({
-        ...boltPoint(bolt, this.age), id: bolt.id, hostile: typeof bolt.owner === 'number', age: this.age - bolt.bornAt,
+        ...boltPoint(bolt, this.age), id: bolt.id, platform: bolt.platform, age: this.age - bolt.bornAt,
       })),
       kills: this.kills,
     };
   }
 
-  private hitPatrol(pilotId: string, from: FlightPoint, to: FlightPoint, previousAge: number, damage: number, events: SideEvents): boolean {
+  private hitPatrol(bolt: FriendlyBolt, from: FlightPoint, to: FlightPoint, previousAge: number, events: SideEvents): boolean {
     let first: Patrol | undefined;
     let firstContact = Infinity;
     for (const enemy of this.enemies) {
@@ -287,29 +296,29 @@ export class SideShooter {
       }
     }
     if (!first) return false;
-    hitEnemy(first, damage);
+    hitEnemy(first, bolt.damage);
     if (first.shield === 0) {
       this.kills++;
-      events.destroy(first, pilotId, patrolPoint(first, this.age));
+      events.destroy(first, bolt.owner, patrolPoint(first, this.age));
     } else {
-      events.hit(first.id, pilotId, { station: from.distance + (to.distance - from.distance) * firstContact, y: to.y });
+      events.hit(first.id, bolt.owner, bolt.platform, { station: from.distance + (to.distance - from.distance) * firstContact, y: to.y });
     }
     return true;
   }
 
-  private hitPilot(enemyId: number, from: FlightPoint, to: FlightPoint, pilots: ReadonlyMap<string, PilotSweep>,
-    damage: number, events: SideEvents): boolean {
+  private hitPilot(bolt: HostileBolt, from: FlightPoint, to: FlightPoint, pilots: ReadonlyMap<string, PilotSweep>,
+    events: SideEvents): boolean {
     let victim: string | undefined;
     let firstContact = Infinity;
     for (const [id, sweep] of pilots) {
-      const contact = closestContact(from, to, sweep.from, sweep.to, sweep.ejected ? SUIT_REACH : PILOT_REACH);
+      const contact = closestContact(from, to, sweep.from, sweep.to, sweep.inSpacesuit ? SUIT_REACH : PILOT_REACH);
       if (contact !== null && contact < firstContact) {
         victim = id;
         firstContact = contact;
       }
     }
     if (!victim) return false;
-    events.impact(victim, enemyId, damage);
+    events.impact(victim, bolt.owner, bolt.damage, { station: from.distance + (to.distance - from.distance) * firstContact, y: to.y });
     return true;
   }
 }

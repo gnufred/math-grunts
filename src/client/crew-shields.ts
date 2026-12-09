@@ -7,7 +7,7 @@ import { portraitUrl } from './site.ts';
 import { numberLabel, t } from './locale.ts';
 
 const STATUS_TEXT = {
-  active: '', ejected: t('Suit'), down: t('Down'), offline: t('Offline'), wingmate: t('NPC'), empty: t('Empty'),
+  active: '', spacesuit: t('Suit'), down: t('Down'), offline: t('Offline'), wingmate: t('NPC'), empty: t('Empty'),
 } satisfies Record<CrewSlot['status'], string>;
 
 interface ShieldRow {

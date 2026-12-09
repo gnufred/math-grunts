@@ -42,7 +42,7 @@ export class FlightGuide {
     const stage = state.stage;
     if (state.phase !== 'flying' || !stage) { this.hide(); return; }
     if (stage.kind === 'recovery') {
-      if (self.ejected) this.hide();
+      if (self.inSpacesuit) this.hide();
       else this.recovery(stage, self);
       return;
     }
@@ -98,7 +98,7 @@ export class FlightGuide {
     this.show('entry', `entry:${junction.id}`, () => `<span>${t('Route locked')}</span><strong>${t(ROUTE_NAMES[route])}</strong>
       <span data-entry-hint></span>`);
     const entrance = trackDistance(junction.splitAt, state.track);
-    const needsRoom = constrainToTunnel(self, entrance, trackLandmarks(state.track), self.roll, self.ejected).hit;
+    const needsRoom = constrainToTunnel(self, entrance, trackLandmarks(state.track), self.roll, self.inSpacesuit).hit;
     const hint = requireElement(this.root, '[data-entry-hint]');
     setLabel(hint, needsRoom ? t('Center your ship') : t('Approaching the mouth'));
     hint.classList.toggle('entry-warning', needsRoom);
@@ -116,7 +116,7 @@ export class FlightGuide {
 
   private gates(state: Snapshot, stage: StageView, self: PlayerView, gates: PickupView[]): void {
     const remaining = gates[0].at - stage.age;
-    const key = JSON.stringify([stage.id, gates, self.weapon, self.bomb, self.ejected]);
+    const key = JSON.stringify([stage.id, gates, self.weapon, self.bomb, self.inSpacesuit]);
     this.show('gates', key, () => `<div class="route-guide-heading"><span class="guide-caption" data-gate-hint></span>
       <span class="route-deadline" role="timer">${t('Passing in')} <strong data-countdown></strong></span></div>
       <div class="guide-grid">${gates.map(gate => this.gateCard(gate, self)).join('')}</div>`);
@@ -136,7 +136,7 @@ export class FlightGuide {
     const lane = x < -1 ? t('LEFT') : x > 1 ? t('RIGHT') : t('CENTER');
     const gear = PICKUP_DETAILS[item];
     const title = item === 'bomb' ? lane : t('{lane} · LV {rank}', { lane, rank: item });
-    const damage = (item === 'bomb' ? BOMB.damage : WEAPONS[item].damage) * pilotDamageScale(self.ejected);
+    const damage = (item === 'bomb' ? BOMB.damage : WEAPONS[item].damage) * pilotDamageScale(self.inSpacesuit);
     const damageLabel = t(item === 'bomb' ? '{damage} damage to all enemies' : '{damage} damage per hit', { damage: numberLabel(damage) });
     const own = item === 'bomb' ? self.bomb : self.weapon === item;
     const skill = item === 'bomb' ? t('3 review answers') : t(WEAPONS[item].skill);

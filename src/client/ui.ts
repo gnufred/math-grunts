@@ -4,7 +4,7 @@ import { ENEMIES } from '../game/encounter.ts';
 import { COURSE_RECORD_VERSION, ROUTE_NAMES } from '../game/course.ts';
 import { JOBS } from '../game/story.ts';
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
-import { ASTRONAUT_DAMAGE_SCALE, clamp, PILOTS, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
+import { SPACESUIT_DAMAGE_SCALE, clamp, PILOTS, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
 import type { GameEvent, PickupResult, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
 import { obstacleHalfSize } from '../shared/obstacles.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
@@ -436,7 +436,7 @@ export class CockpitUI {
     if (clockChanged) this.shownTime = state?.time ?? 0;
     if (previous?.runId !== state?.runId || !state?.mathReview) this.resultReviewOpen = false;
     const self = state?.players.find(player => player.id === state.selfId);
-    if (self?.ejected && !previous?.players.some(player => player.id === self.id && player.ejected)) this.clearPickup();
+    if (self?.inSpacesuit && !previous?.players.some(player => player.id === self.id && player.inSpacesuit)) this.clearPickup();
     this.state = state;
     const phase = state?.phase ?? 'bay';
     let view = phase === 'lobby' ? 'lobby' : 'bay';
@@ -484,7 +484,7 @@ export class CockpitUI {
     this.magneticHud.render(view === 'flight' ? state : null);
     this.sideHud.render(view === 'flight' ? state : null);
     this.renderEvents(state);
-    this.renderMath(view === 'flight' && phase === 'flying' && state?.flightMode === 'math-tunnel' ? state.question : null, self?.ejected ?? false);
+    this.renderMath(view === 'flight' && phase === 'flying' && state?.flightMode === 'math-tunnel' ? state.question : null, self?.inSpacesuit ?? false);
     this.renderDialogue(view === 'flight' ? state : null);
     this.renderMathReview(showingBreakup ? null : state);
     this.get('result').hidden = view !== 'result' || this.mathReviewVisible;
@@ -556,13 +556,13 @@ export class CockpitUI {
     let routeInfo = route && route !== stage ? `${route} · ${t('5:00 cutoff')}` : t('5:00 cutoff');
     if (!canFly) routeInfo = t('Spectating your crew');
     else if (state.phase === 'dialogue') routeInfo = t('Clock held · Crew comms');
-    else if (self.ejected) {
-      const percent = percentLabel(ASTRONAUT_DAMAGE_SCALE);
-      routeInfo = state.flightMode === 'math-tunnel' ? t('Jetpack · Invincible · {percent} damage', { percent }) :
-        side ? t('Jetpack · One hit · {percent} damage', { percent }) : t('Jetpack · Racing');
+    else if (self.inSpacesuit) {
+      const percent = percentLabel(SPACESUIT_DAMAGE_SCALE);
+      routeInfo = state.flightMode === 'math-tunnel' ? t('Spacesuit · Invincible · {percent} damage', { percent }) :
+        side ? t('Spacesuit · One hit · {percent} damage', { percent }) : t('Spacesuit · Racing');
     }
     this.setText('race-route', routeInfo);
-    this.get('race-route').dataset.ejected = String(self.ejected);
+    this.get('race-route').dataset.spacesuit = String(self.inSpacesuit);
     this.root.dataset.shield = String(self.shield);
     const fire = this.get('touch-fire', HTMLButtonElement);
     fire.hidden = !side;
@@ -575,7 +575,7 @@ export class CockpitUI {
       weaponLabel.innerHTML = `${pickupIconMarkup(self.weapon)}<span>${weaponText}</span>`;
       weaponLabel.style.setProperty('--rank', weapon.color);
     }
-    const scale = pilotDamageScale(self.ejected);
+    const scale = pilotDamageScale(self.inSpacesuit);
     const damage = t('{damage} damage per hit', { damage: numberLabel(weapon.damage * scale) });
     this.setText('weapon-stats', `${damage} · ${t(weapon.skill)}`);
     const bomb = this.get('bomb-control', HTMLButtonElement);
@@ -624,8 +624,8 @@ export class CockpitUI {
     // lead when estimating which fixed obstacle is still ahead.
     const lead = state.sideShooter?.pilots.find(pose => pose.id === self.id)?.lead ?? 0;
     const pilotTime = state.time + lead / FORWARD_SPEED;
-    const protectedSuit = self.ejected && state.flightMode === 'math-tunnel';
-    const hull = pilotHull(self.ejected);
+    const protectedSuit = self.inSpacesuit && state.flightMode === 'math-tunnel';
+    const hull = pilotHull(self.inSpacesuit);
     const obstacle = protectedSuit ? undefined : state.debris.find(object => {
       if (object.kind === 'mine') return false;
       const secondsAhead = object.at - pilotTime;
@@ -637,7 +637,7 @@ export class CockpitUI {
     const incoming = this.get('incoming');
     const mine = !protectedSuit && this.mineAhead(state, pilotTime);
     let cue = '';
-    if (mine) cue = t(self.ejected ? 'Red mines · Suit loss on contact' : 'Red mines · Instant ship loss');
+    if (mine) cue = t(self.inSpacesuit ? 'Red mines · Suit loss on contact' : 'Red mines · Instant ship loss');
     else if (warning) cue = t('Incoming fire');
     else if (obstacle?.kind === 'roll-gate') cue = t('Aim for the cyan gap and roll');
     else if (obstacle?.kind === 'beam') cue = obstacle.y > 1.5 ? t('Duck under the barrier') : t('Climb over the barrier');
@@ -649,7 +649,7 @@ export class CockpitUI {
     if (incoming.textContent !== cue) incoming.textContent = cue;
   }
 
-  private renderMath(question: QuestionView | null, ejected: boolean): void {
+  private renderMath(question: QuestionView | null, inSpacesuit: boolean): void {
     const box = this.get('math');
     box.hidden = !question;
     this.get('math-prompt').hidden = !question;
@@ -660,7 +660,7 @@ export class CockpitUI {
     }
     const isBomb = question.weapon === 'bomb';
     const weapon = question.weapon === 'bomb' ? BOMB : WEAPONS[question.weapon];
-    const scale = pilotDamageScale(ejected);
+    const scale = pilotDamageScale(inSpacesuit);
     this.setText('math-damage', t(isBomb ? '{damage} damage to every enemy' : '{damage} damage per hit', {
       damage: numberLabel(weapon.damage * scale),
     }));
@@ -873,9 +873,9 @@ export class CockpitUI {
       const amount = event.amount === undefined ? t('Shield hit') : t('−{points} shield', { points: numberLabel(event.amount) });
       text = `${cause} · ${amount}`;
       bad = true;
-    } else if (event.type === 'down' && event.targetId === selfId && players.some(pilot => pilot.id === selfId && pilot.ejected)) {
-      text = t('Ejected · Jetpack active');
-    } else if (event.type === 'suit-down' && event.targetId === selfId) {
+    } else if (event.type === 'down' && event.targetId === selfId && players.some(pilot => pilot.id === selfId && pilot.inSpacesuit)) {
+      text = t('Ejected · Spacesuit active');
+    } else if (event.type === 'spacesuit-down' && event.targetId === selfId) {
       text = t('Suit lost');
       bad = true;
     } else if (event.type === 'route') {

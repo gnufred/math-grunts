@@ -71,7 +71,7 @@ function update(snapshot: Snapshot): void {
   const losses = newShipLosses(state, snapshot);
   const localLoss = losses.find(loss => loss.id === snapshot.selfId);
   const self = snapshot.players.find(pilot => pilot.id === snapshot.selfId);
-  const focus = snapshot.result?.reason === 'wipe' ? localLoss ?? losses[0] : self?.ejected ? undefined : localLoss;
+  const focus = snapshot.result?.reason === 'wipe' ? localLoss ?? losses[0] : self?.inSpacesuit ? undefined : localLoss;
   const samePilot = state?.runId === snapshot.runId && state.selfId === snapshot.selfId;
   if (state?.phase !== snapshot.phase && snapshot.phase === 'flying') lastTransmission = 0;
   if (state?.flightMode !== snapshot.flightMode) {

@@ -34,9 +34,9 @@ Press **Esc** or select **Menu** to return to the launch bay. The current squad 
 
 Refreshing or reconnecting in the same tab reclaims your pilot seat while the room still has it reserved. Returning to the launch bay releases your seat when the crew is in its lobby.
 
-### Flying a jetpack in co-op
+### Flying in a spacesuit in co-op
 
-A destroyed ship ejects its pilot while a teammate still has a ship. Fly your color-coded astronaut with the normal controls for the current mode. You keep your gear and open math question, and your cockpit shows **Suit** beside your portrait. Shield orbs repair ships.
+A destroyed ship ejects its pilot while a teammate still has a ship. Fly your color-coded spacesuit with the normal controls for the current mode. You keep your gear and open math question, and your cockpit shows **Suit** beside your portrait. Shield orbs repair ships.
 
 - **Math Tunnel.** Your suit is invincible. Correct answers, Math Bombs, and bomb backblast deal 25% of normal damage. Enemies fire at the crew's remaining ships.
 - **Seizure Gallery.** Space fires the suit's laser at 25% damage. A brief grace period lets you clear the wreck, then a single damaging hit disables the suit.
@@ -57,7 +57,7 @@ The crew wipes when its last piloted ship is lost. In solo play, the ship's brea
 
 ### Math, damage, and the finish
 
-Enemies keep attacking while you type. Practice starts with basic addition and subtraction, then progresses through three numbers, multiplication, operation order, and parentheses as your weapon allows.
+Enemies keep attacking while you type, and their muzzles glow before a shot. Practice starts with basic addition and subtraction, then progresses through three numbers, multiplication, operation order, and parentheses as your weapon allows.
 
 A wrong answer or timeout spends the shot and opens a worked answer. Press **Space** or choose **Continue** to return to the weapon. Press **B** to arm a Math Bomb. It deals 70 damage to every enemy from a ship when all three answers are correct within 18 seconds. A wrong or late answer can cost each ship up to 25 shield. [Math progression](MATH-PROGRESSION.md)
 

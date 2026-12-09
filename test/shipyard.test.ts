@@ -13,7 +13,7 @@ const pilots = Object.keys(PILOTS) as PilotId[];
 
 function player(pilot: PilotId, facts: Partial<PlayerView> = {}): PlayerView {
   return {
-    id: pilot, pilot, x: 0, y: 0, roll: 0, shield: 100, ejected: false, weapon: 1, bomb: false, armed: false,
+    id: pilot, pilot, x: 0, y: 0, roll: 0, shield: 100, inSpacesuit: false, weapon: 1, bomb: false, armed: false,
     connected: true, ready: true, ...facts,
   };
 }
@@ -35,9 +35,9 @@ void test('an online roster distinguishes empty, disconnected and destroyed ship
     ['active', 65], ['empty', null], ['offline', null], ['down', 0],
   ]);
   assert.equal(slots[3].own, true);
-  const suit = crewSlots({ players: [player('vesper', { shield: 0, ejected: true })], online: true,
+  const suit = crewSlots({ players: [player('vesper', { shield: 0, inSpacesuit: true })], online: true,
     selfId: 'vesper', leaderId: 'vesper' })[0];
-  assert.equal(suit.status, 'ejected');
+  assert.equal(suit.status, 'spacesuit');
   assert.equal(suit.shield, null);
 });
 
