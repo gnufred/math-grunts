@@ -11,11 +11,13 @@ void test('a breakup preserves the hull pose on handoff and disposes its own geo
   carrier.position.set(3.2, 1, -2.4);
   carrier.rotation.z = 0.43;
   const hull = shipMesh('vesper');
+  hull.scale.setScalar(0.75);
   carrier.add(hull);
   const fuselage = hull.getObjectByName('Fuselage');
   assert.ok(fuselage && isMesh(fuselage));
   const initialPosition = fuselage.getWorldPosition(new Vector3());
   const initialRotation = fuselage.getWorldQuaternion(fuselage.quaternion.clone());
+  const initialScale = fuselage.getWorldScale(new Vector3());
   let disposed = 0;
   fuselage.geometry.addEventListener('dispose', () => { disposed++; });
 
@@ -26,6 +28,7 @@ void test('a breakup preserves the hull pose on handoff and disposes its own geo
   assert.equal(hull.parent, null);
   assert.ok(fuselage.getWorldPosition(new Vector3()).distanceTo(initialPosition) < 1e-8);
   assert.ok(fuselage.getWorldQuaternion(initialRotation.clone()).angleTo(initialRotation) < 1e-6);
+  assert.ok(fuselage.getWorldScale(new Vector3()).distanceTo(initialScale) < 1e-8);
   effect.draw(at + 0.4);
   assert.ok(fuselage.getWorldPosition(new Vector3()).distanceTo(initialPosition) > 0.5);
   assert.equal(disposed, 0);

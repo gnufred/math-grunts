@@ -47,6 +47,7 @@ import {
 import type { Recoil, WeaponFrame, WeaponStyle } from './weapon-effects.ts';
 
 const PREVIEW_X = 3.8;
+const FLIGHT_SHIP_SCALE = 0.75;
 const DUST_COUNT = 34;
 const FEED_DELAY = 0.055;
 const PICKUP_HEIGHT = FLIGHT_CENTER_Y + 0.22;
@@ -95,7 +96,9 @@ function pickupKey(stageId: string, { x, at }: PickupView): string {
 
 function flightHull(pilot: PilotId, inSpacesuit: boolean, composited: boolean): Pick<Ship, 'hull' | 'propulsion'> {
   const hull = inSpacesuit ? new Spacesuit(pilot) : shipMesh(pilot);
+  // Measure the propulsion mounts in model units before scaling both together.
   const propulsion = new SprintPropulsion(hull, inSpacesuit, composited);
+  if (!inSpacesuit) hull.scale.setScalar(FLIGHT_SHIP_SCALE);
   hull.add(propulsion);
   return { hull, propulsion };
 }
@@ -468,6 +471,7 @@ export class TunnelScene {
       if (!player) return;
       // A room may publish a reconnect and a fatal hit in the same snapshot.
       hull = shipMesh(player.pilot);
+      hull.scale.setScalar(FLIGHT_SHIP_SCALE);
       const distance = trackDistance(state.time, state.track);
       hull.position.set(railX(distance, this.marks) + player.x, FLIGHT_CENTER_Y + player.y, 0);
     }
@@ -880,10 +884,10 @@ export class TunnelScene {
       const contact = placeShieldOrb(new Vector3(), event.hitPosition, frame.railAt, this.marks);
       this.effects.weaponImpact(contact, direction, style, frame, event.id);
     } else if (event.type === 'impact' && hostile && event.targetId) {
-      const target = this.ships.get(event.targetId)?.group.position;
+      const target = this.ships.get(event.targetId)?.hull;
       if (!target) return;
       const hostileStyle = isMathBoss(hostile.kind) ? BOSS_FIRE : ENEMY_FIRE;
-      const contact = target.clone().add(new Vector3(0, 0.31, -0.77));
+      const contact = target.localToWorld(new Vector3(0, 0.31, -0.77));
       this.laserVolley(hostile.charge.origins(), contact, hostileStyle, frame, event.id);
       hostile.recoil = { at: now, distance: hostileStyle.recoil };
     }

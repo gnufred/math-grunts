@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Smaller crew hulls in 21.1.1
+
+The flight renderer uses 75% of the authored ship size at each pilot’s rail position. Measuring the exhaust mounts before scaling lets the flames and braking ribbons follow the hull. The Sprint wall glow narrows with the ship and keeps its contact on the tunnel wall.
+
+In the same seeded Chromium frame at 1180 pixels wide, Vesper’s projected hull width went from 251 to 182 pixels in the Math Tunnel. In the 390-pixel Gallery it went from 58 to 43 pixels. Fast Math and the Sprint also had more room around the crew. Boost and brake effects tracked the scaled hull, and both browsers in a localhost WebSocket room rendered the same scale for all four pilots.
+
 ## Junk Yard in 21.1.0
 
 The old hull editor is now a catalog of 18 exhibits. It opens the ship, spacesuit, patrol, and boss meshes from flight and drives their original effects with short repeatable sequences. The Spider’s feet normally stretch along the race corridor. The exhibit brings them into view together and keeps their sweep motion and shield drop.

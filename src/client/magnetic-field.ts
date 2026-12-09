@@ -40,13 +40,14 @@ STRANDS.boundingSphere = FIELD_BOUNDS;
 
 const WALL_PROJECTION = `
   uniform float compact;
+  uniform float hullScale;
 
   vec3 wallPoint(vec2 at) {
     // Sit just inside the deepest chord of the faceted tunnel skin.
     const float radius = ${MAGNETIC_RADIUS - 0.14};
-    vec2 spread = mix(vec2(2.70, 2.86), vec2(1.38, 1.92), compact);
+    vec2 spread = hullScale * mix(vec2(2.70, 2.86), vec2(1.38, 1.92), compact);
     float angle = at.x * spread.x / radius;
-    return vec3(sin(angle) * radius, ${MAGNETIC_SHIP_RADIUS} - cos(angle) * radius, at.y * spread.y + 0.25);
+    return vec3(sin(angle) * radius, ${MAGNETIC_SHIP_RADIUS} - cos(angle) * radius, at.y * spread.y + 0.25 * hullScale);
   }
 `;
 
@@ -140,6 +141,7 @@ export class MagneticField extends Group {
     pulse: { value: 0 },
     strength: { value: 0 },
     compact: { value: 0 },
+    hullScale: { value: 1 },
     tint: { value: new Color('#31def1') },
   };
   private readonly hullMount = { value: new Matrix4() };
@@ -174,6 +176,7 @@ export class MagneticField extends Group {
     hull.updateMatrix();
     this.hullMount.value.copy(hull.matrix);
     this.fieldUniforms.compact.value = Number(inSpacesuit);
+    this.fieldUniforms.hullScale.value = hull.scale.x;
     this.fieldUniforms.strength.value = this.brightness * lock * lock * (3 - 2 * lock);
     this.fieldUniforms.pulse.value = reduced ? 0.58 : (time % PULSE_SECONDS) / PULSE_SECONDS;
   }

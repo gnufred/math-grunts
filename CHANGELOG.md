@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 21.1.1
+
+- Render every crew ship at 75% of its previous size in flight to free up space around enemies, pickups, and gates.
+
 ## 21.1.0
 
 - Open the Junk Yard from the launch bay to inspect stock ships, spacesuits, enemies, and bosses. Each exhibit has a description and playable 3D animations in English and French.
