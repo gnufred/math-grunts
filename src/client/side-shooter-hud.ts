@@ -1,7 +1,7 @@
 import { MAX_SHIELD, pilotCanFly, pilotDamageScale } from '../shared/model.ts';
 import type { Snapshot } from '../shared/model.ts';
 import { trackDistance } from '../shared/flight-path.ts';
-import { GALLERY_MATH_COLOR, GALLERY_MAX_POWER, GALLERY_POWER_DAMAGE, GALLERY_POWER_DOWN_COLOR, GALLERY_POWER_UP_COLOR } from '../shared/gallery-math.ts';
+import { galleryMathStation, GALLERY_MATH_COLOR, GALLERY_MAX_POWER, GALLERY_POWER_DAMAGE, GALLERY_POWER_DOWN_COLOR, GALLERY_POWER_UP_COLOR } from '../shared/gallery-math.ts';
 import { SIDE_SECONDS, SIDE_TURN_SECONDS } from '../shared/side-shooter.ts';
 import { requireElement } from './dom.ts';
 import { numberLabel, secondsLabel, t } from './locale.ts';
@@ -101,8 +101,9 @@ export class SideShooterHud {
       setText(this.power, t('gallery.mathPower', { level: pilot.power, max: GALLERY_MAX_POWER,
         damage: numberLabel(GALLERY_POWER_DAMAGE[pilot.power] * pilotDamageScale(self.inSpacesuit)) }));
     }
-    const station = trackDistance(state.time, state.track) + (pilot?.lead ?? 0);
-    const row = alive && !closing ? side.mathRows.find(row => row.station - station < MATH_LOOK_AHEAD) : undefined;
+    const rail = trackDistance(state.time, state.track);
+    const station = rail + (pilot?.lead ?? 0);
+    const row = alive && !closing ? side.mathRows.find(row => galleryMathStation(row.station, rail) - station < MATH_LOOK_AHEAD) : undefined;
     this.math.hidden = !row;
     if (row) {
       setText(this.upper, row.cells[0].text);

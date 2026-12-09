@@ -1,6 +1,9 @@
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
-import { GALLERY_MATH_REACH } from '../shared/gallery-math.ts';
+import { galleryMathStation, GALLERY_MATH_DRIFT_SHARE, GALLERY_MATH_REACH } from '../shared/gallery-math.ts';
 import type { GalleryEquation, GalleryMathRow } from '../shared/gallery-math.ts';
+import { clamp } from '../shared/model.ts';
+import type { DebrisPlacement } from '../shared/model.ts';
+import { SIDE_LEAD_LIMITS } from '../shared/side-shooter.ts';
 import { closestContact } from './collision.ts';
 import type { FlightPoint } from './collision.ts';
 import { drawProblem, LESSONS } from './math-curriculum.ts';
@@ -16,8 +19,20 @@ export interface GalleryMathPlan {
 // against the tug. Both rows leave the center open for a flyby.
 const ROW_TIMES = [4.35, 7.15];
 const HEIGHTS = [2.28, -1.64] as const;
+const ROW_CLEARANCE = 3.8;
 
-export function planGalleryMath(station: number, random: Random, nextId: () => number): GalleryMathPlan[] {
+function rowPassAge(age: number, debris: readonly DebrisPlacement[]): number {
+  const relativeSpeed = FORWARD_SPEED * (1 - GALLERY_MATH_DRIFT_SHARE);
+  const previous = debris.findLast(obstacle => obstacle.at < age)?.at ?? -Infinity;
+  const next = debris.find(obstacle => obstacle.at >= age)?.at ?? Infinity;
+  // A row's clearance is smallest when an early pilot meets the previous obstacle
+  // or a trailing pilot meets the next one.
+  const earliest = previous + (ROW_CLEARANCE + SIDE_LEAD_LIMITS.max * GALLERY_MATH_DRIFT_SHARE) / relativeSpeed;
+  const latest = next - (ROW_CLEARANCE - SIDE_LEAD_LIMITS.min * GALLERY_MATH_DRIFT_SHARE) / relativeSpeed;
+  return clamp(age, earliest, latest);
+}
+
+export function planGalleryMath(station: number, debris: readonly DebrisPlacement[], random: Random, nextId: () => number): GalleryMathPlan[] {
   return ROW_TIMES.map((age, index) => {
     const { solution } = drawProblem(LESSONS[0], index, random, []);
     const { expression, answer } = solution;
@@ -25,18 +40,21 @@ export function planGalleryMath(station: number, random: Random, nextId: () => n
     const trueLane = random() < 0.5 ? 0 : 1;
     const correct = { id: nextId(), y: HEIGHTS[trueLane], text: `${expression} = ${answer}` };
     const decoy = { id: nextId(), y: HEIGHTS[1 - trueLane], text: `${expression} = ${wrong}` };
-    return { row: { station: station + age * FORWARD_SPEED, cells: trueLane === 0 ? [correct, decoy] : [decoy, correct] }, correct };
+    return { row: { station: station + rowPassAge(age, debris) * FORWARD_SPEED, cells: trueLane === 0 ? [correct, decoy] : [decoy, correct] }, correct };
   });
 }
 
-export function sweepGalleryMath(row: GalleryMathRow, from: FlightPoint, to: FlightPoint): GalleryEquation | undefined {
-  let choice: GalleryEquation | undefined;
+export function sweepGalleryMath(row: GalleryMathRow, from: FlightPoint, to: FlightPoint, previousRail: number, rail: number) {
+  const previousStation = galleryMathStation(row.station, previousRail);
+  const station = galleryMathStation(row.station, rail);
+  let choice: { cell: GalleryEquation; station: number } | undefined;
   let earliest = Infinity;
   for (const cell of row.cells) {
-    const center = { x: 0, y: cell.y, distance: row.station };
-    const contact = closestContact(from, to, center, center, GALLERY_MATH_REACH);
+    const before = { x: 0, y: cell.y, distance: previousStation };
+    const after = { ...before, distance: station };
+    const contact = closestContact(from, to, before, after, GALLERY_MATH_REACH);
     if (contact !== null && contact < earliest) {
-      choice = cell;
+      choice = { cell, station: previousStation + (station - previousStation) * contact };
       earliest = contact;
     }
   }

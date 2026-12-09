@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 22.0.0
+
+- Slow the Gallery’s floating equations by 25% so pilots have more time to read and choose a lane.
+- Multiplayer uses protocol 29 for the moving equation pickups. Update the browser and room server together.
+
 ## 21.2.0
 
 - Rewrite all seven MIDI cues with defined grooves, returning themes, and distinct arrangements for the bay, flight modes, bosses, and debrief.

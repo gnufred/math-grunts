@@ -11,19 +11,19 @@ import { trackLandmarks } from '../src/shared/track-layout.ts';
 import { DIFFICULTIES } from '../src/game/difficulty.ts';
 import { ENEMIES } from '../src/game/encounter.ts';
 import { planGallery, SideShooter } from '../src/game/side-shooter.ts';
-import { planGalleryMath } from '../src/game/gallery-math.ts';
+import { planGalleryMath, sweepGalleryMath } from '../src/game/gallery-math.ts';
 import { randomFor } from '../src/game/random.ts';
 import { getEasterEgg } from '../src/game/story/easter-eggs.ts';
 import { MAX_SHIELD, SPACESUIT_DAMAGE_SCALE, clamp } from '../src/shared/model.ts';
 import type { ShieldOrb, Snapshot, Steering } from '../src/shared/model.ts';
 import { DEBRIS_DAMAGE, EASY_TUNNEL_DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
 import { BRANCH_SECONDS, FORWARD_SPEED, JUNCTION_SECONDS, MERGE_EXIT_SECONDS, PORTAL_AFTER_DECISION, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
-import { GALLERY_MATH_REACH, GALLERY_POWER_DAMAGE } from '../src/shared/gallery-math.ts';
+import { galleryMathStation, GALLERY_MATH_REACH, GALLERY_POWER_DAMAGE } from '../src/shared/gallery-math.ts';
 import type { GalleryMathRow } from '../src/shared/gallery-math.ts';
 import { roomPoints, scoreMultiplier } from '../src/shared/course-score.ts';
 import { angleBetween, MAGNETIC_FINISH, MAGNETIC_LENGTH, MAGNETIC_RESULTS_SECONDS } from '../src/shared/magnetic-track.ts';
 import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../src/shared/shield-orbs.ts';
-import { SIDE_SECONDS } from '../src/shared/side-shooter.ts';
+import { SIDE_LEAD_LIMITS, SIDE_SECONDS } from '../src/shared/side-shooter.ts';
 import { MODE_RECAP_SECONDS } from '../src/shared/mode-recap.ts';
 import { bombBackblastFor } from '../src/client/weapon-feedback.ts';
 import { newShipLosses } from '../src/client/ship-loss.ts';
@@ -1075,31 +1075,47 @@ void test('the standalone Gallery suspends blasters and applies the bomb to live
 });
 
 void test('an autopilot crossing the dropped pod leaves it in play for humans', () => {
-  const game = start(1, 1, { format: 'side-shooter', grade: 1 });
-  game.command(crew[0], { type: 'drive', x: 0, y: -1 });
-  let before = game.snapshot(crew[0]);
+  const [host, guest] = crew;
+  const game = start(2, 1, { format: 'side-shooter', grade: 1 });
+  game.command(guest, { type: 'blaster', firing: true });
+  let before = until(game, state => {
+    if (state.bombDrop) return true;
+    steer(game, host, 0, -2.15);
+    return false;
+  }, { size: 2 });
+  game.command(guest, { type: 'blaster', firing: false });
+  const pod = expectPresent(before.bombDrop);
+  const marks = trackLandmarks(before.track);
+  const point = (state: Snapshot, time = state.time) => {
+    const lead = expectPresent(state.sideShooter?.pilots.find(pilot => pilot.id === guest)).lead;
+    return flightPoint(pilotIn(state, guest), trackDistance(time, state.track) + lead, marks);
+  };
+
+  const tick = 0.03;
   for (let step = 0; step < 100; step++) {
-    game.tick(0.05);
-    const after = game.snapshot(crew[0]);
-    const pod = before.bombDrop;
-    if (pod) {
-      const bot = expectPresent(before.players.find(pilot => pilot.pilot === 'general'));
-      const next = pilotIn(after, bot.id);
-      const marks = trackLandmarks(before.track);
-      const oldLead = expectPresent(before.sideShooter?.pilots.find(pilot => pilot.id === bot.id)).lead;
-      const newLead = expectPresent(after.sideShooter?.pilots.find(pilot => pilot.id === bot.id)).lead;
-      const from = flightPoint(bot, trackDistance(before.time, before.track) + oldLead, marks);
-      const to = flightPoint(next, trackDistance(after.time, after.track) + newLead, marks);
-      if (bombPodContact(pod, { from, to, inSpacesuit: bot.inSpacesuit }, before.time, after.time, marks) !== null) {
-        assert.ok(bot.autopilot);
-        assert.equal(next.bomb, false);
-        assert.equal(after.bombDrop?.id, pod.id);
-        return;
-      }
+    steer(game, host, 0, -2.15);
+    const from = point(before);
+    const pilot = pilotIn(before, guest);
+    const near = before.time + tick * 2;
+    const projected = { from, to: point(before, near), inSpacesuit: pilot.inSpacesuit };
+    if (pilot.connected) {
+      // Hand the cockpit to autopilot just before its next pass through the pod.
+      if (bombPodContact(pod, projected, before.time, near, marks) !== null) assert.ok(game.setConnected(guest, false));
+      else steer(game, guest, 0, pod.landing.y);
+    }
+    game.tick(tick);
+    const after = game.snapshot(host);
+    const sweep = { from, to: point(after), inSpacesuit: pilot.inSpacesuit };
+    if (bombPodContact(pod, sweep, before.time, after.time, marks) !== null) {
+      const bot = pilotIn(after, guest);
+      assert.ok(bot.autopilot);
+      assert.equal(bot.bomb, false);
+      assert.equal(after.bombDrop?.id, pod.id);
+      return;
     }
     before = after;
   }
-  assert.fail('Expected General to cross the pod in the seeded Gallery.');
+  assert.fail('Expected the disconnected pilot to cross the pod in the Gallery.');
 });
 
 void test('a fatal backblast reports the actual shield loss and keeps the cause on the results screen', () => {
@@ -1507,6 +1523,24 @@ void test('a short blaster tap shared over the gallery clears a patrol and both 
   assert.equal(game.snapshot(host).modeRecap, undefined);
 });
 
+void test('an equation approaches at three quarters of rail speed and its moving position is collectible', () => {
+  const row: GalleryMathRow = { station: 44, cells: [
+    { id: 1, y: 2, text: '1 + 1 = 2' },
+    { id: 2, y: -2, text: '1 + 1 = 3' },
+  ] };
+  const initialGap = galleryMathStation(row.station, 22) - 22;
+  const nextGap = galleryMathStation(row.station, 33) - 33;
+  assert.equal(initialGap - nextGap, 0.75 * FORWARD_SPEED);
+  assert.equal(galleryMathStation(row.station, row.station), row.station);
+
+  const from = { x: 0, y: row.cells[0].y, distance: 41 };
+  const to = { ...from, distance: 41.8 };
+  assert.ok(row.station - to.distance > GALLERY_MATH_REACH.distance);
+  const contact = expectPresent(sweepGalleryMath(row, from, to, from.distance, to.distance));
+  assert.equal(contact.cell, row.cells[0]);
+  assert.equal(contact.station, galleryMathStation(row.station, to.distance));
+});
+
 void test('Gallery pilots can make independent choices in the same equation rows', () => {
   const game = start(2);
   const [host, guest] = crew;
@@ -1515,27 +1549,32 @@ void test('Gallery pilots can make independent choices in the same equation rows
   assert.equal(rows.length, 2);
   assert.deepEqual(game.snapshot(guest).sideShooter?.mathRows, rows);
   const weapons = entry.players.map(player => player.weapon);
-  const pickup = (id: string, station: number) => game.snapshot(id).events.find(event => event.galleryPickup?.station === station);
+  const pickup = (id: string, after: number) => game.snapshot(id).events.find(event =>
+    event.id > after && event.actorId === id && event.galleryPickup);
 
   const flyThrough = (row: GalleryMathRow) => {
+    const after = Math.max(...[host, guest].map(id => game.snapshot(id).events.at(-1)?.id ?? 0));
     const correct = expectPresent(row.cells.find(cell => {
       const [expression, result] = cell.text.split(' = ');
       return solve(expression) === result;
     }));
     const wrong = expectPresent(row.cells.find(cell => cell !== correct));
-    for (let frame = 0; frame < 250 && !pickup(host, row.station); frame++) {
+    for (let frame = 0; frame < 250 && !pickup(host, after); frame++) {
       steer(game, host, 0, correct.y);
       steer(game, guest, 0, wrong.y);
       game.tick(0.03);
     }
-    assert.equal(pickup(host, row.station)?.actorId, host);
-    assert.equal(pickup(host, row.station)?.galleryPickup?.equality, correct.text);
+    const hostPickup = expectPresent(pickup(host, after)?.galleryPickup);
+    assert.equal(hostPickup.equality, correct.text);
+    assert.equal(hostPickup.upgrade, true);
+    const rail = trackDistance(hostPickup.at, game.snapshot(host).track);
+    assert.ok(Math.abs(hostPickup.station - galleryMathStation(row.station, rail)) < 0.1);
     assert.ok(game.snapshot(host).sideShooter?.mathRows.every(other => other.station !== row.station));
     assert.ok(game.snapshot(guest).sideShooter?.mathRows.some(other => other.station === row.station));
-    for (let frame = 0; frame < 30 && !pickup(guest, row.station); frame++) game.tick(0.03);
-    assert.equal(pickup(guest, row.station)?.actorId, guest);
-    assert.equal(pickup(guest, row.station)?.galleryPickup?.upgrade, false);
-    assert.equal(pickup(guest, row.station)?.galleryPickup?.equality, correct.text);
+    for (let frame = 0; frame < 30 && !pickup(guest, after); frame++) game.tick(0.03);
+    const guestPickup = expectPresent(pickup(guest, after)?.galleryPickup);
+    assert.equal(guestPickup.upgrade, false);
+    assert.equal(guestPickup.equality, correct.text);
     assert.ok(game.snapshot(guest).sideShooter?.mathRows.every(other => other.station !== row.station));
   };
 
@@ -1634,8 +1673,6 @@ void test('gallery bolts damage a pilot in their lane and higher-grade debris us
 void test('all three gallery layouts can be drawn and keep their patrol and obstacle budgets', () => {
   const openingKinds = new Set<string>();
   for (const seed of [517, 3, 1]) {
-    let serial = 0;
-    const math = planGalleryMath(0, randomFor(seed, 'gallery-math'), () => ++serial);
     const plan = (grade: 1 | 3, crewSize: number) => planGallery(grade, crewSize, randomFor(seed, 'seizure-gallery'));
     const harder = plan(3, 4);
     assert.deepEqual(harder, plan(3, 4));
@@ -1652,9 +1689,19 @@ void test('all three gallery layouts can be drawn and keep their patrol and obst
       const { debris } = planGallery(grade, 1, randomFor(seed, 'seizure-gallery'));
       const mines = debris.filter(item => item.kind === 'mine');
       assert.equal(mines.length, grade === 5 ? 3 : 0);
+      let serial = 0;
+      const math = planGalleryMath(0, debris, randomFor(seed, 'gallery-math'), () => ++serial);
       for (const { row } of math) {
         assert.ok(row.cells.every(cell => Math.abs(cell.y) > GALLERY_MATH_REACH.y));
-        assert.ok(debris.every(obstacle => Math.abs(row.station - obstacle.at * FORWARD_SPEED) > 3.8));
+        for (const obstacle of debris) {
+          const station = obstacle.at * FORWARD_SPEED;
+          const direction = Math.sign(row.station - station);
+          for (const lead of Object.values(SIDE_LEAD_LIMITS)) {
+            const gap = galleryMathStation(row.station, station - lead) - station;
+            assert.ok(gap * direction >= 3.8 - 1e-8,
+              `Gallery row at ${row.station} is too close to ${obstacle.kind} at ${station} with lead ${lead}`);
+          }
+        }
       }
     }
   }

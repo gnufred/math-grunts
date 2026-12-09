@@ -1,5 +1,6 @@
 import { bossIntroHoldsRail } from '../shared/boss-encounters.ts';
 import { trackDistance } from '../shared/flight-path.ts';
+import { galleryMathStation } from '../shared/gallery-math.ts';
 import { pilotCanFly } from '../shared/model.ts';
 import type { AutopilotCompetency, QuestionView, Snapshot } from '../shared/model.ts';
 import type { GameInput } from '../shared/protocol.ts';
@@ -94,8 +95,12 @@ export class Autopilot {
   private galleryAim(state: Snapshot): number | undefined {
     const gallery = state.sideShooter;
     const lead = gallery?.pilots.find(pose => pose.id === state.selfId)?.lead ?? 0;
-    const station = trackDistance(state.time, state.track) + lead;
-    const row = gallery?.mathRows.find(item => item.station >= station - 1 && item.station - station < this.profile.lookAhead * 13);
+    const rail = trackDistance(state.time, state.track);
+    const station = rail + lead;
+    const row = gallery?.mathRows.find(item => {
+      const gap = galleryMathStation(item.station, rail) - station;
+      return gap >= -1 && gap < this.profile.lookAhead * 13;
+    });
     if (!row) return;
     if (this.galleryLane?.station !== row.station) {
       const correct = this.random() < this.profile.accuracy;

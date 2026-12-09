@@ -1,5 +1,5 @@
 import { DoubleSide, Group, Mesh, MeshBasicMaterial, OctahedronGeometry, RingGeometry, Sprite, SpriteMaterial } from 'three';
-import { GALLERY_MATH_COLOR } from '../shared/gallery-math.ts';
+import { galleryMathStation, GALLERY_MATH_COLOR } from '../shared/gallery-math.ts';
 import type { GalleryEquation, GalleryMathRow } from '../shared/gallery-math.ts';
 import { FLIGHT_CENTER_Y } from '../shared/track-layout.ts';
 import { trackLabelTexture } from './track-label.ts';
@@ -47,11 +47,10 @@ export class GalleryMathScene {
 
   draw(distance: number, center: number, time: number, reduced: boolean): void {
     for (const { cell, station, core, group } of this.models.values()) {
-      const z = distance - station;
+      const z = distance - galleryMathStation(station, distance);
       group.visible = z > -26 && z < 12;
       if (!group.visible) continue;
       group.position.set(center, FLIGHT_CENTER_Y + cell.y, z);
-      // The crystal rotates in place so the pickup's swept center stays put.
       core.rotation.set(0.26, reduced ? 0.35 : time * 2.8 + cell.id, 0.4);
     }
   }

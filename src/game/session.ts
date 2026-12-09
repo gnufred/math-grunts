@@ -755,7 +755,7 @@ export class GameSession {
     const layout = planGallery(this.course.grade, pilots.filter(pilot => pilot.shield > 0).length,
       randomFor(this.course.seed, 'seizure-gallery'));
     const nextId = () => ++this.serial;
-    const math = planGalleryMath(gallery.station, randomFor(this.course.seed, 'gallery-math'), nextId);
+    const math = planGalleryMath(gallery.station, layout.debris, randomFor(this.course.seed, 'gallery-math'), nextId);
     this.sideShooter = new SideShooter(gallery.station, pilots, this.course.grade, layout, nextId, math);
     for (const pilot of pilots) {
       pilot.steering = NEUTRAL;

@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Gallery equation speed in 22.0.0
+
+A cruising pilot now closes on equation rows at 8.25 flight units per second, down from 11. The row’s planned crossing station anchors the motion. The renderer, HUD, autopilot, and collision sweep use the same drifting position. Rows near debris are timed to keep their clearance at both ends of a pilot’s lead range.
+
+Chromium measured 75% of the previous approach speed and verified correct and incorrect pickups with keyboard and French touch controls. Four localhost WebSocket seats saw the same moving rows and collected them independently. The seeded standalone Gallery and mixed Normal run both completed. The bomb test now disconnects a pilot just before contact, so it checks whether autopilot can take the pod without depending on the bot’s approach to a math row.
+
 ## MIDI score rewrite in 21.2.0
 
 The first score placed bass, drums, and replies on several different subdivisions. A fixed 124 ms echo also repeated every pitched attack, including the bass. The new score pairs each bar’s melody with its harmony, gives the kick and snare clear accents, and repeats short motifs before varying their endings. The browser voices use their own attacks and releases with room for the lead and percussion.

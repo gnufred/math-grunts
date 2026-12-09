@@ -1,11 +1,11 @@
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
-import { GALLERY_MATH_REACH, GALLERY_MAX_POWER, GALLERY_POWER_DAMAGE, GALLERY_START_POWER } from '../shared/gallery-math.ts';
+import { galleryMathStation, GALLERY_MATH_REACH, GALLERY_MAX_POWER, GALLERY_POWER_DAMAGE, GALLERY_START_POWER } from '../shared/gallery-math.ts';
 import type { GalleryMathPickup, GalleryPower } from '../shared/gallery-math.ts';
 import { clamp, pilotDamageScale } from '../shared/model.ts';
 import type { DebrisPlacement, EnemyKind, Steering, WeaponPlatform } from '../shared/model.ts';
 import type { MathBossKind } from '../shared/boss-encounters.ts';
 import { MINE_RADIUS } from '../shared/obstacles.ts';
-import { BLASTER_SPEED, HOSTILE_BOLT_SPEED, SIDE_PATROL_SPEED, SIDE_SECONDS, SIDE_TURN_SECONDS, sideTurnBlend } from '../shared/side-shooter.ts';
+import { BLASTER_SPEED, HOSTILE_BOLT_SPEED, SIDE_LEAD_LIMITS, SIDE_PATROL_SPEED, SIDE_SECONDS, SIDE_TURN_SECONDS, sideTurnBlend } from '../shared/side-shooter.ts';
 import type { SideBoltView, SideEnemyView, SidePoint, SideShooterView } from '../shared/side-shooter.ts';
 import { SPACESUIT_HULL } from '../shared/ship-roll.ts';
 import { closestContact } from './collision.ts';
@@ -237,7 +237,7 @@ export class SideShooter {
     const activeSeconds = Math.max(0, Math.min(age, FIRING_END) - Math.max(age - delta, SIDE_TURN_SECONDS));
     const turn = sideTurnBlend(age);
     const previousLead = pilot.lead;
-    pilot.offset = clamp(pilot.offset + axes.x * activeSeconds * 8.5, -6.1, 6.9);
+    pilot.offset = clamp(pilot.offset + axes.x * activeSeconds * 8.5, SIDE_LEAD_LIMITS.min, SIDE_LEAD_LIMITS.max);
     pilot.lead = pilot.offset * turn;
     return {
       previousLead, lead: pilot.lead,
@@ -247,6 +247,7 @@ export class SideShooter {
 
   advance(age: number, pilots: ReadonlyMap<string, PilotSweep>, events: SideEvents): void {
     const previousAge = this.age;
+    const previousRail = this.station + previousAge * FORWARD_SPEED;
     this.age = age;
     const rail = this.station + age * FORWARD_SPEED;
     if (age >= FIRING_END) {
@@ -267,7 +268,7 @@ export class SideShooter {
     for (const [id, sweep] of pilots) {
       const pilot = this.pilots.get(id);
       if (!pilot) continue;
-      this.collectMath(pilot, sweep, events);
+      this.collectMath(pilot, sweep, previousRail, rail, events);
       if ((!pilot.held && !pilot.queued) || age < pilot.fireAt) continue;
       pilot.queued = false;
       pilot.fireAt = age + FIRE_INTERVAL;
@@ -315,7 +316,8 @@ export class SideShooter {
 
   view(observer?: string): SideShooterView {
     const self = observer === undefined ? undefined : this.pilots.get(observer);
-    const station = this.station + this.age * FORWARD_SPEED + (self?.lead ?? 0);
+    const rail = this.station + this.age * FORWARD_SPEED;
+    const station = rail + (self?.lead ?? 0);
     return {
       pilots: [...this.pilots.values()].map(({ id, lead, power }) => ({ id, lead, power })),
       enemies: this.enemies.map<SideEnemyView>(enemy => ({
@@ -327,21 +329,22 @@ export class SideShooter {
         ...boltPoint(bolt, this.age), id: bolt.id, platform: bolt.platform, age: this.age - bolt.bornAt,
         ...('power' in bolt ? { power: bolt.power } : {}),
       })),
-      mathRows: this.age >= FIRING_END ? [] : this.math.flatMap(({ row }) => row.station + GALLERY_MATH_REACH.distance >= station &&
+      mathRows: this.age >= FIRING_END ? [] : this.math.flatMap(({ row }) =>
+        galleryMathStation(row.station, rail) + GALLERY_MATH_REACH.distance >= station &&
         !self?.mathTaken.has(row.station) ? [row] : []),
       kills: this.kills,
     };
   }
 
-  private collectMath(pilot: SidePilot, sweep: PilotSweep, events: SideEvents): void {
+  private collectMath(pilot: SidePilot, sweep: PilotSweep, previousRail: number, rail: number, events: SideEvents): void {
     for (const { row, correct } of this.math) {
       if (pilot.mathTaken.has(row.station)) continue;
-      const chosen = sweepGalleryMath(row, sweep.from, sweep.to);
+      const chosen = sweepGalleryMath(row, sweep.from, sweep.to, previousRail, rail);
       if (!chosen) continue;
       pilot.mathTaken.add(row.station);
-      const upgrade = chosen === correct;
+      const upgrade = chosen.cell === correct;
       pilot.power = clamp(pilot.power + (upgrade ? 1 : -1), 1, GALLERY_MAX_POWER) as GalleryPower;
-      events.mathPickup?.(pilot.id, { upgrade, power: pilot.power, equality: correct.text, station: row.station, y: chosen.y });
+      events.mathPickup?.(pilot.id, { upgrade, power: pilot.power, equality: correct.text, station: chosen.station, y: chosen.cell.y });
     }
   }
 

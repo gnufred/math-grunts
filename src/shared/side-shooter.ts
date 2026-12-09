@@ -5,6 +5,7 @@ import type { GalleryMathRow, GalleryPower } from './gallery-math.ts';
 
 export const SIDE_SECONDS = 18;
 export const SIDE_TURN_SECONDS = 1.25;
+export const SIDE_LEAD_LIMITS = { min: -6.1, max: 6.9 } as const;
 export const BLASTER_SPEED = 47;
 export const HOSTILE_BOLT_SPEED = -9.5;
 // Patrols fly along the rail. The speed difference is how fast they close on a cruising pilot.
