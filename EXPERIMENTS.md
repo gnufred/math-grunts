@@ -1,5 +1,13 @@
 # MATH GRUNTS experiment log
 
+## Flight and cockpit polish
+
+The baseline Chromium runs cleared the boss in 83.55 seconds solo and 79.93 seconds in a local two-pilot WebSocket room. Two things got in the way during those runs. The weapon prompt covered most of the hull, and the gate guide asked pilots to line up while a pillar was still ahead. At 1088 by 680, the regular prompt started at y=375. The shorter console starts at about y=510, below the hull, with its input and Fire in one row. On wider screens, the Math Bomb groups its three answers side by side to keep the panel lower as well.
+
+The gate preview now opens within 2.6 seconds of the next row. It names the aligned gate using the session's actual collection reach and shows when an obstacle comes first. The route cards hand off to a short lock confirmation. Each pilot receives an entrance warning based on their ship's own coordinates and the same mouth profile as the collision check. The recovery guide tells pilots when their shield is full, and the clock identifies the comms hold.
+
+The revised solo run finished in 83.54 seconds. Two Chromium pilots on one machine took all four harder routes and finished in 79.92 seconds. Vesper entered cleanly while the offset pilot saw the centering cue and took 8 shield damage. At the final pillar the tunnel view stayed clear of the gate cards. A directed keyboard run equipped the Overdraft Cannon, reviewed a miss with enemy fire active, picked up an orb, corrected its approach to the tight mouth, and fired the Math Bomb. At 390 pixels the console and touch steering stayed separated, and tapping through a worked answer restored focus to the next problem.
+
 ## Local damage feedback
 
 Debris used to jolt the camera, while other damage played a burst over the ship. All shield impacts now use the same local cue. A separate hull transform shifts and rolls around the flight position. The damage message reports the cause and shield loss.

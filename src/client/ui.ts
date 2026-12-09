@@ -3,16 +3,16 @@ import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { ENEMIES } from '../game/encounter.ts';
 import { ROUTE_NAMES } from '../game/course.ts';
 import { clamp, PILOTS, RUN_LIMIT } from '../shared/model.ts';
-import type { GameEvent, PickupResult, PilotId, PlayerView, QuestionView, Snapshot, StageView } from '../shared/model.ts';
+import type { GameEvent, PickupResult, PilotId, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
 import { obstacleHalfSize } from '../shared/obstacles.ts';
-import { ORBS_PER_PILOT, SHIELD_ORB_COLOR, SHIELD_PER_ORB } from '../shared/shield-orbs.ts';
-import { routeFromSteering } from '../shared/track-layout.ts';
+import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
 import { APP_VERSION } from '../shared/version.ts';
 import { crewSlots } from './crew-roster.ts';
 import type { CrewSlot } from './crew-roster.ts';
 import { bombBackblastFor, MATH_FAILURE_LABELS, PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
 import { pickupIconMarkup } from './pickup-icons.ts';
 import { MathReviewPanel } from './math-review.ts';
+import { FlightGuide } from './flight-guide.ts';
 import { CREW_ROOMS_AVAILABLE, portraitUrl, SITE_BASE } from './site.ts';
 
 export interface UiActions {
@@ -155,7 +155,7 @@ function uiTemplate(): string {
       </aside>
       <div id="incoming" class="incoming" role="status" hidden>Incoming fire</div>
       <div id="stage-guide" class="stage-guide" hidden></div>
-      <div class="flight-keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> Steer<span id="fire-keys"> &nbsp;<kbd>Enter</kbd> Fire</span></div>
+      <div class="flight-keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> Steer</div>
       <div class="touch-control" aria-label="Steering">
         <button type="button" data-steer-x="-1" aria-label="Steer left">◀</button>
         <button type="button" data-steer-y="-1" aria-label="Steer down">▼</button>
@@ -168,14 +168,14 @@ function uiTemplate(): string {
       <div id="math-prompt">
         <div class="math-header"><span id="math-weapon"></span><strong id="math-time" class="math-time"></strong></div>
         <div class="math-timer-track"><div id="math-fill" class="math-timer"></div></div>
-        <div class="math-shot"><strong id="math-skill"></strong><span id="math-damage"></span></div>
-        <div id="math-example" class="math-example" hidden><span>Example</span><strong id="example-expression"></strong></div>
+        <div class="math-details">
+          <div class="math-shot"><strong id="math-skill"></strong><span id="math-damage"></span></div>
+          <div id="math-example" class="math-example" hidden><span>Example</span><strong id="example-expression"></strong></div>
+        </div>
         <form id="math-form" autocomplete="off">
           <div id="equations" class="equations"></div>
-          <div class="math-footer">
-            <div class="math-guidance"><p id="hint"></p><p id="math-next" hidden></p></div>
-            <button id="math-submit" class="primary" type="submit">Fire <kbd>Enter</kbd></button>
-          </div>
+          <button id="math-submit" class="primary" type="submit">Fire <kbd>Enter</kbd></button>
+          <div class="math-guidance"><p id="hint"></p><p id="math-next" hidden></p></div>
         </form>
       </div>
     </section>
@@ -210,6 +210,7 @@ export class CockpitUI {
   private readonly actions: UiActions;
   private readonly elements = new Map<string, HTMLElement>();
   private readonly mathReview: MathReviewPanel;
+  private readonly flightGuide: FlightGuide;
   private state: Snapshot | null = null;
   private updatedAt = 0;
   private selected = 0;
@@ -217,7 +218,6 @@ export class CockpitUI {
   private lastAnswer: HTMLInputElement | null = null;
   private dialogueId: number | null = null;
   private lobbyKey = '';
-  private stageKey = '';
   private resultId: string | null = null;
   private previousRun: string | null = null;
   private lastEvent = 0;
@@ -233,6 +233,7 @@ export class CockpitUI {
     root.innerHTML = uiTemplate();
     root.querySelectorAll<HTMLElement>('[id]').forEach(element => this.elements.set(element.id, element));
     this.mathReview = new MathReviewPanel(this.get('math-review'), actions.continueMathReview);
+    this.flightGuide = new FlightGuide(this.get('stage-guide'));
     root.addEventListener('pointerdown', event => {
       if (this.questionId !== null && event.target instanceof Element && !event.target.closest('input, button, label')) {
         event.preventDefault();
@@ -361,6 +362,7 @@ export class CockpitUI {
     }
     if (state && view === 'lobby') this.renderLobby(state);
     if (state && view === 'flight') this.renderFlight(state);
+    else this.flightGuide.hide();
     this.renderEvents(state);
     this.renderMath(phase === 'flying' ? state?.question ?? null : null);
     this.renderDialogue(view === 'flight' ? state : null);
@@ -421,9 +423,11 @@ export class CockpitUI {
   private renderFlight(state: Snapshot): void {
     const self = state.players.find(player => player.id === state.selfId);
     if (!self) return;
-    this.get('fire-keys').hidden = state.phase !== 'flying' || state.stage?.kind === 'recovery' || Boolean(state.mathReview);
-    this.get('stage-label').textContent = state.stage?.label ?? 'Sewage Intake';
-    this.get('race-route').textContent = state.route ? `${ROUTE_NAMES[state.route]} · 5:00 cutoff` : '5:00 cutoff';
+    const stage = state.stage?.label ?? 'Sewage Intake';
+    const route = state.route ? ROUTE_NAMES[state.route] : '';
+    this.get('stage-label').textContent = stage;
+    this.get('race-route').textContent = state.phase === 'dialogue' ? 'Clock held · Crew comms' :
+      route && route !== stage ? `${route} · 5:00 cutoff` : '5:00 cutoff';
     this.root.dataset.shield = String(self.shield);
     const weapon = WEAPONS[self.weapon];
     const weaponLabel = this.get('weapon-label');
@@ -450,7 +454,7 @@ export class CockpitUI {
       crew.innerHTML = slots.map(slot => this.crewShield(slot)).join('');
     }
     this.renderTarget(state, self);
-    this.renderGuide(state, self);
+    this.flightGuide.render(state, self);
   }
 
   private crewShield(slot: CrewSlot): string {
@@ -478,7 +482,9 @@ export class CockpitUI {
       this.get('target-label').textContent = enemy.kind === 'moon' ? 'SECTOR BOSS' : 'AUTO TARGET';
       this.get('target-name').textContent = ENEMIES[enemy.kind].name;
       this.get('target-fill').style.setProperty('--shield', String(enemy.shield / enemy.maxShield));
-      this.get('target-status').textContent = enemy.phase === 2 ? 'Linked shields' : `${enemy.shield} / ${enemy.maxShield} shield · ${state.enemies.length} contacts`;
+      const shields = `${enemy.shield} / ${enemy.maxShield} shield`;
+      const detail = enemy.phase === 2 ? 'Linked shields' : state.enemies.length > 1 ? `${state.enemies.length} contacts` : '';
+      this.get('target-status').textContent = detail ? `${shields} · ${detail}` : shields;
     }
     const warning = state.enemies.some(target => target.targetIds.includes(self.id) && target.attackingIn <= 1.4);
     const obstacle = state.debris.find(object => {
@@ -487,93 +493,13 @@ export class CockpitUI {
         Math.abs(object.x - self.x) <= size.x + 1.36 && Math.abs(object.y - self.y) <= size.y + 0.43;
     });
     const incoming = this.get('incoming');
-    incoming.hidden = state.phase !== 'flying' || (!warning && !obstacle);
-    incoming.textContent = warning ? 'Incoming fire' : obstacle?.kind === 'pillar' || obstacle?.kind === 'beam' ?
-      'Obstacle ahead' : 'Debris ahead';
-  }
-
-  private renderGuide(state: Snapshot, self: PlayerView): void {
-    const box = this.get('stage-guide');
-    const stage = state.stage;
-    const approaching = stage?.pickups.filter(pickup => pickup.at > stage.age && pickup.at - stage.age <= 7) ?? [];
-    // Show one cross-section at a time. Consecutive pickups can share a lane
-    // and still ask the pilot to make different choices when they get there.
-    const nextAt = Math.min(...approaching.map(pickup => pickup.at));
-    const pickups = approaching.filter(pickup => pickup.at === nextAt);
-    const timedGuide = stage?.kind === 'fork' || stage?.kind === 'recovery';
-    box.hidden = state.phase !== 'flying' || (self.shield > 0 && !timedGuide && !pickups.length);
-    if (box.hidden) {
-      this.stageKey = '';
-      return;
-    }
-    if (self.shield <= 0) {
-      if (this.stageKey !== 'down') box.innerHTML = '<strong>Ship down</strong><span>Spectating your crew</span>';
-      this.stageKey = 'down';
-    } else if (stage?.kind === 'recovery') {
-      this.renderRecoveryGuide(box, stage);
-    } else if (stage?.kind === 'fork') {
-      const junction = state.track.junctions.find(candidate => candidate.id === stage.id);
-      if (!junction) return;
-      const leader = state.players.find(player => player.id === state.leaderId) ?? self;
-      const selected = routeFromSteering(leader.x);
-      const key = `fork:${stage.id}:${leader.id}:${selected}`;
-      if (this.stageKey !== key) {
-        box.innerHTML = `<div class="route-guide-heading">
-            <span class="guide-caption">${leader.id === self.id ? 'Steer left or right' : `${PILOTS[leader.pilot].name} chooses the route`}</span>
-            <span class="route-deadline" role="timer">Locks in <strong data-route-time></strong></span>
-          </div>
-          <div class="guide-grid">
-            <div class="guide-item" data-selected="${selected === 'bypass'}" aria-current="${selected === 'bypass'}"><i>LEFT · EASIER</i><b>${ROUTE_NAMES.bypass}</b><span>${junction.passages.bypass.hazardLabel}</span></div>
-            <div class="guide-item" data-selected="${selected === 'pressure'}" aria-current="${selected === 'pressure'}"><i>RIGHT · HARDER</i><b>${ROUTE_NAMES.pressure}</b><span>${junction.passages.pressure.hazardLabel}</span></div>
-          </div>`;
-        this.stageKey = key;
-      }
-      const countdown = box.querySelector('[data-route-time]');
-      const remaining = `${Math.max(0, stage.duration - stage.age).toFixed(1)}s`;
-      if (countdown && countdown.textContent !== remaining) countdown.textContent = remaining;
-    } else {
-      const key = JSON.stringify([self.weapon, self.bomb, pickups]);
-      if (this.stageKey !== key) {
-        box.innerHTML = `<span class="guide-caption">Line up with the next gate</span><div class="guide-grid">${pickups.map(pickup => {
-          const { item } = pickup;
-          const gear = PICKUP_DETAILS[item];
-          const lane = pickup.x < -1 ? 'LEFT' : pickup.x > 1 ? 'RIGHT' : 'CENTER';
-          const label = typeof item === 'number' ? `${lane} · LV ${item}` : lane;
-          let stat: string;
-          let detail: string;
-          let status: string;
-          if (item === 'bomb') {
-            stat = `${BOMB.damage} damage to all enemies`;
-            detail = '3 review answers';
-            status = self.bomb ? 'Already carried' : '';
-          } else {
-            stat = `${WEAPONS[item].damage} damage per hit`;
-            detail = WEAPONS[item].skill;
-            status = item === self.weapon ? 'Already equipped' : '';
-          }
-          return `<div class="guide-item" style="--rank:${gear.color}"><i>${label}</i>
-            <b>${pickupIconMarkup(item)}<span>${gear.name}</span></b><span class="guide-stat">${stat}</span>
-            ${detail ? `<span>${detail}</span>` : ''}${status ? `<span>${status}</span>` : ''}</div>`;
-        }).join('')}</div>`;
-        this.stageKey = key;
-      }
-    }
-  }
-
-  private renderRecoveryGuide(box: HTMLElement, stage: Extract<StageView, { kind: 'recovery' }>): void {
-    const key = `recovery:${stage.orbsCollected}`;
-    if (this.stageKey !== key) {
-      box.innerHTML = `<div class="recovery-guide" style="--orb:${SHIELD_ORB_COLOR}">
-        ${pickupIconMarkup('shield')}
-        <div><strong>Fly near the shield orbs</strong><span>+${SHIELD_PER_ORB} shield each</span></div>
-        <b aria-label="Orbs collected">${stage.orbsCollected}/${ORBS_PER_PILOT}</b>
-        <span role="timer" data-recovery-time></span>
-      </div>`;
-      this.stageKey = key;
-    }
-    const timer = box.querySelector('[data-recovery-time]')!;
-    const remaining = `${Math.max(0, stage.duration - stage.age).toFixed(1)}s`;
-    if (timer.textContent !== remaining) timer.textContent = remaining;
+    let cue = '';
+    if (warning) cue = 'Incoming fire';
+    else if (obstacle?.kind === 'beam') cue = obstacle.y > 1.5 ? 'Duck under the barrier' : 'Climb over the barrier';
+    else if (obstacle?.kind === 'pillar') cue = 'Steer around the pillar';
+    else if (obstacle) cue = 'Debris ahead';
+    incoming.hidden = state.phase !== 'flying' || !cue;
+    if (incoming.textContent !== cue) incoming.textContent = cue;
   }
 
   private renderMath(question: QuestionView | null): void {
@@ -769,6 +695,8 @@ export class CockpitUI {
     let bad = false;
     if (event.type === 'shot' && event.actorId === self) {
       text = `HIT ${event.amount}`;
+    } else if (event.type === 'destroy' && event.actorId === self) {
+      text = event.text ?? '';
     } else if (event.type === 'impact' && event.targetId === self) {
       const cause = event.source === 'wall' ? 'Wall scrape · ' : event.source === 'debris' ? 'Debris impact · ' :
         event.source === 'bomb' ? 'Bomb backblast · ' : 'Enemy hit · ';

@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 0.11.0
+
+- The shorter combat console sits below the ship. The equation, answer field, and Fire button share a row, with the timer and worked example close at hand. The three Math Bomb problems sit side by side on wider screens.
+- Junctions confirm the locked route and flag when your ship needs room at the mouth. The gate guide counts down the next pickup row and highlights the lane your ship can collect from. Approaching hazards get specific flight cues.
+- Clearly mark when the clock is held during comms, when a target is cleared, and when the shield gauge is full during recovery.
+
 ## 0.10.2
 
 - Taking damage briefly shakes your ship and brings up a soft red tint around the edges of the screen. The tint fades in and out at most once every 1.2 seconds. Reduced motion disables these effects and keeps the shield readout and damage message.

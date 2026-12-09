@@ -35,7 +35,7 @@ The contract has four live junctions before the boss. At each one, the Flood Byp
 
 Each choice carries forward to the next junction. Keep taking the easier route and you can stay centered and focus on math through the entire run. Harder choices tighten the entrance, add debris, pillars, and barriers to fly around, and toughen the next fight. Look at the mouth and the cockpit's hazard preview before committing.
 
-The cockpit guide shows the next set of gates. Line up laterally with a weapon gate to equip its level. New gear bursts out of the gate and snaps into your ship. The loadout confirms the change or tells you that the gear is already equipped.
+The cockpit confirms the locked route and warns if your ship needs more room at the mouth. The weapon guide appears shortly before the next gate row, counts down the crossing, and highlights the lane your ship is lined up with. New gear bursts out of the gate and snaps into your ship. The loadout confirms the change or tells you that the gear is already equipped.
 
 Defeated ships explode and scatter cyan shield orbs. Once the wave is clear, fly near the orbs as the squad passes them. Each gives up to 10 shield, with a limit of three per pilot each fight. In co-op, two pilots can each gather the same orb by flying close to it. The cockpit shows the recovery countdown and the shield restored. Flight continues automatically when the 3.25-second stretch ends.
 
@@ -45,7 +45,7 @@ When you take damage, your ship jolts and a muted red tint fades around the edge
 
 In co-op, all pilots appear at their steering positions on the same depth plane. Your ship is fully opaque. Other players and solo wingmates appear at 50% opacity.
 
-Enemies keep attacking while the equation is open and the active answer stays focused even after clicking the cockpit. Correct answers fire at an automatically assigned target. Clearing the wave sooner gives enemies fewer chances to hit you. The first shot asks for basic addition. Each new skill shows a worked example, and correct shots take you from two numbers to three, then multiplication, mixed operations, and parentheses as your weapon allows. Gates show the damage and skills for each weapon. [Math progression](MATH-PROGRESSION.md)
+Enemies keep attacking while the equation is open and the active answer stays focused even after clicking the cockpit. The console sits along the bottom so you can keep the ship and tunnel in view. Correct answers fire at an automatically assigned target. Clearing the wave sooner gives enemies fewer chances to hit you. The first shot asks for basic addition. Each new skill shows a worked example, and correct shots take you from two numbers to three, then multiplication, mixed operations, and parentheses as your weapon allows. Gates show the damage and skills for each weapon. [Math progression](MATH-PROGRESSION.md)
 
 A wrong answer or timeout spends the shot and opens a worked answer. Follow the number line for addition and subtraction, count equal groups for multiplication, and look for the highlighted operation in a problem with several steps. Press **Space** or click **Continue** to return to the weapon. You can steer while reading, and enemies keep attacking. A regular miss keeps you on the same skill.
 
@@ -77,7 +77,7 @@ Agents can open a reproducible view directly, such as `/shipyard/?pilot=molt&vie
 | WebGL scene, geometry, and effects | `src/client/scene.ts`, `src/client/tunnel.ts`, `src/client/effects.ts`, `src/client/meshes.ts` |
 | Cosmetic wingmate avoidance and shared pickup icons | `src/client/escort.ts`, `src/client/pickup-icons.ts` |
 | Playable hulls and standalone design preview | `src/client/ships/`, `src/shipyard/` |
-| Cockpit UI, crew shields, controls, and local bests | `src/client/ui.ts`, `src/client/crew-roster.ts`, `src/client/main.ts`, `src/client/styles.css` |
+| Cockpit UI, flight guidance, crew shields, controls, and local bests | `src/client/ui.ts`, `src/client/flight-guide.ts`, `src/client/crew-roster.ts`, `src/client/main.ts`, `src/client/styles.css` |
 
 Run `npm test` to exercise the shared game rules and `npm run check` to type-check source and tests. The [experiment log](EXPERIMENTS.md) records the reasons for the changes, what broke, and how the prototype was checked.
 

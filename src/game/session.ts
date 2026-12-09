@@ -21,6 +21,7 @@ import type { Enemy } from './encounter.ts';
 import { BOMB, createMathReview, gradeShot, makeQuestion, WEAPONS } from './math.ts';
 import type { FailedAnswer, Question } from './math.ts';
 import type { MathPractice } from './math-curriculum.ts';
+import { isInPickupLane } from './pickups.ts';
 import { scatterShieldOrbs, shieldOrbContact } from './shield-recovery.ts';
 import { pick, seededRandom } from './random.ts';
 import type { Random } from './random.ts';
@@ -29,8 +30,6 @@ import type { Job, StoryBeat } from './story.ts';
 
 const LATERAL_SPEED = 8.5;
 const VERTICAL_SPEED = 6.3;
-const PICKUP_RADIUS = 1.28;
-const SIDE_PICKUP_RADIUS = 1.65;
 const DIALOGUE_AUTO_ADVANCE = 18;
 const MAX_EVENTS = 32;
 const NEUTRAL: Steering = { x: 0, y: 0 };
@@ -499,12 +498,11 @@ export class GameSession {
   private collectAtGate(stageId: string, pickup: PickupView, previousX: ReadonlyMap<string, number>, progress: number): void {
     // Sample the lateral lane when the gate crosses the ship. A tick can
     // carry a pilot past the edge of a lane before or after that instant.
-    const radius = pickup.x === 0 ? PICKUP_RADIUS : SIDE_PICKUP_RADIUS;
     const crossing = { stageId, gate: pickup, at: this.stageStarted + pickup.at };
     for (const player of this.livingPlayers()) {
       const startX = previousX.get(player.id) ?? player.x;
       const crossingX = startX + (player.x - startX) * progress;
-      if (Math.abs(crossingX - pickup.x) > radius) continue;
+      if (!isInPickupLane(pickup.x, crossingX)) continue;
       const bomb = pickup.item === 'bomb';
       const equipped = bomb ? !player.bomb : player.weapon !== pickup.item;
       if (pickup.item === 'bomb') player.bomb = true;
