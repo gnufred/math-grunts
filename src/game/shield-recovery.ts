@@ -6,6 +6,8 @@ import type { Landmarks } from '../shared/track-layout.ts';
 import { closestContact, flightPoint } from './collision.ts';
 import type { FlightPoint } from './collision.ts';
 import type { Enemy } from './encounter.ts';
+import { integer } from './random.ts';
+import type { Random } from './random.ts';
 
 const LANDINGS = [
   { x: 2.85, y: 1.65, depth: 12.5 },
@@ -17,12 +19,12 @@ const LANDINGS = [
 // leaves each drop outside the path of a ship cruising at its default height.
 const ORB_REACH = { x: 1.55, y: 1.05, distance: 1.9 };
 
-export function scatterShieldOrbs(enemy: Enemy, time: number, pilots: number, nextId: () => number): ShieldOrb[] {
+export function scatterShieldOrbs(enemy: Enemy, time: number, pilots: number, random: Random, nextId: () => number): ShieldOrb[] {
   const { x, y, depth } = enemyFlightOffset(enemy, time);
-  const side = Math.sign(enemy.x) || (enemy.id % 2 === 0 ? 1 : -1);
+  const side = Math.sign(enemy.x) || (random() < 0.5 ? 1 : -1);
   const count = enemy.kind === 'moon' ? ORBS_PER_PILOT : enemy.kind === 'cutlet' ? 1 : Math.ceil(ORBS_PER_PILOT / pilots);
-  const first = count === ORBS_PER_PILOT ? 0 : enemy.id % LANDINGS.length;
-  const stagger = ((enemy.id % 3) - 1) * 1.15;
+  const first = count === ORBS_PER_PILOT ? 0 : integer(random, 0, LANDINGS.length - 1);
+  const stagger = (random() - 0.5) * 2.3;
   return Array.from({ length: count }, (_, index) => {
     const landing = LANDINGS[(first + index) % LANDINGS.length];
     return {
@@ -32,8 +34,8 @@ export function scatterShieldOrbs(enemy: Enemy, time: number, pilots: number, ne
   });
 }
 
-export function scatterSideShieldOrb(enemy: { id: number; kind: EnemyKind }, wreck: ShieldOrbPosition, time: number, id: number): ShieldOrb {
-  const scatter = enemy.id % 2 ? 0.6 : -0.5;
+export function scatterSideShieldOrb(enemy: { id: number; kind: EnemyKind }, wreck: ShieldOrbPosition, time: number, id: number, random: Random): ShieldOrb {
+  const scatter = random() < 0.5 ? 0.55 : -0.5;
   return {
     id, enemyId: enemy.id, releasedAt: time, anchor: wreck.station,
     origin: { x: 0, y: wreck.y, depth: 0 },

@@ -1,5 +1,5 @@
 import type { MathReview, QuestionView, WeaponRank, WorkedSolution } from '../shared/model.ts';
-import { currentLesson, reviewProblems } from './math-curriculum.ts';
+import { currentLesson, drawProblem, reviewProblems } from './math-curriculum.ts';
 import type { MathPractice } from './math-curriculum.ts';
 import type { Random } from './random.ts';
 
@@ -28,9 +28,10 @@ export function makeQuestion(
   random: Random,
   practice: MathPractice,
   useBomb = false,
+  previous: readonly string[] = [],
 ): Question {
   if (useBomb) {
-    const solutions = reviewProblems(rank, practice, random).map(problem => problem.solution);
+    const solutions = reviewProblems(rank, practice, random, previous).map(problem => problem.solution);
     return {
       prompt: {
         id, targetId, weapon: 'bomb', openedAt: time, deadline: time + BOMB.time, lesson: null,
@@ -44,7 +45,7 @@ export function makeQuestion(
   const { lesson, next } = currentLesson(rank, practice);
   const correct = practice[lesson.skill] ?? 0;
   const learning = correct < lesson.correctToAdvance;
-  const problem = lesson.generate(random, correct);
+  const problem = drawProblem(lesson, correct, random, previous);
   return {
     prompt: {
       id, targetId, weapon: rank, openedAt: time,

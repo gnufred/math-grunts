@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { planPassage } from '../src/game/course.ts';
+import { planJunction, planPassage } from '../src/game/course.ts';
 import { DIFFICULTIES, difficultyAfterChoice } from '../src/game/difficulty.ts';
 import { seededRandom } from '../src/game/random.ts';
 
@@ -27,4 +27,23 @@ test('hazard placement can change between runs without changing the route grade'
   assert.deepEqual(first.view, next.view);
   assert.ok(!Object.hasOwn(first.view, 'difficulty'));
   assert.notDeepEqual(first.travel.debris, next.travel.debris);
+});
+
+test('junctions offer distinct layouts and avoid repeating the previous passage', () => {
+  const fork = { kind: 'fork', id: 'test', label: 'Test Junction' } as const;
+  const placements = new Set<string>();
+  const gearRows = new Set<string>();
+  for (let seed = 0; seed < 24; seed++) {
+    const opening = planJunction(fork, 1, undefined, seededRandom(seed));
+    const next = planJunction(fork, 3, opening.pressure.layout, seededRandom(seed ^ 0x918));
+    assert.deepEqual(opening, planJunction(fork, 1, undefined, seededRandom(seed)));
+    assert.notEqual(opening.pressure.layout, opening.bypass.layout);
+    assert.notEqual(next.bypass.layout, next.pressure.layout);
+    assert.ok(Object.values(next).every(plan => plan.layout !== opening.pressure.layout));
+    assert.deepEqual(opening.bypass.travel.debris, []);
+    gearRows.add(JSON.stringify(opening.bypass.travel.pickups));
+    placements.add(next.pressure.travel.debris!.map(item => item.kind).join(','));
+  }
+  assert.equal(gearRows.size, 3);
+  assert.equal(placements.size, 3);
 });

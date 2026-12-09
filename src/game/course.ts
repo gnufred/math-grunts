@@ -4,6 +4,7 @@ import { SIDE_SECONDS } from '../shared/side-shooter.ts';
 import { TUNNEL_HALF_WIDTH } from '../shared/track-layout.ts';
 import { DIFFICULTIES, difficultyAfterChoice } from './difficulty.ts';
 import type { Difficulty, Hazard } from './difficulty.ts';
+import { pick } from './random.ts';
 import type { Random } from './random.ts';
 import type { StoryBeat } from './story.ts';
 
@@ -17,56 +18,73 @@ export type CourseStep = TravelStep | ForkStep
   | { kind: 'finish' };
 
 // Solo and crew records can move independently when their times stop being comparable.
-export const COURSE_RECORD_VERSION = { solo: 6, crew: 7 } as const;
+export const COURSE_RECORD_VERSION = { solo: 7, crew: 8 } as const;
 
-// The contract keeps its story beats and enemies. Junctions build the actual
-// passages as the crew reaches them, using the difficulty carried from the last choice.
-export const CONTRACT: CourseStep[] = [
-  { kind: 'dialogue', beat: 'launch' },
-  { kind: 'travel', id: 'intake', label: 'Sewage Intake', seconds: 8, pickups: [
-    { x: -3.8, at: 5.5, item: 1 }, { x: 3.8, at: 5.5, item: 2 },
-  ] },
-  { kind: 'combat', id: 'inspection', label: 'Entry Inspection', enemy: 'auditor' },
-  { kind: 'fork', id: 'junction', label: 'Overflow Junction' },
-  { kind: 'combat', id: 'canteen', label: 'Unlicensed Food Court', enemy: 'printer', escort: 'goose' },
-  { kind: 'dialogue', beat: 'salvage' },
-  { kind: 'fork', id: 'salvage-junction', label: 'Salvage Junction', bomb: true },
-  { kind: 'combat', id: 'impound', label: 'Impound Patrol', enemy: 'goose', escort: 'auditor' },
-  { kind: 'side', id: 'seizure-gallery', label: 'Seizure Gallery', seconds: SIDE_SECONDS },
-  { kind: 'fork', id: 'maintenance-junction', label: 'Maintenance Junction' },
-  { kind: 'combat', id: 'arbitration', label: 'Arbitration Detail', enemy: 'auditor', escort: 'goose' },
-  { kind: 'dialogue', beat: 'boss' },
-  { kind: 'fork', id: 'property-junction', label: 'Joint Property Junction' },
-  { kind: 'magnetic', id: 'magnetic-sprint', label: 'Magnetic Sprint' },
-  { kind: 'combat', id: 'joint-property', label: 'Joint Property', enemy: 'moon' },
-  { kind: 'dialogue', beat: 'exit' },
-  { kind: 'travel', id: 'egress', label: 'Salvage Exit', seconds: 4, pickups: [] },
-  { kind: 'finish' },
-];
+// Keep the story encounters in place. Swap which of the two regular patrols
+// leads each later inspection so the same enemy cannot lead both.
+export function planContract(random: Random): CourseStep[] {
+  const [impound, arbitration] = random() < 0.5 ? ['goose', 'auditor'] as const : ['auditor', 'goose'] as const;
+  return [
+    { kind: 'dialogue', beat: 'launch' },
+    { kind: 'travel', id: 'intake', label: 'Sewage Intake', seconds: 8, pickups: [
+      { x: -3.8, at: 5.5, item: 1 }, { x: 3.8, at: 5.5, item: 2 },
+    ] },
+    { kind: 'combat', id: 'inspection', label: 'Entry Inspection', enemy: 'auditor' },
+    { kind: 'fork', id: 'junction', label: 'Overflow Junction' },
+    { kind: 'combat', id: 'canteen', label: 'Unlicensed Food Court', enemy: 'printer', escort: 'goose' },
+    { kind: 'dialogue', beat: 'salvage' },
+    { kind: 'fork', id: 'salvage-junction', label: 'Salvage Junction', bomb: true },
+    { kind: 'combat', id: 'impound', label: 'Impound Patrol', enemy: impound, escort: arbitration },
+    { kind: 'side', id: 'seizure-gallery', label: 'Seizure Gallery', seconds: SIDE_SECONDS },
+    { kind: 'fork', id: 'maintenance-junction', label: 'Maintenance Junction' },
+    { kind: 'combat', id: 'arbitration', label: 'Arbitration Detail', enemy: arbitration, escort: impound },
+    { kind: 'dialogue', beat: 'boss' },
+    { kind: 'fork', id: 'property-junction', label: 'Joint Property Junction' },
+    { kind: 'magnetic', id: 'magnetic-sprint', label: 'Magnetic Sprint' },
+    { kind: 'combat', id: 'joint-property', label: 'Joint Property', enemy: 'moon' },
+    { kind: 'dialogue', beat: 'exit' },
+    { kind: 'travel', id: 'egress', label: 'Salvage Exit', seconds: 4, pickups: [] },
+    { kind: 'finish' },
+  ];
+}
 
 export const ROUTE_NAMES: Record<Route, string> = { bypass: 'Flood Bypass', pressure: 'Pressure Line' };
 
 export interface PassagePlan {
   difficulty: Difficulty;
+  layout: PassageLayout;
   view: PassageView;
   travel: TravelStep;
 }
 
-const HAZARD_TIMES: Record<Hazard, number> = {
-  scrap: 1.03, pillar: 1.98, canister: 2.77, 'roll-gate': 3.87, 'floor-beam': 4.62, 'ceiling-beam': 5.38,
-};
+const PASSAGE_LAYOUTS = [
+  { id: 'staggered', scrap: { at: 1.03, x: 3.45, y: -0.75 }, pillar: { at: 1.98, x: 1.68 },
+    canister: { at: 2.77, x: -1.42, y: 0.37 }, gearLane: 3.25, gearShift: 0 },
+  { id: 'overhead', scrap: { at: 1.13, x: 2.95, y: 2.12 }, pillar: { at: 2.76, x: -1.72 },
+    canister: { at: 1.99, x: 1.12, y: 1.78 }, gearLane: 2.85, gearShift: -0.38 },
+  { id: 'crossing', scrap: { at: 1.90, x: -3.73, y: 0.16 }, pillar: { at: 1.07, x: 1.86 },
+    canister: { at: 2.72, x: 1.45, y: -0.96 }, gearLane: 3.62, gearShift: 0.33 },
+] as const;
 
-function placeHazard(hazard: Hazard, side: number, width: number, difficulty: Difficulty, random: Random): DebrisPlacement {
-  const at = PORTAL_AFTER_DECISION + HAZARD_TIMES[hazard] + (random() - 0.5) * 0.17;
+type PassagePattern = (typeof PASSAGE_LAYOUTS)[number];
+type PassageLayout = PassagePattern['id'];
+const FIXED_HAZARD_TIMES = { 'roll-gate': 3.87, 'floor-beam': 4.62, 'ceiling-beam': 5.38 };
+
+function placeHazard(hazard: Hazard, layout: PassagePattern, side: number, width: number, difficulty: Difficulty, random: Random): DebrisPlacement {
+  const approach = PORTAL_AFTER_DECISION + (random() - 0.5) * 0.17;
   const offset = (random() - 0.5) * 0.44;
+  if (hazard === 'scrap' || hazard === 'canister') {
+    const shape = layout[hazard];
+    return { kind: hazard, at: approach + shape.at, x: side * (shape.x + offset), y: shape.y + offset * 0.5,
+      radius: hazard === 'scrap' ? 0.76 : 0.89 };
+  }
+  if (hazard === 'pillar') {
+    return { kind: hazard, at: approach + layout.pillar.at, x: side * (layout.pillar.x + offset),
+      y: 1.85, halfSize: { x: 0.89, y: 4.55, z: 0.68 } };
+  }
+  const at = approach + FIXED_HAZARD_TIMES[hazard];
   const beamHalfWidth = width * TUNNEL_HALF_WIDTH + 0.08;
   switch (hazard) {
-    case 'scrap':
-      return { kind: 'scrap', at, x: side * (3.45 + offset), y: 0.15 + offset, radius: 0.76 };
-    case 'pillar':
-      return { kind: 'pillar', at, x: side * (1.63 + offset), y: 1.85, halfSize: { x: 0.89, y: 4.55, z: 0.68 } };
-    case 'canister':
-      return { kind: 'canister', at, x: -side * (1.33 + offset), y: 0.25 + offset, radius: 0.89 };
     case 'floor-beam':
       return { kind: 'beam', at, x: 0, y: -0.80, halfSize: { x: beamHalfWidth, y: 1.86, z: 0.65 } };
     case 'ceiling-beam':
@@ -82,19 +100,31 @@ function placeHazard(hazard: Hazard, side: number, width: number, difficulty: Di
   }
 }
 
-export function planPassage(fork: ForkStep, current: Difficulty, route: Route, random: Random): PassagePlan {
+export function planPassage(fork: ForkStep, current: Difficulty, route: Route, random: Random,
+  layout = pick(random, PASSAGE_LAYOUTS)): PassagePlan {
   const difficulty = difficultyAfterChoice(current, route);
   const { mouthWidth, width, hazardLabel, hazards } = DIFFICULTIES[difficulty];
   const side = random() < 0.5 ? -1 : 1;
-  const debris = hazards.map(hazard => placeHazard(hazard, side, width, difficulty, random)).sort((a, b) => a.at - b.at);
-  const at = PORTAL_AFTER_DECISION + (difficulty >= 4 ? 6.10 : 5.02);
+  const debris = hazards.map(hazard => placeHazard(hazard, layout, side, width, difficulty, random)).sort((a, b) => a.at - b.at);
+  const at = PORTAL_AFTER_DECISION + (difficulty >= 4 ? 6.10 + layout.gearShift * 0.3 : 5.02 + layout.gearShift);
   const pickups: PickupView[] = [
-    { x: -3.25, at, item: 1 }, { x: 3.25, at, item: difficulty >= 2 ? 3 : 2 },
+    { x: -layout.gearLane, at, item: 1 }, { x: layout.gearLane, at, item: difficulty >= 2 ? 3 : 2 },
   ];
   if (fork.bomb) pickups.push({ x: 0, at, item: 'bomb' });
   return {
-    difficulty, view: { mouthWidth, width, hazardLabel },
+    difficulty, layout: layout.id, view: { mouthWidth, width, hazardLabel },
     travel: { kind: 'travel', id: `${fork.id}-${route}`, label: ROUTE_NAMES[route],
       seconds: PORTAL_AFTER_DECISION + BRANCH_SECONDS + MERGE_EXIT_SECONDS, pickups, debris },
+  };
+}
+
+export function planJunction(fork: ForkStep, difficulty: Difficulty, previous: PassageLayout | undefined,
+  random: Random): Record<Route, PassagePlan> {
+  const options = PASSAGE_LAYOUTS.filter(layout => layout.id !== previous);
+  const bypass = pick(random, options);
+  const pressure = pick(random, options.filter(layout => layout !== bypass));
+  return {
+    bypass: planPassage(fork, difficulty, 'bypass', random, bypass),
+    pressure: planPassage(fork, difficulty, 'pressure', random, pressure),
   };
 }

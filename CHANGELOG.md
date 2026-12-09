@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 2.4.1
+
+- Math Tunnel junctions rotate through three layouts with different hazard orders and gear rows. Later fights mix up the lead patrol and the formation, and math retries draw fresh problems within the same lesson.
+- Seizure Gallery rotates through three patrol schedules with climbs, dives, and different debris placements. Magnetic Sprint draws from three mirrored layouts with varied plate spacing.
+- The room shares its seeded course. Math draws and shield drops use separate streams, and the updated contract has fresh best-time slots.
+
 ## 2.4.0
 
 - Bump other pilots in Magnetic Sprint to slow both ships. The impact pushes them apart and shows who was involved in both cockpits.

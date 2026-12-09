@@ -16,7 +16,7 @@ The What Works Clearinghouse recommends systematic practice, clear math language
 | Multiply first | Compound Interest | `2 + 3 × 4 → 2 + 12 = 14` | 19s / 14s |
 | Parentheses first | Compound Interest | `(1 + 3) × 2 → 4 × 2 = 8` | 21s / 16s |
 
-Every pilot opens the run with addition within 10, followed by subtraction. Two correct shots complete each skill. The numbers vary, and practice carries through every math encounter, including the boss.
+Every pilot opens the run with addition within 10, followed by subtraction. Two correct shots complete each skill. Each pilot has a separate sequence of questions, and a repeated expression is redrawn within the same lesson. Practice carries through every math encounter, including the boss.
 
 Flying through a weapon gate sets the damage immediately. The rank sets how far the pilot can advance. At its limit, the pilot keeps practicing the last supported skill. Downgrading returns to simpler arithmetic and preserves progress for a later upgrade. Each co-op pilot keeps their own progress through the run and after a reconnect.
 

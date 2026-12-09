@@ -11,6 +11,7 @@ import type { PlayerView } from '../shared/model.ts';
 import { advanceRoll, FLIGHT_HULL, hullRadius, ROLL_GATE_HULL, sweptHull } from '../shared/ship-roll.ts';
 import type { RollDirection } from '../shared/ship-roll.ts';
 import type { Difficulty } from './difficulty.ts';
+import { integer } from './random.ts';
 import type { Random } from './random.ts';
 
 const GRID_ANGLES = [0, -0.51, 0.51, 1.02];
@@ -29,26 +30,41 @@ const CONTACT_EPSILON = 1e-8;
 
 type ReportImpact = (pilot: string, opponent?: string) => void;
 
-const HAZARDS: readonly (MagneticObstacle & { grade: Difficulty })[] = [
-  { grade: 1, distance: 45, angle: -1.95, halfArc: 0.45 },
-  { grade: 2, distance: 81, angle: 0.22, halfArc: 0.49 },
-  { grade: 3, distance: 122, angle: -0.94, halfArc: 0.81 },
-  { grade: 1, distance: 163, angle: 1.87, halfArc: 0.49 },
-  { grade: 4, distance: 203, angle: 0.17, halfArc: 1.03, slotHalfArc: 0.348 },
-  { grade: 3, distance: 245, angle: 2.74, halfArc: 0.85 },
-  { grade: 5, distance: 281, angle: -0.78, halfArc: 1.35, slotHalfArc: 0.326 },
+type PlatePosition = readonly [fromStart: number, angle: number];
+interface SprintPlate {
+  grade: Difficulty;
+  halfArc: number;
+  slotHalfArc?: number;
+  positions: readonly [PlatePosition, PlatePosition, PlatePosition];
+}
+
+// Each column is a complete line through the cylinder. Keep recovery room
+// between plates and leave the floor open on the easiest routes.
+const HAZARDS: readonly SprintPlate[] = [
+  { grade: 1, halfArc: 0.45, positions: [[45, -1.95], [51, 2.45], [42, -2.52]] },
+  { grade: 2, halfArc: 0.49, positions: [[81, 0.22], [96, -0.27], [79, 1.05]] },
+  { grade: 3, halfArc: 0.81, positions: [[122, -0.94], [129, 1.82], [118, -0.18]] },
+  { grade: 1, halfArc: 0.49, positions: [[163, 1.87], [170, -1.58], [158, -2.25]] },
+  { grade: 4, halfArc: 1.03, slotHalfArc: 0.348, positions: [[203, 0.17], [211, -0.4], [197, -0.92]] },
+  { grade: 3, halfArc: 0.85, positions: [[245, 2.74], [246, 2.89], [237, 1.64]] },
+  { grade: 5, halfArc: 1.35, slotHalfArc: 0.326, positions: [[281, -0.78], [287, 0.53], [278, 0.7]] },
 ];
 
 export function magneticObstacles(difficulty: Difficulty, random: Random): MagneticObstacle[] {
-  // Mirror the whole layout. All pilots see the same course and higher
-  // grades keep earlier hazards while adding rows and widening the plates.
+  const layout = integer(random, 0, HAZARDS[0].positions.length - 1);
   const side = random() < 0.5 ? -1 : 1;
-  return HAZARDS.filter(hazard => hazard.grade <= difficulty).map(({ distance, angle, halfArc, grade, slotHalfArc }) => ({
-    distance: MAGNETIC_START + distance,
-    angle: angle * side,
-    halfArc: halfArc + (difficulty - grade) * 0.10,
-    ...(slotHalfArc === undefined ? {} : { slotHalfArc: slotHalfArc - (difficulty - grade) * 0.014 }),
-  }));
+  return HAZARDS.flatMap(({ positions, halfArc, grade, slotHalfArc }) => {
+    const [fromStart, lane] = positions[layout];
+    // Sample all rows before filtering. The same seed keeps the lower-grade
+    // plates in place when a higher grade adds more of them.
+    const distance = MAGNETIC_START + fromStart + (random() - 0.5) * 4.8;
+    const angle = side * (lane + (random() - 0.5) * 0.24);
+    if (grade > difficulty) return [];
+    return [{
+      distance, angle, halfArc: halfArc + (difficulty - grade) * 0.10,
+      ...(slotHalfArc === undefined ? {} : { slotHalfArc: slotHalfArc - (difficulty - grade) * 0.014 }),
+    }];
+  });
 }
 
 interface Pace {

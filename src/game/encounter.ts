@@ -1,5 +1,7 @@
 import type { EnemyKind, EnemyView } from '../shared/model.ts';
 import type { CombatTuning } from './difficulty.ts';
+import { pick } from './random.ts';
+import type { Random } from './random.ts';
 
 export const ENEMIES = {
   auditor: { name: 'Piss Auditor', shield: 34, interval: 5.4, first: 4.3, damage: 12, color: '#b8cc86' },
@@ -29,19 +31,33 @@ export interface EnemyAttack {
   damage: number;
 }
 
-const lanes = [-3.6, 3.6, -1.6, 1.6, 0, 4.7, -4.7, 0.5];
+interface Formation {
+  lanes: readonly number[];
+  solo: readonly number[];
+  depths: readonly number[];
+  stagger: number;
+}
+
+const INSPECTION: Formation = {
+  lanes: [-3.6, 3.6, -1.6, 1.6, 0, 4.7, -4.7, 0.5], solo: [0], depths: [20, 27, 34], stagger: 0.32,
+};
+const FORMATIONS: readonly Formation[] = [
+  { lanes: [-3.8, -1.1, 1.1, 3.8, 3.5, 1.3, -1.3, -3.5], solo: [-2.7, 2.7], depths: [19, 24, 31, 26], stagger: 0.22 },
+  { lanes: [1.4, -1.4, 4.3, -4.3, -2.9, 2.9, -1.2, 1.2], solo: [1.5, -1.5], depths: [24, 29, 21, 33], stagger: 0.42 },
+  { lanes: [-0.8, 2.1, -3.7, 4.4, 0.9, -2.4, 3.1, -4.3], solo: [0.8, -2.9], depths: [17, 26, 34, 30], stagger: 0.52 },
+];
 
 function makeEnemy(id: number, kind: EnemyKind, slot: number, groupSize: number, now: number, assignee: string | null,
-  tuning: CombatTuning): Enemy {
-  const solo = groupSize === 1;
+  tuning: CombatTuning, formation = INSPECTION): Enemy {
+  const lanes = groupSize === 1 ? formation.solo : formation.lanes;
   const info = ENEMIES[kind];
   const shield = Math.round(info.shield * tuning.shield * (kind === 'moon' ? groupSize : 1));
   return {
     id, kind, shield, maxShield: shield,
-    x: kind === 'moon' || solo ? 0 : lanes[slot % lanes.length],
-    depth: kind === 'moon' ? 30 : 20 + (slot % 3) * 7,
+    x: kind === 'moon' ? 0 : lanes[slot % lanes.length],
+    depth: kind === 'moon' ? 30 : formation.depths[slot % formation.depths.length],
     spawnedAt: now,
-    attackAt: now + info.first * tuning.interval + (slot % 4) * 0.32,
+    attackAt: now + info.first * tuning.interval + (slot % 4) * formation.stagger,
     assignee, printed: false, tuning,
   };
 }
@@ -49,11 +65,13 @@ function makeEnemy(id: number, kind: EnemyKind, slot: number, groupSize: number,
 // Replicating the authored pack per pilot increases the number of targets
 // without multiplying the damage from each attack. The solo boss is a single
 // target at any size, so scale its health and threaten each living ship instead.
-export function makeWave(kinds: EnemyKind[], pilots: string[], now: number, tuning: CombatTuning, nextId: () => number): Enemy[] {
+export function makeWave(kinds: EnemyKind[], pilots: string[], now: number, tuning: CombatTuning, nextId: () => number,
+  random?: Random): Enemy[] {
+  const formation = random ? pick(random, FORMATIONS) : INSPECTION;
   return kinds.flatMap((kind, kindIndex) => {
     const copies = kind === 'moon' ? 1 : pilots.length;
     return Array.from({ length: copies }, (_, index) => {
-      return makeEnemy(nextId(), kind, kindIndex * pilots.length + index, pilots.length, now, pilots[index] ?? null, tuning);
+      return makeEnemy(nextId(), kind, kindIndex * pilots.length + index, pilots.length, now, pilots[index] ?? null, tuning, formation);
     });
   });
 }
@@ -92,7 +110,7 @@ export function tickEnemies(enemies: Enemy[], living: string[], now: number, nex
     }
     if (enemy.kind === 'printer' && !enemy.printed && enemy.shield < enemy.maxShield * 0.74) {
       enemy.printed = true;
-      const cutlet = makeEnemy(nextId(), 'cutlet', enemy.id, living.length, now, enemy.assignee, enemy.tuning);
+      const cutlet = makeEnemy(nextId(), 'cutlet', 0, living.length, now, enemy.assignee, enemy.tuning);
       cutlet.x = enemy.x <= 0 ? enemy.x + 2.2 : enemy.x - 2.2;
       cutlet.depth = enemy.depth - 6;
       printed.push(cutlet);

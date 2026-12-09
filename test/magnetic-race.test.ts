@@ -10,16 +10,22 @@ const lineUp = (...ids: string[]) => ids.map(id => ({ id, roll: 0 }));
 
 test('the route grades keep earlier magnetic plates and make later layouts tighter', () => {
   const grades: Difficulty[] = [1, 2, 3, 4, 5];
-  const layouts = grades.map(grade => magneticObstacles(grade, () => 0.75));
-  assert.deepEqual(layouts.map(layout => layout.length), [2, 3, 5, 6, 7]);
-  assert.deepEqual(layouts.map(layout => layout.filter(plate => plate.slotHalfArc !== undefined).length), [0, 0, 0, 1, 2]);
-  for (const [index, layout] of layouts.slice(0, -1).entries()) {
-    for (const plate of layout) {
-      const after = layouts[index + 1].find(candidate => candidate.distance === plate.distance);
-      assert.equal(after?.angle, plate.angle);
-      assert.ok(after.halfArc > plate.halfArc);
+  const startingLines = new Set<number>();
+  for (const roll of [0.15, 0.52, 0.75]) {
+    const layouts = grades.map(grade => magneticObstacles(grade, () => roll));
+    startingLines.add(layouts[0][0].distance);
+    assert.deepEqual(layouts.map(layout => layout.length), [2, 3, 5, 6, 7]);
+    assert.deepEqual(layouts.map(layout => layout.filter(plate => plate.slotHalfArc !== undefined).length), [0, 0, 0, 1, 2]);
+    assert.ok(layouts[0].every(plate => Math.abs(plate.angle) > plate.halfArc + 1.0));
+    for (const [index, layout] of layouts.slice(0, -1).entries()) {
+      for (const plate of layout) {
+        const after = layouts[index + 1].find(candidate => candidate.distance === plate.distance);
+        assert.equal(after?.angle, plate.angle);
+        assert.ok(after.halfArc > plate.halfArc);
+      }
     }
   }
+  assert.equal(startingLines.size, 3);
 });
 
 test('a swept magnetic impact catches the wrapped angle once and slows only that ship', () => {

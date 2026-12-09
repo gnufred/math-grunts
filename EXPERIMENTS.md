@@ -2,6 +2,16 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Seeded course variety in 2.4.1
+
+The gallery used one spawn schedule and Magnetic Sprint only mirrored a single set of plates. The tunnel changed obstacle coordinates within one layout. Each mode now has three layouts with different timing and placement. The gallery patrols climb and dive along the same paths used by projectile collision. Math waves vary their formations and later leads. Junction previews exclude the last flown pattern and offer two distinct alternatives.
+
+Separate draws come from the run seed and the junction, stage, or seat they belong to. A missed-shot test confirms that new questions do not shift any later layout. Shield drops previously used event IDs to decide where to land. Sector draws now handle scatter, and the first gallery drop stays within reach on the center line. The first and last math encounters keep their authored enemy roles.
+
+An 80-seed sweep finished every centered solo run at grade 1 with a correct shot every six seconds. Another 80 solo or two-pilot runs cleared the harder routes and took both Math Tunnel roll gates without hitting them. A separate set of 160 grade 4 and 5 sprint runs took every cyan slot at full boost without impact.
+
+Two seeded solo Chromium runs showed different tunnel hazards, gallery patrols, and sprint plates. The first parallel browser run closed after those captures. Repeating the room check with two Chromium clients on one machine confirmed matching passages, combat formations, gallery patrols and debris, and grade 5 sprint geometry. Both pilots rejoined the boss tunnel at 98.55 seconds. All 81 automated tests and both production builds passed.
+
 ## Crew contact in Magnetic Sprint in 2.4.0
 
 The room sweeps active racers against each other in wrapped angle and forward distance. When two ships touch, both lose speed and drift apart. The pair has to clear a small margin before a second hit. For nearby simultaneous contacts, each involved ship takes one speed cut at that instant. The room publishes one event for each pair, so both cockpits can name the rival and draw the same burst.

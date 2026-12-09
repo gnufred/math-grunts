@@ -7,6 +7,8 @@ import { closestContact } from './collision.ts';
 import type { FlightPoint } from './collision.ts';
 import type { Difficulty } from './difficulty.ts';
 import { ENEMIES, hitEnemy } from './encounter.ts';
+import { pick } from './random.ts';
+import type { Random } from './random.ts';
 
 const FIRE_INTERVAL = 0.21;
 const BLASTER_DAMAGE = 18;
@@ -27,16 +29,37 @@ interface PatrolPlan {
   kind: PatrolKind;
   y: number;
   spacing?: number;
+  maneuver?: 'climb' | 'dive';
 }
 
-const PATROL: readonly PatrolPlan[] = [
-  { at: 1.5, kind: 'cutlet', y: 0.2 },
-  { at: 2.85, kind: 'goose', y: 2.35 },
-  { at: 4.35, kind: 'auditor', y: -1.3 },
-  { at: 6.15, kind: 'printer', y: 0.8 },
-  { at: 8.5, kind: 'goose', y: 3.35 },
-  { at: 9.95, kind: 'auditor', y: 0.3 },
+const GALLERY_LAYOUTS: readonly { scrapHigh: boolean; shift: number; patrols: readonly PatrolPlan[] }[] = [
+  { scrapHigh: false, shift: 0, patrols: [
+    { at: 2.85, kind: 'goose', y: 3.25, maneuver: 'dive' },
+    { at: 4.35, kind: 'auditor', y: -1.35 },
+    { at: 6.15, kind: 'printer', y: 0.6 },
+    { at: 8.50, kind: 'goose', y: 3.35 },
+    { at: 9.95, kind: 'auditor', y: 3.15, maneuver: 'dive' },
+  ] },
+  { scrapHigh: true, shift: 0.38, patrols: [
+    { at: 2.95, kind: 'auditor', y: -1.6 },
+    { at: 3.37, kind: 'goose', y: 3.65, maneuver: 'dive', spacing: -2 },
+    { at: 5.85, kind: 'printer', y: 2.35 },
+    { at: 8.02, kind: 'auditor', y: 2.85, maneuver: 'dive' },
+    { at: 9.38, kind: 'goose', y: -1.65, maneuver: 'climb' },
+  ] },
+  { scrapHigh: false, shift: -0.44, patrols: [
+    { at: 2.65, kind: 'auditor', y: 2.95 },
+    { at: 4.06, kind: 'printer', y: -1.45 },
+    { at: 5.70, kind: 'goose', y: 0.35, maneuver: 'climb' },
+    { at: 8.62, kind: 'goose', y: 3.4, maneuver: 'dive' },
+    { at: 9.05, kind: 'auditor', y: -1.1, spacing: -3 },
+  ] },
 ];
+
+export interface GalleryPlan {
+  readonly patrols: readonly PatrolPlan[];
+  readonly debris: readonly DebrisPlacement[];
+}
 
 export interface PilotSweep {
   from: FlightPoint;
@@ -77,18 +100,38 @@ interface SideEvents {
   destroy(enemy: Pick<Patrol, 'id' | 'kind'>, actorId: string, point: SidePoint): void;
 }
 
-export function sideShooterDebris(difficulty: Difficulty): DebrisPlacement[] {
-  const obstacles: DebrisPlacement[] = [];
-  if (difficulty >= 2) obstacles.push({ kind: 'scrap', x: 0, y: -1.4, at: 5.2, radius: 0.81 });
-  if (difficulty >= 3) obstacles.push({ kind: 'canister', x: 0, y: 2.2, at: 8.15, radius: 0.93 });
-  if (difficulty >= 4) obstacles.push({ kind: 'beam', x: 0, y: -1.7, at: 11.5, halfSize: { x: 9.5, y: 0.95, z: 0.66 } });
-  if (difficulty >= 5) obstacles.push({ kind: 'beam', x: 0, y: 3.7, at: 13.2, halfSize: { x: 9.5, y: 1.4, z: 0.66 } });
-  return obstacles;
+export function planGallery(difficulty: Difficulty, crewSize: number, random: Random): GalleryPlan {
+  const { scrapHigh, shift, patrols: base } = pick(random, GALLERY_LAYOUTS);
+  // Give every crew the same brief aiming lesson while the camera settles.
+  const patrols: PatrolPlan[] = [{ at: 1.5, kind: 'cutlet', y: 0.2 }, ...base];
+  if (difficulty >= 3) patrols.push({ at: 11.2, kind: 'cutlet', y: -1.6, maneuver: 'climb' });
+  if (difficulty >= 5) patrols.push({ at: 11.65, kind: 'printer', y: 2.8 });
+  for (let index = 1; index < crewSize; index++) {
+    patrols.push({ at: 2.4 + index * 1.6, kind: index === 3 ? 'auditor' : 'cutlet',
+      y: [0, 3.6, -0.65, 2.1][index], spacing: 2 });
+    patrols.push({ at: 7.8 + index * 1.05, kind: 'goose', y: [0, -1.55, 1.3, 3.8][index], spacing: 2,
+      maneuver: index === 1 ? 'climb' : 'dive' });
+  }
+
+  const debris: DebrisPlacement[] = [];
+  if (difficulty >= 2) debris.push({ kind: 'scrap', x: 0, y: scrapHigh ? 2.05 : -1.45, at: 5.2 + shift, radius: 0.81 });
+  if (difficulty >= 3) debris.push({ kind: 'canister', x: 0, y: scrapHigh ? -1.4 : 2.2, at: 8.15 + shift, radius: 0.93 });
+  if (difficulty >= 4) debris.push({ kind: 'beam', x: 0, y: -1.7, at: 11.5 + shift, halfSize: { x: 9.5, y: 0.95, z: 0.66 } });
+  if (difficulty >= 5) debris.push({ kind: 'beam', x: 0, y: 3.7, at: 13.2 + shift, halfSize: { x: 9.5, y: 1.4, z: 0.66 } });
+  return {
+    patrols: patrols.map((row, index) => index === 0 ? row : { ...row,
+      at: row.at + (random() - 0.5) * 0.28, y: row.y + (random() - 0.5) * 0.20,
+    }).sort((a, b) => a.at - b.at),
+    debris,
+  };
 }
 
 function patrolPoint(enemy: Patrol, age: number): SidePoint {
   const elapsed = Math.max(0, age - enemy.at);
-  return { station: enemy.entryStation + elapsed * SIDE_PATROL_SPEED, y: enemy.y + 0.34 * Math.sin(elapsed * 2.6) };
+  const progress = clamp(elapsed / 1.65, 0, 1);
+  const maneuver = enemy.maneuver === 'climb' ? 1.72 : enemy.maneuver === 'dive' ? -1.72 : 0;
+  const y = enemy.y + maneuver * progress * progress * (3 - 2 * progress) + 0.26 * Math.sin(elapsed * 2.6);
+  return { station: enemy.entryStation + elapsed * SIDE_PATROL_SPEED, y };
 }
 
 function boltPoint(bolt: Bolt, age: number): SidePoint {
@@ -112,7 +155,7 @@ export class SideShooter {
   private age = 0;
   private kills = 0;
 
-  constructor(station: number, pilots: { id: string; x: number }[], difficulty: Difficulty, nextId: () => number) {
+  constructor(station: number, pilots: { id: string; x: number }[], difficulty: Difficulty, plan: GalleryPlan, nextId: () => number) {
     this.station = station;
     this.difficulty = difficulty;
     this.nextId = nextId;
@@ -120,14 +163,7 @@ export class SideShooter {
       this.pilots.set(pilot.id, { id: pilot.id, entryX: pilot.x, offset: [0, -2.0, 1.7, -3.8][index],
         lead: 0, held: false, queued: false, fireAt: SIDE_TURN_SECONDS });
     }
-    this.schedule = PATROL.slice();
-    if (difficulty >= 3) this.schedule.push({ at: 11.2, kind: 'cutlet', y: -1.6 });
-    if (difficulty >= 5) this.schedule.push({ at: 11.65, kind: 'printer', y: 2.8 });
-    for (let index = 1; index < pilots.length; index++) {
-      this.schedule.push({ at: 2.4 + index * 1.6, kind: index === 3 ? 'auditor' : 'cutlet', y: [0, 3.6, -0.65, 2.1][index], spacing: 2 });
-      this.schedule.push({ at: 7.8 + index * 1.05, kind: 'goose', y: [0, -1.55, 1.3, 3.8][index], spacing: 2 });
-    }
-    this.schedule.sort((a, b) => a.at - b.at);
+    this.schedule = plan.patrols.slice();
   }
 
   setFiring(id: string, firing: boolean): void {

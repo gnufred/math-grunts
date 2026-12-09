@@ -16,6 +16,11 @@ export type WeaponCycle =
   | { mode: 'answering'; question: Question }
   | { mode: 'reviewing'; review: MathReview; readyAt: number };
 
+export interface QuestionSource {
+  random: Random;
+  previous: readonly string[];
+}
+
 interface MathLoadout {
   weapon: WeaponRank;
   bomb: boolean;
@@ -37,9 +42,10 @@ export function mathTarget(enemies: readonly Enemy[], pilotId: string): Enemy | 
     ?? enemies.find(enemy => enemy.shield > 0);
 }
 
-export function openMathShot(loadout: MathLoadout, id: number, targetId: number, now: number, random: Random): void {
+export function openMathShot(loadout: MathLoadout, id: number, targetId: number, now: number, source: QuestionSource): void {
   const useBomb = loadout.bomb && loadout.armed;
-  const question = makeQuestion(id, targetId, loadout.weapon, now, random, loadout.practice, useBomb);
+  const question = makeQuestion(id, targetId, loadout.weapon, now, source.random, loadout.practice, useBomb, source.previous);
+  source.previous = question.prompt.expressions;
   loadout.weaponCycle = { mode: 'answering', question };
   if (useBomb) {
     loadout.bomb = false;

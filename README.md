@@ -33,6 +33,7 @@ Press **Esc** or select **Menu** to return to the launch bay. The current squad 
 ### Routes and repairs
 
 - At each junction, the route leader has 3.25 seconds to choose for the crew. Vesper leads when available, even if another pilot hosts. A centered leader takes the Flood Bypass. The selected mouth arrives 4.5 seconds after the choice opens. Harder passages tighten the entrance, add obstacles, and toughen the next encounter. Each choice carries into the next section.
+- Each run changes the tunnel layouts, gear rows, enemy formations, gallery patrol routes, and sprint plate placement. The room shares one layout for each section, and the next junction offers two layouts different from the one you just flew.
 - Gear gates show their lane, damage, and math skills. Fly through the lane to equip a weapon or stow a Math Bomb. Use the countdown and alignment cue to line up before the crossing.
 - Cyan orbs repair up to 10 shield each, with a limit of three per pilot per recovery stretch or gallery pass. Math encounters give the squad 3.25 seconds to collect once the wave clears. In the gallery, collect drops as you fly past. Every pilot can use the same orb once.
 - A wall scrape costs 8 shield and debris costs 14. A continuous scrape registers once until you pull away. Loose debris shatters, while pillars and barriers stay solid. Your ship jolts on impact and the screen edges tint briefly. System reduced motion disables the jolt and edge tint.

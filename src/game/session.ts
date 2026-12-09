@@ -10,7 +10,7 @@ import { BRANCH_SECONDS, JUNCTION_SECONDS, PORTAL_AFTER_DECISION, trackDistance 
 import { routeFromSteering, trackLandmarks } from '../shared/track-layout.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
 import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../shared/shield-orbs.ts';
-import { CONTRACT, planPassage, ROUTE_NAMES } from './course.ts';
+import { planContract, planJunction, ROUTE_NAMES } from './course.ts';
 import type { CourseStep, ForkStep, PassagePlan } from './course.ts';
 import {
   constrainFlight, debrisContact, DEBRIS_DAMAGE, flightPoint, WALL_DAMAGE, WALL_REARM_DISTANCE, WALL_REARM_SECONDS,
@@ -22,15 +22,15 @@ import { ENEMIES, hitEnemy, makeWave, tickEnemies, viewEnemy } from './encounter
 import type { Enemy } from './encounter.ts';
 import { MagneticRace, magneticObstacles } from './magnetic-race.ts';
 import { mathReviewCycle, mathTarget, openMathShot, rearmSolvedShot, resolveMathShot, steerMathTunnel } from './math-tunnel.ts';
-import type { WeaponCycle } from './math-tunnel.ts';
+import type { QuestionSource, WeaponCycle } from './math-tunnel.ts';
 import { BOMB, WEAPONS } from './math.ts';
 import type { FailedAnswer, Question } from './math.ts';
 import type { MathPractice } from './math-curriculum.ts';
 import { isInPickupLane } from './pickups.ts';
 import { scatterShieldOrbs, scatterSideShieldOrb, shieldOrbContact } from './shield-recovery.ts';
-import { SideShooter, sideShooterDebris } from './side-shooter.ts';
+import { planGallery, SideShooter } from './side-shooter.ts';
 import type { PilotSweep } from './side-shooter.ts';
-import { pick, seededRandom } from './random.ts';
+import { pick, randomFor, seededRandom } from './random.ts';
 import type { Random } from './random.ts';
 import { getExchange, JOBS } from './story.ts';
 import type { Job, StoryBeat } from './story.ts';
@@ -47,6 +47,7 @@ interface Player extends PlayerView {
   raceControls: MagneticControls;
   weaponCycle: WeaponCycle;
   practice: MathPractice;
+  questions: QuestionSource;
   touchingWall: boolean;
   wallReadyAt: number;
   debrisHits: Set<number>;
@@ -77,9 +78,9 @@ export class GameSession {
   phase: Phase = 'lobby';
   private paused = false;
   private readonly newSeed: () => number;
-  private mathRandom: Random = seededRandom(0);
   private storyRandom: Random = seededRandom(0);
-  private courseRandom: Random = seededRandom(0);
+  private dropRandom: Random = seededRandom(0);
+  private courseSeed = 0;
   private job: Job = JOBS[0];
   private runId: string | null = null;
   private revision = 0;
@@ -98,6 +99,7 @@ export class GameSession {
   private track: TrackView = { junctions: [] };
   private difficulty: Difficulty = STARTING_DIFFICULTY;
   private upcomingPassages: Record<Route, PassagePlan> | null = null;
+  private previousPassage: PassagePlan['layout'] | undefined;
   private debris: DebrisView[] = [];
   private result: RunResult | null = null;
   private crewSize = 1;
@@ -118,7 +120,8 @@ export class GameSession {
       id, pilot, x: 0, y: 0, roll: 0, shield: MAX_SHIELD, weapon: 1, bomb: false, armed: false,
       connected: true, ready: this.players.size === 0, steering: NEUTRAL, raceControls: NEUTRAL_RACE,
       weaponCycle: { mode: 'rearming', readyAt: 0 },
-      practice: {}, touchingWall: false, wallReadyAt: 0, debrisHits: new Set(), collectedOrbs: new Set(),
+      practice: {}, questions: { random: seededRandom(0), previous: [] },
+      touchingWall: false, wallReadyAt: 0, debrisHits: new Set(), collectedOrbs: new Set(),
     });
     this.revision++;
     return true;
@@ -353,7 +356,7 @@ export class GameSession {
       destroy: (enemy, actorId, point) => {
         const wreck = { ...point, x: 0 };
         this.recordKill(enemy, actorId, wreck);
-        this.shieldOrbs.push(scatterSideShieldOrb(enemy, wreck, end, ++this.serial));
+        this.shieldOrbs.push(scatterSideShieldOrb(enemy, wreck, end, ++this.serial, this.dropRandom));
       },
     });
     if (this.finishIfWiped()) return;
@@ -373,7 +376,7 @@ export class GameSession {
     const players = [...this.players.values()].map(member => {
       const {
         steering: _steering, raceControls: _raceControls, weaponCycle: _weaponCycle, touchingWall: _touchingWall, practice: _practice,
-        wallReadyAt: _wallReadyAt, debrisHits: _debrisHits, collectedOrbs: _collectedOrbs, ...view
+        questions: _questions, wallReadyAt: _wallReadyAt, debrisHits: _debrisHits, collectedOrbs: _collectedOrbs, ...view
       } = member;
       return view;
     });
@@ -414,11 +417,10 @@ export class GameSession {
     if (crew.length > 1 && !crew.some(member => member.pilot === 'vesper')) return 'Choose Vesper to lead the squad.';
 
     const seed = this.newSeed();
-    this.mathRandom = seededRandom(seed);
     // Keep dialogue on its own stream so another math attempt can't change
     // the story we already committed to for this run.
     this.storyRandom = seededRandom(seed ^ 0x85ebca6b);
-    this.courseRandom = seededRandom(seed ^ 0x9e3779b9);
+    this.courseSeed = seed;
     this.job = pick(this.storyRandom, JOBS);
     this.runId = crypto.randomUUID();
     this.time = 0;
@@ -431,15 +433,17 @@ export class GameSession {
     this.track = { junctions: [] };
     this.difficulty = STARTING_DIFFICULTY;
     this.upcomingPassages = null;
+    this.previousPassage = undefined;
     this.debris = [];
     this.enemies = [];
     this.shieldOrbs = [];
-    this.remaining = CONTRACT.slice();
+    this.remaining = planContract(randomFor(seed, 'contract'));
     this.events = [];
     this.counters = { kills: 0, correct: 0, attempted: 0 };
     this.crewSize = crew.length;
     for (const [index, member] of [...this.players.values()].entries()) {
       member.weaponCycle = { mode: 'rearming', readyAt: 0 };
+      member.questions = { random: randomFor(seed, `math:${index}`), previous: [] };
       member.collectedOrbs.clear();
       Object.assign(member, {
         x: [0, -0.75, 0.75, 1.5][index], y: 0, roll: 0, shield: member.connected ? MAX_SHIELD : 0,
@@ -465,6 +469,7 @@ export class GameSession {
     this.track = { junctions: [] };
     this.difficulty = STARTING_DIFFICULTY;
     this.upcomingPassages = null;
+    this.previousPassage = undefined;
     this.debris = [];
     for (const player of this.players.values()) {
       player.weaponCycle = { mode: 'rearming', readyAt: 0 };
@@ -493,6 +498,7 @@ export class GameSession {
     if (next.kind === 'fork') {
       this.openJunction(next);
     } else if (next.kind === 'side') {
+      this.dropRandom = randomFor(this.courseSeed, `drops:${next.id}`);
       this.beginSideShooter();
     } else if (next.kind === 'magnetic') {
       if (!this.track.magnetic) this.surveyMagneticSection(this.time);
@@ -509,7 +515,9 @@ export class GameSession {
       this.wavePilots = Math.max(1, pilots.length);
       const tuning = DIFFICULTIES[this.difficulty].combat;
       const enemies = tuning.escort && next.escort ? [next.enemy, next.escort] : [next.enemy];
-      this.enemies = makeWave(enemies, pilots.map(player => player.id), this.time, tuning, () => ++this.serial);
+      this.dropRandom = randomFor(this.courseSeed, `drops:${next.id}`);
+      const formation = next.id === 'inspection' || next.enemy === 'moon' ? undefined : randomFor(this.courseSeed, `formation:${next.id}`);
+      this.enemies = makeWave(enemies, pilots.map(player => player.id), this.time, tuning, () => ++this.serial, formation);
       for (const player of this.players.values()) {
         player.collectedOrbs.clear();
         if (player.weaponCycle.mode !== 'reviewing') player.weaponCycle = { mode: 'rearming', readyAt: this.time + 0.45 };
@@ -528,12 +536,13 @@ export class GameSession {
     this.shieldOrbs = [];
     if (!this.track.sideGallery) this.surveySideGallery(this.time);
     const pilots = [...this.players.values()].filter(player => player.shield > 0);
-    this.sideShooter = new SideShooter(this.track.sideGallery!.station, pilots, this.difficulty, () => ++this.serial);
+    const layout = planGallery(this.difficulty, pilots.length, randomFor(this.courseSeed, 'seizure-gallery'));
+    this.sideShooter = new SideShooter(this.track.sideGallery!.station, pilots, this.difficulty, layout, () => ++this.serial);
     for (const pilot of pilots) {
       pilot.steering = NEUTRAL;
       pilot.collectedOrbs.clear();
     }
-    this.placeDebris(sideShooterDebris(this.difficulty));
+    this.placeDebris(layout.debris);
   }
 
   private placeDebris(placements: readonly DebrisPlacement[]): void {
@@ -550,13 +559,12 @@ export class GameSession {
   private surveyMagneticSection(startAt: number): void {
     const station = trackDistance(startAt, this.track);
     this.track = { ...this.track, magnetic: {
-      startAt, station, exitAt: null, obstacles: magneticObstacles(this.difficulty, this.courseRandom),
+      startAt, station, exitAt: null, obstacles: magneticObstacles(this.difficulty, randomFor(this.courseSeed, 'magnetic-sprint')),
     } };
   }
 
   private openJunction(fork: ForkStep): void {
-    const bypass = planPassage(fork, this.difficulty, 'bypass', this.courseRandom);
-    const pressure = planPassage(fork, this.difficulty, 'pressure', this.courseRandom);
+    const { bypass, pressure } = planJunction(fork, this.difficulty, this.previousPassage, randomFor(this.courseSeed, `junction:${fork.id}`));
     this.upcomingPassages = { bypass, pressure };
     const lockAt = this.time + JUNCTION_SECONDS;
     const splitAt = lockAt + PORTAL_AFTER_DECISION;
@@ -663,6 +671,7 @@ export class GameSession {
     const route = routeFromSteering(leader?.x ?? 0);
     const chosen = this.upcomingPassages[route];
     this.difficulty = chosen.difficulty;
+    this.previousPassage = chosen.layout;
     this.route = route;
     this.track = { ...this.track, junctions: [...this.track.junctions.slice(0, -1), { ...junction, route }] };
     this.upcomingPassages = null;
@@ -738,7 +747,7 @@ export class GameSession {
 
   private issueQuestion(player: Player): void {
     const target = mathTarget(this.enemies, player.id);
-    if (target) openMathShot(player, ++this.serial, target.id, this.time, this.mathRandom);
+    if (target) openMathShot(player, ++this.serial, target.id, this.time, player.questions);
   }
 
   private armBomb(player: Player): void {
@@ -827,7 +836,7 @@ export class GameSession {
   private damageEnemy(enemy: Enemy, amount: number, actorId: string): void {
     if (hitEnemy(enemy, amount) && enemy.shield === 0) {
       this.recordKill(enemy, actorId);
-      this.shieldOrbs.push(...scatterShieldOrbs(enemy, this.time, this.wavePilots, () => ++this.serial));
+      this.shieldOrbs.push(...scatterShieldOrbs(enemy, this.time, this.wavePilots, this.dropRandom, () => ++this.serial));
     }
   }
 

@@ -4,6 +4,8 @@ import { GameSession } from '../src/game/session.ts';
 import { BOMB, WEAPONS } from '../src/game/math.ts';
 import { DIFFICULTIES } from '../src/game/difficulty.ts';
 import { ENEMIES } from '../src/game/encounter.ts';
+import { planGallery } from '../src/game/side-shooter.ts';
+import { randomFor } from '../src/game/random.ts';
 import type { ShieldOrb, Snapshot, Steering } from '../src/shared/model.ts';
 import { DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
 import { FORWARD_SPEED, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
@@ -75,7 +77,8 @@ function flyHardRoutes(state: Snapshot, choices = 'RRRR'): FlightPose {
   const obstacle = state.debris.find(item => state.time < item.at + 0.20);
   if (obstacle?.kind === 'roll-gate') return { x: 0, y: 0, roll: state.time > obstacle.at - 0.65 ? -1 : 0 };
   if (obstacle?.kind === 'pillar') return { x: -Math.sign(obstacle.x) * 2, y: 0 };
-  if (obstacle?.kind === 'canister' || (obstacle?.kind === 'beam' && obstacle.y < 0)) return { x: 0, y: 2.3 };
+  if (obstacle?.kind === 'canister') return { x: 0, y: obstacle.y > 1 ? -0.75 : 2.3 };
+  if (obstacle?.kind === 'beam' && obstacle.y < 0) return { x: 0, y: 2.3 };
   if (obstacle) return { x: 0, y: 0 };
   const gear = stage.pickups.find(item => item.item === 3 || item.item === 2);
   return { x: gear && stage.age < gear.at + 0.04 ? gear.x : 0, y: 0 };
@@ -119,7 +122,8 @@ test('a missed shot puts only its pilot in review, including when that pilot rej
   assert.equal(reviewing.question, null);
   assert.equal(reviewing.mathReview?.questionId, other.id);
   assert.deepEqual(next.events, reviewing.events);
-  assert.ok(reviewing.players.every(player => !Object.hasOwn(player, 'weaponCycle') && !Object.hasOwn(player, 'practice')));
+  assert.ok(reviewing.players.every(player => !Object.hasOwn(player, 'weaponCycle') &&
+    !Object.hasOwn(player, 'practice') && !Object.hasOwn(player, 'questions')));
   game.setConnected(crew[1], false);
   game.setConnected(crew[1], true);
   assert.deepEqual(game.snapshot(crew[1]).mathReview, reviewing.mathReview);
@@ -742,9 +746,13 @@ test('gallery bolts damage a pilot in their lane and higher-grade debris uses th
   const entry = until(game, state => state.flightMode === 'side-shooter', { pose: flyHardRoutes });
   const scrap = entry.debris.find(obstacle => obstacle.kind === 'scrap')!;
   assert.ok(scrap);
-  const underFire = until(game, state => state.stage!.age >= 4.18);
+  const armed = until(game, state => Boolean(state.sideShooter?.bolts.some(bolt => bolt.hostile)));
+  const bolt = armed.sideShooter!.bolts.find(projectile => projectile.hostile)!;
+  const before = entry.events.at(-1)?.id ?? 0;
+  const underFire = until(game, state => state.events.some(event =>
+    event.type === 'impact' && event.source === 'enemy' && event.id > before), { pose: () => ({ x: 0, y: bolt.y }) });
   const hit = underFire.events.find(event => event.type === 'impact' && event.source === 'enemy' &&
-    event.id > (entry.events.at(-1)?.id ?? 0));
+    event.id > before);
   assert.ok(hit && hit.targetId === pilot && hit.amount! > 0);
 
   const debrisHit = until(game, state => state.events.some(event => event.debrisImpact?.obstacle.id === scrap.id),
@@ -754,19 +762,80 @@ test('gallery bolts damage a pilot in their lane and higher-grade debris uses th
   assert.ok(!debrisHit.debris.some(obstacle => obstacle.id === scrap.id));
 });
 
-test('a centered pilot can clear every easier passage by answering math alone', () => {
-  const game = start(1);
-  const done = until(game, snap => {
-    assert.equal(snap.players[0].x, 0);
-    assert.equal(snap.players[0].y, 0);
-    assert.equal(snap.debris.length, 0);
-    assert.ok(!snap.events.some(event => event.type === 'impact' && event.source !== 'enemy'));
-    return snap.phase === 'won';
-  }, { pace: 6 });
-  assert.ok(done.players[0].shield > 0);
-  assert.deepEqual(done.track.junctions.map(junction => [junction.route, junction.passages.bypass.mouthWidth]),
-    Array.from({ length: 4 }, () => ['bypass', DIFFICULTIES[1].mouthWidth]));
-  assert.ok(!JSON.stringify(done).includes('"difficulty"'));
+test('all three gallery layouts can be drawn and keep their patrol and obstacle budgets', () => {
+  const openingKinds = new Set<string>();
+  for (const seed of [517, 3, 1]) {
+    const plan = (grade: 1 | 3, crewSize: number) => planGallery(grade, crewSize, randomFor(seed, 'seizure-gallery'));
+    const harder = plan(3, 4);
+    assert.deepEqual(harder, plan(3, 4));
+    assert.equal(harder.patrols.length, 13);
+    assert.equal(harder.debris.length, 2);
+    assert.ok(harder.patrols.some(row => row.maneuver === 'climb'));
+    assert.ok(harder.patrols.some(row => row.maneuver === 'dive'));
+    const easier = plan(1, 1);
+    assert.deepEqual(easier.debris, []);
+    assert.equal(easier.patrols.length, 6);
+    openingKinds.add(easier.patrols.map(row => row.kind).join(','));
+  }
+  assert.equal(openingKinds.size, 3);
+});
+
+test('a crew shares its seeded layouts and a missed shot cannot reroll the rest of the course', () => {
+  function survey(seed: number, miss: boolean) {
+    const game = start(2, seed);
+    if (miss) {
+      until(game, snap => snap.question !== null, { size: 2, answer: false });
+      const question = game.snapshot(crew[1]).question!;
+      game.command(crew[1], { type: 'answer', question: question.id, values: ['-999'] });
+      game.command(crew[1], { type: 'continue-math-review', question: question.id });
+    }
+
+    const layouts = new Map<string, unknown>();
+    const entry = until(game, snap => {
+      const stage = snap.stage;
+      if (!stage || layouts.has(stage.id)) return snap.magneticRace?.phase === 'entry';
+      if (stage.id === 'junction-pressure' || stage.id === 'seizure-gallery') {
+        const peer = game.snapshot(crew[1]);
+        assert.deepEqual(peer.track, snap.track);
+        assert.deepEqual(peer.debris, snap.debris);
+        const start = snap.time - stage.age;
+        const debris = snap.debris.map(({ id: _id, station: _station, at, ...shape }) =>
+          ({ ...shape, at: Number((at - start).toFixed(6)) }));
+        layouts.set(stage.id, { debris, gear: stage.pickups });
+      }
+      if (stage.id === 'impound' && snap.enemies.length) {
+        layouts.set(stage.id, snap.enemies.map(({ kind, x, depth }) => ({ kind, x, depth })));
+        assert.deepEqual(game.snapshot(crew[1]).enemies, snap.enemies);
+      }
+      return snap.magneticRace?.phase === 'entry';
+    }, { size: 2, pose: snap => flyHardRoutes(snap, 'RRLR') });
+    const sprint = entry.track.magnetic!.obstacles;
+    assert.deepEqual(game.snapshot(crew[1]).track.magnetic!.obstacles, sprint);
+    return { tunnel: layouts.get('junction-pressure'), wave: layouts.get('impound'), gallery: layouts.get('seizure-gallery'), sprint };
+  }
+
+  const first = survey(517, false);
+  assert.ok(first.tunnel && first.wave && first.gallery);
+  assert.deepEqual(survey(517, true), first);
+  const other = survey(1, false);
+  for (const key of ['tunnel', 'wave', 'gallery', 'sprint'] as const) assert.notDeepEqual(other[key], first[key], key);
+});
+
+test('a centered pilot can clear the easier layout variants by answering math alone', () => {
+  for (const seed of [517, 3, 1]) {
+    const game = start(1, seed);
+    const done = until(game, snap => {
+      assert.equal(snap.players[0].x, 0);
+      assert.equal(snap.players[0].y, 0);
+      assert.equal(snap.debris.length, 0);
+      assert.ok(!snap.events.some(event => event.type === 'impact' && event.source !== 'enemy'));
+      return snap.phase === 'won';
+    }, { pace: 6 });
+    assert.ok(done.players[0].shield > 0);
+    assert.deepEqual(done.track.junctions.map(junction => [junction.route, junction.passages.bypass.mouthWidth]),
+      Array.from({ length: 4 }, () => ['bypass', DIFFICULTIES[1].mouthWidth]));
+    assert.ok(!JSON.stringify(done).includes('"difficulty"'));
+  }
 });
 
 test('easier choices remove accumulated hazards one step at a time', () => {

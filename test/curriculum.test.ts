@@ -87,3 +87,12 @@ test('the Math Bomb reviews three familiar problems', () => {
   assert.match(review.prompt.expressions[2], /^\d+ [+−] \d+ × \d+$/u);
   assert.equal(gradeShot(review, review.prompt.expressions.map(solve)).reason, 'correct');
 });
+test('a repeated draw retries within the same lesson and keeps the worked answer', () => {
+  const previous = makeQuestion(1, 1, 1, 0, () => 0.1, {});
+  const rolls = [0.1, 0.1, 0.7, 0.6];
+  const next = makeQuestion(2, 1, 1, 1, () => rolls.shift() ?? 0.9, {}, false, previous.prompt.expressions);
+  assert.equal(next.prompt.lesson?.skill, previous.prompt.lesson?.skill);
+  assert.notDeepEqual(next.prompt.expressions, previous.prompt.expressions);
+  assert.equal(next.solutions[0].expression, next.prompt.expressions[0]);
+  assert.deepEqual(gradeShot(next, [solve(next.prompt.expressions[0])]), { reason: 'correct' });
+});

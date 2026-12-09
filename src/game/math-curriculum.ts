@@ -102,13 +102,24 @@ export function currentLesson(rank: WeaponRank, practice: MathPractice): { lesso
   return { lesson: eligible[index], next: eligible[index + 1] };
 }
 
-export function reviewProblems(rank: WeaponRank, practice: MathPractice, random: Random): Problem[] {
+export function drawProblem(lesson: Lesson, correct: number, random: Random, previous: readonly string[]): Problem {
+  let problem = lesson.generate(random, correct);
+  for (let retry = 0; retry < 6 && previous.includes(problem.solution.expression); retry++) {
+    problem = lesson.generate(random, correct);
+  }
+  return problem;
+}
+
+export function reviewProblems(rank: WeaponRank, practice: MathPractice, random: Random, previous: readonly string[] = []): Problem[] {
   // Use the most recently completed skills, with basic arithmetic to fill
   // any spare slots. A bomb pickup should only ask for familiar work.
   const reviewed = LESSONS.filter(lesson => lesson.rank <= rank &&
     (practice[lesson.skill] ?? 0) >= lesson.correctToAdvance).slice(-3);
+  const seen = [...previous];
   return Array.from({ length: 3 }, (_, index) => {
     const lesson = reviewed[index + reviewed.length - 3] ?? LESSONS[0];
-    return lesson.generate(random, (practice[lesson.skill] ?? 0) + index);
+    const problem = drawProblem(lesson, (practice[lesson.skill] ?? 0) + index, random, seen);
+    seen.push(problem.solution.expression);
+    return problem;
   });
 }

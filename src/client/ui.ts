@@ -573,6 +573,7 @@ export class CockpitUI {
     else if (obstacle?.kind === 'roll-gate') cue = 'Aim for the cyan gap and roll';
     else if (obstacle?.kind === 'beam') cue = obstacle.y > 1.5 ? 'Duck under the barrier' : 'Climb over the barrier';
     else if (obstacle?.kind === 'pillar') cue = 'Steer around the pillar';
+    else if (obstacle?.kind === 'canister') cue = obstacle.y > 1 ? 'Duck under the canister' : 'Climb over the canister';
     else if (obstacle) cue = 'Debris ahead';
     incoming.hidden = state.phase !== 'flying' || self.shield <= 0 || !cue;
     if (incoming.textContent !== cue) incoming.textContent = cue;
