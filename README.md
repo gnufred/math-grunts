@@ -124,7 +124,7 @@ Enemies keep attacking while you type, and their muzzles glow before a shot. Pra
 
 A wrong answer or timeout spends the shot and opens a worked answer. Select **Continue** to return to the weapon. [Math progression](MATH-PROGRESSION.md)
 
-One wreck per compatible run can drop a Math Bomb pod. Fly through it to collect the bomb. The first human pilot to reach it gets it. Press **B** in the Math Tunnel or Seizure Gallery to hold the fight and start the three-answer fuse. The course resumes after your answer or the 18-second fuse. From a ship, a correct answer set deals 70 damage to every live enemy, including bosses. A miss or timeout costs each ship up to 25 shield.
+One wreck per compatible run can drop a Math Bomb pod. Fly through it to collect the bomb. The first human pilot to reach it gets it. Press **B** in the Math Tunnel or Seizure Gallery to hold the fight and start the three-answer fuse. **Enter** or **Space** moves to the next empty field and submits once all three are filled. The course resumes after you submit or the 18-second fuse expires. From a ship, a correct answer set deals 70 damage to every live enemy, including bosses. A miss or timeout costs each ship up to 25 shield.
 
 A two-second scoreboard at the bottom of the cockpit shows each pilot’s stats as the next mode or Gallery room begins. Flight, controls, and the clock keep running through the handoff. Magnetic Sprint shows standings during each regroup glide. Fast Math and completed contracts open their results screens as soon as the round or run ends.
 

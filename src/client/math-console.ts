@@ -89,7 +89,20 @@ export class MathConsole {
   private element(id: string): HTMLElement { return requireElement(this.root, `#${id}`); }
   private inputs(): HTMLInputElement[] { return [...this.equations.querySelectorAll('input')]; }
 
-  requestSubmit(): void { this.form.requestSubmit(); }
+  requestSubmit(): void {
+    if (!this.question || this.fire.disabled || this.blocked()) return;
+    if (this.question.weapon === 'bomb') {
+      const inputs = this.inputs();
+      const current = this.lastAnswer ? inputs.indexOf(this.lastAnswer) : -1;
+      const nextBlank = inputs.find((input, index) => index > current && input.value.trim() === '') ??
+        inputs.find(input => input.value.trim() === '');
+      if (nextBlank) {
+        nextBlank.focus({ preventScroll: true });
+        return;
+      }
+    }
+    this.form.requestSubmit();
+  }
 
   preserveFocus(event: PointerEvent): void {
     if (this.question && !this.blocked() && event.target instanceof Element && !event.target.closest('input, button, label')) {

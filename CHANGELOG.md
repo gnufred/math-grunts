@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 26.0.1
+
+- Enter and Space move to the next empty Math Bomb answer and submit once all three fields are filled.
+
 ## 26.0.0
 
 - Fly Fast Math with the full crew. Human and autopilot pilots share the tunnel, steering, roll, and visible fire while solving their own boards.

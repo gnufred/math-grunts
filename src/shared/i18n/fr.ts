@@ -324,7 +324,7 @@ export const fr = {
   'lesson.title.twoNumbers': 'Additionner ou soustraire deux nombres',
   'math.answer': 'Réponse',
   'math.bombActive': 'Bombe mathématique · mèche allumée',
-  'math.bombHint': 'Résolvez les trois calculs. Un échec coûte jusqu’à {points} points de bouclier par vaisseau.',
+  'math.bombHint': 'Entrée ou Espace passe au champ vide suivant. Un échec coûte jusqu’à {points} points de bouclier par vaisseau.',
   'math.console': 'Console d’armement',
   'math.detonate': 'Déclencher',
   'math.example': 'Exemple',

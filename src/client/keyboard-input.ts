@@ -48,10 +48,8 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
       return;
     }
     const field = event.target instanceof HTMLInputElement ? event.target : null;
-    const form = field?.form;
-    if (matchesBinding(key, 'submitMath') && form?.id === 'math-form' && !event.isComposing) {
-      // Both shortcuts validate the whole form before one answer can open a review.
-      consume(event, () => { form.requestSubmit(); });
+    if (matchesBinding(key, 'submitMath') && field?.form?.id === 'math-form' && !event.isComposing) {
+      consume(event, () => { ui.submitAnswer(); });
       return;
     }
     const control = event.target instanceof Element ?

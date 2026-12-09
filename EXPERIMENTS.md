@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Math Bomb answer navigation in 26.0.1
+
+Enter and Space used to trigger native form validation while the fuse still had empty answers. The math console now advances to the next blank and wraps to skipped fields. A complete answer set submits as one action.
+
+Chromium verified both shortcuts in the Math Tunnel and in the French Gallery at 320 pixels. The checks covered out-of-order answers, held keys, the active fuse, and a deliberate wrong-answer backfire after all fields were filled. An ordinary math shot used the usual validation and submission flow. Strict lint and all 139 tests passed.
+
 ## Fast Math crew flight in 26.0.0
 
 Fast Math scored all four pilots while its renderer hid the wingmates and its input path held their positions at the center. The mode now uses the regular launch formation, tunnel steering, and wingmate rendering. Each board owns its shield penalties. The room shares ship poses and forward shot cues, and the cockpit keeps its own targets, answers, and impacts. The portrait camera frames the crew above the answer console.

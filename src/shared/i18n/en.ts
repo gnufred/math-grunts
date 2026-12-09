@@ -320,7 +320,7 @@ export const en = {
   'lesson.title.twoNumbers': 'Add or subtract two numbers',
   'math.answer': 'Answer',
   'math.bombActive': 'Math Bomb · fuse live',
-  'math.bombHint': 'Solve all three. A miss costs each ship up to {points} shield.',
+  'math.bombHint': 'Enter or Space goes to the next blank. A miss costs each ship up to {points} shield.',
   'math.console': 'Weapon console',
   'math.detonate': 'Detonate',
   'math.example': 'Example',
