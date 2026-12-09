@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 24.0.1
+
+- Give Side Shooter enemy projectiles a light-blue core and trail to distinguish them from crew fire.
+
 ## 24.0.0
 
 - Replace the five Math Tunnel weapon rows with an early Overdraft Cannon and one rank-up or rank-down choice during Warden shield recovery.

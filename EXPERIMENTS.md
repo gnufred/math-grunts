@@ -2,6 +2,10 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Side Shooter projectile colors in 24.0.1
+
+Patrol bolts use a light-blue core and trail. The same palette carries through the shot's muzzle flash and impact. A Chromium gameplay capture showed the blue bolt crossing the Gallery alongside lime crew fire. The spacesuit laser uses cyan.
+
 ## Two weapon choices in 24.0.0
 
 The contract used to open with a duplicate Staple Gun and repeat a weapon row after every junction. Two choices now cover the whole Math Tunnel. The first Overdraft Cannon arrives at 2.1 seconds of flight, down from 5.5. The second row sits inside the Warden's existing shield recovery and allows each pilot to move one rank in either direction or keep their gun. Junctions whose two passages lack late barriers merge 1.8 seconds sooner.

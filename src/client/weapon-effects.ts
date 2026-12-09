@@ -29,6 +29,7 @@ export const SPACESUIT_LASER: WeaponStyle = {
 export const ENEMY_FIRE: WeaponStyle = {
   color: '#ff5b37', core: '#ffe1a0', radius: 0.14, length: 1.40, linger: 0.28, muzzle: 0.73, impact: 1.19, recoil: 0.32,
 };
+const GALLERY_ENEMY_FIRE: WeaponStyle = { ...ENEMY_FIRE, color: '#82afff', core: '#ddecff' };
 export const BOSS_FIRE: WeaponStyle = {
   ...ENEMY_FIRE, color: '#ff4f81', core: '#ffe2c0', radius: 0.23, linger: 0.33, muzzle: 1.06, impact: 1.62, recoil: 0.48,
 };
@@ -44,7 +45,7 @@ export function mathFireStyle(platform: WeaponPlatform, rank: WeaponRank | undef
 }
 
 export function blasterStyle(platform: WeaponPlatform, power: GalleryPower = GALLERY_START_POWER): WeaponStyle {
-  if (platform === 'enemy') return ENEMY_FIRE;
+  if (platform === 'enemy') return GALLERY_ENEMY_FIRE;
   const style = platform === 'spacesuit' ? SPACESUIT_LASER : SHIP_BLASTER;
   if (power === GALLERY_START_POWER) return style;
   const factor = GALLERY_POWER_DAMAGE[power] / GALLERY_POWER_DAMAGE[GALLERY_START_POWER];
@@ -86,7 +87,7 @@ function energyPart(geometry: BufferGeometry, material: MeshBasicMaterial, x: nu
 const BOLT_PAINT = {
   ship: { core: glow(SHIP_BLASTER.core, 0.97), trail: glow(SHIP_BLASTER.color, 0.68, true) },
   spacesuit: { core: glow(SPACESUIT_LASER.core, 0.93), trail: glow(SPACESUIT_LASER.color, 0.55, true) },
-  enemy: { core: glow(ENEMY_FIRE.core, 0.96), trail: glow(ENEMY_FIRE.color, 0.78, true) },
+  enemy: { core: glow(GALLERY_ENEMY_FIRE.core, 0.96), trail: glow(GALLERY_ENEMY_FIRE.color, 0.78, true) },
 };
 
 // The bright tip sits at the collision point. All of the streak trails it.
