@@ -200,6 +200,7 @@ kbd {
 .race-panel .eyebrow { text-transform: uppercase; }
 .race-time, .result-time { color: var(--paper); font: 750 1.48rem/1 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .race-route { font: 0.64rem/1.15 var(--mono); color: var(--muted); }
+.race-route[data-ejected="true"] { color: #ffe2b5; }
 .left-stack { position: absolute; left: var(--edge); top: 95px; width: 185px; display: grid; gap: 8px; }
 .loadout { padding: 7px 9px; }
 .loadout[data-pickup] { border-left-color: var(--pickup-color); }
@@ -243,6 +244,8 @@ kbd {
 .crew-shield:not([data-status="active"]) .crew-track { background: #46454c; }
 .crew-shield:not([data-status="active"]) .crew-value { color: #b7b2b9; font-size: 0.58rem; }
 .crew-shield:not([data-status="active"]) img { filter: grayscale(0.85); opacity: 0.68; }
+.crew-shield[data-status="ejected"] img { filter: none; opacity: 1; }
+.crew-shield[data-status="ejected"] .crew-value { color: var(--pilot); }
 .target-card { position: absolute; top: 95px; right: var(--edge); width: 189px; padding: 11px; border-top: 2px solid #e2927d; }
 .target-card .eyebrow { color: #ffc0a5; font-size: 0.64rem; }
 .target-card strong { display: block; font-size: 1.04rem; margin-top: 5px; line-height: 1.2; }

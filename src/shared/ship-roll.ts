@@ -9,6 +9,11 @@ export const FLIGHT_HULL = { x: 1.36, y: 0.43, z: 0.98 };
 // The cyan openings use the largest crew silhouette. Ordinary contact
 // keeps its more forgiving hull so a wingtip can skim scenery.
 export const ROLL_GATE_HULL = { x: 2.26, y: 1.27, z: 2.64 };
+export const ASTRONAUT_HULL = { x: 0.65, y: 0.58, z: 1.04 };
+
+export function pilotHull(ejected: boolean, shipHull: ObstacleHalfSize = FLIGHT_HULL): ObstacleHalfSize {
+  return ejected ? ASTRONAUT_HULL : shipHull;
+}
 
 export function targetRoll(direction: RollDirection = 0): number {
   return direction === 0 ? 0 : -direction * QUARTER_TURN;

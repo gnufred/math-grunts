@@ -3,8 +3,8 @@ import {
   magneticProgress, magneticSlotHullArc,
 } from '../shared/magnetic-track.ts';
 import type { MagneticRaceView } from '../shared/magnetic-track.ts';
-import { ROLL_GATE_HULL } from '../shared/ship-roll.ts';
-import { PILOTS } from '../shared/model.ts';
+import { pilotHull, ROLL_GATE_HULL } from '../shared/ship-roll.ts';
+import { PILOTS, pilotCanFly } from '../shared/model.ts';
 import type { Snapshot } from '../shared/model.ts';
 import { secondsLabel, t } from './locale.ts';
 
@@ -66,7 +66,7 @@ export class MagneticHud {
     }
 
     const rivals = race.racers.filter(racer => state.players.some(player =>
-      player.id === racer.id && player.connected && player.shield > 0));
+      player.id === racer.id && player.connected && pilotCanFly(player)));
     const me = rivals.find(racer => racer.id === state.selfId);
     const place = me ? 1 + rivals.filter(racer => racer.distance > me.distance + 1e-6).length : 0;
     const progress = magneticProgress(me?.distance ?? Math.max(0, ...rivals.map(racer => racer.distance)));
@@ -78,7 +78,8 @@ export class MagneticHud {
     this.text('magnetic-time', secondsLabel(entry ? Math.max(0, MAGNETIC_ENTRY_SECONDS - race.phaseAge) : race.elapsed, entry ? 1 : 2));
     this.text('magnetic-pace', me && !entry ?
       `${me.speed > MAGNETIC_SPEED.cruise + 2 ? t('Boost') : me.speed < MAGNETIC_SPEED.cruise - 2 ? t('Slow') : t('Cruise')} ${Math.round(me.speed)}` : '');
-    this.showSlot(state, entry ? undefined : me);
+    const ejected = state.players.some(player => player.id === state.selfId && player.ejected);
+    this.showSlot(state, entry ? undefined : me, ejected);
     const meter = this.get('magnetic-progress');
     meter.style.setProperty('--magnetic-progress', String(progress));
     meter.setAttribute('aria-valuenow', String(Math.floor(progress * 100)));
@@ -92,8 +93,8 @@ export class MagneticHud {
     return rival ? t('Bumped {name} · Speed lost', { name: PILOTS[rival.pilot].name }) : t('Impact · Speed lost');
   }
 
-  private showSlot(state: Snapshot, racer: { angle: number; distance: number; roll: number } | undefined): void {
-    const clearDepth = MAGNETIC_PLATE_HALF_DEPTH + ROLL_GATE_HULL.z;
+  private showSlot(state: Snapshot, racer: { angle: number; distance: number; roll: number } | undefined, ejected: boolean): void {
+    const clearDepth = MAGNETIC_PLATE_HALF_DEPTH + pilotHull(ejected, ROLL_GATE_HULL).z;
     const slot = racer && state.track.magnetic?.obstacles.find(obstacle =>
       obstacle.slotHalfArc !== undefined && obstacle.distance >= racer.distance - clearDepth);
     const visible = Boolean(racer && slot && slot.distance - racer.distance < 78);
@@ -102,6 +103,11 @@ export class MagneticHud {
     if (!racer || !slot?.slotHalfArc || !visible) return;
 
     const offset = angleBetween(racer.angle, slot.angle);
+    if (ejected) {
+      const fits = Math.abs(offset) + magneticSlotHullArc(racer.roll, true) < slot.slotHalfArc;
+      this.text('magnetic-slot', t(fits ? 'Cyan gap · Fly through' : offset < 0 ? 'Cyan gap · Orbit left' : 'Cyan gap · Orbit right'));
+      return;
+    }
     const aimed = Math.abs(offset) + magneticSlotHullArc(Math.PI / 2) < slot.slotHalfArc;
     const ready = aimed && Math.abs(offset) + magneticSlotHullArc(racer.roll) < slot.slotHalfArc;
     this.text('magnetic-slot', ready ? t('Gap lined up · Keep roll held') : aimed ? t('Cyan gap · Hold roll') :
@@ -127,7 +133,7 @@ export class MagneticHud {
       const name = document.createElement('strong');
       name.textContent = pilot.name + (row.id === state.selfId ? t(' · You') : '');
       const progress = document.createElement('span');
-      progress.textContent = row.place === null ? t(player.shield === 0 ? 'Ship destroyed' : 'Offline') :
+      progress.textContent = row.place === null ? t(player.connected && !pilotCanFly(player) ? 'Ship destroyed' : 'Offline') :
         row.place === 1 ? t('Finished') : `${Math.floor(magneticProgress(row.distance) * 100)}%`;
       item.append(place, name, progress);
       entries.push(item);

@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Crew ejection in 5.0.0
+
+The room now tracks an active suit separately from ship shield. The client starts the old hull's breakup and puts the astronaut into the same flight group so steering, camera tracking, math input, and the race clock continue. Mine contact is latched per pilot, and a short grace period gives the suit room to leave the wreck. The last connected ship still determines a wipe.
+
+The Gallery browser run exposed a shield-full notice that could linger from an orb collected just before ejection. The cockpit now clears that receipt on ejection and shows the suit's damage and vulnerability below the clock. The same low-poly helmet, pack, and laser use each pilot's palette. The suit uses its own dimensions for tunnel walls, bolt sweeps, and the magnetic cylinder.
+
+Two Chromium cockpits and two automated WebSocket pilots on one machine cleared a full difficulty-five crew contract. Vesper ejected in the Math Tunnel, Tali in the Gallery, and Molt in the Sprint. The test flew the ejected Vesper with the arrow keys and fired a 13.5-point shot with Space. Simulation tests cover an open math question surviving ejection and reconnect, a Gallery bolt retaining its launch strength, a suit taking a later fatal Gallery hit, and a Sprint racer continuing past the mine that destroyed their ship. A 320-pixel French solo run confirmed that a ship loss goes straight from breakup to the wipe screen. All 88 tests passed on Node 22.18 and 24.
+
 ## Lethal mines and ship-loss comms in 4.0.0
 
 The original Seizure Gallery opened after two route decisions, when the route could only reach grade 3. It now follows the fourth junction and hands off to the Magnetic Sprint. The Gallery cutaway continues through shared tunnel cells until the cylinder starts to round out. The spiked mine uses the same radius in all three modes. Its core light pulses once a second and holds steady with reduced motion. A hit removes all of that pilot's remaining shield and the mine stays live for the other pilots.

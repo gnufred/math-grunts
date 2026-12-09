@@ -6,7 +6,7 @@ import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_FINISH, MAGNETIC_SPEED, 
 import type { MagneticControls } from '../src/shared/magnetic-track.ts';
 import { clamp } from '../src/shared/model.ts';
 
-const lineUp = (...ids: string[]) => ids.map(id => ({ id, roll: 0 }));
+const lineUp = (...ids: string[]) => ids.map(id => ({ id, roll: 0, ejected: false }));
 
 void test('the route grades keep earlier magnetic plates and make later layouts tighter', () => {
   const grades: Difficulty[] = [1, 2, 3, 4, 5];
@@ -38,7 +38,10 @@ void test('a large sprint tick still destroys both pilots who touch one mine tog
   ]);
   const losses: { id: string; at: number }[] = [];
   const spent = race.advance(20, drivers, () => assert.fail('A mine is not a speed penalty.'),
-    (id, at) => { losses.push({ id, at }); });
+    (id, at) => {
+      losses.push({ id, at });
+      return false;
+    });
   assert.deepEqual(losses.map(loss => loss.id), ['one', 'two']);
   assert.equal(losses[0].at, losses[1].at);
   assert.ok(Math.abs(spent - losses[0].at) < 1e-8);

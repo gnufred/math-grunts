@@ -1,5 +1,5 @@
 import { clamp } from './model.ts';
-import { hullRadius, ROLL_GATE_HULL } from './ship-roll.ts';
+import { hullRadius, pilotHull, ROLL_GATE_HULL } from './ship-roll.ts';
 import type { RollDirection } from './ship-roll.ts';
 
 export const MAGNETIC_CENTER_Y = 1.55;
@@ -75,13 +75,13 @@ export function magneticPlateArcs(obstacle: MagneticObstacle): readonly Magnetic
   return [{ angle: angle - offset, halfArc: panel }, { angle: angle + offset, halfArc: panel }];
 }
 
-export function magneticHullRadius(roll: number): number {
-  const radialReach = hullRadius(ROLL_GATE_HULL, roll, 0, 1);
+export function magneticHullRadius(roll: number, ejected = false): number {
+  const radialReach = hullRadius(pilotHull(ejected, ROLL_GATE_HULL), roll, 0, 1);
   return Math.min(MAGNETIC_SHIP_RADIUS, MAGNETIC_RADIUS - radialReach - 0.15);
 }
 
-export function magneticSlotHullArc(roll: number): number {
-  return Math.atan2(hullRadius(ROLL_GATE_HULL, roll, 1, 0), magneticHullRadius(roll));
+export function magneticSlotHullArc(roll: number, ejected = false): number {
+  return Math.atan2(hullRadius(pilotHull(ejected, ROLL_GATE_HULL), roll, 1, 0), magneticHullRadius(roll, ejected));
 }
 
 export function magneticProgress(distance: number): number {

@@ -1,7 +1,7 @@
 import type { MathReview, MathStep } from '../shared/model.ts';
 import { requireElement } from './dom.ts';
 import { MATH_FAILURE_LABELS } from './weapon-feedback.ts';
-import { t } from './locale.ts';
+import { numberLabel, t } from './locale.ts';
 
 const STEP_TITLES = { parentheses: t('Do the parentheses first'), 'multiply-first': t('Multiply first'), 'left-to-right': t('Work from left to right') };
 const OPERATION_TITLES = { '+': t('Count forward'), '−': t('Count back'), '×': t('Make equal groups') };
@@ -139,7 +139,7 @@ export class MathReviewPanel {
   private showReview(review: MathReview): void {
     this.title.textContent = MATH_FAILURE_LABELS[review.reason];
     this.outcome.textContent = review.weapon === 'bomb' ?
-      `${t('Math Bomb backblast')} · ${t('−{points} shield', { points: review.shieldLost })}` : t('Shot spent');
+      `${t('Math Bomb backblast')} · ${t('−{points} shield', { points: numberLabel(review.shieldLost) })}` : t('Shot spent');
     this.problems.hidden = review.problems.length < 2;
     const buttons = review.problems.map(({ submitted, solution }, index) => {
       const button = document.createElement('button');

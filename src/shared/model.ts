@@ -4,6 +4,7 @@ import type { SideGallery, SideShooterView } from './side-shooter.ts';
 export const MAX_PILOTS = 4;
 export const MAX_SHIELD = 100;
 export const RUN_LIMIT = 300;
+export const ASTRONAUT_DAMAGE_SCALE = 0.25;
 
 export const PILOTS = {
   vesper: { name: 'Vesper', role: 'Captain', species: 'Skunk', color: '#c7ed51', description: 'Reads every clause. Breaks the expensive ones.' },
@@ -29,11 +30,20 @@ export interface PlayerView {
   y: number;
   roll: number;
   shield: number;
+  ejected: boolean;
   weapon: WeaponRank;
   bomb: boolean;
   armed: boolean;
   connected: boolean;
   ready: boolean;
+}
+
+export function pilotCanFly(pilot: Pick<PlayerView, 'shield' | 'ejected'>): boolean {
+  return pilot.shield > 0 || pilot.ejected;
+}
+
+export function pilotDamageScale(ejected: boolean): number {
+  return ejected ? ASTRONAUT_DAMAGE_SCALE : 1;
 }
 
 export interface Steering {
@@ -210,7 +220,8 @@ export type StageView = {
 
 export interface GameEvent {
   id: number;
-  type: 'shot' | 'blaster' | 'blaster-hit' | 'impact' | 'destroy' | 'bomb' | 'misfire' | 'pickup' | 'shield-pickup' | 'route' | 'timeout' | 'down' | 'race-bump';
+  type: 'shot' | 'blaster' | 'blaster-hit' | 'impact' | 'destroy' | 'bomb' | 'misfire' | 'pickup' | 'shield-pickup' | 'route' | 'timeout' |
+    'down' | 'suit-down' | 'race-bump';
   actorId?: string;
   targetId?: string;
   enemyId?: number;

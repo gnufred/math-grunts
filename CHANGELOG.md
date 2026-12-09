@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 5.0.0
+
+- Eject into a crew-colored astronaut suit when your ship is destroyed in co-op. Fly and use the controls for your current mode while the squad has a ship in flight.
+- Fly invincible in the Math Tunnel with quarter-strength math weapons. Use a quarter-strength laser in the Seizure Gallery, and keep racing on the cylinder in the Magnetic Sprint. A damaging hit can disable the suit in either minigame.
+- Co-op has fresh local best-time slots. Multiplayer clients and room servers use protocol revision 15.
+
 ## 4.0.0
 
 - Dodge red pulsating mines on the hardest route in the Math Tunnel, Seizure Gallery, and Magnetic Sprint. Contact destroys the ship at any shield level.

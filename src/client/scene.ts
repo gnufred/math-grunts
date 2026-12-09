@@ -4,7 +4,7 @@ import {
   PerspectiveCamera, Scene, Vector3, WebGLRenderer,
 } from 'three';
 import { enemyFlightOffset } from '../shared/enemy-flight.ts';
-import { clamp, PILOTS } from '../shared/model.ts';
+import { clamp, PILOTS, pilotCanFly } from '../shared/model.ts';
 import type { DebrisImpact, EnemyKind, GameEvent, PickupResult, PickupView, PilotId, ShieldPickup, Snapshot } from '../shared/model.ts';
 import { angleBetween, MAGNETIC_SHIP_RADIUS, MAGNETIC_SPEED, magneticHullRadius, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
 import type { MagneticRacerView } from '../shared/magnetic-track.ts';
@@ -14,6 +14,7 @@ import { FlightEffects } from './effects.ts';
 import { debrisMesh, enemyMesh, pickupMesh } from './meshes.ts';
 import { releaseModel } from './release-model.ts';
 import { shipMesh } from './ships/models.ts';
+import { Astronaut } from './ships/astronaut.ts';
 import { escortDodge } from './escort.ts';
 import { FORWARD_SPEED, trackDistance, trackSpeed } from '../shared/flight-path.ts';
 import { flightSection, FLIGHT_CENTER_Y, railX, trackLandmarks } from '../shared/track-layout.ts';
@@ -232,7 +233,7 @@ export class TunnelScene {
     const racers = this.magneticMotion.sample(now);
     const me = state?.players.find(player => player.id === state.selfId && player.connected);
     const holdWreck = this.wreckFocus && now < this.wreckFocus.until;
-    const localRacer = me && (me.shield > 0 || holdWreck) ? racers.find(racer => racer.id === me.id) : undefined;
+    const localRacer = me && (pilotCanFly(me) || holdWreck) ? racers.find(racer => racer.id === me.id) : undefined;
     const follow = localRacer ?? racers.find(racer => racer.id === state?.leaderId) ?? racers.at(0);
     const section = state?.track.magnetic;
     const sprinting = follow && section ? { follow, station: section.station, contact: magneticRoundness(follow.distance) } : null;
@@ -371,13 +372,13 @@ export class TunnelScene {
   }
 
   private syncShips(state: Snapshot | null): void {
-    const active = state?.runId ? state.players.filter(player => player.shield > 0 && player.connected) : [];
+    const active = state?.runId ? state.players.filter(player => player.connected && pilotCanFly(player)) : [];
     const ids = new Set(active.map(player => player.id));
     const distance = trackDistance(state?.time ?? 0, state?.track);
     const center = railX(distance, this.marks);
     for (const player of active) {
       const parent = player.id === state?.selfId ? this.scene : this.wingmates.ships;
-      this.addShip(player.id, player.pilot, center, player.x, FLIGHT_CENTER_Y + player.y, parent);
+      this.addShip(player.id, player.pilot, center, player.x, FLIGHT_CENTER_Y + player.y, parent, player.ejected);
     }
     if (state?.runId && !state.online && active.length) {
       // Solo wingmates belong to the view, not to the session. They occupy no
@@ -385,7 +386,7 @@ export class TunnelScene {
       const crew = (Object.keys(PILOTS) as PilotId[]).filter(pilot => pilot !== active[0].pilot);
       for (const [index, pilot] of crew.entries()) {
         const id = `escort-${pilot}`;
-        this.addShip(id, pilot, center, FORMATION[index].x, FORMATION[index].y, this.wingmates.ships, index);
+        this.addShip(id, pilot, center, FORMATION[index].x, FORMATION[index].y, this.wingmates.ships, false, index);
         ids.add(id);
       }
     }
@@ -396,6 +397,7 @@ export class TunnelScene {
       }
     }
     this.canvas.dataset.ships = String(this.ships.size);
+    this.canvas.dataset.astronauts = String(active.filter(player => player.ejected).length);
   }
 
   private breakShip(state: Snapshot, loss: ShipLoss, time: number, focus: boolean): void {
@@ -413,11 +415,20 @@ export class TunnelScene {
     if (focus) this.wreckFocus = { point, until: time + shipBreakupSeconds(reduced) };
   }
 
-  private addShip(id: string, pilot: PilotId, rail: number, x: number, y: number, parent: Group | Scene, escortSlot?: number): void {
+  private addShip(id: string, pilot: PilotId, rail: number, x: number, y: number, parent: Group | Scene,
+    ejected: boolean, escortSlot?: number): void {
     const current = this.ships.get(id);
-    if (current?.pilot === pilot && current.group.parent === parent) return;
+    if (current?.pilot === pilot && current.group.parent === parent) {
+      if ((current.hull instanceof Astronaut) !== ejected) {
+        // Keep the smoothed rail position and magnetic angle at ejection.
+        releaseModel(current.hull);
+        current.hull = ejected ? new Astronaut(pilot) : shipMesh(pilot);
+        current.group.add(current.hull);
+      }
+      return;
+    }
     if (current) releaseModel(current.group);
-    const hull = shipMesh(pilot);
+    const hull = ejected ? new Astronaut(pilot) : shipMesh(pilot);
     const group = new Group().add(hull);
     group.position.set(rail + x, y, escortSlot === undefined ? 0 : FORMATION[escortSlot].z);
     this.ships.set(id, { group, hull, pilot, localX: x, lead: 0, heading: rail + x, roll: 0, escortSlot });
@@ -441,6 +452,9 @@ export class TunnelScene {
       this.positionShip(ship, railX(distance + ship.lead, this.marks), x, y, -ship.lead, dt, ease, ship.roll);
       ship.hull.rotation.z = ship.roll;
       ship.hull.position.set(0, 0, 0);
+      if (ship.hull instanceof Astronaut) {
+        ship.hull.drawJets(now, clamp(speed / FORWARD_SPEED - 0.7, 0, 1), this.reduceMotion.matches);
+      }
       if (player.id === state.selfId) {
         // The hull can jolt without moving the rail position, aim, or camera.
         ship.hull.position.set(shake * 0.34 * (1 - sideMix), Math.abs(shake) * 0.10, shake * 0.24 * sideMix);
@@ -478,8 +492,11 @@ export class TunnelScene {
       ship.roll = racer.roll;
       // The pad and camera follow the orbit. Only the hull rolls and lifts
       // inward to leave room for the wing nearest the curved wall.
-      ship.hull.position.set(0, (MAGNETIC_SHIP_RADIUS - magneticHullRadius(ship.roll)) * contact, 0);
+      ship.hull.position.set(0, (MAGNETIC_SHIP_RADIUS - magneticHullRadius(ship.roll, player.ejected)) * contact, 0);
       ship.hull.rotation.z = ship.roll;
+      if (ship.hull instanceof Astronaut) {
+        ship.hull.drawJets(now, clamp(racer.speed / MAGNETIC_SPEED.boost, 0, 1), this.reduceMotion.matches);
+      }
       if (player.id === state.selfId) {
         ship.hull.position.x = shake * 0.34;
         ship.hull.position.y += Math.abs(shake) * 0.10;
@@ -662,7 +679,9 @@ export class TunnelScene {
   private effect(event: GameEvent, time: number): void {
     const hostile = event.enemyId === undefined ? undefined : this.enemies.get(event.enemyId);
     const enemy = hostile?.group.position;
-    const ship = event.actorId ? this.ships.get(event.actorId)?.group.position : undefined;
+    const actor = event.actorId ? this.ships.get(event.actorId) : undefined;
+    const ship = actor?.group.position;
+    const astronaut = actor?.hull instanceof Astronaut ? actor.hull : undefined;
     const target = event.targetId ? this.ships.get(event.targetId)?.group.position : undefined;
     if (event.pickup) this.playPickup(event.pickup, ship, time, event.id);
     if (event.shieldPickup) this.playShieldPickup(event.shieldPickup, ship, time, event.id);
@@ -672,12 +691,17 @@ export class TunnelScene {
       if (contact) this.effects.burst(contact, 0.78, ['#fff0c8', '#ffbc73', '#b87854'], time, event.id);
     }
     if (event.type === 'shot' && ship && enemy) {
-      this.effects.beam(ship, enemy, '#dbf38f', time);
+      const muzzle = astronaut?.muzzle.getWorldPosition(new Vector3()) ?? ship;
+      const color = astronaut ? PILOTS[actor.pilot].color : '#dbf38f';
+      this.effects.beam(muzzle, enemy, color, time);
       this.effects.burst(enemy, 0.64, 'fire', time, event.id);
     }
     if (event.type === 'blaster' && ship) {
-      const muzzle = ship.clone().add(new Vector3(0, 0, -0.98));
+      const muzzle = astronaut?.muzzle.getWorldPosition(new Vector3()) ?? ship.clone().add(new Vector3(0, 0, -0.98));
       this.effects.burst(muzzle, 0.23, ['#ffffde', BLASTER_COLOR], time, event.id);
+    }
+    if (event.type === 'suit-down' && target) {
+      this.effects.burst(target, 0.72, ['#fff0c8', '#ffbc73', '#b87854'], time, event.id);
     }
     if (event.hitPosition && this.state) {
       const railAt = trackDistance(this.renderedTime, this.state.track);

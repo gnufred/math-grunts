@@ -1,7 +1,7 @@
 import './styles.css';
 import { CODE_PATTERN } from '../shared/protocol.ts';
 import type { GameInput, RoomRequest } from '../shared/protocol.ts';
-import { clamp, isPilot } from '../shared/model.ts';
+import { clamp, isPilot, pilotCanFly } from '../shared/model.ts';
 import type { FlightMode, Snapshot, Steering } from '../shared/model.ts';
 import type { RollDirection } from '../shared/ship-roll.ts';
 import { CueAudio } from './audio.ts';
@@ -70,7 +70,8 @@ function update(snapshot: Snapshot): void {
   const now = flightClock.time(received);
   const losses = newShipLosses(state, snapshot);
   const localLoss = losses.find(loss => loss.id === snapshot.selfId);
-  const focus = localLoss ?? (snapshot.result?.reason === 'wipe' ? losses[0] : undefined);
+  const self = snapshot.players.find(pilot => pilot.id === snapshot.selfId);
+  const focus = snapshot.result?.reason === 'wipe' ? localLoss ?? losses[0] : self?.ejected ? undefined : localLoss;
   const samePilot = state?.runId === snapshot.runId && state.selfId === snapshot.selfId;
   if (state?.phase !== snapshot.phase && snapshot.phase === 'flying') lastTransmission = 0;
   if (state?.flightMode !== snapshot.flightMode) {
@@ -256,7 +257,7 @@ function controlRoll(): RollDirection {
 function steeringActive(): boolean {
   if (!state || state.paused || !ui.canOpenGameMenu || ui.gameMenuVisible) return false;
   const { selfId, players } = state;
-  return players.some(pilot => pilot.id === selfId && pilot.connected && pilot.shield > 0);
+  return players.some(pilot => pilot.id === selfId && pilot.connected && pilotCanFly(pilot));
 }
 
 function clearFlightInput(): void {

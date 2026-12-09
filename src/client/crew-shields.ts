@@ -4,9 +4,11 @@ import { crewSlots } from './crew-roster.ts';
 import type { CrewSlot } from './crew-roster.ts';
 import { requireElement } from './dom.ts';
 import { portraitUrl } from './site.ts';
-import { t } from './locale.ts';
+import { numberLabel, t } from './locale.ts';
 
-const STATUS_TEXT = { active: '', down: t('Down'), offline: t('Offline'), wingmate: t('NPC'), empty: t('Empty') } satisfies Record<CrewSlot['status'], string>;
+const STATUS_TEXT = {
+  active: '', ejected: t('Suit'), down: t('Down'), offline: t('Offline'), wingmate: t('NPC'), empty: t('Empty'),
+} satisfies Record<CrewSlot['status'], string>;
 
 interface ShieldRow {
   root: HTMLElement;
@@ -49,7 +51,7 @@ export class CrewShields {
         }
       }
       if (slot.shield !== prior?.shield || slot.status !== prior.status) {
-        row.value.textContent = slot.status === 'active' ? String(slot.shield) : STATUS_TEXT[slot.status];
+        row.value.textContent = slot.status === 'active' ? numberLabel(slot.shield ?? 0) : STATUS_TEXT[slot.status];
       }
       row.previous = slot;
     }

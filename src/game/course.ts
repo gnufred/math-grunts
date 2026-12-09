@@ -19,7 +19,7 @@ export type CourseStep = TravelStep | ForkStep
   | { kind: 'finish' };
 
 // Solo and crew records can move independently when their times stop being comparable.
-export const COURSE_RECORD_VERSION = { solo: 8, crew: 9 } as const;
+export const COURSE_RECORD_VERSION = { solo: 8, crew: 10 } as const;
 
 // Keep the story encounters in place. Swap which of the two regular patrols
 // leads each later inspection so the same enemy cannot lead both.

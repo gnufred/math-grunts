@@ -1,10 +1,12 @@
 # MATH GRUNTS controls
 
+After a co-op ejection, use the bindings for the current flight mode to fly the jetpack, fire, and interact with the cockpit.
+
 ## Math Tunnel and crew comms
 
 | Key | Action |
 | --- | --- |
-| **↑ ↓ ← →** | Steer a living ship up, down, left, and right in regular flight, including through shield orbs after fights. The arrows work during crew dialogue, while typing an answer, and while reviewing a miss. Hold two directions to steer diagonally. |
+| **↑ ↓ ← →** | Steer up, down, left, and right in regular flight. The arrows work during crew dialogue, while typing an answer, and while reviewing a miss. Hold two directions to steer diagonally. |
 | **A / D** | Hold to roll a quarter turn left or right. Use the arrows to line up with a cyan gate while rolled. Release to level the ship. |
 | **Space** | Submit the shot or Math Bomb from an answer field. Continue from a worked answer or crew portrait with a separate press. In co-op a portrait waits for the crew, and a worked answer waits for its pilot. |
 | **Enter** | Submit the current shot or all three Math Bomb answers. Enter also activates a focused Continue button. |

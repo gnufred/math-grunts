@@ -22,7 +22,7 @@ The server binds to `127.0.0.1:5173` by default. Set `MG_HOST` and `MG_PORT` to 
 
 ## Fly the contract
 
-Defeat the Divorced Moon and reach the salvage exit with at least one pilot alive. The stopwatch runs during flight and both minigames, with a five-minute cutoff. Story conversations hold the clock, enemies, and pickups while you can still steer. Press **Space** to continue a portrait. Each living pilot readies the line in a room, with automatic advance after 18 seconds. When a ship is lost, a crewmate reacts over the radio while the run continues.
+Defeat the Divorced Moon and reach the salvage exit with at least one piloted ship. The stopwatch runs during flight and both minigames, with a five-minute cutoff. Story conversations hold the clock, enemies, and pickups while you can still steer. Press **Space** to continue a portrait. Each living pilot readies the line in a room, with automatic advance after 18 seconds. When a ship is lost, a crewmate reacts over the radio.
 
 | Flight mode | How to play |
 |---|---|
@@ -33,6 +33,16 @@ Defeat the Divorced Moon and reach the salvage exit with at least one pilot aliv
 Press **Esc** or select **Menu** to return to the launch bay. The current squad leader can pause or resume for everyone. In co-op, a pilot can leave while the others keep flying. The control guide covers keyboard focus, controller buttons, and the touch layout. [Controls](KEYBOARD.md)
 
 Refreshing or reconnecting in the same tab reclaims your pilot seat while the room still has it reserved. Returning to the launch bay releases your seat when the crew is in its lobby.
+
+### Flying a jetpack in co-op
+
+A destroyed ship ejects its pilot while a teammate still has a ship. Fly your color-coded astronaut with the normal controls for the current mode. You keep your gear and open math question, and your cockpit shows **Suit** beside your portrait. Shield orbs repair ships.
+
+- **Math Tunnel.** Your suit is invincible. Correct answers, Math Bombs, and bomb backblast deal 25% of normal damage. Enemies fire at the crew's remaining ships.
+- **Seizure Gallery.** Space fires the suit's laser at 25% damage. A brief grace period lets you clear the wreck, then a single damaging hit disables the suit.
+- **Magnetic Sprint.** Orbit, brake, boost, roll, and race for a place in the suit. Plates and pilot contact cost speed, and mines can disable the suit.
+
+The crew wipes when its last piloted ship is lost. In solo play, the ship's breakup leads straight to the debrief.
 
 ### Routes and repairs
 
@@ -49,9 +59,9 @@ Refreshing or reconnecting in the same tab reclaims your pilot seat while the ro
 
 Enemies keep attacking while you type. Practice starts with basic addition and subtraction, then progresses through three numbers, multiplication, operation order, and parentheses as your weapon allows.
 
-A wrong answer or timeout spends the shot and opens a worked answer. Press **Space** or choose **Continue** to return to the weapon. Press **B** to arm a Math Bomb. It deals 70 damage to every enemy when all three answers are correct within 18 seconds. A wrong or late answer costs each active pilot up to 25 shield. [Math progression](MATH-PROGRESSION.md)
+A wrong answer or timeout spends the shot and opens a worked answer. Press **Space** or choose **Continue** to return to the weapon. Press **B** to arm a Math Bomb. It deals 70 damage to every enemy from a ship when all three answers are correct within 18 seconds. A wrong or late answer can cost each ship up to 25 shield. [Math progression](MATH-PROGRESSION.md)
 
-At zero shield, your ship breaks apart. After the last pilot falls, **Crew wiped** gives you a fresh run and lets you open any pending worked answer. Cleared runs record a local best for their crew size and course version.
+**Crew wiped** gives you a fresh run and lets you open any pending worked answer. Cleared runs record a local best for their crew size and course version.
 
 ## Shipyard
 

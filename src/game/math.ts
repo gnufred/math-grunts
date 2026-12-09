@@ -36,7 +36,7 @@ export function makeQuestion(
       prompt: {
         id, targetId, weapon: 'bomb', openedAt: time, deadline: time + BOMB.time, lesson: null,
         expressions: solutions.map(solution => solution.expression),
-        hint: `Get all three right. A wrong or late answer costs each active pilot up to ${BOMB.backblast} shield.`,
+        hint: `Get all three right. A wrong or late answer costs each ship up to ${BOMB.backblast} shield.`,
       },
       solutions,
     };

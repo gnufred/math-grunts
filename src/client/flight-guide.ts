@@ -3,13 +3,13 @@ import { ROUTE_NAMES } from '../game/course.ts';
 import { BOMB, WEAPONS } from '../game/math.ts';
 import { isInPickupLane, PICKUP_DETAILS } from '../game/pickups.ts';
 import { trackDistance } from '../shared/flight-path.ts';
-import { MAX_SHIELD, PILOTS } from '../shared/model.ts';
+import { MAX_SHIELD, PILOTS, pilotDamageScale } from '../shared/model.ts';
 import type { JunctionView, PickupView, PlayerView, Route, Snapshot, StageView } from '../shared/model.ts';
 import { ORBS_PER_PILOT, SHIELD_ORB_COLOR, SHIELD_PER_ORB } from '../shared/shield-orbs.ts';
 import { routeFromSteering, trackLandmarks } from '../shared/track-layout.ts';
 import { pickupIconMarkup } from './pickup-icons.ts';
 import { requireElement } from './dom.ts';
-import { localize, secondsLabel, t } from './locale.ts';
+import { localize, numberLabel, secondsLabel, t } from './locale.ts';
 
 const GATE_NOTICE_SECONDS = 2.6;
 const ROUTES: Route[] = ['bypass', 'pressure'];
@@ -41,7 +41,11 @@ export class FlightGuide {
   render(state: Snapshot, self: PlayerView): void {
     const stage = state.stage;
     if (state.phase !== 'flying' || !stage) { this.hide(); return; }
-    if (stage.kind === 'recovery') { this.recovery(stage, self); return; }
+    if (stage.kind === 'recovery') {
+      if (self.ejected) this.hide();
+      else this.recovery(stage, self);
+      return;
+    }
 
     const junction = state.track.junctions.at(-1);
     if (stage.kind === 'fork' && junction?.id === stage.id) {
@@ -94,7 +98,7 @@ export class FlightGuide {
     this.show('entry', `entry:${junction.id}`, () => `<span>${t('Route locked')}</span><strong>${t(ROUTE_NAMES[route])}</strong>
       <span data-entry-hint></span>`);
     const entrance = trackDistance(junction.splitAt, state.track);
-    const needsRoom = constrainToTunnel(self, entrance, trackLandmarks(state.track), self.roll).hit;
+    const needsRoom = constrainToTunnel(self, entrance, trackLandmarks(state.track), self.roll, self.ejected).hit;
     const hint = requireElement(this.root, '[data-entry-hint]');
     setLabel(hint, needsRoom ? t('Center your ship') : t('Approaching the mouth'));
     hint.classList.toggle('entry-warning', needsRoom);
@@ -112,7 +116,7 @@ export class FlightGuide {
 
   private gates(state: Snapshot, stage: StageView, self: PlayerView, gates: PickupView[]): void {
     const remaining = gates[0].at - stage.age;
-    const key = JSON.stringify([stage.id, gates, self.weapon, self.bomb]);
+    const key = JSON.stringify([stage.id, gates, self.weapon, self.bomb, self.ejected]);
     this.show('gates', key, () => `<div class="route-guide-heading"><span class="guide-caption" data-gate-hint></span>
       <span class="route-deadline" role="timer">${t('Passing in')} <strong data-countdown></strong></span></div>
       <div class="guide-grid">${gates.map(gate => this.gateCard(gate, self)).join('')}</div>`);
@@ -132,12 +136,12 @@ export class FlightGuide {
     const lane = x < -1 ? t('LEFT') : x > 1 ? t('RIGHT') : t('CENTER');
     const gear = PICKUP_DETAILS[item];
     const title = item === 'bomb' ? lane : t('{lane} · LV {rank}', { lane, rank: item });
-    const damage = item === 'bomb' ? t('{damage} damage to all enemies', { damage: BOMB.damage }) :
-      t('{damage} damage per hit', { damage: WEAPONS[item].damage });
+    const damage = (item === 'bomb' ? BOMB.damage : WEAPONS[item].damage) * pilotDamageScale(self.ejected);
+    const damageLabel = t(item === 'bomb' ? '{damage} damage to all enemies' : '{damage} damage per hit', { damage: numberLabel(damage) });
     const own = item === 'bomb' ? self.bomb : self.weapon === item;
     const skill = item === 'bomb' ? t('3 review answers') : t(WEAPONS[item].skill);
     return `<div class="guide-item" data-gate-x="${x}" style="--rank:${gear.color}"><i>${title}</i>
-      <b>${pickupIconMarkup(item)}<span>${t(gear.name)}</span></b><span class="guide-stat">${damage}</span>
+      <b>${pickupIconMarkup(item)}<span>${t(gear.name)}</span></b><span class="guide-stat">${damageLabel}</span>
       <span>${own ? (item === 'bomb' ? t('Already carried') : t('Already equipped')) : skill}</span></div>`;
   }
 }

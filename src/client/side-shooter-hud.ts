@@ -1,3 +1,4 @@
+import { pilotCanFly } from '../shared/model.ts';
 import type { Snapshot } from '../shared/model.ts';
 import { SIDE_SECONDS, SIDE_TURN_SECONDS } from '../shared/side-shooter.ts';
 import { requireElement } from './dom.ts';
@@ -14,7 +15,7 @@ export const sideShooterHudMarkup = `
     <div class="side-controls">
       <span class="side-key-label"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> ${t('Steer')}</span>
       <span class="side-key-label"><kbd>${t('Space')}</kbd> ${t('Hold to fire')}</span>
-      <span>${t('Fly through blue orbs to repair')}</span>
+      <span id="side-repair">${t('Fly through blue orbs to repair')}</span>
     </div>
   </section>`;
 
@@ -24,6 +25,7 @@ export class SideShooterHud {
   private readonly kills: HTMLElement;
   private readonly time: HTMLElement;
   private readonly progress: HTMLProgressElement;
+  private readonly repair: HTMLElement;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -31,6 +33,7 @@ export class SideShooterHud {
     this.kills = requireElement(root, '#side-kills');
     this.time = requireElement(root, '#side-time');
     this.progress = requireElement(root, '#side-progress', HTMLProgressElement);
+    this.repair = requireElement(root, '#side-repair');
   }
 
   render(state: Snapshot | null): void {
@@ -38,7 +41,9 @@ export class SideShooterHud {
     this.root.hidden = !side;
     if (!side || !state.stage) return;
     const { age } = state.stage;
-    const alive = state.players.some(pilot => pilot.id === state.selfId && pilot.shield > 0);
+    const self = state.players.find(pilot => pilot.id === state.selfId);
+    const alive = Boolean(self && pilotCanFly(self));
+    this.repair.hidden = !self || self.shield <= 0;
     const closing = age >= SIDE_SECONDS - SIDE_TURN_SECONDS;
     const status = !alive ? t('Watching patrol') : closing ? t('Returning to tunnel') :
       age < SIDE_TURN_SECONDS ? t('Entering blaster run') : t('Blaster live');

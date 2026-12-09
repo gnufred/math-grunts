@@ -17,6 +17,16 @@ function savedLanguage(): Language {
 
 export const language = savedLanguage();
 export const languageQuery = isLanguage(fromUrl) ? `?lang=${fromUrl}` : '';
+const quantities = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
+const percentages = new Intl.NumberFormat(language, { style: 'percent' });
+
+export function numberLabel(value: number): string {
+  return quantities.format(value);
+}
+
+export function percentLabel(value: number): string {
+  return percentages.format(value);
+}
 
 export function chooseLanguage(value: string): void {
   if (!isLanguage(value) || value === language) return;
