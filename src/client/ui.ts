@@ -3,7 +3,7 @@ import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { ENEMIES } from '../game/encounter.ts';
 import { ROUTE_NAMES } from '../game/course.ts';
 import { clamp, PILOTS, RUN_LIMIT } from '../shared/model.ts';
-import type { GameEvent, PickupResult, PilotId, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
+import type { GameEvent, PickupResult, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
 import { obstacleHalfSize } from '../shared/obstacles.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
 import { APP_VERSION } from '../shared/version.ts';
@@ -13,6 +13,7 @@ import { bombBackblastFor, MATH_FAILURE_LABELS, PICKUP_CUE_MAX_AGE } from './wea
 import { pickupIconMarkup } from './pickup-icons.ts';
 import { MathReviewPanel } from './math-review.ts';
 import { FlightGuide } from './flight-guide.ts';
+import { CrewBay, crewBayMarkup } from './crew-bay.ts';
 import { MagneticHud, magneticHudMarkup } from './magnetic-hud.ts';
 import { CREW_ROOMS_AVAILABLE, portraitUrl, SITE_BASE } from './site.ts';
 
@@ -95,7 +96,7 @@ function uiTemplate(): string {
           </button>`).join('')}
         </div>
         <div class="dock-footer">
-          <div class="keys">${CREW_ROOMS_AVAILABLE ? '<kbd>←</kbd><kbd>→</kbd> Select <kbd>Enter</kbd> Confirm' : '<kbd>Enter</kbd> Launch'}</div>
+          <div class="keys">${CREW_ROOMS_AVAILABLE ? '<kbd>←</kbd><kbd>→</kbd> Select <kbd>Enter</kbd> Confirm' : '<kbd>Enter</kbd> Choose pilot'}</div>
           <div class="dock-best">SOLO BEST <strong id="bay-best">—</strong>${version}</div>
         </div>
       </div>
@@ -111,20 +112,7 @@ function uiTemplate(): string {
       </form>
     </section>
 
-    <section id="lobby" class="lobby" aria-labelledby="lobby-heading" hidden>
-      <div class="lobby-heading">
-        <div><p class="eyebrow"><span class="short-rule"></span> SEWAGE INTAKE / PRIVATE ROOM</p><h2 id="lobby-heading">Crew bay</h2></div>
-        <div class="room-identity heavy-panel"><div><span class="eyebrow">ROOM CODE</span><strong id="room-code"></strong></div>
-          <button type="button" data-action="copy" class="text-button">Copy invite</button>
-        </div>
-      </div>
-      <div id="pilot-list" class="pilot-list" aria-label="Pick your pilot"></div>
-      <div class="lobby-footer">
-        <button type="button" class="text-button" data-action="leave">Leave crew</button>
-        <p id="lobby-status"></p>
-        <button type="button" class="primary" id="lobby-action" data-action="start">Launch crew</button>
-      </div>
-    </section>
+    ${crewBayMarkup}
 
     <div id="flight" class="flight" hidden>
       <div class="race-panel heavy-panel">
@@ -229,6 +217,7 @@ export class CockpitUI {
   private readonly elements = new Map<string, HTMLElement>();
   private readonly mathReview: MathReviewPanel;
   private readonly flightGuide: FlightGuide;
+  private readonly crewBay: CrewBay;
   private readonly magneticHud: MagneticHud;
   private state: Snapshot | null = null;
   private updatedAt = 0;
@@ -236,7 +225,6 @@ export class CockpitUI {
   private questionId: number | null = null;
   private lastAnswer: HTMLInputElement | null = null;
   private dialogueId: number | null = null;
-  private lobbyKey = '';
   private resultId: string | null = null;
   private resultReviewOpen = false;
   private previousRun: string | null = null;
@@ -254,6 +242,7 @@ export class CockpitUI {
     root.querySelectorAll<HTMLElement>('[id]').forEach(element => this.elements.set(element.id, element));
     this.mathReview = new MathReviewPanel(this.get('math-review'), actions.continueMathReview);
     this.flightGuide = new FlightGuide(this.get('stage-guide'));
+    this.crewBay = new CrewBay(this.get('lobby'));
     this.magneticHud = new MagneticHud(this.get('magnetic-hud'));
     this.get<HTMLDialogElement>('game-menu').addEventListener('cancel', event => {
       event.preventDefault();
@@ -395,11 +384,12 @@ export class CockpitUI {
 
   render(state: Snapshot | null, showingBreakup = false): void {
     const wasPaused = this.state?.paused;
+    const enteringCrewBay = state?.phase === 'lobby' && (this.state?.phase !== 'lobby' || this.state.code !== state.code);
     if (this.state?.runId !== state?.runId || !state?.mathReview) this.resultReviewOpen = false;
     this.state = state;
     this.updatedAt = performance.now();
     const phase = state?.phase ?? 'bay';
-    let view = phase === 'lobby' && state?.online ? 'lobby' : 'bay';
+    let view = phase === 'lobby' ? 'lobby' : 'bay';
     if (phase === 'flying' || phase === 'dialogue') view = 'flight';
     if (phase === 'won' || phase === 'lost') view = 'result';
     if (showingBreakup) view = 'wreck';
@@ -424,14 +414,17 @@ export class CockpitUI {
       this.get('bay').inert = false;
     }
     const channel = this.get('channel').lastElementChild;
-    const soloRun = view === 'flight' || view === 'wreck';
+    const soloRun = view === 'lobby' || view === 'flight' || view === 'wreck';
     if (channel) channel.textContent = state?.online ? `CREW ${state.code}` : (soloRun ? 'SOLO RUN' : 'LAUNCH BAY');
 
     if (view === 'bay') {
       const best = previousBest(1);
       this.get('bay-best').textContent = best === null ? '—' : timecode(best);
     }
-    if (state && view === 'lobby') this.renderLobby(state);
+    if (state && view === 'lobby') {
+      this.crewBay.render(state);
+      if (enteringCrewBay) this.crewBay.enter();
+    }
     if (state && view === 'flight') this.renderFlight(state);
     else this.flightGuide.hide();
     this.setText('breakup-status', showingBreakup ? 'Ship destroyed' : '');
@@ -468,7 +461,11 @@ export class CockpitUI {
 
   frame(now: number): void {
     const state = this.state;
-    if (!state || state.phase === 'lobby') return;
+    if (!state) return;
+    if (state.phase === 'lobby') {
+      this.crewBay.draw(now);
+      return;
+    }
     const time = state.time + (state.phase === 'flying' && !state.paused ? Math.min((now - this.updatedAt) / 1000, 0.1) : 0);
     if (!this.get('flight').hidden) this.setText('race-time', timecode(Math.min(time, RUN_LIMIT)));
     const question = state.question;
@@ -486,35 +483,6 @@ export class CockpitUI {
     }
     if (this.pickupUntil && now >= this.pickupUntil) this.clearPickup();
     if (this.backblastUntil && now >= this.backblastUntil) this.clearBackblast();
-  }
-
-  private renderLobby(state: Snapshot): void {
-    const key = JSON.stringify([state.selfId, state.hostId, state.players.map(player => [player.pilot, player.id, player.connected, player.ready])]);
-    this.setText('room-code', state.code ?? '');
-    if (this.lobbyKey === key) return;
-    this.lobbyKey = key;
-    const self = state.players.find(player => player.id === state.selfId);
-    const host = state.hostId === state.selfId;
-    this.get('pilot-list').innerHTML = (Object.keys(PILOTS) as PilotId[]).map(id => {
-      const pilot = PILOTS[id];
-      const player = state.players.find(member => member.pilot === id);
-      const yours = player?.id === self?.id;
-      const status = yours ? 'YOUR PILOT' : player ? (player.connected ? 'CREWED' : 'RECONNECTING') : 'AVAILABLE';
-      return `<button class="pilot-card" style="--pilot:${pilot.color}" type="button" data-action="pilot" data-value="${id}" data-selected="${yours}" ${player && !yours ? 'disabled' : ''}>
-        <img src="${portraitUrl(id)}" alt="">
-        <div class="pilot-info"><span class="pilot-state">${status}</span><strong>${pilot.name}</strong>
-          <span>${pilot.role} / ${id === 'vesper' ? 'Route lead' : pilot.species}</span><p>${esc(pilot.description)}</p></div>
-      </button>`;
-    }).join('');
-    const waiting = state.players.some(player => player.connected && player.id !== state.hostId && !player.ready);
-    const active = state.players.filter(player => player.connected);
-    const needsLeader = active.length > 1 && !active.some(player => player.pilot === 'vesper');
-    const button = this.get<HTMLButtonElement>('lobby-action');
-    button.dataset.action = host ? 'start' : 'ready';
-    button.textContent = host ? 'Launch crew' : self?.ready ? 'Ready ✓' : 'Ready up';
-    button.disabled = host && (waiting || needsLeader);
-    this.get('lobby-status').textContent = needsLeader ? 'Choose Vesper to lead the route.' :
-      waiting ? 'Waiting for pilots to ready up.' : `${active.length}/4 pilots connected`;
   }
 
   private renderFlight(state: Snapshot): void {

@@ -25,7 +25,7 @@ npm ci
 npm run dev
 ```
 
-Open [the launch bay](http://127.0.0.1:5173). Solo runs in the browser. **Create Crew** opens a private room. Friends open the same game and enter the six-character code or use **Copy invite**. Each connected guest readies up before the host launches. The player flying Vesper picks the route, even when someone else hosts.
+Open [the launch bay](http://127.0.0.1:5173). Choose **Solo run**, pick one of the four pilots and their ship in the crew bay, then select **Launch solo**. **Create Crew** opens the same crew bay in a private room. Friends open the game and enter the six-character code or use **Copy invite**. Each connected guest readies up before the host launches. The player flying Vesper picks the route, even when someone else hosts.
 
 For the production build, run `npm run build` and `npm start`. The built client and WebSocket endpoint share one origin. Set `MG_PORT` to change the port and `MG_HOST` to choose a bind address. Friends on another device need a server address they can reach. Use HTTPS with WebSocket upgrades enabled and preserve the original `Host` header if using a reverse proxy.
 
@@ -96,6 +96,7 @@ Agents can open a reproducible view directly, such as `/shipyard/?pilot=molt&vie
 | WebGL scene, geometry, and effects | `src/client/scene.ts`, `src/client/tunnel.ts`, `src/client/effects.ts`, `src/client/meshes.ts` |
 | Cosmetic wingmate avoidance and shared pickup icons | `src/client/escort.ts`, `src/client/pickup-icons.ts` |
 | Playable hulls and standalone design preview | `src/client/ships/`, `src/shipyard/` |
+| Solo and multiplayer pilot selection with live hull previews | `src/client/crew-bay.ts`, `src/client/ships/ship-previews.ts` |
 | Cockpit UI, flight guidance, crew shields, controls, and local bests | `src/client/ui.ts`, `src/client/flight-guide.ts`, `src/client/crew-roster.ts`, `src/client/main.ts`, `src/client/styles.css` |
 
 Run `npm test` to exercise the shared game rules and `npm run check` to type-check source and tests. The [experiment log](EXPERIMENTS.md) records the reasons for the changes, what broke, and how the prototype was checked.

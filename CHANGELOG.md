@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 1.3.0
+
+- Choose any of the four pilots and their ship before launching solo. Solo, solo replays, and crew rooms share the crew bay.
+- Each pilot card shows a live 3D preview of the flight hull below its portrait.
+
 ## 1.2.0
 
 - Press Esc during a run to open the game menu and return to the main menu.

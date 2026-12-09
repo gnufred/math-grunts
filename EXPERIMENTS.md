@@ -1,5 +1,13 @@
 # MATH GRUNTS experiment log
 
+## Shared crew bay
+
+Solo previously sent the launch command when its local session opened. It now waits in the same crew bay as a room, with the selected pilot carried in the existing session state. Returning for a solo replay keeps the last pilot selected.
+
+The four portrait cards each reserve a half-height box for the original flight hull. One WebGL renderer clips its four views to those boxes, reusing the cards across selection and readiness updates. It repaints when the crew bay reopens so reduced-motion previews can stay still during selection.
+
+Chromium measured each ship box at half its portrait height on desktop and a touch viewport, with all four models drawn. The solo run launched General in Hard Reset and retained the selection after a wipe. Two local WebSocket pilots kept the existing occupied-seat and ready-up flow and launched in Fine Print and Patchwork. A local preview of the static Pages build also opened the crew bay and launched the selected pilot under `/math-grunts/`.
+
 ## Escape menu and shared pause
 
 The Escape menu uses a native dialog so keyboard focus stays inside it. Opening the menu releases the local ship's held controls. The answer form keeps its draft while the dialog is open, and returns to the focused field when play resumes.

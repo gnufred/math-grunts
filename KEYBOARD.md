@@ -36,8 +36,9 @@ With a controller, move the stick or D-pad horizontally to orbit and vertically 
 | Launch bay | **Enter** | Confirm the highlighted mode from the bay. Focused controls use their normal activation. |
 | Join form | **Letters and numbers**, then **Enter** | Enter and submit the six-character room code. |
 | Join form | **Esc** | Close the form and return to the launch options. |
-| Crew bay | **Tab / Shift+Tab**, then **Enter** or **Space** | Move focus and activate a pilot, Ready up, Launch crew, or another button. |
-| Results | **Enter** | Run again in solo or return the crew to the bay as host. |
+| Crew bay | **Tab / Shift+Tab**, then **Enter** or **Space** | Move focus and select a pilot, ready up, or launch. |
+| Solo crew bay | **Esc** | Return to the main menu. |
+| Results | **Enter** | Return to pilot selection in solo or return the crew to the bay as host. |
 | Menus and Shipyard | **Tab / Shift+Tab** | Move focus between controls. Enter opens a focused link. Enter or Space activates a focused button. |
 | Shipyard | **Arrow keys** on a focused slider, **Space** on a focused checkbox | Adjust ship proportions or toggle Grid, Wireframe, and Turntable. Use focused camera buttons to change views. |
 

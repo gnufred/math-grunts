@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
-import { onlineConnection, readSeat } from '../src/client/transport.ts';
+import { onlineConnection, readSeat, soloConnection } from '../src/client/transport.ts';
+import type { Snapshot } from '../src/shared/model.ts';
 import type { GameInput } from '../src/shared/protocol.ts';
 import { PROTOCOL_VERSION } from '../src/shared/version.ts';
 
@@ -13,6 +14,29 @@ function replaceGlobal(t: TestContext, name: string, value: unknown): void {
     else Reflect.deleteProperty(globalThis, name);
   });
 }
+
+test('solo stays in the crew bay until the selected pilot launches', t => {
+  replaceGlobal(t, 'window', { setInterval, clearInterval });
+  const updates: Snapshot[] = [];
+  const latest = () => updates.at(-1)!;
+  const connection = soloConnection({
+    state: state => updates.push(state), status() {}, error: assert.fail,
+  });
+  try {
+    assert.equal(latest().phase, 'lobby');
+    assert.equal(latest().runId, null);
+    connection.command({ type: 'pilot', pilot: 'molt' });
+    assert.equal(latest().phase, 'lobby');
+    assert.equal(latest().players[0].pilot, 'molt');
+    connection.command({ type: 'start' });
+    assert.equal(latest().phase, 'dialogue');
+    assert.ok(latest().runId);
+    assert.equal(latest().players[0].pilot, 'molt');
+    assert.equal(latest().leaderId, latest().selfId);
+  } finally {
+    connection.close();
+  }
+});
 
 test('an interrupted shot can be retried after the room acknowledges the resumed seat', t => {
   const sockets: RoomSocket[] = [];

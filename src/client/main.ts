@@ -197,7 +197,6 @@ function action(name: string, value?: string): void {
     case 'repeat':
       if (!ui.resultVisible || state?.hostId !== state?.selfId) return;
       send({ type: 'lobby' });
-      if (!state?.online) send({ type: 'start' });
       break;
     case 'sound':
       audio.muted = !audio.muted;
@@ -256,6 +255,7 @@ function updateDirection(now = performance.now()): void {
 function confirm(): void {
   if (ui.gameMenuVisible || state?.paused) return;
   if (ui.bayVisible) ui.chooseLane();
+  else if (state?.phase === 'lobby') ui.get<HTMLButtonElement>('lobby-action').click();
   else if (ui.mathReviewVisible) ui.continueMathReview();
   else if (state?.phase === 'dialogue') action('advance');
   else if (state?.phase === 'won' || state?.phase === 'lost') action('repeat');
@@ -274,6 +274,9 @@ window.addEventListener('keydown', event => {
     } else if (ui.gameMenuVisible || ui.canOpenGameMenu) {
       event.preventDefault();
       if (!event.repeat) action(ui.gameMenuVisible ? 'close-game-menu' : 'open-game-menu');
+    } else if (state?.phase === 'lobby' && !state.online && !event.repeat) {
+      event.preventDefault();
+      action('leave');
     }
     return;
   }

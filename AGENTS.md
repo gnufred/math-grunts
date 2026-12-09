@@ -21,6 +21,7 @@ These are the current gameplay rules to preserve as the game evolves.
 ## Where changes belong
 
 - Keep gameplay rules in `src/game/` so solo and co-op use the same simulation. In multiplayer, `server/rooms.ts` runs the authoritative session and passes snapshots through `src/shared/protocol.ts`.
+- Use `src/client/crew-bay.ts` for preflight in both modes. Solo starts in the lobby and uses the same pilot and launch commands as co-op. The crew bay's `src/client/ships/ship-previews.ts` draws the flight hulls through one shared WebGL renderer.
 - Tune the five grades in `src/game/difficulty.ts`. `src/game/course.ts` defines the contract beats and builds each passage from the current grade and a seeded course stream. Keep placement variation clear of the grade 1 center line. Use `src/shared/track-layout.ts` for the wall geometry and `src/shared/obstacles.ts` for hazard bounds shared by rendering and collision.
 - Keep forward speed in `src/shared/flight-path.ts`. Convert race time to world distance there so junction geometry, hazards, and the camera follow the same motion through a boost.
 - Keep independent sprint motion, swept obstacle hits, and finish order in `src/game/magnetic-race.ts`. Share obstacle arcs and turnout geometry through `src/shared/magnetic-track.ts`. Survey the cylinder before the squad reaches it, and use each racer's station for the camera and ship depth during the sprint.

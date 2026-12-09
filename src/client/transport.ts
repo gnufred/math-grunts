@@ -55,7 +55,7 @@ export function soloConnection(callbacks: ConnectionCallbacks): GameConnection {
     latest = now;
     publish();
   }, 50);
-  game.command('local', { type: 'start' });
+  // Solo uses the same pilot selection and launch commands as a crew room.
   publish();
   return {
     command(input) {
