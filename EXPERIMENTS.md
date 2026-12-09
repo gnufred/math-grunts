@@ -2,6 +2,16 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Crew contact in Magnetic Sprint in 2.4.0
+
+The room sweeps active racers against each other in wrapped angle and forward distance. When two ships touch, both lose speed and drift apart. The pair has to clear a small margin before a second hit. For nearby simultaneous contacts, each involved ship takes one speed cut at that instant. The room publishes one event for each pair, so both cockpits can name the rival and draw the same burst.
+
+The regression checks keep two ships pressed together through a slowdown and then separate them for a second hit. A separate check brings ships together across the angle seam and verifies that a collision just short of the finish can delay their crossing.
+
+Three Chromium pilots in a local WebSocket room verified a sideswipe. The two involved pilots dropped to 26.7 while the outside pilot stayed at 40.4 and passed to win. Both involved cockpits named the rival, and all three clients drew the shared burst and agreed on the standings. All pilots kept their shields through the sprint and rejoined the boss tunnel. The solo run displayed all four ships and registered a plate impact with zero crew collisions.
+
+All 77 automated tests and both production builds passed. A separate simulation completed 150 four-pilot sprints across the five route grades, with 890 crew contacts and 899 plate impacts.
+
 ## Quarter-roll gates in 2.3.0
 
 A and D move the hull toward a quarter turn in 0.18 seconds. The arrows still control its path. The simulation owns the roll and uses the projected hull for clearance. In the sprint, the magnetic pad stays on the wall as the rolled hull lifts enough to give the outside wing room. A slotted plate checks the entire crossing from nose to tail.

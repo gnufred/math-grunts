@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 2.4.0
+
+- Bump other pilots in Magnetic Sprint to slow both ships. The impact pushes them apart and shows who was involved in both cockpits.
+- Crew runs with sprint contact have their own best-time records.
+
 ## 2.3.0
 
 - Hold **A** or **D** to roll the ship onto its side in the Math Tunnel and Magnetic Sprint. Controller bumpers and touch Roll buttons do the same.

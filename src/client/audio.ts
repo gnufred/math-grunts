@@ -23,7 +23,9 @@ export class CueAudio {
     if (event.type === 'bomb') this.tone(event.failure ? 108 : 195, 40, 0.42, 'sawtooth', 0.1);
     if (event.type === 'misfire' && event.actorId === self) this.tone(170, 95, 0.14, 'square', 0.065);
     if (event.type === 'timeout' && event.actorId === self) this.tone(245, 100, 0.22, 'triangle', 0.11);
-    if (event.type === 'race-bump' && event.actorId === self) this.tone(295, 64, 0.19, 'triangle', 0.14);
+    if (event.type === 'race-bump' && (event.actorId === self || event.targetId === self)) {
+      this.tone(295, 64, 0.19, 'triangle', 0.14);
+    }
   }
 
   sprint(phase: 'racing' | 'regroup'): void {

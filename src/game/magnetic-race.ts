@@ -8,7 +8,7 @@ import type {
 } from '../shared/magnetic-track.ts';
 import { clamp } from '../shared/model.ts';
 import type { PlayerView } from '../shared/model.ts';
-import { advanceRoll, FLIGHT_HULL, hullRadius, ROLL_GATE_HULL } from '../shared/ship-roll.ts';
+import { advanceRoll, FLIGHT_HULL, hullRadius, ROLL_GATE_HULL, sweptHull } from '../shared/ship-roll.ts';
 import type { RollDirection } from '../shared/ship-roll.ts';
 import type { Difficulty } from './difficulty.ts';
 import type { Random } from './random.ts';
@@ -19,6 +19,15 @@ const MAX_STEP = 1 / 60;
 const HULL_HALF_ARC = 0.16;
 const IMPACT_SECONDS = 0.67;
 const FINISH_EPSILON = 1e-6;
+const RACER_HALF_ARC = 0.22;
+const RACER_CONTACT_DEPTH = 3.65;
+const RACER_IMPACT_SECONDS = 0.52;
+const SEPARATION_SQUARED = 1.15 ** 2;
+const REBOUND = 1.38;
+const REBOUND_DECAY = 7.6;
+const CONTACT_EPSILON = 1e-8;
+
+type ReportImpact = (pilot: string, opponent?: string) => void;
 
 const HAZARDS: readonly (MagneticObstacle & { grade: Difficulty })[] = [
   { grade: 1, distance: 45, angle: -1.95, halfArc: 0.45 },
@@ -52,6 +61,7 @@ interface Racer extends Pace {
   readonly slot: number;
   angle: number;
   roll: number;
+  orbitRebound: number;
   penaltyUntil: number;
   readonly impacts: Set<number>;
   turnout?: Pace & { angle: number; turn: number; roll: number };
@@ -66,6 +76,33 @@ interface RaceSweep {
   rollDirection: RollDirection | undefined;
   delta: number;
   fraction: number;
+}
+
+interface RaceMove {
+  racer: Racer;
+  speed: number;
+  distance: number;
+  turn: number;
+  rollDirection: RollDirection | undefined;
+}
+
+interface CrewContact {
+  key: number;
+  first: Racer;
+  second: Racer;
+  side: number;
+}
+
+// A pair moves through one shared angular and longitudinal footprint. Solve
+// for entry into that footprint so a last-moment ram can still affect a finish.
+function contactFraction(x: number, z: number, turn: number, travel: number): number | null {
+  const gap = x * x + z * z - 1;
+  if (gap <= 0) return 0;
+  const closing = x * turn + z * travel;
+  const speedSquared = turn * turn + travel * travel;
+  const discriminant = closing * closing - speedSquared * gap;
+  if (closing >= 0 || discriminant < 0) return null;
+  return gap / (-closing + Math.sqrt(discriminant));
 }
 
 function clipsPlate(obstacle: MagneticObstacle, sweep: RaceSweep): boolean {
@@ -103,6 +140,7 @@ function glide(start: Pace, end: Pace, age: number, duration: number): Pace {
 export class MagneticRace {
   private readonly obstacles: readonly MagneticObstacle[];
   private readonly racers: Racer[];
+  private touching = new Set<number>();
   private age = 0;
   private phaseAge = 0;
   private elapsed = 0;
@@ -112,7 +150,8 @@ export class MagneticRace {
   constructor(pilots: readonly Pick<PlayerView, 'id' | 'roll'>[], obstacles: readonly MagneticObstacle[]) {
     this.obstacles = obstacles;
     this.racers = pilots.map(({ id, roll }, slot) => ({
-      id, slot, roll, angle: GRID_ANGLES[slot], distance: 0, speed: FORWARD_SPEED, penaltyUntil: 0, impacts: new Set(),
+      id, slot, roll, angle: GRID_ANGLES[slot], distance: 0, speed: FORWARD_SPEED,
+      penaltyUntil: 0, orbitRebound: 0, impacts: new Set(),
     }));
   }
 
@@ -134,7 +173,7 @@ export class MagneticRace {
     return this.racers.map(({ id, slot }) => ({ id, x: FORMATION_X[slot] }));
   }
 
-  advance(delta: number, drivers: ReadonlyMap<string, MagneticControls>, hit: (id: string) => void): number {
+  advance(delta: number, drivers: ReadonlyMap<string, MagneticControls>, hit: ReportImpact): number {
     let remaining = delta;
     while (remaining > 0 && !this.done) {
       const phase = this.phase;
@@ -167,31 +206,33 @@ export class MagneticRace {
     return delta - remaining;
   }
 
-  private flyTogether(delta: number, drivers: ReadonlyMap<string, MagneticControls>, hit: (id: string) => void) {
-    const moves = this.racers.flatMap(racer => {
+  private flyTogether(delta: number, drivers: ReadonlyMap<string, MagneticControls>, hit: ReportImpact) {
+    const reboundTime = -Math.expm1(-REBOUND_DECAY * delta) / REBOUND_DECAY;
+    const moves: RaceMove[] = this.racers.flatMap(racer => {
       const controls = drivers.get(racer.id);
-      if (!controls) return [];
+      if (!controls) {
+        racer.orbitRebound = 0;
+        return [];
+      }
       const { turn, throttle } = controls;
       const { boost, cruise, brake } = MAGNETIC_SPEED;
       const target = cruise + throttle * (throttle < 0 ? cruise - brake : boost - cruise);
       const capped = this.elapsed < racer.penaltyUntil ? Math.min(target, brake + 2) : target;
       const speed = racer.speed + clamp(capped - racer.speed, -62 * delta, 48 * delta);
       const average = (racer.speed + speed) / 2;
-      return [{ racer, speed, distance: average * delta, turn: turn * (3.03 - 0.025 * average) * delta, rollDirection: controls.roll }];
+      const orbit = turn * (3.03 - 0.025 * average) * delta + racer.orbitRebound * reboundTime;
+      return [{ racer, speed, distance: average * delta, turn: orbit, rollDirection: controls.roll }];
     });
 
     // Sample every ship at the same instant, including the ones that would
     // have crossed later in this tick. Packet order cannot choose a winner.
-    let fraction = 1;
-    let finished = false;
+    let finish = Infinity;
     for (const move of moves) {
-      const toFinish = (MAGNETIC_FINISH - move.racer.distance) / move.distance;
-      if (toFinish <= fraction) {
-        fraction = toFinish;
-        finished = true;
-      }
+      finish = Math.min(finish, (MAGNETIC_FINISH - move.racer.distance) / move.distance);
     }
+    const { fraction, contacts } = this.sweepCrew(moves, delta, Math.min(1, finish));
     const advanced = delta * fraction;
+    const reboundRemaining = Math.exp(-REBOUND_DECAY * advanced);
     for (const { racer, speed, distance, turn, rollDirection } of moves) {
       const before = racer.distance;
       racer.distance = Math.min(MAGNETIC_FINISH, before + distance * fraction);
@@ -205,9 +246,67 @@ export class MagneticRace {
         hit(racer.id);
       }
       racer.angle += turn * fraction;
+      racer.orbitRebound *= reboundRemaining;
       racer.roll = advanceRoll(racer.roll, rollDirection, advanced);
     }
-    return { advanced, finished };
+    this.bumpCrew(contacts, this.elapsed + advanced, hit);
+    return { advanced, finished: finish <= fraction };
+  }
+
+  private sweepCrew(moves: readonly RaceMove[], delta: number, limit: number): { fraction: number; contacts: CrewContact[] } {
+    if (moves.length < 2) {
+      this.touching.clear();
+      return { fraction: limit, contacts: [] };
+    }
+
+    const widths = moves.map(({ racer, rollDirection }) => {
+      const endRoll = advanceRoll(racer.roll, rollDirection, delta * limit);
+      return RACER_HALF_ARC * sweptHull(FLIGHT_HULL, racer.roll, endRoll).x / FLIGHT_HULL.x;
+    });
+    const held = new Set<number>();
+    const contacts: CrewContact[] = [];
+    let fraction = limit;
+    for (const [index, a] of moves.entries()) {
+      for (let other = index + 1; other < moves.length; other++) {
+        const b = moves[other];
+        const key = a.racer.slot * GRID_ANGLES.length + b.racer.slot;
+        const angle = angleBetween(a.racer.angle, b.racer.angle);
+        const arc = widths[index] + widths[other];
+        const x = angle / arc;
+        const z = (b.racer.distance - a.racer.distance) / RACER_CONTACT_DEPTH;
+        // Give the pair a little room to separate so scraping hulls cannot
+        // repeatedly rearm the same slowdown on consecutive ticks.
+        if (this.touching.has(key) && x * x + z * z <= SEPARATION_SQUARED) {
+          held.add(key);
+          continue;
+        }
+        const turn = b.turn - a.turn;
+        const when = contactFraction(x, z, turn / arc, (b.distance - a.distance) / RACER_CONTACT_DEPTH);
+        if (when === null || when > limit || when > fraction + CONTACT_EPSILON) continue;
+        if (when < fraction - CONTACT_EPSILON) contacts.length = 0;
+        fraction = Math.min(fraction, when);
+        contacts.push({ key, first: a.racer, second: b.racer, side: Math.sign(angle + turn * when) || 1 });
+      }
+    }
+    this.touching = held;
+    return { fraction, contacts };
+  }
+
+  private bumpCrew(contacts: readonly CrewContact[], time: number, hit: ReportImpact): void {
+    const affected = new Set<Racer>();
+    for (const { key, first, second, side } of contacts) {
+      this.touching.add(key);
+      affected.add(first);
+      affected.add(second);
+      first.orbitRebound -= side * REBOUND;
+      second.orbitRebound += side * REBOUND;
+    }
+    for (const racer of affected) {
+      racer.speed = Math.min(racer.speed * 0.70, MAGNETIC_SPEED.brake + 4);
+      racer.penaltyUntil = Math.max(racer.penaltyUntil, time + RACER_IMPACT_SECONDS);
+      racer.orbitRebound = clamp(racer.orbitRebound, -2 * REBOUND, 2 * REBOUND);
+    }
+    for (const { first, second } of contacts) hit(first.id, second.id);
   }
 
   private beginRegroup(drivers: ReadonlyMap<string, MagneticControls>): void {

@@ -59,7 +59,8 @@ function saveBest(size: number, time: number): void {
 }
 
 function bestTimeKey(crewSize: number): string {
-  return `math-grunts:best:course-${COURSE_RECORD_VERSION}:${crewSize}`;
+  const version = crewSize === 1 ? COURSE_RECORD_VERSION.solo : COURSE_RECORD_VERSION.crew;
+  return `math-grunts:best:course-${version}:${crewSize}`;
 }
 
 function uiTemplate(): string {

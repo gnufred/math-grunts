@@ -68,7 +68,8 @@ export class MagneticHud {
     const place = me ? 1 + rivals.filter(racer => racer.distance > me.distance + 1e-6).length : 0;
     const progress = magneticProgress(me?.distance ?? Math.max(0, ...rivals.map(racer => racer.distance)));
     const entry = race.phase === 'entry';
-    this.text('magnetic-status', entry ? 'Magnetic lock' : !me ? 'Watching sprint' : me.penalty ? 'Impact · Speed lost' : 'Sprint live');
+    this.text('magnetic-status', entry ? 'Magnetic lock' : !me ? 'Watching sprint' :
+      me.penalty ? this.impactLabel(state) : 'Sprint live');
     this.root.dataset.impact = String(Boolean(me?.penalty));
     this.text('magnetic-position', rivals.length > 1 && me ? `Place ${place}/${rivals.length}` : '');
     this.text('magnetic-time', `${(entry ? Math.max(0, MAGNETIC_ENTRY_SECONDS - race.phaseAge) : race.elapsed).toFixed(entry ? 1 : 2)}s`);
@@ -78,6 +79,14 @@ export class MagneticHud {
     const meter = this.elements.get('magnetic-progress')!;
     meter.style.setProperty('--magnetic-progress', String(progress));
     meter.setAttribute('aria-valuenow', String(Math.floor(progress * 100)));
+  }
+
+  private impactLabel(state: Snapshot): string {
+    const hit = state.events.findLast(event => event.type === 'race-bump' &&
+      (event.actorId === state.selfId || event.targetId === state.selfId));
+    const rivalId = hit?.actorId === state.selfId ? hit.targetId : hit?.actorId;
+    const rival = state.players.find(player => player.id === rivalId);
+    return rival ? `Bumped ${PILOTS[rival.pilot].name} · Speed lost` : 'Impact · Speed lost';
   }
 
   private showSlot(state: Snapshot, racer: { angle: number; distance: number; roll: number } | undefined): void {

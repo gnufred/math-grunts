@@ -663,8 +663,9 @@ export class TunnelScene {
     if (event.pickup) this.playPickup(event.pickup, ship, time, event.id);
     if (event.shieldPickup) this.playShieldPickup(event.shieldPickup, ship, time, event.id);
     if (event.debrisImpact) this.playDebrisImpact(event.debrisImpact, time, event.id);
-    if (event.type === 'race-bump' && ship && this.state?.magneticRace?.phase === 'racing') {
-      this.effects.burst(ship, 0.78, ['#fff0c8', '#ffbc73', '#b87854'], time, event.id);
+    if (event.type === 'race-bump' && this.state?.magneticRace?.phase === 'racing') {
+      const contact = ship && target ? ship.clone().lerp(target, 0.5) : ship ?? target;
+      if (contact) this.effects.burst(contact, 0.78, ['#fff0c8', '#ffbc73', '#b87854'], time, event.id);
     }
     if (event.type === 'shot' && ship && enemy) {
       this.effects.beam(ship, enemy, '#dbf38f', time);

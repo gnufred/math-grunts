@@ -310,7 +310,7 @@ export class GameSession {
     if (this.finishIfWiped()) return;
     const drivers = new Map(this.livingPlayers().map(player => [player.id, player.raceControls]));
     const phase = race.phase;
-    const spent = race.advance(end - this.time, drivers, id => this.emit({ type: 'race-bump', actorId: id }));
+    const spent = race.advance(end - this.time, drivers, (actorId, targetId) => this.emit({ type: 'race-bump', actorId, targetId }));
     this.time = race.done ? this.time + spent : end;
     if (this.time >= RUN_LIMIT) {
       this.finish('limit');

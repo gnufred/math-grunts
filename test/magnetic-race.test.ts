@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Difficulty } from '../src/game/difficulty.ts';
 import { MagneticRace, magneticObstacles } from '../src/game/magnetic-race.ts';
-import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_FINISH, MAGNETIC_START } from '../src/shared/magnetic-track.ts';
+import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_FINISH, MAGNETIC_SPEED, MAGNETIC_START } from '../src/shared/magnetic-track.ts';
 import type { MagneticControls } from '../src/shared/magnetic-track.ts';
 import { clamp } from '../src/shared/model.ts';
 
@@ -44,30 +44,104 @@ test('a swept magnetic impact catches the wrapped angle once and slows only that
 });
 
 test('mirrored sprint slots pass both rolls at full boost and catch a ship leveling inside the gap', () => {
-  const ids = ['left', 'right', 'flat', 'early-release'];
   for (const [grade, mirror] of [[4, 0.25], [5, 0.75]] as const) {
     const slot = magneticObstacles(grade, () => mirror).findLast(plate => plate.slotHalfArc !== undefined)!;
-    const race = new MagneticRace(lineUp(...ids), [slot]);
-    const drivers = new Map<string, MagneticControls>();
-    const hits: string[] = [];
-    race.advance(MAGNETIC_ENTRY_SECONDS, drivers, () => assert.fail('Unexpected contact on the starting grid.'));
-    for (let frame = 0; frame < 360 && race.phase === 'racing'; frame++) {
-      for (const racer of race.view().racers) {
-        const roll = racer.id === 'left' ? -1 :
-          racer.id === 'right' || (racer.id === 'early-release' && racer.distance < slot.distance - 3.85) ? 1 : 0;
+    for (const mode of ['left', 'right', 'flat', 'early-release'] as const) {
+      const race = new MagneticRace(lineUp('pilot'), [slot]);
+      const controls: MagneticControls = { turn: 0, throttle: 1 };
+      const drivers = new Map([['pilot', controls]]);
+      const hits: string[] = [];
+      race.advance(MAGNETIC_ENTRY_SECONDS, drivers, () => assert.fail('Unexpected contact on the starting grid.'));
+      for (let frame = 0; frame < 420 && race.phase === 'racing'; frame++) {
+        const [racer] = race.view().racers;
+        const roll = mode === 'left' ? -1 :
+          mode === 'right' || (mode === 'early-release' && racer.distance < slot.distance - 3.85) ? 1 : 0;
         const turn = clamp(angleBetween(racer.angle, slot.angle) * 32, -1, 1);
-        drivers.set(racer.id, { turn, throttle: 1, roll });
+        Object.assign(controls, { turn, roll });
+        race.advance(1 / 60, drivers, id => hits.push(id));
       }
-      race.advance(1 / 60, drivers, id => hits.push(id));
+      assert.deepEqual(hits, mode === 'flat' || mode === 'early-release' ? ['pilot'] : []);
+      assert.equal(race.phase, 'regroup');
+      race.advance(0.25, drivers, () => assert.fail('No hits during regroup.'));
+      assert.equal(race.view().racers[0].roll, 0);
     }
-    assert.deepEqual(hits.toSorted(), ['early-release', 'flat']);
-    const { phase, racers, standings } = race.view();
-    assert.equal(phase, 'regroup');
-    assert.deepEqual(standings.filter(row => row.place === 1).map(row => row.id), ['left', 'right']);
-    assert.ok(racers[0].roll > 1.4 && racers[1].roll < -1.4);
-    race.advance(0.25, drivers, () => assert.fail('No hits during regroup.'));
-    assert.ok(race.view().racers.every(racer => racer.roll === 0));
   }
+});
+
+test('a sideswipe slows both pilots once while touching and rearms when they separate', () => {
+  const race = new MagneticRace(lineUp('leader', 'rammer', 'outside'), []);
+  const leader = { turn: 0, throttle: 1 };
+  const rammer = { turn: 0, throttle: 1 };
+  const drivers = new Map([['leader', leader], ['rammer', rammer], ['outside', { turn: 0, throttle: 1 }]]);
+  const hits: [string, string | undefined][] = [];
+  const step = (delta: number) => race.advance(delta, drivers, (pilot, rival) => hits.push([pilot, rival]));
+  step(MAGNETIC_ENTRY_SECONDS + 0.5);
+  assert.deepEqual(hits, []);
+
+  rammer.turn = 1;
+  for (let frame = 0; frame < 15 && !hits.length; frame++) step(1 / 60);
+  assert.deepEqual(hits, [['leader', 'rammer']]);
+  const [first, second, outside] = race.view().racers;
+  assert.ok(first.penalty > 0 && second.penalty > 0);
+  assert.ok(first.speed <= 27 && second.speed <= 27);
+  assert.equal(outside.penalty, 0);
+  assert.equal(outside.speed, MAGNETIC_SPEED.boost);
+
+  // Keep the two racers rubbed together through the full slowdown.
+  const lane = (first.angle + second.angle) / 2;
+  for (let frame = 0; frame < 48; frame++) {
+    const [a, b] = race.view().racers;
+    leader.turn = clamp(angleBetween(a.angle, lane) * 12, -1, 1);
+    rammer.turn = clamp(angleBetween(b.angle, lane) * 12, -1, 1);
+    step(1 / 60);
+  }
+  const [a, b, clear] = race.view().racers;
+  assert.ok(Math.abs(angleBetween(a.angle, b.angle)) < 0.08);
+  assert.equal(a.penalty, 0);
+  assert.equal(b.penalty, 0);
+  assert.ok(clear.distance > a.distance && clear.distance > b.distance);
+  assert.equal(hits.length, 1);
+
+  leader.turn = 0;
+  rammer.turn = -1;
+  step(0.48);
+  rammer.turn = 1;
+  for (let frame = 0; frame < 30 && hits.length < 2; frame++) step(1 / 60);
+  assert.deepEqual(hits, [['leader', 'rammer'], ['leader', 'rammer']]);
+});
+
+test('a swept crew impact works across the orbit seam and holds the finish until both ships reach it', () => {
+  const race = new MagneticRace(lineUp('one', 'two'), []);
+  const left = { turn: 1, throttle: -1 };
+  const right = { turn: -1, throttle: -1 };
+  const drivers = new Map([['one', left], ['two', right]]);
+  let acrossSeam = 0;
+  race.advance(MAGNETIC_ENTRY_SECONDS + 1.6, drivers, (pilot, rival) => {
+    const [one, two] = race.view().racers;
+    assert.deepEqual([pilot, rival], ['one', 'two']);
+    assert.ok(Math.abs(one.angle - two.angle) > Math.PI);
+    assert.ok(one.penalty > 0 && two.penalty > 0);
+    acrossSeam++;
+  });
+  assert.equal(acrossSeam, 1);
+
+  const finish = new MagneticRace(lineUp('one', 'two'), []);
+  left.turn = right.turn = 0;
+  left.throttle = right.throttle = 1;
+  const hits: string[][] = [];
+  const step = (delta: number) => finish.advance(delta, drivers, (pilot, rival) => hits.push([pilot, rival ?? 'plate']));
+  step(MAGNETIC_ENTRY_SECONDS + 1);
+  const { distance } = finish.view().racers[0];
+  step((MAGNETIC_FINISH - distance) / MAGNETIC_SPEED.boost - 0.070);
+  right.turn = 1;
+  step(0.074);
+  assert.equal(finish.phase, 'racing', 'the contact should delay both projected finish times');
+  assert.deepEqual(hits, [['one', 'two']]);
+  right.turn = 0;
+  step(0.3);
+  assert.equal(finish.phase, 'regroup');
+  assert.deepEqual(finish.view().standings.map(racer => racer.place), [1, 1]);
+  assert.equal(hits.length, 1);
 });
 
 test('crossing the finish in the same tick ranks by the first crossing and preserves a dead heat', () => {

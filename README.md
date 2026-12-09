@@ -26,7 +26,7 @@ Defeat the Divorced Moon and reach the salvage exit with at least one pilot aliv
 |---|---|
 | **Math Tunnel** | Steer with the arrow keys and hold **A / D** to roll left or right. Type the answer and press **Enter** to fire at the selected enemy. At four junctions, the leader can steer left for an easier passage or right for a harder one. |
 | **Seizure Gallery** | After Impound Patrol, the camera swings to the side for 18 seconds. Steer with the arrows and hold **Space** to fire. Dodge orange shots and collect cyan shield orbs from wrecks. The squad returns to the tunnel at the end of the pass. |
-| **Magnetic Sprint** | After the final junction, orbit the circular wall with **← / →**, boost with **W**, brake with **S**, and roll with **A / D**. Hits cost speed. The first finisher locks the standings. The squad reforms during the three-second results display before the boss. |
+| **Magnetic Sprint** | After the final junction, orbit the circular wall with **← / →**, boost with **W**, brake with **S**, and roll with **A / D**. Bumping another pilot slows both ships. The first finisher locks the standings, then the squad reforms for the boss. |
 
 Press **Esc** or select **Menu** to return to the launch bay. The current squad leader can pause or resume for everyone. In co-op, a pilot can leave while the others keep flying. The control guide covers keyboard focus, controller buttons, and the touch layout. [Controls](KEYBOARD.md)
 
@@ -37,6 +37,7 @@ Press **Esc** or select **Menu** to return to the launch bay. The current squad 
 - Cyan orbs repair up to 10 shield each, with a limit of three per pilot per recovery stretch or gallery pass. Math encounters give the squad 3.25 seconds to collect once the wave clears. In the gallery, collect drops as you fly past. Every pilot can use the same orb once.
 - A wall scrape costs 8 shield and debris costs 14. A continuous scrape registers once until you pull away. Loose debris shatters, while pillars and barriers stay solid. Your ship jolts on impact and the screen edges tint briefly. System reduced motion disables the jolt and edge tint.
 - On the hardest routes, hold a roll to take a cyan gap edge-on, then release to level out. You can climb over the math tunnel gate or orbit around the sprint plates if you miss the line for the gap.
+- Plate hits and crew contact in the sprint cost speed. Give other pilots room when passing, or trade some of your speed to ram a rival. A pair has to separate before it can collide again.
 
 ### Math, damage, and the finish
 
