@@ -7,8 +7,9 @@ export interface Job {
   cargo: string;
   fraud: string;
   payoff: StoryLine;
+  fr: { label: string; cargo: string; fraud: string };
 }
 
 export type Exchange = (job: Job, route: Route | null) => [StoryLine, StoryLine, ...StoryLine[]];
 
-export const line = (speaker: PilotId, text: string): StoryLine => ({ speaker, text });
+export const line = (speaker: PilotId, text: string, textFr: string): StoryLine => ({ speaker, text, textFr });

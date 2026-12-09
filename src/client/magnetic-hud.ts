@@ -6,21 +6,22 @@ import type { MagneticRaceView } from '../shared/magnetic-track.ts';
 import { ROLL_GATE_HULL } from '../shared/ship-roll.ts';
 import { PILOTS } from '../shared/model.ts';
 import type { Snapshot } from '../shared/model.ts';
+import { secondsLabel, t } from './locale.ts';
 
 export const magneticHudMarkup = `
-  <section id="magnetic-hud" class="magnetic-hud heavy-panel" aria-label="Magnetic Sprint" hidden>
+  <section id="magnetic-hud" class="magnetic-hud heavy-panel" aria-label="${t('Magnetic Sprint')}" hidden>
     <div id="magnetic-live">
       <div class="magnetic-head">
         <strong id="magnetic-status" role="status"></strong>
         <span id="magnetic-position"></span>
         <span id="magnetic-time"></span>
       </div>
-      <div id="magnetic-progress" class="magnetic-progress" role="progressbar" aria-label="Sprint progress"><i></i></div>
+      <div id="magnetic-progress" class="magnetic-progress" role="progressbar" aria-label="${t('Sprint progress')}"><i></i></div>
       <div class="magnetic-controls">
-        <span><kbd>←</kbd><kbd>→</kbd> Orbit</span>
-        <span><kbd>W</kbd> Boost</span>
-        <span><kbd>S</kbd> Brake</span>
-        <span><kbd>A</kbd><kbd>D</kbd> Roll</span>
+        <span><kbd>←</kbd><kbd>→</kbd> ${t('Orbit')}</span>
+        <span><kbd>W</kbd> ${t('Boost')}</span>
+        <span><kbd>S</kbd> ${t('Brake')}</span>
+        <span><kbd>A</kbd><kbd>D</kbd> ${t('Roll')}</span>
         <b id="magnetic-pace"></b>
       </div>
       <p class="magnetic-slot" id="magnetic-slot" hidden></p>
@@ -30,8 +31,8 @@ export const magneticHudMarkup = `
         <strong id="magnetic-winner" role="status"></strong>
         <span id="magnetic-finish-time"></span>
       </div>
-      <ol id="magnetic-ranks" aria-label="Sprint standings"></ol>
-      <p class="magnetic-rejoin">Reforming squad <span id="magnetic-rejoin-time"></span></p>
+      <ol id="magnetic-ranks" aria-label="${t('Sprint standings')}"></ol>
+      <p class="magnetic-rejoin">${t('Reforming squad')} <span id="magnetic-rejoin-time"></span></p>
     </div>
   </section>`;
 
@@ -60,7 +61,7 @@ export class MagneticHud {
       this.root.dataset.impact = 'false';
       if (!this.resultsShown) this.showStandings(state, race);
       this.resultsShown = true;
-      this.text('magnetic-rejoin-time', `${Math.max(0, MAGNETIC_RESULTS_SECONDS - race.phaseAge).toFixed(1)}s`);
+      this.text('magnetic-rejoin-time', secondsLabel(Math.max(0, MAGNETIC_RESULTS_SECONDS - race.phaseAge), 1));
       return;
     }
 
@@ -69,13 +70,13 @@ export class MagneticHud {
     const place = me ? 1 + rivals.filter(racer => racer.distance > me.distance + 1e-6).length : 0;
     const progress = magneticProgress(me?.distance ?? Math.max(0, ...rivals.map(racer => racer.distance)));
     const entry = race.phase === 'entry';
-    this.text('magnetic-status', entry ? 'Magnetic lock' : !me ? 'Watching sprint' :
-      me.penalty ? this.impactLabel(state) : 'Sprint live');
+    this.text('magnetic-status', entry ? t('Magnetic lock') : !me ? t('Watching sprint') :
+      me.penalty ? this.impactLabel(state) : t('Sprint live'));
     this.root.dataset.impact = String(Boolean(me?.penalty));
-    this.text('magnetic-position', rivals.length > 1 && me ? `Place ${place}/${rivals.length}` : '');
-    this.text('magnetic-time', `${(entry ? Math.max(0, MAGNETIC_ENTRY_SECONDS - race.phaseAge) : race.elapsed).toFixed(entry ? 1 : 2)}s`);
+    this.text('magnetic-position', rivals.length > 1 && me ? t('Place {place}/{count}', { place, count: rivals.length }) : '');
+    this.text('magnetic-time', secondsLabel(entry ? Math.max(0, MAGNETIC_ENTRY_SECONDS - race.phaseAge) : race.elapsed, entry ? 1 : 2));
     this.text('magnetic-pace', me && !entry ?
-      `${me.speed > MAGNETIC_SPEED.cruise + 2 ? 'Boost' : me.speed < MAGNETIC_SPEED.cruise - 2 ? 'Slow' : 'Cruise'} ${Math.round(me.speed)}` : '');
+      `${me.speed > MAGNETIC_SPEED.cruise + 2 ? t('Boost') : me.speed < MAGNETIC_SPEED.cruise - 2 ? t('Slow') : t('Cruise')} ${Math.round(me.speed)}` : '');
     this.showSlot(state, entry ? undefined : me);
     const meter = this.get('magnetic-progress');
     meter.style.setProperty('--magnetic-progress', String(progress));
@@ -87,7 +88,7 @@ export class MagneticHud {
       (event.actorId === state.selfId || event.targetId === state.selfId));
     const rivalId = hit?.actorId === state.selfId ? hit.targetId : hit?.actorId;
     const rival = state.players.find(player => player.id === rivalId);
-    return rival ? `Bumped ${PILOTS[rival.pilot].name} · Speed lost` : 'Impact · Speed lost';
+    return rival ? t('Bumped {name} · Speed lost', { name: PILOTS[rival.pilot].name }) : t('Impact · Speed lost');
   }
 
   private showSlot(state: Snapshot, racer: { angle: number; distance: number; roll: number } | undefined): void {
@@ -102,16 +103,16 @@ export class MagneticHud {
     const offset = angleBetween(racer.angle, slot.angle);
     const aimed = Math.abs(offset) + magneticSlotHullArc(Math.PI / 2) < slot.slotHalfArc;
     const ready = aimed && Math.abs(offset) + magneticSlotHullArc(racer.roll) < slot.slotHalfArc;
-    this.text('magnetic-slot', ready ? 'Gap lined up · Keep roll held' :
-      aimed ? 'Cyan gap · Hold roll' : `Cyan gap · Orbit ${offset < 0 ? 'left' : 'right'} and roll`);
+    this.text('magnetic-slot', ready ? t('Gap lined up · Keep roll held') : aimed ? t('Cyan gap · Hold roll') :
+      t(offset < 0 ? 'Cyan gap · Orbit left and roll' : 'Cyan gap · Orbit right and roll'));
   }
 
   private showStandings(state: Snapshot, { standings, elapsed }: MagneticRaceView): void {
     const winners = standings.filter(row => row.place === 1);
     const winner = state.players.find(player => player.id === winners.at(0)?.id);
-    this.text('magnetic-winner', !state.online ? 'Sprint clear' : winners.length > 1 ? 'Dead heat' :
-      winner ? `${PILOTS[winner.pilot].name} wins` : 'Sprint results');
-    this.text('magnetic-finish-time', `${elapsed.toFixed(2)}s`);
+    this.text('magnetic-winner', !state.online ? t('Sprint clear') : winners.length > 1 ? t('Dead heat') :
+      winner ? t('{name} wins', { name: PILOTS[winner.pilot].name }) : t('Sprint results'));
+    this.text('magnetic-finish-time', secondsLabel(elapsed, 2));
     const entries: HTMLLIElement[] = [];
     for (const row of standings) {
       const player = state.players.find(member => member.id === row.id);
@@ -123,10 +124,10 @@ export class MagneticHud {
       const place = document.createElement('b');
       place.textContent = row.place === null ? '—' : String(row.place);
       const name = document.createElement('strong');
-      name.textContent = pilot.name + (row.id === state.selfId ? ' · You' : '');
+      name.textContent = pilot.name + (row.id === state.selfId ? t(' · You') : '');
       const progress = document.createElement('span');
-      progress.textContent = row.place === null ? 'Offline' :
-        row.place === 1 ? 'Finished' : `${Math.floor(magneticProgress(row.distance) * 100)}%`;
+      progress.textContent = row.place === null ? t('Offline') :
+        row.place === 1 ? t('Finished') : `${Math.floor(magneticProgress(row.distance) * 100)}%`;
       item.append(place, name, progress);
       entries.push(item);
     }

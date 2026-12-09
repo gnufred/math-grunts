@@ -693,7 +693,7 @@ export class GameSession {
     this.track = { ...this.track, junctions: [...this.track.junctions.slice(0, -1), { ...junction, route }] };
     this.upcomingPassages = null;
     this.remaining.unshift(chosen.travel);
-    this.emit({ type: 'route', text: `${ROUTE_NAMES[route]} locked` });
+    this.emit({ type: 'route', route, text: `${ROUTE_NAMES[route]} locked` });
   }
 
   private collectAtGate(stageId: string, pickup: PickupView, previousX: ReadonlyMap<string, number>, progress: number): void {
@@ -859,7 +859,7 @@ export class GameSession {
 
   private recordKill(enemy: Pick<Enemy, 'id' | 'kind'>, actorId: string, wreckPosition?: GameEvent['wreckPosition']): void {
     this.counters.kills++;
-    this.emit({ type: 'destroy', actorId, enemyId: enemy.id, wreckPosition, text: `${ENEMIES[enemy.kind].name} cleared` });
+    this.emit({ type: 'destroy', actorId, enemyId: enemy.id, enemyKind: enemy.kind, wreckPosition, text: `${ENEMIES[enemy.kind].name} cleared` });
   }
 
   private finishIfWiped(bombFailure?: MathFailureReason): boolean {

@@ -92,7 +92,9 @@ export function attachRooms(http: Server): () => void {
   function enter(socket: WebSocket, message: ClientMessage): Connection | undefined {
     if (!('protocol' in message)) return;
     if (message.protocol !== PROTOCOL_VERSION) {
-      send(socket, { type: 'error', message: `Crew version mismatch. Reload MATH GRUNTS v${APP_VERSION} to join.` });
+      send(socket, {
+        type: 'error', message: `Crew version mismatch. Reload MATH GRUNTS v${APP_VERSION} to join.`, requiredVersion: APP_VERSION,
+      });
       return;
     }
     if (message.type === 'create') return join(socket, makeRoom());

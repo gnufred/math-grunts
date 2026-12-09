@@ -48,7 +48,7 @@ export function planContract(random: Random): CourseStep[] {
   ];
 }
 
-export const ROUTE_NAMES: Record<Route, string> = { bypass: 'Flood Bypass', pressure: 'Pressure Line' };
+export const ROUTE_NAMES = { bypass: 'Flood Bypass', pressure: 'Pressure Line' } as const satisfies Record<Route, string>;
 
 export interface PassagePlan {
   difficulty: Difficulty;

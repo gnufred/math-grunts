@@ -1,9 +1,10 @@
 import { PILOTS } from '../shared/model.ts';
 import type { GameEvent, MathFailureReason, Snapshot } from '../shared/model.ts';
+import { t } from './locale.ts';
 
 export const MATH_FAILURE_LABELS: Record<MathFailureReason, string> = {
-  'wrong-answer': 'Wrong answer',
-  timeout: 'Time expired',
+  'wrong-answer': t('Wrong answer'),
+  timeout: t('Time expired'),
 };
 
 // Rejoining a room restores the loadout from the snapshot. Old gates should
@@ -29,10 +30,10 @@ export function bombBackblastFor(
   if (event.type !== 'bomb' || !event.failure) return null;
 
   const actor = players.find(pilot => pilot.id === event.actorId);
-  const owner = event.actorId === selfId ? 'Your bomb' : actor ? `${PILOTS[actor.pilot].name}’s bomb` : 'Crew bomb';
+  const owner = event.actorId === selfId ? t('Your bomb') : actor ? t('{name}’s bomb', { name: PILOTS[actor.pilot].name }) : t('Crew bomb');
   const cause = MATH_FAILURE_LABELS[event.failure.reason];
   return {
-    title: 'Math Bomb backblast', detail: `${owner} · ${cause}`,
+    title: t('Math Bomb backblast'), detail: `${owner} · ${cause}`,
     shieldLoss: shieldLostInBlast(events, index, selfId),
   };
 }

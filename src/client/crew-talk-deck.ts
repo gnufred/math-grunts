@@ -1,6 +1,7 @@
 import { integer } from '../game/random.ts';
 import type { Random } from '../game/random.ts';
 import { crewTalkAbout } from '../game/story/crew-talk.ts';
+import type { Language } from '../shared/language.ts';
 import type { PilotId } from '../shared/model.ts';
 
 interface Deck {
@@ -10,10 +11,12 @@ interface Deck {
 
 export class CrewTalkDeck {
   private readonly random: Random;
+  private readonly language: Language;
   private readonly decks = new Map<string, Deck>();
 
-  constructor(random: Random = Math.random) {
+  constructor(random: Random = Math.random, language: Language = 'en') {
     this.random = random;
+    this.language = language;
   }
 
   draw(speaker: PilotId, subject: PilotId): string | undefined {
@@ -21,7 +24,7 @@ export class CrewTalkDeck {
     const key = `${speaker}:${subject}`;
     const deck: Deck = this.decks.get(key) ?? { remaining: [] };
     const fresh = deck.remaining.length === 0;
-    if (fresh) deck.remaining.push(...crewTalkAbout(speaker, subject).filter(line => line !== deck.last));
+    if (fresh) deck.remaining.push(...crewTalkAbout(speaker, subject, this.language).filter(line => line !== deck.last));
 
     // On the first draw of a new cycle, hold the old closing line back.
     // It joins the rest of the deck afterward, so all ten still play once.

@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## French localization in 3.1.0
+
+French cockpit dialogue sits beside its English counterpart. A second read checked each exchange and dossier remark for meaning, voice, and continuity. That pass restored cargo names where an early translation had used a generic reference, kept route reactions tied to the route actually flown, and checked that each payoff still answers its contract's fraud. All 96 exchange variants, 18 contracts, and 120 dossier remarks have French text.
+
+The host still picks a single conversation. Both languages ride on the same dialogue snapshot, with English available when an older host sends only the original line. The preference belongs to each browser and can be changed from the launch bay. The localization tests check the contract facts and payoff in both languages and cover the simulation labels that reach the HUD. All 84 tests, lint, and the package and Pages builds passed on the supported Node.js lines.
+
+Chromium verified both choices at 320 pixels and kept French across a reload and the trip to Shipyard. The French Pages build completed a solo contract in 1:55.19, including a worked answer, a Math Bomb, the Gallery, and the sprint standings. Two Chromium pilots on one machine read the same opening conversation in English and French and shared the same combat outcome.
+
 ## Space submits math answers in 3.0.3
 
 Space requests normal form submission from any focused answer field. The handler consumes the press before the same key can advance a worked answer that opens immediately in solo. Chromium verified one submission per press, validation of incomplete Math Bomb answers, and one shared hit from a second pilot in a local WebSocket room. Lint, all 82 tests, and both production builds passed.

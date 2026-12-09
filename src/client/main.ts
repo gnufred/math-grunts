@@ -14,9 +14,11 @@ import type { GameConnection } from './transport.ts';
 import { CockpitUI } from './ui.ts';
 import { PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
 import { CREW_ROOMS_AVAILABLE } from './site.ts';
+import { language, t } from './locale.ts';
 
 const root = document.querySelector<HTMLElement>('#game');
 if (!root) throw new Error('Missing game screen.');
+document.documentElement.lang = language;
 
 let connection: GameConnection | null = null;
 let state: Snapshot | null = null;
@@ -59,7 +61,7 @@ try {
 } catch (error) {
   console.warn('WebGL 2 could not start', error);
   root.dataset.renderer = 'unavailable';
-  ui.status('WebGL 2 is unavailable. The cockpit controls still work.', true);
+  ui.status(t('WebGL 2 is unavailable. The cockpit controls still work.'), true);
 }
 
 function update(snapshot: Snapshot): void {
@@ -139,7 +141,11 @@ function leave(): void {
   damage.clear();
   const now = performance.now();
   flightClock.setPaused(false, now);
-  if (location.search) history.replaceState(null, '', location.pathname);
+  const url = new URL(location.href);
+  if (url.searchParams.has('crew')) {
+    url.searchParams.delete('crew');
+    history.replaceState(null, '', url);
+  }
   ui.status('');
   ui.render(null);
   scene?.update(null, [], undefined, flightClock.time(now));
@@ -150,9 +156,9 @@ async function copyInvite(code: string): Promise<void> {
   invite.searchParams.set('crew', code);
   try {
     await navigator.clipboard.writeText(invite.href);
-    ui.status('Invite link copied.');
+    ui.status(t('Invite link copied.'));
   } catch {
-    ui.status(`Share room code ${code}.`);
+    ui.status(t('Share room code {code}.', { code }));
   }
 }
 
@@ -174,7 +180,7 @@ function action(name: string, value?: string): void {
       break;
     case 'submit-join':
       if (value && CODE_PATTERN.test(value)) openOnline({ type: 'join', code: value });
-      else ui.status('Enter the six-character room code.', true);
+      else ui.status(t('Enter the six-character room code.'), true);
       break;
     case 'copy':
       if (state?.code) void copyInvite(state.code);
@@ -308,7 +314,7 @@ function confirm(): void {
 
 const steeringKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 window.addEventListener('keydown', event => {
-  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.target instanceof HTMLSelectElement) return;
   audio.unlock();
   if (ui.crewDossierVisible) return;
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;

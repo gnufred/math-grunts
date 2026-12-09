@@ -50,6 +50,8 @@ MATH GRUNTS is a browser speedrun roguelike for one to four salvage pilots. The 
 
 - Read [CREW.md](CREW.md) before adding dialogue. It records each pilot's backstory, voice, and relationships, plus what each comms beat can know.
 - Keep story text in `src/game/story/`. Draw complete in-flight exchanges on the shared session's story stream so every human hears the same lines. Crew bay commentary has ten authored lines for each speaker and subject pair in `crew-talk.ts`. Shuffle those lines locally through `src/client/crew-talk-deck.ts`.
+- Author English and French story lines as pairs, including each route variant and each contract's cargo, fraud, and payoff. Review the French alongside the English for meaning, character voice, and continuity. Dialogue snapshots carry both versions of the selected line so each pilot can read it in their own language.
+- Use `src/client/locale.ts` and `src/client/fr.ts` for cockpit and Shipyard labels. The language picker belongs to the launch bay. Preserve the same labels, IDs, and digits used by the simulation and localize their presentation in the client.
 - Keep route selection in live flight. Use the HUD guide for directions, visible hazards, and time to choose.
 
 ## How we iterate

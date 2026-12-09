@@ -94,9 +94,11 @@ export interface QuestionView {
 export interface StoryLine {
   speaker: PilotId;
   text: string;
+  textFr: string;
 }
 
-export interface DialogueView extends StoryLine {
+export interface DialogueView extends Omit<StoryLine, 'textFr'> {
+  textFr?: string;
   id: number;
   index: number;
   length: number;
@@ -212,6 +214,8 @@ export interface GameEvent {
   actorId?: string;
   targetId?: string;
   enemyId?: number;
+  enemyKind?: EnemyKind;
+  route?: Route;
   amount?: number;
   source?: ImpactSource;
   failure?: { reason: MathFailureReason; at: number };

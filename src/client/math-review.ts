@@ -1,9 +1,10 @@
 import type { MathReview, MathStep } from '../shared/model.ts';
 import { requireElement } from './dom.ts';
 import { MATH_FAILURE_LABELS } from './weapon-feedback.ts';
+import { t } from './locale.ts';
 
-const STEP_TITLES = { parentheses: 'Do the parentheses first', 'multiply-first': 'Multiply first', 'left-to-right': 'Work from left to right' };
-const OPERATION_TITLES = { '+': 'Count forward', '−': 'Count back', '×': 'Make equal groups' };
+const STEP_TITLES = { parentheses: t('Do the parentheses first'), 'multiply-first': t('Multiply first'), 'left-to-right': t('Work from left to right') };
+const OPERATION_TITLES = { '+': t('Count forward'), '−': t('Count back'), '×': t('Make equal groups') };
 
 function numberLine({ operator, left, right, result }: MathStep['operation']): string {
   const forward = operator === '+';
@@ -45,9 +46,10 @@ function renderStep(step: MathStep, multipleSteps: boolean): HTMLElement {
     item.append(equation);
   }
   const explanation = document.createElement('p');
-  const direction = operator === '+' ? 'right' : 'left';
-  explanation.textContent = operator === '×' ? `${left} groups of ${right} make ${result}.` :
-    `Start at ${left}. Move ${right} ${right === 1 ? 'step' : 'steps'} ${direction} to reach ${result}.`;
+  const direction = t(operator === '+' ? 'right' : 'left');
+  explanation.textContent = operator === '×' ? t('{left} groups of {right} make {result}.', { left, right, result }) :
+    t(right === 1 ? 'Start at {left}. Move {right} step to the {direction} to reach {result}.' :
+      'Start at {left}. Move {right} steps to the {direction} to reach {result}.', { left, right, direction, result });
   item.append(explanation);
   item.insertAdjacentHTML('beforeend', operator === '×' ? equalGroups(operation) : numberLine(operation));
   return item;
@@ -56,10 +58,10 @@ function renderStep(step: MathStep, multipleSteps: boolean): HTMLElement {
 type ReviewContext = 'hidden' | 'combat' | 'flight' | 'spectating' | 'results';
 
 const REVIEW_CONTEXT: Record<Exclude<ReviewContext, 'hidden'>, string> = {
-  combat: 'Flight and enemy fire continue.',
-  flight: 'Flight continues.',
-  spectating: 'Your ship is down. The crew is still flying.',
-  results: 'Run ended.',
+  combat: t('Flight and enemy fire continue.'),
+  flight: t('Flight continues.'),
+  spectating: t('Your ship is down. The crew is still flying.'),
+  results: t('Run ended.'),
 };
 
 export class MathReviewPanel {
@@ -86,16 +88,16 @@ export class MathReviewPanel {
         <h2 id="math-review-title" tabindex="-1"></h2>
         <p id="math-review-outcome"></p>
       </header>
-      <div class="review-content" tabindex="0" aria-label="Worked answer">
-        <div class="review-problems" role="group" aria-label="Bomb problems"></div>
-        <p class="review-answer-label">Correct answer</p>
+      <div class="review-content" tabindex="0" aria-label="${t('Worked answer')}">
+        <div class="review-problems" role="group" aria-label="${t('Bomb problems')}"></div>
+        <p class="review-answer-label">${t('Correct answer')}</p>
         <p class="review-equation"><span></span> <b></b></p>
         <p class="review-submission" hidden></p>
-        <ol class="review-steps" aria-label="Worked steps"></ol>
+        <ol class="review-steps" aria-label="${t('Worked steps')}"></ol>
       </div>
       <footer class="review-footer">
         <p class="review-status"></p>
-        <button id="math-review-continue" class="primary" type="button" aria-keyshortcuts="Space Enter"><span>Continue</span> <kbd>Space</kbd></button>
+        <button id="math-review-continue" class="primary" type="button" aria-keyshortcuts="Space Enter"><span>${t('Continue')}</span> <kbd>${t('Space')}</kbd></button>
       </footer>`;
     this.title = requireElement(element, '#math-review-title');
     this.outcome = requireElement(element, '#math-review-outcome');
@@ -129,21 +131,22 @@ export class MathReviewPanel {
     if (context !== this.context) {
       this.context = context;
       this.status.textContent = REVIEW_CONTEXT[context];
-      this.continueLabel.textContent = context === 'results' ? 'See results' : 'Continue';
+      this.continueLabel.textContent = context === 'results' ? t('See results') : t('Continue');
     }
     if (newReview || !wasVisible) this.title.focus({ preventScroll: true });
   }
 
   private showReview(review: MathReview): void {
     this.title.textContent = MATH_FAILURE_LABELS[review.reason];
-    this.outcome.textContent = review.weapon === 'bomb' ? `Math Bomb backblast · −${review.shieldLost} shield` : 'Shot spent';
+    this.outcome.textContent = review.weapon === 'bomb' ?
+      `${t('Math Bomb backblast')} · ${t('−{points} shield', { points: review.shieldLost })}` : t('Shot spent');
     this.problems.hidden = review.problems.length < 2;
     const buttons = review.problems.map(({ submitted, solution }, index) => {
       const button = document.createElement('button');
       button.type = 'button';
       const correct = submitted === solution.answer;
-      button.textContent = `Problem ${index + 1}${correct ? ' ✓' : ''}`;
-      if (correct) button.setAttribute('aria-label', `Problem ${index + 1}, answered correctly`);
+      button.textContent = t('Problem {number}', { number: index + 1 }) + (correct ? ' ✓' : '');
+      if (correct) button.setAttribute('aria-label', t('Problem {number}, answered correctly', { number: index + 1 }));
       button.addEventListener('click', () => { this.showProblem(review, index); });
       return button;
     });
@@ -157,8 +160,8 @@ export class MathReviewPanel {
     this.equation.textContent = `${solution.expression} =`;
     this.answer.textContent = String(solution.answer);
     this.submission.hidden = review.reason === 'timeout';
-    this.submission.textContent = submitted === null ? 'No whole number submitted.' :
-      submitted === solution.answer ? 'You got this one right.' : `You entered ${submitted}.`;
+    this.submission.textContent = submitted === null ? t('No whole number submitted.') :
+      submitted === solution.answer ? t('You got this one right.') : t('You entered {answer}.', { answer: submitted });
     [...this.problems.children].forEach((button, position) => { button.setAttribute('aria-pressed', String(position === index)); });
     this.steps.replaceChildren(...solution.steps.map(step => renderStep(step, solution.steps.length > 1)));
     this.content.scrollTop = 0;

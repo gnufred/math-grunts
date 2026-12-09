@@ -8,25 +8,28 @@ import { APP_VERSION } from '../shared/version.ts';
 import { draftParams, isView, MAX_PROPORTION, MIN_PROPORTION, newDraft, PROPORTIONS, readDraft, VIEWS } from './draft.ts';
 import type { Proportion } from './draft.ts';
 import { ShipStudio } from './studio.ts';
+import { language, languageQuery, t } from '../client/locale.ts';
 
 const root = requireElement(document, '#shipyard');
+document.documentElement.lang = language;
+document.title = `${t('Shipyard')} · MATH GRUNTS`;
 
-const labels: Record<Proportion, string> = { span: 'Wingspan', height: 'Height', length: 'Length' };
+const labels: Record<Proportion, string> = { span: t('Wingspan'), height: t('Height'), length: t('Length') };
 const pilots = Object.keys(PILOTS) as PilotId[];
 root.innerHTML = `
   <header class="yard-header">
-    <a class="yard-brand" href="${SITE_BASE}"><span aria-hidden="true">MG</span><strong>MATH GRUNTS</strong></a>
+    <a class="yard-brand" href="${SITE_BASE}${languageQuery}"><span aria-hidden="true">MG</span><strong>MATH GRUNTS</strong></a>
     <span class="yard-version">v${APP_VERSION}</span>
-    <a class="quiet-button return-link" href="${SITE_BASE}">Launch bay</a>
+    <a class="quiet-button return-link" href="${SITE_BASE}${languageQuery}">${t('Launch bay')}</a>
   </header>
   <main class="yard-main">
     <div class="yard-title">
-      <h1>Shipyard</h1>
-      <p>Inspect a hull, try a finish, or capture a design for review.</p>
+      <h1>${t('Shipyard')}</h1>
+      <p>${t('Inspect a hull, try a finish, or capture a design for review.')}</p>
     </div>
     <div class="yard-layout">
       <section class="fleet-panel yard-panel" aria-labelledby="fleet-heading">
-        <h2 id="fleet-heading" class="panel-label">Fleet</h2>
+        <h2 id="fleet-heading" class="panel-label">${t('Fleet')}</h2>
         <div class="fleet-list">
           ${pilots.map(pilot => `<button type="button" class="fleet-button" data-pilot="${pilot}" aria-pressed="false"
             style="--fleet-color:${SHIP_DESIGNS[pilot].color}">
@@ -38,27 +41,27 @@ root.innerHTML = `
       </section>
       <section class="viewport yard-panel" aria-labelledby="ship-name">
         <div class="viewport-stage">
-          <canvas id="studio-canvas" aria-label="Interactive 3D ship model"></canvas>
+          <canvas id="studio-canvas" aria-label="${t('Interactive 3D ship model')}"></canvas>
           <div class="stage-title">
             <span id="ship-class" class="panel-label"></span>
             <h2 id="ship-name"></h2>
           </div>
-          <div class="viewport-help">Drag to orbit <span aria-hidden="true">·</span> Scroll to zoom</div>
+          <div class="viewport-help">${t('Drag to orbit')} <span aria-hidden="true">·</span> ${t('Scroll to zoom')}</div>
         </div>
-        <div class="view-controls" aria-label="Camera views">
+        <div class="view-controls" aria-label="${t('Camera views')}">
           ${Object.entries(VIEWS).map(([id, view]) =>
-            `<button type="button" data-view="${id}" aria-pressed="false">${view.label}</button>`).join('')}
+            `<button type="button" data-view="${id}" aria-pressed="false">${t(view.label)}</button>`).join('')}
         </div>
       </section>
       <section class="draft-panel yard-panel" aria-labelledby="draft-heading">
         <div class="draft-header">
-          <h2 id="draft-heading" class="panel-label">Design draft</h2>
-          <button type="button" id="reset-draft" class="text-button">Reset</button>
+          <h2 id="draft-heading" class="panel-label">${t('Design draft')}</h2>
+          <button type="button" id="reset-draft" class="text-button">${t('Reset')}</button>
         </div>
         <p id="design-brief" class="design-brief"></p>
         <label class="paint-row" for="paint">
-          <span>Hull paint</span><output id="paint-readout" for="paint"></output>
-          <input type="color" id="paint" aria-label="Hull paint">
+          <span>${t('Hull paint')}</span><output id="paint-readout" for="paint"></output>
+          <input type="color" id="paint" aria-label="${t('Hull paint')}">
         </label>
         <div class="measurements">
           ${PROPORTIONS.map(axis => `<label class="range-control" for="${axis}">
@@ -67,15 +70,15 @@ root.innerHTML = `
           </label>`).join('')}
         </div>
         <div class="display-options">
-          <label><input id="grid" type="checkbox" checked> Grid</label>
-          <label><input id="wire" type="checkbox"> Wireframe</label>
-          <label><input id="spin" type="checkbox"> Turntable</label>
+          <label><input id="grid" type="checkbox" checked> ${t('Grid')}</label>
+          <label><input id="wire" type="checkbox"> ${t('Wireframe')}</label>
+          <label><input id="spin" type="checkbox"> ${t('Turntable')}</label>
         </div>
         <div class="review-actions">
-          <button type="button" id="capture" class="capture-button">Download PNG</button>
-          <button type="button" id="copy-preset" class="quiet-button">Copy preset link</button>
+          <button type="button" id="capture" class="capture-button">${t('Download PNG')}</button>
+          <button type="button" id="copy-preset" class="quiet-button">${t('Copy preset link')}</button>
         </div>
-        <input type="text" id="preset-link" readonly aria-label="Preset link" hidden>
+        <input type="text" id="preset-link" readonly aria-label="${t('Preset link')}" hidden>
         <p id="yard-status" class="yard-status" role="status"></p>
       </section>
     </div>
@@ -97,13 +100,14 @@ try {
   studio = new ShipStudio(requireElement(root, '#studio-canvas', HTMLCanvasElement));
 } catch (error) {
   console.warn('Shipyard WebGL 2 could not start', error);
-  get('yard-status').textContent = 'This preview needs WebGL 2.';
+  get('yard-status').textContent = t('This preview needs WebGL 2.');
   captureButton.disabled = true;
 }
 
 function previewURL(): URL {
   const url = new URL(location.pathname, location.href);
   url.search = draftParams(draft).toString();
+  if (languageQuery) url.searchParams.set('lang', language);
   return url;
 }
 
@@ -111,8 +115,8 @@ function render(reset = false, writeURL = true): void {
   const design = SHIP_DESIGNS[draft.pilot];
   root.style.setProperty('--yard-accent', draft.paint);
   get('ship-name').textContent = design.name;
-  get('ship-class').textContent = design.className;
-  get('design-brief').textContent = design.brief;
+  get('ship-class').textContent = t(design.className);
+  get('design-brief').textContent = t(design.brief);
   paint.value = draft.paint;
   get('paint-readout').textContent = draft.paint.toUpperCase();
   for (const { axis, input } of ranges) {
@@ -166,20 +170,20 @@ for (const { option, input } of toggles) {
 get('reset-draft').addEventListener('click', () => {
   draft = newDraft(draft.pilot);
   render(true);
-  get('yard-status').textContent = 'Draft reset.';
+  get('yard-status').textContent = t('Draft reset.');
 });
 
 async function copyPreset(): Promise<void> {
   const link = previewURL().href;
   try {
     await navigator.clipboard.writeText(link);
-    get('yard-status').textContent = 'Preset link copied.';
+    get('yard-status').textContent = t('Preset link copied.');
   } catch {
     const field = requireElement(root, '#preset-link', HTMLInputElement);
     field.value = link;
     field.hidden = false;
     field.select();
-    get('yard-status').textContent = 'Copy the selected link.';
+    get('yard-status').textContent = t('Copy the selected link.');
   }
 }
 get('copy-preset').addEventListener('click', () => { void copyPreset(); });
@@ -197,9 +201,9 @@ async function downloadPreview(studio: ShipStudio): Promise<void> {
     link.click();
     link.remove();
     window.setTimeout(() => { URL.revokeObjectURL(url); }, 1000);
-    get('yard-status').textContent = 'PNG downloaded.';
+    get('yard-status').textContent = t('PNG downloaded.');
   } catch {
-    get('yard-status').textContent = 'The preview could not be captured.';
+    get('yard-status').textContent = t('The preview could not be captured.');
   }
 }
 captureButton.addEventListener('click', () => {

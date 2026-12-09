@@ -31,7 +31,7 @@ export type ClientMessage = GameInput | (RoomRequest & { protocol: number });
 export type ServerMessage =
   | { type: 'joined'; code: string; token: string; playerId: string; protocol: number }
   | { type: 'state'; state: Snapshot }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string; requiredVersion?: string };
 
 export const CODE_PATTERN = /^[A-Z0-9]{6}$/;
 export const SEAT_TOKEN_PATTERN = /^[a-f0-9]{48}$/;

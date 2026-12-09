@@ -4,8 +4,9 @@ import { crewSlots } from './crew-roster.ts';
 import type { CrewSlot } from './crew-roster.ts';
 import { requireElement } from './dom.ts';
 import { portraitUrl } from './site.ts';
+import { t } from './locale.ts';
 
-const STATUS_TEXT = { active: '', down: 'Down', offline: 'Offline', wingmate: 'NPC', empty: 'Empty' } satisfies Record<CrewSlot['status'], string>;
+const STATUS_TEXT = { active: '', down: t('Down'), offline: t('Offline'), wingmate: t('NPC'), empty: t('Empty') } satisfies Record<CrewSlot['status'], string>;
 
 interface ShieldRow {
   root: HTMLElement;
@@ -32,7 +33,7 @@ export class CrewShields {
         row.root.dataset.self = String(slot.own);
         if (slot.own) row.value.id = 'self-shield';
         else row.value.removeAttribute('id');
-        row.role.textContent = slot.own ? (slot.lead ? 'You · Lead' : 'You') : slot.lead ? 'Route lead' : '';
+        row.role.textContent = slot.own ? (slot.lead ? t('You · Lead') : t('You')) : slot.lead ? t('Route lead') : '';
         row.role.hidden = !row.role.textContent;
       }
 
@@ -64,7 +65,7 @@ export class CrewShields {
       <img src="${portraitUrl(id)}" alt="" decoding="async">
       <div class="crew-name"><strong>${pilot.name}</strong><small hidden></small></div>
       <b class="crew-value"></b>
-      <div class="crew-track" role="meter" aria-label="${pilot.name} shield" aria-valuemin="0" aria-valuemax="${MAX_SHIELD}"><i></i></div>`;
+      <div class="crew-track" role="meter" aria-label="${t('{name} shield', { name: pilot.name })}" aria-valuemin="0" aria-valuemax="${MAX_SHIELD}"><i></i></div>`;
     const row = {
       root,
       role: requireElement(root, 'small'),

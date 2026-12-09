@@ -4,6 +4,8 @@ A browser speedrun roguelike for one to four salvage pilots. Do arithmetic while
 
 ## Play or host a crew
 
+Choose **English** or **Français** from **Language** in the launch bay before joining or starting a run. The game remembers your choice in the browser. A 3.1.0 or newer room server lets each pilot read the same conversations in their own language.
+
 The public browser build includes solo play and Shipyard. Open the crew bay, choose one of the four pilots, and select **Launch solo**. [Play MATH GRUNTS](https://gnufred.dev/math-grunts/)
 
 Choose **Meet the crew** in the crew bay to see each pilot on foot, read their story, and view their ship in 3D. Select any of the other three portraits to hear what that crewmate really thinks of them. The dossiers are available in solo and crew rooms.

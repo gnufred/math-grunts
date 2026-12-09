@@ -7,17 +7,18 @@ import { requireElement } from './dom.ts';
 import { SHIP_DESIGNS } from './ships/designs.ts';
 import type { ShipPreviewSlot } from './ships/ship-previews.ts';
 import { dossierArtUrl, portraitUrl } from './site.ts';
+import { language, t } from './locale.ts';
 
 const PILOT_IDS = Object.keys(PILOTS) as PilotId[];
 
 export const crewDossierMarkup = `
   <dialog id="crew-dossier" class="crew-dossier heavy-panel" aria-labelledby="dossier-name">
     <div class="dossier-bar">
-      <nav class="dossier-tabs" aria-label="Crew dossiers">
+      <nav class="dossier-tabs" aria-label="${t('Crew dossiers')}">
         ${PILOT_IDS.map(id => `<button class="dossier-tab" type="button" data-dossier-pilot="${id}" aria-pressed="false"
           style="--crew-color:${PILOTS[id].color}">${PILOTS[id].name}</button>`).join('')}
       </nav>
-      <button id="dossier-close" class="text-button" type="button" aria-keyshortcuts="Escape">Back to crew bay <kbd>Esc</kbd></button>
+      <button id="dossier-close" class="text-button" type="button" aria-keyshortcuts="Escape">${t('Back to crew bay')} <kbd>${t('Esc')}</kbd></button>
     </div>
     <div class="dossier-layout">
       <figure id="dossier-art" class="dossier-art"></figure>
@@ -38,10 +39,10 @@ export const crewDossierMarkup = `
         </section>
         <section class="dossier-talk" aria-labelledby="dossier-talk-title">
           <div class="dossier-talk-head">
-            <h3 id="dossier-talk-title">Crew shit talk</h3>
-            <span>Pick an avatar for another take</span>
+            <h3 id="dossier-talk-title">${t('Crew shit talk')}</h3>
+            <span>${t('Pick an avatar for another take')}</span>
           </div>
-          <div class="dossier-speakers" role="group" aria-label="Crew commentary">
+          <div class="dossier-speakers" role="group" aria-label="${t('Crew commentary')}">
             ${PILOT_IDS.map(id => `<button class="dossier-speaker" type="button" data-dossier-speaker="${id}" aria-pressed="false"
                 style="--crew-color:${PILOTS[id].color}">
               <img src="${portraitUrl(id)}" alt="" width="44" height="44" loading="lazy" decoding="async">
@@ -62,7 +63,7 @@ export class CrewDossier {
   private readonly onPreview: (slot: ShipPreviewSlot | null) => void;
   private readonly tabs: Map<PilotId, HTMLButtonElement>;
   private readonly speakers: Map<PilotId, HTMLButtonElement>;
-  private readonly deck = new CrewTalkDeck();
+  private readonly deck = new CrewTalkDeck(Math.random, language);
   private readonly art: HTMLElement;
   private readonly previewMount: HTMLElement;
   private subject: PilotId = 'vesper';
@@ -109,28 +110,29 @@ export class CrewDossier {
     if (id === this.subject && this.open) return;
     this.subject = id;
     const { name, role, species, color } = PILOTS[id];
-    const { pronouns, story } = CREW_DOSSIERS[id];
+    const dossier = CREW_DOSSIERS[id];
+    const { pronouns, story } = language === 'fr' ? dossier.fr : dossier;
     const ship = SHIP_DESIGNS[id];
     this.dialog.style.setProperty('--dossier-color', color);
-    this.get('dossier-role').textContent = role;
+    this.get('dossier-role').textContent = t(role);
     this.get('dossier-name').textContent = name;
-    this.get('dossier-identity').textContent = `${species} · ${pronouns}`;
+    this.get('dossier-identity').textContent = `${t(species)} · ${pronouns}`;
     this.get('dossier-story').textContent = story;
-    this.get('dossier-ship-class').textContent = ship.className;
+    this.get('dossier-ship-class').textContent = t(ship.className);
     this.get('dossier-ship-name').textContent = ship.name;
-    this.get('dossier-ship-brief').textContent = ship.brief;
+    this.get('dossier-ship-brief').textContent = t(ship.brief);
 
     // Swap the image element so a slow request can't leave the last pilot's
     // artwork on screen beside the new pilot's story.
     const image = new Image(768, 1152);
-    image.alt = `Full-body illustration of ${name}`;
+    image.alt = t('Full-body illustration of {name}', { name });
     image.decoding = 'async';
     image.src = dossierArtUrl(id);
     this.art.replaceChildren(image);
     for (const [pilot, button] of this.tabs) button.setAttribute('aria-pressed', String(pilot === id));
     for (const [pilot, button] of this.speakers) {
       button.hidden = pilot === id;
-      button.setAttribute('aria-label', `Hear ${PILOTS[pilot].name} talk about ${name}`);
+      button.setAttribute('aria-label', t('Hear {speaker} talk about {name}', { speaker: PILOTS[pilot].name, name }));
     }
 
     this.quote(pick(Math.random, PILOT_IDS.filter(pilot => pilot !== id)));

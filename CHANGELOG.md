@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 3.1.0
+
+- Choose **English** or **Français** in the launch bay. The French translation covers cockpit dialogue, crew dossiers, math explanations, the HUD, and Shipyard. Crew members can use different languages in the same room.
+
 ## 3.0.3
 
 - Press **Space** or **Enter** in an answer field to fire a math shot or detonate a Math Bomb.

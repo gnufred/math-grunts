@@ -3,6 +3,7 @@ import type { Snapshot } from '../shared/model.ts';
 import { CODE_PATTERN, ROOM_LEAVE_CODE, SEAT_REPLACED_CODE, SEAT_TOKEN_PATTERN } from '../shared/protocol.ts';
 import type { GameInput, RoomRequest, ServerMessage } from '../shared/protocol.ts';
 import { APP_VERSION, PROTOCOL_VERSION } from '../shared/version.ts';
+import { localize, t } from './locale.ts';
 
 export interface ConnectionCallbacks {
   state: (snapshot: Snapshot) => void;
@@ -61,7 +62,7 @@ export function soloConnection(callbacks: ConnectionCallbacks): GameConnection {
     command(input) {
       if (closed) return false;
       const error = game.command('local', input);
-      if (error) callbacks.error(error);
+      if (error) callbacks.error(localize(error));
       publish();
       return true;
     },
@@ -82,7 +83,7 @@ export function onlineConnection(request: RoomRequest, callbacks: ConnectionCall
 
   function connect(): void {
     if (closed) return;
-    callbacks.status(retries ? 'Reconnecting to crew…' : 'Opening crew channel…');
+    callbacks.status(retries ? t('Reconnecting to crew…') : t('Opening crew channel…'));
     const url = new URL('/ws', location.href);
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const current = new WebSocket(url);
@@ -104,7 +105,7 @@ export function onlineConnection(request: RoomRequest, callbacks: ConnectionCall
           storeSeat(null);
           current.close();
           callbacks.status('');
-          callbacks.error(`Start the MATH GRUNTS v${APP_VERSION} server to join this crew.`);
+          callbacks.error(t('Start the MATH GRUNTS v{version} server to join this crew.', { version: APP_VERSION }));
           return;
         }
         identity = { code: message.code, token: message.token };
@@ -123,22 +124,23 @@ export function onlineConnection(request: RoomRequest, callbacks: ConnectionCall
           current.close();
         }
         callbacks.status('');
-        callbacks.error(message.message);
+        callbacks.error(message.requiredVersion ? t('Crew version mismatch. Reload MATH GRUNTS v{version} to join.',
+          { version: message.requiredVersion }) : localize(message.message));
       }
     });
     current.addEventListener('close', event => {
       if (closed || current !== socket) return;
       if (event.code === SEAT_REPLACED_CODE) {
-        callbacks.error('This pilot is active in another tab.');
+        callbacks.error(t('This pilot is active in another tab.'));
         return;
       }
       if (identity && retries < 6) {
         retries++;
-        callbacks.status('Crew channel dropped. Reconnecting…');
+        callbacks.status(t('Crew channel dropped. Reconnecting…'));
         retryTimer = window.setTimeout(connect, Math.min(800 * retries, 3500));
       } else {
         callbacks.status('');
-        callbacks.error('Could not reach the room server. Try the crew code again.');
+        callbacks.error(t('Could not reach the room server. Try the crew code again.'));
       }
     });
   }
