@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## WebGL GPU preference in 14.2.5
+
+The Crew Bay and Shipyard now request high-performance WebGL alongside the flight renderer. The preference guides the browser's GPU selection. [WebGL context options](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/getContext#webgl_context_attributes)
+
+Chrome used SwiftShader in its default headless configuration. With headless GPU support enabled, Chrome reported the Radeon 780M for all three canvases. Both renderers drew the previews and exported a Shipyard PNG. With WebGL disabled in Chrome, the launch bay and the Shipyard controls loaded with their existing availability messages. All 118 tests passed on Node 22.18 and 24, along with strict lint, the package and archive check, and the Pages build. [Chromium headless GPU documentation](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/gpu/using-gpu-hardware-in-headless-chrome.md)
+
 ## Longer Math Tunnel splits in 14.2.4
 
 Flight from the physical split to the merge grew from 5.65 to 8.475 seconds. That adds just over 31 rail units at cruise speed. Hazards and gear inside the branch use the longer schedule. The tightest grades place gear after the merge. Normal best times use new course record versions.

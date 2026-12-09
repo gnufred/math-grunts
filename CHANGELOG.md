@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 14.2.5
+
+- Request high-performance WebGL in the Crew Bay and Shipyard, matching the flight renderer.
+
 ## 14.2.4
 
 - Give each Math Tunnel split 50% more flight time from entrance to merge, with hazards spaced along the longer passage. Normal runs use new best-time records for the longer course.
