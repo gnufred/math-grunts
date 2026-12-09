@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 22.1.1
+
+- Closing Sound or the game menu restores flight controls, Continue, or the active math answer.
+- Music Garage can retry a failed track on the next click even if a different cue started in the meantime.
+
 ## 22.1.0
 
 - Open **Sound** in the top bar to adjust music and sound effects independently. The browser remembers both settings, and the music level carries into the Music Garage.

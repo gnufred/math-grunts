@@ -74,9 +74,16 @@ export class MusicPlayer {
   }
 
   private load(id: MusicId): Promise<RenderedCue> {
-    const wanted = this.cache.get(id) ?? this.fetchCue(id);
+    const cached = this.cache.get(id);
+    const wanted = cached ?? this.fetchCue(id);
     this.cache.delete(id);
     this.cache.set(id, wanted);
+    if (!cached) {
+      // A load can fail after another track took over. Evict only the request that failed.
+      void wanted.catch(() => {
+        if (this.cache.get(id) === wanted) this.cache.delete(id);
+      });
+    }
     const oldest = this.cache.keys().next().value;
     if (this.cache.size > CACHE_CUES && oldest !== undefined) this.cache.delete(oldest);
     return wanted;
@@ -165,7 +172,6 @@ export class MusicPlayer {
       return true;
     } catch (error) {
       if (generation === this.generation) {
-        this.cache.delete(id);
         this.requested = null;
         console.warn('Could not play MIDI cue', id, error);
       }

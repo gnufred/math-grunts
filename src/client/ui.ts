@@ -84,7 +84,7 @@ function uiTemplate(): string {
   const version = sourceUrl ? `<a class="game-version" href="${escapeHtml(sourceUrl)}">${t('app.source', { version: APP_VERSION })}</a>` :
     `<span class="game-version" aria-label="${t('app.sourceLabel', { version: APP_VERSION })}">v${APP_VERSION}</span>`;
   return `
-    <canvas id="world" aria-label="${t('app.tunnelLabel')}"></canvas>
+    <canvas id="world" tabindex="-1" aria-label="${t('app.tunnelLabel')}"></canvas>
     <div class="screen-tone" aria-hidden="true"></div>
     <div id="damage-tint" aria-hidden="true"></div>
     <header class="masthead">
@@ -388,6 +388,9 @@ export class CockpitUI {
   get controlsVisible(): boolean { return this.controls.open; }
   get soundSettingsVisible(): boolean { return this.get('sound-settings', HTMLDialogElement).open; }
   get crewDossierVisible(): boolean { return this.crewBay.dossierOpen; }
+  get localModalOpen(): boolean {
+    return this.gameMenuVisible || this.controlsVisible || this.soundSettingsVisible || this.crewDossierVisible || this.joinVisible;
+  }
   get mathReviewVisible(): boolean { return this.mathReview.visible; }
   get resultVisible(): boolean { return !this.get('result').hidden || this.fastMathHud.resultVisible; }
 
@@ -755,14 +758,24 @@ export class CockpitUI {
 
   private flightFocusBlocked(): boolean {
     const bomb = this.state?.bombChallenge;
-    return this.gameMenuVisible || this.controlsVisible || this.soundSettingsVisible || Boolean(this.state?.paused) ||
-      Boolean(bomb && bomb.pilotId !== this.state?.selfId);
+    return this.localModalOpen || Boolean(this.state?.paused) || Boolean(bomb && bomb.pilotId !== this.state?.selfId);
   }
 
   private restoreFlightFocus(): void {
     if (this.flightFocusBlocked()) return;
-    if (this.mathReviewVisible) this.get('math-review-title').focus({ preventScroll: true });
-    else this.math.restoreFocus();
+    if (this.mathReviewVisible) {
+      this.get('math-review-title').focus({ preventScroll: true });
+      return;
+    }
+    if (this.math.restoreFocus()) return;
+    if (this.resultVisible) {
+      this.get(this.fastMathHud.resultVisible ? 'fast-math-result' : 'result').focus({ preventScroll: true });
+    } else if (this.canOpenGameMenu) {
+      // Native dialogs restore their trigger. Give Space back to Continue or the blaster.
+      const advance = this.get('talk-advance', HTMLButtonElement);
+      const target = this.state?.dialogue && !advance.disabled ? advance : this.get('world');
+      target.focus({ preventScroll: true });
+    }
   }
 
   private renderMathReview(state: Snapshot | null): void {

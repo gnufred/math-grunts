@@ -264,9 +264,7 @@ function action(name: string, value?: string): void {
       break;
     case 'open-game-menu':
       ui.showGameMenu();
-      clearFlightInput();
-      updateDirection();
-      updateBlaster();
+      releaseFlightInput();
       break;
     case 'close-game-menu':
       ui.hideGameMenu();
@@ -289,10 +287,7 @@ function action(name: string, value?: string): void {
       break;
     case 'open-sound-settings':
       ui.showSoundSettings();
-      clearFlightInput();
-      updateDirection();
-      updateBlaster();
-      unlockAudio();
+      releaseFlightInput();
       break;
     case 'close-sound-settings':
       ui.hideSoundSettings();
@@ -321,8 +316,7 @@ function controlRoll(mode: SteeringMode): RollDirection {
 }
 
 function steeringActive(): boolean {
-  if (!document.hasFocus() || !state || state.fastMath || state.paused || !ui.canOpenGameMenu ||
-    ui.gameMenuVisible || ui.controlsVisible || ui.soundSettingsVisible) return false;
+  if (!document.hasFocus() || !state || state.fastMath || state.paused || !ui.canOpenGameMenu || ui.localModalOpen) return false;
   const { selfId, players } = state;
   return players.some(pilot => pilot.id === selfId && pilot.connected && pilotCanFly(pilot));
 }
@@ -335,6 +329,12 @@ function clearFlightInput(): void {
   gamepadDirection = still;
   gamepadRoll = 0;
   controllerNeedsRelease = true;
+}
+
+function releaseFlightInput(): void {
+  clearFlightInput();
+  updateDirection();
+  updateBlaster();
 }
 
 function updateDirection(now = performance.now()): void {
@@ -375,7 +375,7 @@ function updateBlaster(now = performance.now()): void {
 }
 
 function confirm(): void {
-  if (ui.gameMenuVisible || ui.controlsVisible || ui.soundSettingsVisible || ui.crewDossierVisible || state?.paused) return;
+  if (ui.localModalOpen || state?.paused) return;
   if (state?.bombChallenge && state.bombChallenge.pilotId !== state.selfId) return;
   if (state?.phase === 'flying' && state.flightMode === 'side-shooter' && !state.bombChallenge && !ui.mathReviewVisible) return;
   if (ui.bayVisible) ui.chooseLane();
@@ -395,11 +395,7 @@ bindKeyboard(ui, held, {
   confirm,
   unlockAudio,
 });
-window.addEventListener('blur', () => {
-  clearFlightInput();
-  updateDirection();
-  updateBlaster();
-});
+window.addEventListener('blur', releaseFlightInput);
 window.addEventListener('pointerdown', unlockAudio);
 
 function bindFlightPointer(button: HTMLButtonElement, press: (id: number) => void, release: (id: number) => void): void {
@@ -469,7 +465,7 @@ function sampleController(): void {
     x: pad.buttons.at(14)?.pressed || x < -0.33 ? -1 : pad.buttons.at(15)?.pressed || x > 0.33 ? 1 : 0,
     y: pad.buttons.at(13)?.pressed || y > 0.33 ? -1 : pad.buttons.at(12)?.pressed || y < -0.33 ? 1 : 0,
   };
-  if (ui.bayVisible && !ui.controlsVisible && !ui.soundSettingsVisible && next.x && next.x !== gamepadDirection.x) ui.shiftLane(next.x);
+  if (ui.bayVisible && !ui.localModalOpen && next.x && next.x !== gamepadDirection.x) ui.shiftLane(next.x);
   gamepadDirection = next;
   const rollLeft = pad.buttons.at(4)?.pressed ?? false;
   const rollRight = pad.buttons.at(5)?.pressed ?? false;

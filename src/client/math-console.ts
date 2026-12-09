@@ -97,12 +97,15 @@ export class MathConsole {
     }
   }
 
-  restoreFocus(): void {
-    if (!this.question || this.blocked()) return;
-    if (this.numberTarget && !this.form.contains(document.activeElement)) this.numberTarget.focus();
-    if (this.lastAnswer?.isConnected && document.activeElement !== this.lastAnswer) {
-      this.lastAnswer.focus({ preventScroll: true });
+  restoreFocus(): boolean {
+    if (!this.question || this.blocked()) return false;
+    if (this.numberTarget) {
+      if (!this.form.contains(document.activeElement)) this.numberTarget.focus();
+      return true;
     }
+    if (!this.lastAnswer?.isConnected) return false;
+    if (document.activeElement !== this.lastAnswer) this.lastAnswer.focus({ preventScroll: true });
+    return true;
   }
 
   cycleFocus(step: -1 | 1): boolean {

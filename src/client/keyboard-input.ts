@@ -36,7 +36,7 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
       } else if (state?.phase === 'lobby') consume(event, () => { input.action('leave'); });
       return;
     }
-    if (ui.soundSettingsVisible || ui.controlsVisible || ui.crewDossierVisible || ui.gameMenuVisible || state?.paused) return;
+    if (ui.localModalOpen || state?.paused) return;
 
     if (state?.question?.numberTarget && matchesBinding(key, 'numberTile') && !event.isComposing) {
       consume(event, () => { ui.chooseNumberTile(Number(KEYBOARD_KEYS[key].key)); });

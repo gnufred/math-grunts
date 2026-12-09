@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { writeMidi } from 'midi-file';
 import { readMidiScore } from '../src/client/music/midi-score.ts';
+import { MusicPlayer } from '../src/client/music/player.ts';
 import { MUSIC_IDS, nextMusicBar, scoreCue } from '../src/client/music/score-cues.ts';
 
 void test('the seven flight cues share a downbeat grid and contain melodic and drum parts', async () => {
@@ -64,4 +65,30 @@ void test('short racing and Gallery stages get their own cue and compatible bars
   assert.equal(nextMusicBar(3.1, 1, 2), 5);
   assert.equal(nextMusicBar(3, 1, 2), 3);
   assert.equal(nextMusicBar(3.1, 1, null), 3.1);
+});
+
+void test('a cue that fails after being deselected makes a fresh request on retry', async context => {
+  const unavailable = () => new Response(null, { status: 503 });
+  let finishFirstRequest: () => void = () => { assert.fail('The first request was never opened.'); };
+  const pendingRequest = new Promise<Response>(resolve => {
+    finishFirstRequest = () => { resolve(unavailable()); };
+  });
+  let requests = 0;
+  context.mock.method(globalThis, 'fetch', () => ++requests === 1 ? pendingRequest : Promise.resolve(unavailable()));
+  context.mock.method(console, 'warn', () => undefined);
+
+  const player = new MusicPlayer();
+  const audio = {
+    currentTime: 0,
+    destination: {},
+    createGain: () => ({ gain: { value: 0 }, connect: () => undefined }),
+  };
+  player.attach(audio as unknown as AudioContext);
+  const deselected = player.select('sprint');
+  await player.select(null);
+  finishFirstRequest();
+  assert.equal(await deselected, false);
+
+  assert.equal(await player.select('sprint'), false);
+  assert.equal(requests, 2);
 });

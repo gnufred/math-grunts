@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Cockpit focus and MIDI retries in 22.1.1
+
+Chromium reproduced Space reopening Sound or the game menu after close. The dialog had returned focus to its button during Gallery flight or crew dialogue. Closing either overlay now passes focus back to the current cockpit control. Keyboard, controller, and answer handling share the same check for open modal dialogs.
+
+A delayed MIDI failure stayed cached if the player switched tracks before the request failed. The cache now evicts the failed request as soon as it settles. A regression test reproduces the reversed completion order, and Chromium retried the track with one click after playing a different cue.
+
+The seeded matrix checked all five modes in 176 scenarios with one and four human seats. It produced 148 completed contracts, 16 Fast Math standings, and 12 solo pressure-route wipes, with valid rosters and scores in every case. Localhost WebSocket checks covered seat resumption, shared Sprint scores, four-seat Gallery pickups, and four-seat Fast Math standings. Chromium also verified live answer restoration, a round ending while Sound was open, and the two sliders in both languages at 320 pixels.
+
 ## Independent sound levels in 22.1.0
 
 The cockpit uses separate music and effects gains. A music change in the Garage updates the same saved level. Chromium restored the previous range input position after returning from the Garage with Back, so both pages reapply their saved levels on the next animation frame.
