@@ -1,6 +1,6 @@
 import type { PlainMessageKey } from './translate.ts';
 
-// Protocol 17 carries English labels and errors. Keep those strings stable so
+// Room snapshots carry English labels and errors. Keep those strings stable so
 // editing English copy in the catalog cannot break translation in older rooms.
 const WIRED_MESSAGES = {
   'lesson.hint.add': 'Add the two numbers.',
@@ -30,6 +30,8 @@ const WIRED_MESSAGES = {
   'passage.name.pressure': 'Pressure Line',
   'room.error.crewNotReady': 'The crew is still getting ready.',
   'room.error.full': 'This crew is full.',
+  'room.error.fastMathLive': 'The Fast Math clock runs throughout the round.',
+  'room.error.hostSetsMode': 'Only the room host can change the game mode.',
   'room.error.hostOnly': 'Only the room host can launch.',
   'room.error.inProgress': 'This crew is already on a run.',
   'room.error.invalidCode': 'Crew code expired or was entered incorrectly.',

@@ -1,4 +1,4 @@
-import type { FlightMode, Steering } from '../shared/model.ts';
+import type { FlightMode, Steering, SteeringMode } from '../shared/model.ts';
 import type { PlainMessageKey } from '../shared/i18n/translate.ts';
 
 interface Key {
@@ -59,7 +59,7 @@ interface FlightBindings {
   readonly roll?: Axis;
 }
 
-export const flightKeyboard: Readonly<Record<FlightMode, FlightBindings>> = {
+export const flightKeyboard: Readonly<Record<SteeringMode, FlightBindings>> = {
   'math-tunnel': { horizontal, vertical, roll },
   'side-shooter': { horizontal, vertical },
   'magnetic-sprint': { horizontal, vertical: ['brake', 'boost'], roll },
@@ -86,11 +86,12 @@ export function bindingHeld(held: ReadonlySet<KeyboardKey>, action: KeyboardActi
 }
 
 export function isSteeringKey(mode: FlightMode, key: KeyboardKey): boolean {
+  if (mode === 'fast-math') return false;
   const { horizontal, vertical, roll } = flightKeyboard[mode];
   return [...horizontal, ...vertical, ...(roll ?? [])].some(action => matchesBinding(key, action));
 }
 
-export function keyboardSteering(mode: FlightMode, held: ReadonlySet<KeyboardKey>): Steering | undefined {
+export function keyboardSteering(mode: SteeringMode, held: ReadonlySet<KeyboardKey>): Steering | undefined {
   const { horizontal: [left, right], vertical: [down, up] } = flightKeyboard[mode];
   const lowX = bindingHeld(held, left);
   const highX = bindingHeld(held, right);

@@ -1,9 +1,11 @@
 import './styles.css';
 import './run-debrief.css';
+import './fast-math.css';
 import { CODE_PATTERN } from '../shared/protocol.ts';
 import type { GameInput, RoomRequest } from '../shared/protocol.ts';
 import { clamp, isPilot, pilotCanFly } from '../shared/model.ts';
-import type { FlightMode, Snapshot, Steering } from '../shared/model.ts';
+import type { Snapshot, Steering, SteeringMode } from '../shared/model.ts';
+import { isFastMathTier, isMatchMode } from '../shared/fast-math.ts';
 import type { RollDirection } from '../shared/ship-roll.ts';
 import { CueAudio } from './audio.ts';
 import { DamageFeedback } from './damage-feedback.ts';
@@ -45,7 +47,7 @@ let gamepadDirection = still;
 let gamepadRoll: RollDirection = 0;
 let direction = still;
 let roll: RollDirection = 0;
-let lastControlMode: FlightMode | 'idle' = 'idle';
+let lastControlMode: SteeringMode | 'idle' = 'idle';
 let lastTransmission = 0;
 let sentFire = false;
 let lastFireTransmission = 0;
@@ -197,6 +199,12 @@ function action(name: string, value?: string): void {
     case 'pilot':
       if (isPilot(value)) send({ type: 'pilot', pilot: value });
       break;
+    case 'match-mode':
+      if (isMatchMode(value)) send({ type: 'match-mode', mode: value });
+      break;
+    case 'fast-math-tier':
+      if (isFastMathTier(value)) send({ type: 'fast-math-tier', tier: value });
+      break;
     case 'ready':
       send({ type: 'ready' });
       break;
@@ -219,7 +227,7 @@ function action(name: string, value?: string): void {
       ui.hideGameMenu();
       break;
     case 'toggle-pause':
-      if (state && ui.canOpenGameMenu && state.selfId === state.leaderId) {
+      if (state && !state.fastMath && ui.canOpenGameMenu && state.selfId === state.leaderId) {
         const paused = !state.paused;
         if (send({ type: 'set-paused', paused }) && !paused) ui.hideGameMenu();
       }
@@ -242,7 +250,7 @@ function action(name: string, value?: string): void {
   }
 }
 
-function controlDirection(mode: FlightMode): Steering {
+function controlDirection(mode: SteeringMode): Steering {
   const keyboard = keyboardSteering(mode, held);
   if (keyboard) return keyboard;
   if (touches.size) {
@@ -252,7 +260,7 @@ function controlDirection(mode: FlightMode): Steering {
   return gamepadDirection;
 }
 
-function controlRoll(mode: FlightMode): RollDirection {
+function controlRoll(mode: SteeringMode): RollDirection {
   const rollKeys = flightKeyboard[mode].roll;
   if (!rollKeys) return 0;
   const [leftRoll, rightRoll] = rollKeys;
@@ -263,7 +271,7 @@ function controlRoll(mode: FlightMode): RollDirection {
 }
 
 function steeringActive(): boolean {
-  if (!state || state.paused || !ui.canOpenGameMenu || ui.gameMenuVisible || ui.controlsVisible) return false;
+  if (!state || state.fastMath || state.paused || !ui.canOpenGameMenu || ui.gameMenuVisible || ui.controlsVisible) return false;
   const { selfId, players } = state;
   return players.some(pilot => pilot.id === selfId && pilot.connected && pilotCanFly(pilot));
 }
@@ -277,7 +285,8 @@ function clearFlightInput(): void {
 
 function updateDirection(now = performance.now()): void {
   const magnetic = state?.phase === 'flying' ? state.magneticRace : null;
-  const mode = !steeringActive() || magnetic?.phase === 'regroup' ? 'idle' : state?.flightMode ?? 'math-tunnel';
+  const flightMode = state?.flightMode ?? 'math-tunnel';
+  const mode = !steeringActive() || flightMode === 'fast-math' || magnetic?.phase === 'regroup' ? 'idle' : flightMode;
   const desired = mode === 'idle' ? still : verticalControls.apply(mode, controlDirection(mode));
   const desiredRoll = mode === 'idle' ? 0 : controlRoll(mode);
   // Repeat only a held input. This also repairs a lost first steering message

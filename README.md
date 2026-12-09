@@ -34,6 +34,18 @@ Open **Controls** from the launch bay or in-flight menu to see the shortcuts and
 
 Refreshing or reconnecting in the same tab reclaims your pilot seat while the room still has it reserved. Returning to the launch bay releases your seat when the crew is in its lobby.
 
+### Fast Math
+
+Choose **Fast Math** in the Crew Bay for a 60-second match or solo practice. In a room, the host selects the mode and each pilot chooses their own math difficulty. Each pilot starts with 100 shield and sees their own 18 targets in waves of six.
+
+| Difficulty | Problems | Points per target |
+| --- | --- | --- |
+| **Basic** | Addition and subtraction with two numbers | 1 |
+| **Standard** | Three numbers, multiplication, and operation order | 2 |
+| **Expert** | Parentheses, distributive property, and difference of squares | 3 |
+
+Type an answer and press **Enter** or **Space**. Each correct answer destroys one target. A wrong answer or the 12-second question timer costs 25 shield, then the next question opens. Losing your shield or clearing your board stops your own round and preserves your points. The match finishes when all pilots stop or the common clock reaches 60 seconds. Highest score wins. On equal points, the pilot who reached that score first wins, with a shared place for equal times.
+
 ### Boss encounters
 
 | Boss | Encounter |

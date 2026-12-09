@@ -13,7 +13,7 @@ interface Problem {
   example: string;
 }
 
-interface Lesson {
+export interface Lesson {
   skill: MathSkill;
   label: string;
   rank: WeaponRank;
@@ -104,10 +104,10 @@ function differenceOfSquares(random: Random): Problem {
     '(3 + 1) × (3 − 1) = 9 − 1 = 8');
 }
 
-const DISTRIBUTION: Lesson = {
+export const DISTRIBUTION: Lesson = {
   skill: 'distribution', label: wireText('lesson.title.distribution'), rank: 3, correctToAdvance: 2, practiceSeconds: 17, generate: distribute,
 };
-const DIFFERENCE_OF_SQUARES: Lesson = {
+export const DIFFERENCE_OF_SQUARES: Lesson = {
   skill: 'difference-of-squares', label: wireText('lesson.title.differenceOfSquares'), rank: 3, correctToAdvance: 2, practiceSeconds: 19,
   generate: differenceOfSquares,
 };

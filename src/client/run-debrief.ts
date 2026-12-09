@@ -1,7 +1,7 @@
 import { ROUTE_NAME_KEYS } from '../game/course.ts';
 import { JOBS } from '../game/story.ts';
 import { BOSS_NAME_KEYS } from '../shared/boss-encounters.ts';
-import type { Difficulty, FlightMode, RunResult } from '../shared/model.ts';
+import type { Difficulty, RunResult, SteeringMode } from '../shared/model.ts';
 import type { RunWaypoint } from '../shared/run-report.ts';
 import { keyShortcuts, primaryKey } from './control-guide.ts';
 import { escapeHtml, requireElement } from './dom.ts';
@@ -18,7 +18,7 @@ const MODE_NAMES = {
   'math-tunnel': 'mode.mathTunnel',
   'side-shooter': 'mode.sideShooter',
   'magnetic-sprint': 'mode.magneticSprint',
-} as const satisfies Record<FlightMode, string>;
+} as const satisfies Record<SteeringMode, string>;
 
 export const runDebriefMarkup = `
   <section id="result" class="result heavy-panel" aria-labelledby="result-heading" tabindex="-1" hidden>
@@ -48,7 +48,7 @@ interface RouteRow {
   kind: RunWaypoint['kind'] | 'end';
   title: string;
   detail?: string;
-  mode?: FlightMode;
+  mode?: SteeringMode;
 }
 
 function routeRow(point: RunWaypoint): RouteRow {

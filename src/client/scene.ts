@@ -1,7 +1,7 @@
 import {
   AdditiveBlending, AmbientLight, BufferGeometry, Color, DirectionalLight, DynamicDrawUsage,
   Float32BufferAttribute, Fog, Group, HemisphereLight, LineBasicMaterial, LineSegments,
-  PerspectiveCamera, Scene, Vector3, WebGLRenderer,
+  Mesh, MeshBasicMaterial, PerspectiveCamera, RingGeometry, Scene, Vector3, WebGLRenderer,
 } from 'three';
 import { enemyFlightOffset } from '../shared/enemy-flight.ts';
 import { clamp, PILOTS, pilotCanFly } from '../shared/model.ts';
@@ -107,6 +107,9 @@ export class TunnelScene {
   private readonly renderer: WebGLRenderer;
   private readonly canvas: HTMLCanvasElement;
   private readonly scene = new Scene();
+  private readonly fastMathTarget = new Mesh(new RingGeometry(1.55, 1.62, 24), new MeshBasicMaterial({
+    color: '#d3ef83', transparent: true, opacity: 0.82, depthWrite: false,
+  }));
   private readonly camera = new PerspectiveCamera(65, 1, 0.12, 170);
   private readonly track = new TunnelTrack();
   private readonly commsTrack = new TunnelTrack();
@@ -162,7 +165,8 @@ export class TunnelScene {
     this.scene.add(...lights);
     this.wingmates = new WingmateLayer(this.scene.fog, lights);
     this.hangar.add(shipMesh('vesper'));
-    this.courseObjects.add(this.shieldOrbs.group, this.sideScene.group);
+    this.fastMathTarget.visible = false;
+    this.courseObjects.add(this.shieldOrbs.group, this.sideScene.group, this.fastMathTarget);
     this.scene.add(this.hangar, this.track.group, this.commsTrack.group, this.courseObjects, this.magneticScenery.group, this.effects.group);
     this.makeDust();
     this.resize(canvas);
@@ -225,6 +229,7 @@ export class TunnelScene {
     }
     if (this.state?.bossIntro?.age !== state?.bossIntro?.age || this.state?.paused !== state?.paused) this.introReceivedAt = now;
     this.state = state;
+    this.fastMathTarget.visible = false;
     this.syncEnemies(state);
     // Keep the previous model positions until this packet's bursts have an
     // origin, even when the last enemy also advanced the stage.
@@ -421,7 +426,8 @@ export class TunnelScene {
   }
 
   private syncShips(state: Snapshot | null): void {
-    const active = state?.runId ? state.players.filter(player => player.connected && pilotCanFly(player)) : [];
+    const active = state?.runId ? state.players.filter(player =>
+      player.connected && pilotCanFly(player) && (!state.fastMath || player.id === state.selfId)) : [];
     const ids = new Set(active.map(player => player.id));
     const distance = trackDistance(state?.time ?? 0, state?.track);
     const center = railX(distance, this.marks);
@@ -429,7 +435,7 @@ export class TunnelScene {
       const parent = player.id === state?.selfId ? this.scene : this.wingmates.ships;
       this.addShip(player.id, player.pilot, center, player.x, FLIGHT_CENTER_Y + player.y, parent, player.inSpacesuit);
     }
-    if (state?.runId && !state.online && active.length) {
+    if (state?.runId && !state.online && !state.fastMath && active.length) {
       // Solo wingmates belong to the view, not to the session. They occupy no
       // network slots and cannot target enemies, collect gear, or take damage.
       const crew = (Object.keys(PILOTS) as PilotId[]).filter(pilot => pilot !== active[0].pilot);
@@ -636,6 +642,7 @@ export class TunnelScene {
   }
 
   private drawEnemies(state: Snapshot, distance: number, time: number, now: number, introAge: number, reel: number): void {
+    this.fastMathTarget.visible = false;
     for (const enemy of state.enemies) {
       const model = this.enemies.get(enemy.id);
       if (!model) continue;
@@ -649,6 +656,11 @@ export class TunnelScene {
       const { x, y, depth, arrival } = enemyFlightOffset(enemy, time);
       group.position.set(railX(distance + depth, this.marks) + x + remaining * 1.8, FLIGHT_CENTER_Y + y + remaining * 1.4,
         -depth - 16 * remaining - recoilOffset(model.recoil, now, reduced));
+      if (state.fastMath && enemy.id === state.question?.targetId) {
+        this.fastMathTarget.visible = true;
+        this.fastMathTarget.position.copy(group.position);
+        this.fastMathTarget.position.z += 0.86;
+      }
       group.rotation.x = -0.19 * remaining;
       group.rotation.z = (boss && reduced ? 0 : Math.sin(poseTime * 2.1 + enemy.id) * (boss ? 0.035 : 0.16)) + remaining * 0.23;
       group.rotation.y = (boss && reduced ? 0 : Math.sin(poseTime * 1.2 + enemy.id) * 0.18) - remaining * 0.72;

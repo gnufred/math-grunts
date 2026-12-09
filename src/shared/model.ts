@@ -2,6 +2,7 @@ import type { MagneticRaceView, MagneticSection } from './magnetic-track.ts';
 import type { SideGallery, SideShooterView } from './side-shooter.ts';
 import type { BossId, BossIntro, BossPhase, MathBossKind } from './boss-encounters.ts';
 import type { RunReport } from './run-report.ts';
+import type { FastMathTier, FastMathView, MatchMode } from './fast-math.ts';
 
 export const MAX_PILOTS = 4;
 export const MAX_SHIELD = 100;
@@ -24,7 +25,8 @@ export type ArithmeticOperator = '+' | '−' | '×';
 export type Route = 'bypass' | 'pressure';
 export type EnemyKind = 'auditor' | 'printer' | 'goose' | 'cutlet' | 'repo-tug' | MathBossKind;
 export type Phase = 'lobby' | 'flying' | 'dialogue' | 'won' | 'lost';
-export type FlightMode = 'math-tunnel' | 'magnetic-sprint' | 'side-shooter';
+export type FlightMode = 'math-tunnel' | 'magnetic-sprint' | 'side-shooter' | 'fast-math';
+export type SteeringMode = Exclude<FlightMode, 'fast-math'>;
 export type Difficulty = 1 | 2 | 3 | 4 | 5;
 
 export interface PlayerView {
@@ -80,6 +82,7 @@ export interface EnemyView {
   id: number;
   kind: EnemyKind;
   x: number;
+  yOffset?: number;
   depth: number;
   spawnedAt: number;
   shield: number;
@@ -281,6 +284,9 @@ export interface Snapshot {
   stage: StageView | null;
   track: TrackView;
   flightMode: FlightMode;
+  matchMode: MatchMode;
+  fastMathTier: FastMathTier;
+  fastMath: FastMathView | null;
   magneticRace: MagneticRaceView | null;
   sideShooter: SideShooterView | null;
   debris: DebrisView[];

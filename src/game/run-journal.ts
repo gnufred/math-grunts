@@ -1,15 +1,15 @@
 import type { BossId } from '../shared/boss-encounters.ts';
-import type { Difficulty, FlightMode, Route } from '../shared/model.ts';
+import type { Difficulty, Route, SteeringMode } from '../shared/model.ts';
 import type { BossResolution, RunReport, RunWaypoint } from '../shared/run-report.ts';
 
 // Keep the full flown route outside the bounded combat-event feed sent during flight.
 export class RunJournal {
   private readonly waypoints: RunWaypoint[] = [];
-  private mode: FlightMode | undefined;
+  private mode: SteeringMode | undefined;
   private shieldRestored = 0;
   private shipsLost = 0;
 
-  enterMode(mode: FlightMode, at: number, grade: Difficulty): void {
+  enterMode(mode: SteeringMode, at: number, grade: Difficulty): void {
     if (mode === this.mode) return;
     this.mode = mode;
     this.waypoints.push({ kind: 'mode', mode, at, grade });

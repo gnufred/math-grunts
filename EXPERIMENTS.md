@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Fast Math in 8.0.0
+
+The room owns the round clock and each pilot’s question, targets, shield, and score. Same-tier pilots get identical seeded question sequences. A miss shows the answer beside the live score board, and the full worked answer is available after the round. The first 3D formation read as a single cluster, so the final layout gives each wave two heights and draws a ring around the current target.
+
+Two Chromium cockpits and two automated pilots on one WebSocket server received separate targets and identical standings. The Basic pilot cleared all 18 targets for 18 points. The Expert pilot won with 24 points from eight targets. Chromium also cleared Expert solo practice in French at 320 pixels and returned to the Salvage Run lobby. The suite covers the deadline, shield loss, duplicate answers, ties, and forfeits. All 101 tests passed on Node 22.18 and 24. Strict lint, package and archive verification, and the Pages build passed.
+
 ## Vertical steering in 7.2.0
 
 The Math Tunnel and Seizure Gallery have independent inversion settings. Keyboard, controller, and touch input go through the same vertical mapping before the cockpit sends steering to the session. The rendered pitch now follows the ship's vertical movement. The previous pitch calculation tilted the nose down during a climb because the ship faces negative Z.

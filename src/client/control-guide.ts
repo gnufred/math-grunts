@@ -1,4 +1,4 @@
-import type { FlightMode } from '../shared/model.ts';
+import type { FlightMode, SteeringMode } from '../shared/model.ts';
 import { requireElement } from './dom.ts';
 import { bindingKeys, flightKeyboard, KEYBOARD_KEYS, launchNavigation } from './keyboard.ts';
 import type { KeyboardAction, KeyboardKey } from './keyboard.ts';
@@ -16,12 +16,16 @@ interface ControlRow {
 
 type GuideSection = FlightMode | 'menus';
 
-function directionActions(mode: FlightMode): KeyboardAction[] {
+function directionActions(mode: SteeringMode): KeyboardAction[] {
   const { horizontal, vertical: [down, up] } = flightKeyboard[mode];
   return [up, down, ...horizontal];
 }
 
 const guide: Readonly<Record<GuideSection, { title: PlainMessageKey; rows: readonly ControlRow[] }>> = {
+  'fast-math': {
+    title: 'mode.fastMath',
+    rows: [{ actions: ['submitMath'], label: 'controls.submitAnswers', detail: 'controls.fastMathSubmit' }],
+  },
   'math-tunnel': {
     title: 'mode.mathTunnel',
     rows: [

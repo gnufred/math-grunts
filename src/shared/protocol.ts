@@ -2,6 +2,8 @@ import { isPilot } from './model.ts';
 import type { PilotId, Snapshot, Steering } from './model.ts';
 import type { MagneticControls } from './magnetic-track.ts';
 import type { RollDirection } from './ship-roll.ts';
+import { isFastMathTier, isMatchMode } from './fast-math.ts';
+import type { FastMathTier, MatchMode } from './fast-math.ts';
 
 export interface FlightControls extends Steering {
   roll?: RollDirection;
@@ -9,6 +11,8 @@ export interface FlightControls extends Steering {
 
 export type GameInput =
   | { type: 'pilot'; pilot: PilotId }
+  | { type: 'match-mode'; mode: MatchMode }
+  | { type: 'fast-math-tier'; tier: FastMathTier }
   | { type: 'ready' }
   | { type: 'start' }
   | { type: 'set-paused'; paused: boolean }
@@ -86,6 +90,12 @@ export function parseClientMessage(json: string): ClientMessage | null {
       break;
     case 'pilot':
       if (isPilot(message.pilot)) return { type: 'pilot', pilot: message.pilot };
+      break;
+    case 'match-mode':
+      if (isMatchMode(message.mode)) return { type: 'match-mode', mode: message.mode };
+      break;
+    case 'fast-math-tier':
+      if (isFastMathTier(message.tier)) return { type: 'fast-math-tier', tier: message.tier };
       break;
     case 'drive':
       if (axis(message.x) && axis(message.y) && rollDirection(message.roll)) {

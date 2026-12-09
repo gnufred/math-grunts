@@ -8,8 +8,14 @@ import { ShipPreviews } from './ships/ship-previews.ts';
 import type { ShipPreviewSlot } from './ships/ship-previews.ts';
 import { portraitUrl } from './site.ts';
 import { t } from './locale.ts';
+import { FAST_MATH_MISS_DAMAGE, FAST_MATH_SECONDS, FAST_MATH_TARGETS, FAST_MATH_TIERS } from '../shared/fast-math.ts';
+import type { FastMathTier } from '../shared/fast-math.ts';
+import { fastMathTierName } from './fast-math-hud.ts';
 
 const PILOT_IDS = Object.keys(PILOTS) as PilotId[];
+const TIER_DETAILS = {
+  basic: 'fastMath.tierBasicDetail', standard: 'fastMath.tierStandardDetail', expert: 'fastMath.tierExpertDetail',
+} as const satisfies Record<FastMathTier, string>;
 
 function pilotCard(id: PilotId): string {
   const pilot = PILOTS[id];
@@ -40,6 +46,26 @@ export const crewBayMarkup = `
         <button id="dossier-open" class="text-button dossier-open" type="button" aria-haspopup="dialog">${t('bay.meetCrew')}</button>
       </div>
     </div>
+    <div class="lobby-match-options">
+      <label>${t('fastMath.gameMode')}
+        <select id="lobby-match-mode">
+          <option value="salvage">${t('mode.salvage')}</option>
+          <option value="fast-math">${t('mode.fastMath')}</option>
+        </select>
+      </label>
+      <label id="lobby-tier-option" hidden>${t('fastMath.difficulty')}
+        <select id="lobby-fast-math-tier" aria-describedby="lobby-tier-detail">
+          ${(Object.keys(FAST_MATH_TIERS) as FastMathTier[]).map(tier =>
+            `<option value="${tier}">${t('fastMath.tierOption', { tier: fastMathTierName(tier), points: FAST_MATH_TIERS[tier].points })}</option>`).join('')}
+        </select>
+      </label>
+      <div id="lobby-fast-math-rules" hidden>
+        <p id="lobby-tier-detail"></p>
+        <p>${t('fastMath.roundRules', { seconds: FAST_MATH_SECONDS, targets: FAST_MATH_TARGETS, damage: FAST_MATH_MISS_DAMAGE })}</p>
+        <p>${t('fastMath.oneHit')}</p>
+        <p>${t('fastMath.tieBreak')}</p>
+      </div>
+    </div>
     <div class="pilot-picker">
       <div id="pilot-list" class="pilot-list" role="group" aria-label="${t('bay.pickPilot')}">${PILOT_IDS.map(pilotCard).join('')}</div>
       <canvas class="pilot-previews" aria-hidden="true"></canvas>
@@ -56,6 +82,8 @@ export class CrewBay {
   private readonly root: HTMLElement;
   private readonly picker: HTMLElement;
   private readonly previewCanvas: HTMLCanvasElement;
+  private readonly mode: HTMLSelectElement;
+  private readonly tier: HTMLSelectElement;
   private readonly dossier: CrewDossier;
   private readonly cards: {
     pilot: PilotId; button: HTMLButtonElement; status: HTMLElement; element: HTMLElement;
@@ -64,10 +92,14 @@ export class CrewBay {
   private previews?: ShipPreviews | null;
   private selected?: PilotId;
 
-  constructor(root: HTMLElement) {
+  constructor(root: HTMLElement, onOption: (name: string, value: string) => void) {
     this.root = root;
     this.picker = requireElement(root, '.pilot-picker');
     this.previewCanvas = requireElement(root, '.pilot-previews', HTMLCanvasElement);
+    this.mode = requireElement(root, '#lobby-match-mode', HTMLSelectElement);
+    this.tier = requireElement(root, '#lobby-fast-math-tier', HTMLSelectElement);
+    this.mode.addEventListener('change', () => { onOption('match-mode', this.mode.value); });
+    this.tier.addEventListener('change', () => { onOption('fast-math-tier', this.tier.value); });
     this.cards = PILOT_IDS.map(pilot => {
       const button = requireElement(root, `[data-value="${pilot}"]`, HTMLButtonElement);
       return {
@@ -89,6 +121,13 @@ export class CrewBay {
     this.get('room-identity').hidden = !state.online;
     this.get('room-code').textContent = state.code ?? '';
     this.get('lobby-leave').textContent = state.online ? t('bay.leaveCrew') : t('bay.backToMenu');
+    const fastMath = state.matchMode === 'fast-math';
+    this.mode.disabled = !host;
+    this.mode.value = state.matchMode;
+    this.tier.value = state.fastMathTier;
+    this.get('lobby-tier-option').hidden = !fastMath;
+    this.get('lobby-fast-math-rules').hidden = !fastMath;
+    this.get('lobby-tier-detail').textContent = t(TIER_DETAILS[state.fastMathTier]);
 
     for (const { pilot, button, status } of this.cards) {
       const player = state.players.find(member => member.pilot === pilot);
@@ -102,7 +141,7 @@ export class CrewBay {
 
     const active = state.players.filter(player => player.connected);
     const waiting = active.some(player => player.id !== state.hostId && !player.ready);
-    const needsLeader = active.length > 1 && !active.some(player => player.pilot === 'vesper');
+    const needsLeader = !fastMath && active.length > 1 && !active.some(player => player.pilot === 'vesper');
     const launch = requireElement(this.root, '#lobby-action', HTMLButtonElement);
     launch.dataset.action = host ? 'start' : 'ready';
     launch.textContent = state.online ? (host ? t('bay.launchCrew') : self?.ready ? t('bay.ready') : t('bay.readyUp')) : t('bay.launchSolo');

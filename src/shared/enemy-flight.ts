@@ -3,7 +3,7 @@ import type { EnemyView } from './model.ts';
 import { FLIGHT_CENTER_Y } from './track-layout.ts';
 import { isMathBoss } from './boss-encounters.ts';
 
-type EnemyPosition = Pick<EnemyView, 'kind' | 'x' | 'depth' | 'spawnedAt'>;
+type EnemyPosition = Pick<EnemyView, 'kind' | 'x' | 'yOffset' | 'depth' | 'spawnedAt'>;
 
 const FLIGHT = {
   auditor: { sway: 0.52, speed: 1.45, altitude: 0.70, lift: 0.3 },
@@ -23,7 +23,7 @@ export function enemyFlightOffset(enemy: EnemyPosition, time: number) {
   const arrival = isMathBoss(enemy.kind) ? 1 : clamp(age / 0.82, 0, 1);
   return {
     x: enemy.x + Math.sin(age * speed + phase) * sway,
-    y: altitude + Math.cos(age * 1.61 + phase) * lift - FLIGHT_CENTER_Y,
+    y: altitude + (enemy.yOffset ?? 0) + Math.cos(age * 1.61 + phase) * lift - FLIGHT_CENTER_Y,
     depth: enemy.depth + (1 - arrival) ** 2 * 11,
     arrival,
   };

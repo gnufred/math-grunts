@@ -1,0 +1,64 @@
+.lobby-match-options { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 7px 12px; }
+.lobby-match-options label { display: grid; gap: 4px; color: var(--muted); font: 720 .74rem/1.2 var(--mono); }
+.lobby-match-options select {
+  min-height: 36px; min-width: 128px; padding: 5px 8px; border: 1px solid var(--line);
+  color: var(--paper); background: #2e2532; font-size: .84rem;
+}
+.lobby-match-options select:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.lobby-match-options select:disabled { opacity: .8; }
+#lobby-fast-math-rules { flex-basis: 100%; color: var(--muted); font-size: .8rem; line-height: 1.35; }
+#lobby-tier-detail { color: var(--paper); }
+
+.cockpit[data-flight-mode="fast-math"] :is(.race-panel, .left-stack, .target-card, .flight-keys, .touch-control) { display: none; }
+.cockpit[data-flight-mode="fast-math"] { --flight-bottom: clamp(10px, 3dvh, 30px); }
+.fast-math-live {
+  position: absolute; top: 76px; left: 50%; width: min(94%, 690px); translate: -50% 0;
+  display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); align-items: start; gap: 8px;
+}
+.fast-math-live :is(.fast-math-clock, .fast-math-board) { padding: 9px 12px; border-top: 2px solid var(--lime); }
+.fast-math-clock { display: grid; gap: 5px; }
+.fast-math-countdown div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; }
+.fast-math-countdown span { color: var(--muted); font: 730 .69rem/1.2 var(--mono); }
+.fast-math-countdown strong { color: var(--lime); font: 760 clamp(1.12rem, 3vw, 1.9rem)/1 var(--mono); }
+.fast-math-clock p, .fast-math-clock label { color: var(--paper); font-size: .77rem; }
+.fast-math-clock progress { width: 100%; height: 6px; border: 0; background: #4b3b49; accent-color: var(--lime); }
+.fast-math-clock progress::-webkit-progress-bar { background: #4b3b49; }
+.fast-math-clock progress::-webkit-progress-value { background: var(--lime); }
+.fast-math-clock progress::-moz-progress-bar { background: var(--lime); }
+.fast-math-clock #fast-math-status { color: var(--amber); font-size: .73rem; }
+.fast-math-scores { display: grid; gap: 0; padding: 0; margin: 4px 0 0; list-style: none; }
+.fast-math-scores li {
+  display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 8px; align-items: center;
+  padding: 5px 6px; border-bottom: 1px solid var(--line);
+}
+.fast-math-scores li[data-self="true"] { background: #d3ef8311; }
+.fast-math-scores li span { display: grid; min-width: 0; gap: 2px; }
+.fast-math-scores li strong { font-size: .8rem; line-height: 1.16; }
+.fast-math-scores li small { color: var(--muted); font-size: .68rem; line-height: 1.2; }
+.fast-math-points { color: var(--lime); font: 760 .86rem/1.2 var(--mono); white-space: nowrap; }
+.fast-math-miss {
+  grid-column: 1 / -1; justify-self: center; padding: 6px 11px; border-left: 2px solid var(--hot);
+  color: #ffd1c9; font: 730 .78rem/1.4 var(--mono);
+}
+.result.fast-math-result {
+  width: min(95%, 620px); grid-template: auto / minmax(0, 1fr); gap: 12px;
+}
+.fast-math-result h2 { font-size: clamp(1.7rem, 5vw, 3rem); line-height: 1.05; letter-spacing: -.05em; }
+.fast-math-result .eyebrow { color: var(--lime); margin-bottom: 5px; }
+.fast-math-round-time { margin-top: 6px; color: var(--muted); font-size: .78rem; }
+.fast-math-round-time strong { color: var(--paper); font-family: var(--mono); margin-inline-start: 5px; }
+.fast-math-result .fast-math-scores { border-top: 1px solid var(--line); }
+.fast-math-result .fast-math-scores li { padding: 8px; }
+.fast-math-result .fast-math-scores li:has(.fast-math-place) { grid-template-columns: 2.4ch minmax(0, 1fr) max-content; }
+.fast-math-place { color: var(--amber); font: 760 .85rem/1 var(--mono); }
+.fast-math-result .result-review { justify-self: start; }
+
+@media (max-width: 530px) {
+  .fast-math-live { top: 55px; gap: 5px; }
+  .fast-math-live :is(.fast-math-clock, .fast-math-board) { padding: 7px; }
+  .fast-math-live .fast-math-scores li { padding: 4px; gap: 3px; }
+  .fast-math-live .fast-math-scores li strong, .fast-math-live .fast-math-points { font-size: .72rem; }
+  .fast-math-live .fast-math-scores li small { font-size: .62rem; }
+  .fast-math-miss { padding: 5px 7px; font-size: .67rem; }
+  .lobby-match-options select { min-width: 104px; }
+}

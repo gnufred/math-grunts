@@ -12,6 +12,7 @@ To make Up dive and Down climb, enable **Invert vertical controls** on the **Mat
 - At a junction the squad leader steers toward the easier or harder opening. A centered leader picks the easier passage. The selection applies to the whole squad.
 - In the Seizure Gallery, tap fire for one pulse or hold for continuous fire. Focused buttons and links keep their native keyboard activation.
 - In the Magnetic Sprint, horizontal steering follows the wall. Boost and brake control speed, and either roll turns the hull on edge. The squad returns to the regular tunnel controls after the standings.
+- In Fast Math, the answer field stays focused while you have a live target. Enter or Space submits your answer and the next question opens immediately. The round clock keeps running through the game menu. Use **Review last answer** in the results for the full solution to your last miss.
 - The game menu releases held flight inputs. Opening Controls from that menu keeps it underneath the guide. Closing both restores any open answer and its draft. Only the current squad leader can pause or resume a crew.
 - In the launch bay, use the selection and confirm shortcuts or focus and activate the individual buttons. Use native text entry in the crew-code form. The back shortcut closes the join form and crew dossier, or returns from the solo crew bay to the launch bay. At debrief, the solo pilot or room host can confirm to return to the crew bay.
 - Shipyard uses native focus and activation. Focus a range control to adjust it with its arrow keys, or focus a checkbox to toggle the grid, wireframe, or turntable.
@@ -23,6 +24,7 @@ To make Up dive and Down climb, enable **Invert vertical controls** on the **Mat
 | Math Tunnel | Stick or D-pad to steer, bumpers to roll, south button to submit or continue, west button to arm a Math Bomb. | Arrows to steer, Roll buttons, and the cockpit's Fire and Continue buttons. |
 | Seizure Gallery | Stick or D-pad to steer and south button to fire. | Arrows to steer and a Fire button for single or held shots. |
 | Magnetic Sprint | Stick or D-pad to orbit horizontally and boost or brake vertically. Bumpers roll. | Orbit arrows and Boost, Brake, and Roll buttons. |
+| Fast Math | South button submits the typed answer. | Use your device’s number input and the Fire button. |
 
 Use the same mode controls after ejecting into a spacesuit. Type math answers using the keyboard or your device's text input.
 

@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 8.0.0
+
+- Choose **Fast Math** in the Crew Bay for a short solo drill or a competitive room. Clear 18 targets in 60 seconds, earn more points on harder equations, and keep an eye on the shield cost of missed or expired answers.
+- Match results show scores and ties, with an optional worked answer after the round. Multiplayer uses protocol 18 for the new mode and difficulty selection.
+
 ## 7.2.0
 
 - Enable inverted vertical steering in **Controls** for the Math Tunnel, Seizure Gallery, or both. Each mode saves its own preference. The ship pitches down as it dives and up as it climbs.
