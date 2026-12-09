@@ -6,7 +6,7 @@
 | --- | --- |
 | **↑ ↓ ← →** | Steer a living ship up, down, left, and right in regular flight, including through shield orbs after fights. The arrows work during crew dialogue, while typing an answer, and while reviewing a miss. Hold two directions to steer diagonally. |
 | **A / D** | Hold to roll a quarter turn left or right. Use the arrows to line up with a cyan gate while rolled. Release to level the ship. |
-| **Space** | Continue from a worked answer or the current crew portrait. In co-op a portrait waits for the crew, and a worked answer waits for its pilot. |
+| **Space** | Submit the shot or Math Bomb from an answer field. Continue from a worked answer or crew portrait with a separate press. In co-op a portrait waits for the crew, and a worked answer waits for its pilot. |
 | **Enter** | Submit the current shot or all three Math Bomb answers. Enter also activates a focused Continue button. |
 | **Number keys** | Type an integer answer in the focused field. Standard text editing keys work inside the field. |
 | **Tab / Shift+Tab** | Cycle forward or backward through the answer fields while a problem is open. A regular weapon has one field and the Math Bomb has three. |

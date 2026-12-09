@@ -40,7 +40,7 @@ MATH GRUNTS is a browser speedrun roguelike for one to four salvage pilots. The 
 ## Keyboard controls
 
 - Use [KEYBOARD.md](KEYBOARD.md) as the current control map. Update it and the cockpit key labels together when changing a binding.
-- Space is the default Continue key in crew dialogue and math review. Keep both steering axes available in live flight and comms, including when a math field owns focus.
+- Space submits from a focused answer field through the same form as Enter. A separate Space press continues from crew dialogue or a worked answer. Keep both steering axes available in live flight and comms, including when a math field owns focus.
 - In the Magnetic Sprint, left and right orbit the wall and W and S change speed. Keep that input separate from the regular steering command at both transitions.
 - Hold A or D, either controller bumper, or either touch Roll button for the corresponding quarter roll in the Math Tunnel and Magnetic Sprint. Release to level out. Keep roll available while solving math or steering and clear held roll with the rest of the flight inputs on menus and pause.
 - In the Seizure Gallery, arrows move in the side-view plane and Space fires the blaster. Keep individual taps and held fire responsive across room ticks. Preserve native keyboard activation on focused buttons and links. Release fire on a personal menu, pause, disconnect, or mode exit.

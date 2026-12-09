@@ -24,7 +24,7 @@ Defeat the Divorced Moon and reach the salvage exit with at least one pilot aliv
 
 | Flight mode | How to play |
 |---|---|
-| **Math Tunnel** | Steer with the arrow keys and hold **A / D** to roll left or right. Type the answer and press **Enter** to fire at the selected enemy. At four junctions, the leader can steer left for an easier passage or right for a harder one. |
+| **Math Tunnel** | Steer with the arrow keys and hold **A / D** to roll left or right. Type the answer and press **Space** or **Enter** to fire at the selected enemy. At four junctions, the leader can steer left for an easier passage or right for a harder one. |
 | **Seizure Gallery** | After Impound Patrol, the camera swings to the side for 18 seconds. Steer with the arrows and hold **Space** to fire. Dodge orange shots and collect cyan shield orbs from wrecks. The squad returns to the tunnel at the end of the pass. |
 | **Magnetic Sprint** | After the final junction, orbit the circular wall with **← / →**, boost with **W**, brake with **S**, and roll with **A / D**. Bumping another pilot slows both ships. The first finisher locks the standings, then the squad reforms for the boss. |
 

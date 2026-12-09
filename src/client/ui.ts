@@ -169,7 +169,9 @@ function uiTemplate(): string {
         </div>
         <form id="math-form" autocomplete="off">
           <div id="equations" class="equations"></div>
-          <button id="math-submit" class="primary" type="submit">Fire <kbd>Enter</kbd></button>
+          <button id="math-submit" class="primary" type="submit" aria-keyshortcuts="Space Enter">
+            <span id="math-submit-label">Fire</span> <kbd>Space</kbd>
+          </button>
           <div class="math-guidance"><p id="hint"></p><p id="math-next" hidden></p></div>
         </form>
       </div>
@@ -616,7 +618,7 @@ export class CockpitUI {
     this.get('math-next').textContent = next ?
       `Next in ${next.correctNeeded} correct ${next.correctNeeded === 1 ? 'shot' : 'shots'} · ${next.label}` : '';
     const submit = this.get('math-submit', HTMLButtonElement);
-    submit.innerHTML = `${isBomb ? 'Detonate' : 'Fire'} <kbd>Enter</kbd>`;
+    this.setText('math-submit-label', isBomb ? 'Detonate' : 'Fire');
     submit.disabled = false;
     this.get('equations').innerHTML = question.expressions.map((expression, index) => {
       const label = isBomb ? `Answer ${index + 1}` : 'Answer';

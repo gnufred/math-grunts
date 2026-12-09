@@ -2,6 +2,10 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Space submits math answers in 3.0.3
+
+Space requests normal form submission from any focused answer field. The handler consumes the press before the same key can advance a worked answer that opens immediately in solo. Chromium verified one submission per press, validation of incomplete Math Bomb answers, and one shared hit from a second pilot in a local WebSocket room. Lint, all 82 tests, and both production builds passed.
+
 ## Strict lint and CI in 3.0.2
 
 The first typed ESLint run reported 355 errors. The recurring problems were unchecked element lookups, loosely typed Three.js geometry access, and assumptions that the compiler could only verify once the code carried the narrowed value forward. The tests now assert that expected objects exist before reading them, and the room sends an explicit public projection of each pilot. ShellCheck caught the package workflow's nested shell and JavaScript interpolation. The workflow now reads the package version in Node and compares the tag in Bash.

@@ -326,7 +326,14 @@ window.addEventListener('keydown', event => {
     return;
   }
   if (ui.gameMenuVisible || state?.paused) return;
-  const editing = event.target instanceof HTMLInputElement;
+  const input = event.target instanceof HTMLInputElement ? event.target : null;
+  const form = input?.form;
+  if (key === ' ' && form?.id === 'math-form' && !event.isComposing) {
+    // Validate the full form and consume this press before a miss can open the review.
+    event.preventDefault();
+    if (!event.repeat) form.requestSubmit();
+    return;
+  }
   const button = event.target instanceof HTMLButtonElement && event.target.offsetParent ? event.target : null;
   const link = event.target instanceof HTMLAnchorElement && event.target.href;
   if (ui.bayVisible && (key === 'ArrowLeft' || key === 'ArrowRight')) {
@@ -361,14 +368,14 @@ window.addEventListener('keydown', event => {
     if (!event.repeat) ui.continueMathReview();
     return;
   }
-  if (key === ' ' && state?.phase === 'dialogue' && !editing && (!button || button.dataset.action === 'advance')) {
+  if (key === ' ' && state?.phase === 'dialogue' && !input && (!button || button.dataset.action === 'advance')) {
     // Handle Space once here, including on Continue itself. Prevent the native
     // key-up click from also readying the next portrait after the card changes.
     event.preventDefault();
     if (!event.repeat) confirm();
     return;
   }
-  if (key === 'Enter' && !editing && !button && !link && !event.repeat) {
+  if (key === 'Enter' && !input && !button && !link && !event.repeat) {
     event.preventDefault();
     confirm();
   }
