@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 18.0.0
+
+- Fly through longer, seeded navigation rooms with curves, short constrictions, and more closely spaced obstacles. The intake has scrap and the junctions reach the forks sooner.
+- Dodge swinging buzz saws from grade 2 and occasional cats that pounce across a lane. Grade 1 tunnel debris hits cost 7 shield.
+- Start a fresh Normal best-time record for the new course. Rooms use protocol 26, so update the browser and room server together.
+
 ## 17.0.0
 
 - Show section results at the bottom of the cockpit while flight, controls, and the clock continue through mode changes.

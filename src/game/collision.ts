@@ -7,6 +7,7 @@ import type { ChannelProfile, Landmarks } from '../shared/track-layout.ts';
 
 export const WALL_DAMAGE = 8;
 export const DEBRIS_DAMAGE = 14;
+export const EASY_TUNNEL_DEBRIS_DAMAGE = 7;
 export const WALL_REARM_DISTANCE = 0.18;
 export const WALL_REARM_SECONDS = 0.65;
 
@@ -130,7 +131,8 @@ export function debrisContact(from: FlightPoint, to: FlightPoint, debris: Debris
     return first?.point ?? null;
   }
   const reach = { x: size.x + sweep.x, y: size.y + sweep.y, distance: size.z + sweep.z };
-  const fraction = 'radius' in debris ? closestContact(from, to, obstacle, obstacle, reach) : boxContact(from, to, obstacle, reach);
+  const round = 'radius' in debris || debris.kind === 'cat';
+  const fraction = round ? closestContact(from, to, obstacle, obstacle, reach) : boxContact(from, to, obstacle, reach);
   return fraction === null ? null : contactPoint(from, to, obstacle, size, fraction);
 }
 

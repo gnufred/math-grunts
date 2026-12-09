@@ -30,6 +30,8 @@ import { MagneticMotion } from './magnetic-motion.ts';
 import { MagneticField } from './magnetic-field.ts';
 import { MagneticScenery } from './magnetic-scenery.ts';
 import { MineMesh } from './mine-mesh.ts';
+import { FlyingCatMesh, SawMesh } from './navigation-hazard-meshes.ts';
+import { hazardSweepProgress, isLooseDebris } from '../shared/obstacles.ts';
 import { SideShooterScene, turnSideCamera } from './side-shooter-scene.ts';
 import { MATH_BOOST_THRUST, observedSprintThrottle, SprintPropulsion } from './sprint-propulsion.ts';
 import { BOSS_INTRO_SECONDS, bossIntroHoldsRail, isMathBoss } from '../shared/boss-encounters.ts';
@@ -701,8 +703,16 @@ export class TunnelScene {
       if (!group) continue;
       const { station } = obstacle;
       group.position.set(obstacle.x + railX(station, this.marks), FLIGHT_CENTER_Y + obstacle.y, distance - station);
-      if (group instanceof MineMesh) group.pulse(time, this.reduceMotion.matches);
-      else if ('radius' in obstacle) group.rotation.set(obstacle.id + time * 0.26, obstacle.id * 0.7 + time * 0.29, obstacle.id * 0.5);
+      const progress = 'sweep' in obstacle ? hazardSweepProgress(station - distance) : 1;
+      if ('sweep' in obstacle) group.position.x += obstacle.sweep * (progress - 1);
+      const reduced = this.reduceMotion.matches;
+      if (group instanceof MineMesh) group.pulse(time, reduced);
+      else if (group instanceof SawMesh) group.spin(time, reduced);
+      else if (group instanceof FlyingCatMesh) {
+        group.position.y += (1 - progress) * 1.3;
+        group.reach(progress, time, reduced);
+      }
+      else if (isLooseDebris(obstacle)) group.rotation.set(obstacle.id + time * 0.26, obstacle.id * 0.7 + time * 0.29, obstacle.id * 0.5);
     }
   }
 

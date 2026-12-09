@@ -11,8 +11,8 @@ import { randomFor } from '../src/game/random.ts';
 import { getEasterEgg } from '../src/game/story/easter-eggs.ts';
 import { SPACESUIT_DAMAGE_SCALE, clamp } from '../src/shared/model.ts';
 import type { ShieldOrb, Snapshot, Steering } from '../src/shared/model.ts';
-import { DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
-import { FORWARD_SPEED, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
+import { DEBRIS_DAMAGE, EASY_TUNNEL_DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
+import { BRANCH_SECONDS, FORWARD_SPEED, JUNCTION_SECONDS, MERGE_EXIT_SECONDS, PORTAL_AFTER_DECISION, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
 import { GALLERY_MATH_REACH, GALLERY_POWER_DAMAGE } from '../src/shared/gallery-math.ts';
 import type { GalleryMathRow } from '../src/shared/gallery-math.ts';
 import { angleBetween, MAGNETIC_FINISH, MAGNETIC_LENGTH, MAGNETIC_RESULTS_SECONDS } from '../src/shared/magnetic-track.ts';
@@ -102,10 +102,14 @@ function flyHardRoutes(state: Snapshot, choices = 'RRRR'): FlightPose {
     return { x: 0, y: mine ? (mine.y > 0.3 ? -1.3 : 2.0) : 0 };
   }
   if (stage?.kind !== 'travel') return { x: 0, y: 0 };
-  const obstacle = state.debris.find(item => state.time < item.at + 0.20);
+  const obstacle = state.debris.find(item => state.time < item.at + (item.kind === 'roll-gate' ? 0.38 : 0.23));
   if (obstacle?.kind === 'mine') return { x: 0, y: obstacle.y < 0 ? 1.7 : 0 };
   if (obstacle?.kind === 'roll-gate') return { x: 0, y: 0, roll: state.time > obstacle.at - 0.65 ? -1 : 0 };
   if (obstacle?.kind === 'pillar') return { x: -Math.sign(obstacle.x) * 2, y: 0 };
+  if (obstacle?.kind === 'cat' || obstacle?.kind === 'saw') return { x: 0, y: obstacle.y + (obstacle.y > 0.6 ? -2.0 : 2.0) };
+  if (obstacle?.kind === 'scrap' && Math.abs(obstacle.x) < obstacle.radius + 1.65) {
+    return { x: 0, y: obstacle.y > 0.9 ? 0 : obstacle.y + 1.55 };
+  }
   if (obstacle?.kind === 'canister') return { x: 0, y: obstacle.y > 1 ? -0.75 : 2.3 };
   if (obstacle?.kind === 'beam' && obstacle.y < 0) return { x: 0, y: 2.3 };
   if (obstacle) return { x: 0, y: 0 };
@@ -506,12 +510,13 @@ void test('reconnecting to the same dialogue card keeps Continue and an offline 
 
   game.tick(17.9);
   assert.equal(game.snapshot(guest).dialogue?.id, third.id);
+  assert.equal(game.snapshot(guest).time, aside.time);
   game.tick(0.11);
   for (const id of [host, guest]) {
     const resumed = game.snapshot(id);
     assert.equal(resumed.dialogue, null);
     assert.equal(resumed.stage?.id, 'inspection');
-    assert.equal(resumed.time, aside.time);
+    assert.ok(Math.abs(resumed.time - expectPresent(resumed.stage).age - aside.time) < 1e-8);
   }
 });
 
@@ -621,13 +626,13 @@ void test('an expired shot reports its own outcome while enemies keep damaging s
   assert.equal(whileReviewing.question, null);
 });
 
-void test('a human wall scrape is charged once until the pilot separates, and the opening has no debris', () => {
+void test('a human wall scrape is charged once until the pilot separates', () => {
   const game = start(2);
   clearDialogue(game, 2);
   game.command(crew[0], { type: 'drive', x: -1, y: 0 });
   for (let i = 0; i < 21; i++) game.tick(0.1);
   const first = game.snapshot(crew[0]);
-  assert.deepEqual(first.debris, []);
+  assert.ok(first.debris.some(item => item.kind === 'scrap'));
   assert.equal(first.players[0].shield, 100 - WALL_DAMAGE);
   assert.equal(first.players[1].shield, 100);
   assert.equal(first.events.filter(event => event.source === 'wall').length, 1);
@@ -648,13 +653,13 @@ void test('scrap shatters once for the room and damages every pilot who hits it 
     game.tick(0.05);
   }
   const passed = game.snapshot(crew[0]);
-  const hits = passed.events.filter(event => event.source === 'debris');
+  const hits = passed.events.filter(event => event.debrisImpact?.obstacle.id === obstacle.id);
   assert.deepEqual(hits.map(event => event.targetId), [crew[0], crew[1], crew[3]]);
   const impacts = hits.map(event => expectPresent(event.debrisImpact));
   assert.deepEqual(impacts.map(impact => impact.obstacle.id), hits.map(() => obstacle.id));
   assert.equal(new Set(impacts.map(impact => impact.at)).size, 1);
   assert.deepEqual(impacts.map(impact => impact.shatters), [true, false, false]);
-  assert.deepEqual(passed.debris, []);
+  assert.ok(!passed.debris.some(item => item.id === obstacle.id));
   assert.deepEqual(game.snapshot(crew[2]).events, passed.events);
   const charges = passed.players.map((player, index) => approach.players[index].shield - player.shield);
   assert.deepEqual(charges, [DEBRIS_DAMAGE, DEBRIS_DAMAGE, 0, DEBRIS_DAMAGE]);
@@ -666,10 +671,11 @@ void test('the first pack scales to four targets and enemies fire while math is 
   assert.equal(active.enemies.length, 4);
   assert.equal(new Set(active.enemies.flatMap(enemy => enemy.targetIds)).size, 4);
   assert.ok(!Object.hasOwn(expectPresent(active.question), 'answers'));
-  const underFire = until(game, snap => snap.players.every(player => player.shield < 100), { size: 4, answer: false });
+  const underFire = until(game, snap => snap.players.every(player => snap.events.some(event =>
+    event.source === 'enemy' && event.targetId === player.id)), { size: 4, answer: false });
   assert.ok(underFire.time > active.time);
   assert.equal(underFire.question?.id, active.question?.id);
-  assert.ok(underFire.players.every(player => player.shield === 100 - INTAKE_HIT));
+  assert.ok(underFire.players.every((player, index) => player.shield === active.players[index].shield - INTAKE_HIT));
 });
 
 void test('only the current route leader can hold the room, including a live shot, or resume after a handoff', () => {
@@ -740,12 +746,12 @@ void test('the live fork passes from combat to Vesper’s shared route without a
   assert.equal(fork.dialogue, null);
   assert.equal(fork.leaderId, crew[1]);
   assert.ok(fork.stage?.kind === 'fork');
-  assert.equal(fork.stage.duration, 3.25);
+  assert.equal(fork.stage.duration, JUNCTION_SECONDS);
   const forkStarted = fork.time - fork.stage.age;
   assert.ok(Math.abs(forkStarted - (recovery.time - expectPresent(recovery.stage).age + RECOVERY_SECONDS)) < 1e-8);
   const [junction] = fork.track.junctions;
-  assert.ok(Math.abs(junction.splitAt - forkStarted - 4.5) < 1e-8);
-  assert.ok(Math.abs(junction.mergeAt - junction.splitAt - 8.475) < 1e-8);
+  assert.ok(Math.abs(junction.splitAt - forkStarted - JUNCTION_SECONDS - PORTAL_AFTER_DECISION) < 1e-8);
+  assert.ok(Math.abs(junction.mergeAt - junction.splitAt - BRANCH_SECONDS) < 1e-8);
   assert.ok(junction.passages.pressure.mouthWidth < junction.passages.bypass.mouthWidth);
 
   game.command(crew[0], { type: 'drive', x: -1, y: 0 });
@@ -778,7 +784,7 @@ void test('the live fork passes from combat to Vesper’s shared route without a
   const atMerge = until(game, snap => snap.time >= junction.mergeAt, { size: 2, x: 0 });
   assert.equal(atMerge.stage?.id, 'junction-pressure');
   const canteen = until(game, snap => snap.stage?.id === 'canteen', { size: 2, x: 0 });
-  assert.ok(Math.abs(canteen.time - expectPresent(canteen.stage).age - junction.mergeAt - 0.85) < 1e-8);
+  assert.ok(Math.abs(canteen.time - expectPresent(canteen.stage).age - junction.mergeAt - MERGE_EXIT_SECONDS) < 1e-8);
 });
 
 void test('a late passage barrier stays at its boosted world station and still hits at crossing', () => {
@@ -787,7 +793,7 @@ void test('a late passage barrier stays at its boosted world station and still h
   const obstacle = arrival.debris.find(debris => debris.kind === 'beam');
   assert.ok(obstacle);
   const junction = expectPresent(arrival.track.junctions.at(-1));
-  assert.ok(obstacle.at > junction.splitAt + 5.65 && obstacle.at < junction.mergeAt);
+  assert.ok(obstacle.at > junction.splitAt + BRANCH_SECONDS * 0.75 && obstacle.at < junction.mergeAt);
   assert.equal(obstacle.station, trackDistance(obstacle.at, arrival.track));
   assert.ok(trackSpeed(obstacle.at, arrival.track) > FORWARD_SPEED);
   const approach = until(game, snap => snap.time > obstacle.at - 0.5, { pose: flyHardRoutes });
@@ -1510,15 +1516,19 @@ void test('a crew shares its seeded layouts and a missed shot cannot reroll the 
   for (const key of ['tunnel', 'wave', 'gallery', 'sprint'] as const) assert.notDeepEqual(other[key], first[key], key);
 });
 
-void test('a centered pilot can clear the easier layout variants by answering math alone', () => {
+void test('the gentlest routes have scrap and leave a centered pilot enough shield to finish', () => {
+  const encounteredScrap = new Set<number>();
+  const hits = new Set<number>();
   for (const seed of [517, 3, 1]) {
     const game = start(1, seed);
     const done = until(game, snap => {
       assert.equal(snap.players[0].x, 0);
       assert.equal(snap.players[0].y, 0);
-      assert.equal(snap.debris.length, 0);
+      if (snap.debris.some(item => item.kind === 'scrap')) encounteredScrap.add(seed);
+      if (snap.events.some(event => event.targetId === crew[0] && event.source === 'debris' &&
+        event.amount === EASY_TUNNEL_DEBRIS_DAMAGE)) hits.add(seed);
       assert.ok(!snap.events.some(event => event.type === 'impact' && event.targetId === crew[0] &&
-        (event.source === 'wall' || event.source === 'debris' || event.source === 'mine')));
+        (event.source === 'wall' || event.source === 'mine')));
       return snap.phase === 'won';
     }, { pace: 2 });
     assert.ok(done.players[0].shield > 0);
@@ -1526,6 +1536,8 @@ void test('a centered pilot can clear the easier layout variants by answering ma
       Array.from({ length: 4 }, () => ['bypass', DIFFICULTIES[1].mouthWidth]));
     assert.ok(!JSON.stringify(done).includes('"difficulty"'));
   }
+  assert.equal(encounteredScrap.size, 3);
+  assert.ok(hits.size > 0);
 });
 
 void test('easier choices remove accumulated hazards one step at a time', () => {
@@ -1537,7 +1549,7 @@ void test('easier choices remove accumulated hazards one step at a time', () => 
     }
     return snap.phase === 'won';
   }, { pose: snap => flyHardRoutes(snap, 'RRLL') });
-  assert.deepEqual([...passages.values()], [1, 3, 1, 0]);
+  assert.deepEqual([...passages.values()], [6, 7, 6, 4]);
   assert.deepEqual(done.track.junctions.map(junction => junction.route && junction.passages[junction.route].mouthWidth),
     [DIFFICULTIES[2].mouthWidth, DIFFICULTIES[3].mouthWidth, DIFFICULTIES[2].mouthWidth, DIFFICULTIES[1].mouthWidth]);
 });

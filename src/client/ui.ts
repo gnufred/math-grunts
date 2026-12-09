@@ -1,7 +1,8 @@
 import { BOMB, WEAPONS } from '../game/math.ts';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { ENEMIES } from '../game/encounter.ts';
-import { COURSE_RECORD_VERSION, ROUTE_NAME_KEYS } from '../game/course.ts';
+import { COURSE_RECORD_VERSION } from '../game/course.ts';
+import { ROUTE_NAME_KEYS } from '../game/navigation-rooms.ts';
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import { includesMathTunnel } from '../shared/contract-format.ts';
 import { CODE_PATTERN } from '../shared/protocol.ts';
@@ -764,7 +765,9 @@ export class CockpitUI {
     const obstacle = protectedSuit ? undefined : state.debris.find(object => {
       if (object.kind === 'mine') return false;
       const secondsAhead = object.at - pilotTime;
-      if (object.kind === 'roll-gate') return secondsAhead >= -0.15 && secondsAhead <= 2.1;
+      if (object.kind === 'roll-gate' || object.kind === 'cat' || object.kind === 'saw') {
+        return secondsAhead >= -0.15 && secondsAhead <= 2.1;
+      }
       if (secondsAhead < 0 || secondsAhead > 1.7) return false;
       const size = obstacleHalfSize(object);
       return Math.abs(object.x - self.x) <= size.x + hull.x && Math.abs(object.y - self.y) <= size.y + hull.y;
@@ -777,6 +780,8 @@ export class CockpitUI {
     else if (obstacle?.kind === 'roll-gate') cue = t('hazard.rollGap');
     else if (obstacle?.kind === 'beam') cue = obstacle.y > 1.5 ? t('hazard.duckBarrier') : t('hazard.climbBarrier');
     else if (obstacle?.kind === 'pillar') cue = t('hazard.avoidPillar');
+    else if (obstacle?.kind === 'cat') cue = t('hazard.dodgeCat');
+    else if (obstacle?.kind === 'saw') cue = t('hazard.dodgeSaw');
     else if (obstacle?.kind === 'canister') cue = obstacle.y > 1 ? t('hazard.duckCanister') : t('hazard.climbCanister');
     else if (obstacle) cue = t('hazard.debris');
     incoming.hidden = state.phase !== 'flying' || Boolean(state.bossIntro) || !pilotCanFly(self) || !cue;
@@ -1018,8 +1023,10 @@ export class CockpitUI {
     } else if (event.type === 'destroy' && event.actorId === selfId) {
       text = event.enemyKind ? t('feedback.enemyCleared', { enemy: t(ENEMIES[event.enemyKind].nameKey) }) : t('feedback.contactCleared');
     } else if (event.type === 'impact' && event.targetId === selfId) {
-      const cause = t(event.source === 'mine' ? 'feedback.mineStrike' : event.source === 'wall' ? 'feedback.wallScrape' : event.source === 'debris' ? 'feedback.debrisImpact' :
-        event.source === 'bomb' ? 'feedback.bombBackblast' : 'feedback.enemyHit');
+      const obstacle = event.debrisImpact?.obstacle.kind;
+      const contact = obstacle === 'cat' ? 'feedback.catGrab' : obstacle === 'saw' ? 'feedback.sawStrike' : 'feedback.debrisImpact';
+      const cause = t(event.source === 'mine' ? 'feedback.mineStrike' : event.source === 'wall' ? 'feedback.wallScrape' :
+        event.source === 'debris' ? contact : event.source === 'bomb' ? 'feedback.bombBackblast' : 'feedback.enemyHit');
       const amount = event.amount === undefined ? t('feedback.shieldHit') : t('shield.lost', { points: numberLabel(event.amount) });
       text = `${cause} · ${amount}`;
       bad = true;

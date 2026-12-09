@@ -64,10 +64,17 @@ export interface Steering {
   y: number;
 }
 
+export interface PassageShape {
+  readonly entryBend: number;
+  readonly exitBend: number;
+  readonly pinch: number;
+}
+
 export interface PassageView {
   readonly mouthWidth: number;
   readonly width: number;
   readonly hazardLabel: string;
+  readonly shape?: PassageShape;
 }
 
 export interface JunctionView {
@@ -178,9 +185,12 @@ export type DebrisPlacement = {
   x: number;
   y: number;
 } & (
-  { kind: 'scrap' | 'canister' | 'mine'; radius: number } |
+  { kind: 'scrap' | 'canister'; radius: number } |
+  { kind: 'mine'; radius: number } |
   { kind: 'pillar' | 'beam'; halfSize: ObstacleHalfSize } |
-  { kind: 'roll-gate'; halfSize: ObstacleHalfSize; halfGap: number }
+  { kind: 'roll-gate'; halfSize: ObstacleHalfSize; halfGap: number } |
+  { kind: 'saw'; radius: number; sweep: number } |
+  { kind: 'cat'; halfSize: ObstacleHalfSize; sweep: number; coat: 'ginger' | 'tuxedo' | 'lilac' }
 );
 
 export type DebrisView = DebrisPlacement & {

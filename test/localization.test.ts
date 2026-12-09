@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { planContract, planJunction } from '../src/game/course.ts';
+import { planContract } from '../src/game/course.ts';
+import { planJunction } from '../src/game/navigation-rooms.ts';
 import { DIFFICULTIES } from '../src/game/difficulty.ts';
 import { currentLesson, LESSONS } from '../src/game/math-curriculum.ts';
 import { seededRandom } from '../src/game/random.ts';
@@ -40,10 +41,10 @@ void test('wire text maps back to one message ID and covers every generated rout
   for (const id of wireTextKeys) assert.equal(keyForWireText(wireText(id)), id, `Wire text for ${id}`);
 
   const random = seededRandom(42);
-  for (const step of planContract(random)) {
+  for (const step of planContract(42)) {
     if ('label' in step) assert.ok(keyForWireText(step.label), step.label);
     if (step.kind !== 'fork') continue;
-    for (const passage of Object.values(planJunction(step, 3, undefined, random))) {
+    for (const passage of Object.values(planJunction(step, 3, undefined, 42))) {
       assert.ok(keyForWireText(passage.travel.label), passage.travel.label);
     }
   }

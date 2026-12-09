@@ -4,9 +4,10 @@ import { avoidObstacle } from '../src/game/autopilot-flight.ts';
 import { constrainFlight, constrainToTunnel, debrisContact, flightPoint } from '../src/game/collision.ts';
 import { shieldOrbContact } from '../src/game/shield-recovery.ts';
 import { DIFFICULTIES } from '../src/game/difficulty.ts';
-import { planPassage } from '../src/game/course.ts';
+import { planJunction } from '../src/game/navigation-rooms.ts';
 import type { DebrisView, ShieldOrb } from '../src/shared/model.ts';
 import { BRANCH_SECONDS, FORWARD_SPEED, PORTAL_AFTER_DECISION, trackDistance } from '../src/shared/flight-path.ts';
+import { hazardSweepProgress } from '../src/shared/obstacles.ts';
 import { trackLandmarks } from '../src/shared/track-layout.ts';
 
 const marks = trackLandmarks();
@@ -47,7 +48,7 @@ void test('a fast hit on a pillar puts the chips on its forward face', () => {
 void test('the two high-grade roll gates sweep both panels and leave a path over the top', () => {
   for (const current of [2, 3, 4] as const) {
     const fork = { kind: 'fork', id: 'test', label: 'Test Junction' } as const;
-    const passage = planPassage(fork, current, 'pressure', () => 0.5);
+    const passage = planJunction(fork, current, undefined, 517).pressure;
     const gate = passage.travel.debris?.find(item => item.kind === 'roll-gate');
     if (current === 2) {
       assert.equal(gate, undefined);
@@ -69,6 +70,28 @@ void test('the two high-grade roll gates sweep both panels and leave a path over
     assert.ok(contact(1, 0, Math.PI / 2), 'a rolled hull still has to line up with the gap');
     assert.ok(contact(0, 0, Math.PI / 2, 0), 'part of the sweep still has a wide hull');
     assert.equal(contact(0, 5.2), null);
+  }
+});
+
+void test('a saw and a pouncing cat reach their crossing pose before the swept ship can hit', () => {
+  const fork = { kind: 'fork', id: 'test', label: 'Test Junction' } as const;
+  const hazards: DebrisView[] = [];
+  for (let seed = 0; seed < 80 && hazards.length < 2; seed++) {
+    const passage = planJunction(fork, 1, undefined, seed).pressure.travel;
+    for (const obstacle of passage.debris ?? []) {
+      if ((obstacle.kind === 'saw' || obstacle.kind === 'cat') && !hazards.some(item => item.kind === obstacle.kind)) {
+        hazards.push({ ...obstacle, id: seed, station: 180 });
+      }
+    }
+  }
+  assert.equal(hazards.length, 2);
+  assert.equal(hazardSweepProgress(28), 0);
+  assert.ok(hazardSweepProgress(15) > 0 && hazardSweepProgress(15) < 1);
+  assert.equal(hazardSweepProgress(5), 1);
+  for (const obstacle of hazards) {
+    assert.ok(debrisContact(flightPoint(obstacle, 175, marks), flightPoint(obstacle, 185, marks), obstacle, marks));
+    const clear = { x: obstacle.x, y: obstacle.y + 2.2 };
+    assert.equal(debrisContact(flightPoint(clear, 175, marks), flightPoint(clear, 185, marks), obstacle, marks), null);
   }
 });
 

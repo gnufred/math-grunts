@@ -1,5 +1,5 @@
 import { constrainToTunnel } from '../game/collision.ts';
-import { ROUTE_NAME_KEYS } from '../game/course.ts';
+import { ROUTE_NAME_KEYS } from '../game/navigation-rooms.ts';
 import { BOMB, WEAPONS } from '../game/math.ts';
 import { isInPickupLane, PICKUP_DETAILS } from '../game/pickups.ts';
 import { trackDistance } from '../shared/flight-path.ts';

@@ -12,6 +12,7 @@ import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
 import { rollGatePanels } from '../shared/obstacles.ts';
 import { pickupIconTexture } from './pickup-icons.ts';
 import { MINE_RED, MineMesh } from './mine-mesh.ts';
+import { FlyingCatMesh, SawMesh } from './navigation-hazard-meshes.ts';
 
 const box = new BoxGeometry(1, 1, 1);
 const sphere = new SphereGeometry(1, 8, 5);
@@ -123,11 +124,13 @@ export function shieldOrbMesh(): Group {
 export const DEBRIS_STRIPE = '#eab453';
 export const DEBRIS_PAINT: Record<DebrisView['kind'], string> = {
   scrap: '#986450', canister: '#7e696b', pillar: '#625540', beam: '#625540', 'roll-gate': '#465668',
-  mine: MINE_RED,
+  mine: MINE_RED, saw: '#b6ccd7', cat: '#e9b9bd',
 };
 
 export function debrisMesh(obstacle: DebrisView): Group {
   if (obstacle.kind === 'mine') return new MineMesh(obstacle.radius, obstacle.id * 0.83);
+  if (obstacle.kind === 'saw') return new SawMesh(obstacle.radius);
+  if (obstacle.kind === 'cat') return new FlyingCatMesh(obstacle.coat);
   const root = new Group();
   const warning = matte(DEBRIS_STRIPE);
   const paint = matte(DEBRIS_PAINT[obstacle.kind]);

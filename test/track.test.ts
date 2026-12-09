@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIFFICULTIES } from '../src/game/difficulty.ts';
+import { planJunction } from '../src/game/navigation-rooms.ts';
 import { BRANCH_SECONDS, FORWARD_SPEED, JUNCTION_SECONDS, PORTAL_AFTER_DECISION, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
 import type { Route, TrackView } from '../src/shared/model.ts';
 import { parseClientMessage } from '../src/shared/protocol.ts';
@@ -12,7 +13,9 @@ const passages = { bypass: DIFFICULTIES[1], pressure: DIFFICULTIES[3] };
 void test('cells contain two complete physical runs between each split and merge', () => {
   const split = 110;
   const merge = 231;
-  const junction = { id: 'first', route: 'pressure' as const, approach: 57.5, split, merge, passages };
+  const rooms = planJunction({ kind: 'fork', id: 'first', label: 'First' }, 2, undefined, 517);
+  const junction = { id: 'first', route: 'pressure' as const, approach: 57.5, split, merge,
+    passages: { bypass: rooms.bypass.view, pressure: rooms.pressure.view } };
   const later = { id: 'second', route: 'bypass' as const, approach: 290, split: 342.5, merge: 475, passages };
   const marks = [junction, later];
   const entry = cellSpans(6, marks);
@@ -25,6 +28,9 @@ void test('cells contain two complete physical runs between each split and merge
   assert.ok(passageProfile('bypass', 165, junction).x < -MOUTH_OFFSET);
   assert.ok(passageProfile('pressure', 165, junction).x > MOUTH_OFFSET);
   assert.ok(passageProfile('pressure', split, junction).width < passageProfile('bypass', split, junction).width);
+  const straight = { ...junction, passages };
+  assert.notEqual(passageProfile('pressure', split + (merge - split) * 0.32, junction).x,
+    passageProfile('pressure', split + (merge - split) * 0.32, straight).x);
   for (const route of ['bypass', 'pressure'] as const) {
     const history = [{ ...junction, route }, later];
     for (const seam of [split, merge]) {
@@ -69,7 +75,7 @@ void test('repeated approaches accelerate smoothly and later junctions never mov
     assert.ok(trackSpeed(lockAt, track) > 3 * FORWARD_SPEED);
     assert.equal(trackSpeed(splitAt + 1, track), FORWARD_SPEED);
     assert.equal(trackSpeed(mergeAt + 1, track), FORWARD_SPEED);
-    assert.ok(trackDistance(splitAt, track) - trackDistance(lockAt, track) > 50);
+    assert.ok(trackDistance(splitAt, track) - trackDistance(lockAt, track) > 39);
     for (const seam of [lockAt, splitAt, splitAt + 0.8, mergeAt, mergeAt + 0.8]) {
       const epsilon = 0.001;
       const before = (trackDistance(seam, track) - trackDistance(seam - epsilon, track)) / epsilon;

@@ -3,6 +3,7 @@ import {
 } from 'three';
 import { seededRandom } from '../game/random.ts';
 import type { DebrisImpact } from '../shared/model.ts';
+import { isLooseDebris } from '../shared/obstacles.ts';
 import { FLIGHT_CENTER_Y } from '../shared/track-layout.ts';
 import { DEBRIS_PAINT, DEBRIS_STRIPE } from './meshes.ts';
 
@@ -33,7 +34,7 @@ export class DebrisShards {
   }
 
   scatter({ obstacle, point }: DebrisImpact, centerX: number, time: number, seed: number): void {
-    const loose = 'radius' in obstacle;
+    const loose = isLooseDebris(obstacle);
     const random = seededRandom(seed);
     const color = new Color(DEBRIS_PAINT[obstacle.kind]);
     const count = loose ? 7 : 3;

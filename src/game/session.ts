@@ -16,13 +16,17 @@ import { MAGNETIC_SHIP_RADIUS, magneticPoint } from '../shared/magnetic-track.ts
 import { SPIDER_CELL_ID } from '../shared/sprint-spider.ts';
 import { advanceRoll, targetRoll } from '../shared/ship-roll.ts';
 import { BRANCH_SECONDS, JUNCTION_SECONDS, PORTAL_AFTER_DECISION, trackDistance } from '../shared/flight-path.ts';
+import { isLooseDebris } from '../shared/obstacles.ts';
 import { FLIGHT_CENTER_Y, routeFromSteering, trackLandmarks } from '../shared/track-layout.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
 import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../shared/shield-orbs.ts';
-import { planContract, planJunction, ROUTE_NAME_KEYS } from './course.ts';
-import type { CourseStep, ForkStep, PassagePlan } from './course.ts';
+import { planContract } from './course.ts';
+import type { CourseStep, ForkStep } from './course.ts';
+import { planJunction, ROUTE_NAME_KEYS } from './navigation-rooms.ts';
+import type { PassagePlan } from './navigation-rooms.ts';
 import {
-  constrainFlight, debrisContact, DEBRIS_DAMAGE, flightPoint, WALL_DAMAGE, WALL_REARM_DISTANCE, WALL_REARM_SECONDS,
+  constrainFlight, debrisContact, DEBRIS_DAMAGE, EASY_TUNNEL_DEBRIS_DAMAGE, flightPoint,
+  WALL_DAMAGE, WALL_REARM_DISTANCE, WALL_REARM_SECONDS,
 } from './collision.ts';
 import type { FlightPoint } from './collision.ts';
 import { DIFFICULTIES, STARTING_DIFFICULTY } from './difficulty.ts';
@@ -659,7 +663,7 @@ export class GameSession {
     this.debris = [];
     this.enemies = [];
     this.shieldOrbs = [];
-    this.remaining = fastMath ? [] : planContract(randomFor(seed, 'contract'), this.contract.format);
+    this.remaining = fastMath ? [] : planContract(seed, this.contract.format);
     this.events = [];
     this.journal = new RunJournal(crew);
     for (const [index, member] of crew.entries()) {
@@ -864,7 +868,7 @@ export class GameSession {
   }
 
   private openJunction(fork: ForkStep): void {
-    const { bypass, pressure } = planJunction(fork, this.difficulty, this.previousPassage, randomFor(this.courseSeed, `junction:${fork.id}`));
+    const { bypass, pressure } = planJunction(fork, this.difficulty, this.previousPassage, this.courseSeed);
     this.upcomingPassages = { bypass, pressure };
     const lockAt = this.time + JUNCTION_SECONDS;
     const splitAt = lockAt + PORTAL_AFTER_DECISION;
@@ -881,6 +885,7 @@ export class GameSession {
     const marks = trackLandmarks(this.track);
     if (advancing) this.debris = this.debris.filter(obstacle => obstacle.at >= previousTime - 2);
     const shattered = new Set<number>();
+    const debrisDamage = !this.sideShooter && this.difficulty === STARTING_DIFFICULTY ? EASY_TUNNEL_DEBRIS_DAMAGE : DEBRIS_DAMAGE;
 
     // Keep a contact latched while the pilot holds a heading into a wall.
     for (const player of this.flyingPilots()) {
@@ -916,8 +921,8 @@ export class GameSession {
           this.damagePilot(player, MAX_SHIELD, 'mine');
           break;
         }
-        const shatters = 'radius' in obstacle && !shattered.has(obstacle.id);
-        const struck = this.damagePilot(player, DEBRIS_DAMAGE, 'debris', { debrisImpact: { obstacle, at: this.time, point, shatters } });
+        const shatters = isLooseDebris(obstacle) && !shattered.has(obstacle.id);
+        const struck = this.damagePilot(player, debrisDamage, 'debris', { debrisImpact: { obstacle, at: this.time, point, shatters } });
         if (struck && shatters) shattered.add(obstacle.id);
       }
       if (pilotCanFly(player)) {

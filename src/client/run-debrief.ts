@@ -1,4 +1,4 @@
-import { ROUTE_NAME_KEYS } from '../game/course.ts';
+import { ROUTE_NAME_KEYS } from '../game/navigation-rooms.ts';
 import { JOBS } from '../game/story.ts';
 import { BOSS_NAME_KEYS } from '../shared/boss-encounters.ts';
 import type { Difficulty, RunResult, Snapshot, SteeringMode } from '../shared/model.ts';

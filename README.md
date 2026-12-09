@@ -93,12 +93,13 @@ The crew wipes when its last piloted ship is lost. With one ship, its breakup le
 
 ### Routes and repairs
 
-- At each junction, the route leader has 3.25 seconds to choose for the crew. A human flying Vesper leads when available, even if another pilot hosts. A centered leader takes the Flood Bypass. The selected mouth arrives 4.5 seconds after the choice opens. Harder passages tighten the entrance, add obstacles, and toughen the next encounter. Each choice carries into the next section.
+- At each junction, the route leader has 2.8 seconds to choose for the crew. A human flying Vesper leads when available, even if another pilot hosts. A centered leader takes the Flood Bypass. The selected mouth arrives 3.75 seconds after the choice opens. Harder passages tighten the entrance, add obstacles, and toughen the next encounter.
+- Dodge floating scrap from the intake. The junction branches fly through longer rooms with curves, short constrictions, and staggered hazards. A harder route adds spinning saws and canisters before pillars, roll gaps, and barriers appear. A flying cat can pounce across a lane in any navigation room.
 - Take all four Pressure Lines to reach the route with red spiky mines. They destroy any ship that touches them, even at full shield. The rest of the crew can keep flying, and each mine stays armed for the next pilot.
 - Each run changes the tunnel layouts, gear rows, enemy formations, gallery patrol routes, and sprint plate placement. The room shares one layout for each section, and the next junction offers two layouts different from the one you just flew.
 - Gear gates show their lane, damage, and math skills. Fly through the lane to equip a weapon or stow a Math Bomb. Use the countdown and alignment cue to line up before the crossing.
 - Wrecks and broken boss armor scatter cyan shield orbs into your flight path during combat. Fly through one to repair up to 10 shield. The three-orb allowance per pilot covers the fight and recovery together. The Gallery has its own three-orb allowance, and the spider releases one cell per pilot. Every pilot can use the same orb once.
-- A wall scrape costs 8 shield and debris costs 14. A continuous scrape registers once until you pull away. Loose debris shatters, while pillars and barriers stay solid. Your ship jolts on impact and the screen edges tint briefly. System reduced motion disables the jolt and edge tint.
+- A wall scrape costs 8 shield. Debris hits cost 7 on the easiest tunnel grade and 14 on harder grades. A continuous wall scrape registers once until you pull away. Loose debris shatters when struck. Your ship jolts on impact and the screen edges tint briefly. System reduced motion disables the jolt and edge tint.
 - On the hardest routes, hold a roll to take a cyan gap edge-on, then release to level out. You can climb over the math tunnel gate or orbit around the sprint plates if you miss the line for the gap.
 - Plate hits and crew contact in the sprint cost speed. Give other pilots room when passing, or trade some of your speed to ram a rival. A pair has to separate before it can collide again.
 

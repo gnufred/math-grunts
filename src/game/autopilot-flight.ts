@@ -46,7 +46,7 @@ export function avoidObstacle(base: Steering, station: number, obstacle: DebrisV
     const safeX = obstacle.x - Math.sign(obstacle.x || 1) * (size.x + 1.5);
     return { x: base.x + (safeX - base.x) * ease, y: base.y };
   }
-  const goUnder = (obstacle.kind === 'beam' || obstacle.kind === 'mine') && obstacle.y > 1.3;
+  const goUnder = obstacle.kind === 'cat' || ((obstacle.kind === 'beam' || obstacle.kind === 'mine') && obstacle.y > 1.3);
   const height = obstacle.y + (goUnder ? -1 : 1) * (size.y + 1.05);
   return { x: base.x, y: base.y + (height - base.y) * ease };
 }

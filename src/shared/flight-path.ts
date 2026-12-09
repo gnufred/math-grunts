@@ -3,10 +3,9 @@ import type { TrackView } from './model.ts';
 import { MAGNETIC_LENGTH } from './magnetic-track.ts';
 
 export const FORWARD_SPEED = 11;
-export const JUNCTION_SECONDS = 3.25;
-export const PORTAL_AFTER_DECISION = 1.25;
-export const BRANCH_DURATION_SCALE = 1.5;
-export const BRANCH_SECONDS = 5.65 * BRANCH_DURATION_SCALE;
+export const JUNCTION_SECONDS = 2.8;
+export const PORTAL_AFTER_DECISION = 0.95;
+export const BRANCH_SECONDS = 11.4;
 export const MERGE_EXIT_SECONDS = 0.85;
 
 const JUNCTION = { seconds: JUNCTION_SECONDS + PORTAL_AFTER_DECISION, speed: 42 };

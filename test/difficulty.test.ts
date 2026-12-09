@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { planJunction, planPassage } from '../src/game/course.ts';
+import { planIntake, planJunction } from '../src/game/navigation-rooms.ts';
 import { DIFFICULTIES, difficultyAfterChoice } from '../src/game/difficulty.ts';
-import { seededRandom } from '../src/game/random.ts';
+import { BRANCH_SECONDS, PORTAL_AFTER_DECISION } from '../src/shared/flight-path.ts';
+
+const fork = { kind: 'fork', id: 'test', label: 'Test Junction' } as const;
 
 void test('each route choice changes the rating one step and stops at the endpoints', () => {
   const ratings = [1, 2, 3, 4, 5] as const;
@@ -14,38 +16,46 @@ void test('each route choice changes the rating one step and stops at the endpoi
     assert.ok(easy.mouthWidth > hard.mouthWidth && easy.width > hard.width);
     assert.ok(easy.combat.shield < hard.combat.shield && easy.combat.damage < hard.combat.damage);
     assert.ok(easy.combat.interval > hard.combat.interval);
-    assert.ok(easy.hazards.length < hard.hazards.length);
-    assert.deepEqual(hard.hazards.slice(0, easy.hazards.length), easy.hazards);
   }
 });
 
 void test('hazard placement can change between runs without changing the route grade', () => {
-  const fork = { kind: 'fork', id: 'test', label: 'Test Junction' } as const;
-  const first = planPassage(fork, 4, 'pressure', seededRandom(15));
-  const next = planPassage(fork, 4, 'pressure', seededRandom(517));
-  assert.deepEqual(first, planPassage(fork, 4, 'pressure', seededRandom(15)));
-  assert.deepEqual(first.view, next.view);
+  const first = planJunction(fork, 4, undefined, 15).pressure;
+  const next = planJunction(fork, 4, undefined, 517).pressure;
+  assert.deepEqual(first, planJunction(fork, 4, undefined, 15).pressure);
+  assert.equal(first.difficulty, next.difficulty);
+  assert.equal(first.view.mouthWidth, next.view.mouthWidth);
   assert.ok(!Object.hasOwn(first.view, 'difficulty'));
   assert.notDeepEqual(first.travel.debris, next.travel.debris);
 });
 
 void test('junctions offer distinct layouts and avoid repeating the previous passage', () => {
-  const fork = { kind: 'fork', id: 'test', label: 'Test Junction' } as const;
-  const placements = new Set<string>();
-  const gearRows = new Set<string>();
-  for (let seed = 0; seed < 24; seed++) {
-    const opening = planJunction(fork, 1, undefined, seededRandom(seed));
-    const next = planJunction(fork, 3, opening.pressure.layout, seededRandom(seed ^ 0x918));
-    assert.deepEqual(opening, planJunction(fork, 1, undefined, seededRandom(seed)));
+  const rooms = Array.from({ length: 5 }, () => new Set<string>());
+  const cats = Array.from({ length: 5 }, () => 0);
+  for (let seed = 0; seed < 80; seed++) {
+    const opening = planJunction(fork, 1, undefined, seed);
+    const next = planJunction(fork, 3, opening.pressure.layout, seed ^ 0x918);
+    assert.deepEqual(opening, planJunction(fork, 1, undefined, seed));
     assert.notEqual(opening.pressure.layout, opening.bypass.layout);
     assert.notEqual(next.bypass.layout, next.pressure.layout);
     assert.ok(Object.values(next).every(plan => plan.layout !== opening.pressure.layout));
-    assert.deepEqual(opening.bypass.travel.debris, []);
-    gearRows.add(JSON.stringify(opening.bypass.travel.pickups));
-    const debris = next.pressure.travel.debris;
-    assert.ok(debris);
-    placements.add(debris.map(item => item.kind).join(','));
+    const intake = planIntake(seed);
+    assert.equal(intake.debris?.length, 3);
+    assert.ok(intake.debris.some(item => item.kind === 'scrap'));
+    const final = planJunction(fork, 4, next.pressure.layout, seed ^ 0x251);
+    const middle = planJunction(fork, 2, opening.pressure.layout, seed ^ 0x409);
+    const grades = [opening.bypass, opening.pressure, middle.pressure, next.pressure, final.pressure];
+    for (const [index, plan] of grades.entries()) {
+      rooms[index].add(plan.layout);
+      const debris = plan.travel.debris;
+      assert.ok(debris);
+      assert.equal(debris.length, [4, 6, 7, 9, 12][index]);
+      assert.ok(debris[0].at - PORTAL_AFTER_DECISION < 1.15);
+      assert.ok((debris.at(-1)?.at ?? Infinity) < PORTAL_AFTER_DECISION + BRANCH_SECONDS);
+      assert.equal(debris.some(item => item.kind === 'saw'), index >= 1);
+      if (debris.some(item => item.kind === 'cat')) cats[index]++;
+    }
   }
-  assert.equal(gearRows.size, 3);
-  assert.equal(placements.size, 3);
+  assert.ok(rooms.every(deck => deck.size >= 4));
+  assert.ok(cats.every(total => total > 5 && total < 35));
 });

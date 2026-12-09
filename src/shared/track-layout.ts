@@ -72,6 +72,10 @@ function exitProgress(station: number, junction: JunctionLandmark): number {
   return ease(1 - (station - junction.merge) / MERGE_FLARE_DISTANCE);
 }
 
+function swell(progress: number, start: number, crest: number, end: number): number {
+  return progress < crest ? ease((progress - start) / (crest - start)) : ease((end - progress) / (end - crest));
+}
+
 function nearbyJunction(station: number, marks: Landmarks): JunctionLandmark | undefined {
   return marks.find(junction => junction.approach <= station && station <= junction.merge + MERGE_FLARE_DISTANCE);
 }
@@ -85,12 +89,16 @@ export function trunkProfile(station: number, marks: Landmarks): ChannelProfile 
 export function passageProfile(route: Route, station: number, junction: JunctionLandmark): ChannelProfile {
   const bend = Math.min(ease((station - junction.split) / FORK_TURN_DISTANCE),
     ease((junction.merge - station) / MERGE_TURN_DISTANCE));
-  const { mouthWidth, width } = junction.passages[route];
+  const { mouthWidth, width, shape } = junction.passages[route];
   const throat = ease((station - junction.split) / MOUTH_THROAT_DISTANCE);
   const untilMerge = ease((junction.merge - station) / 22);
+  const progress = (station - junction.split) / (junction.merge - junction.split);
+  const bendOffset = shape ? shape.entryBend * swell(progress, 0.08, 0.32, 0.50) +
+    shape.exitBend * swell(progress, 0.67, 0.79, 0.93) : 0;
+  const pinch = shape ? shape.pinch * swell(progress, 0.20, 0.38, 0.52) : 0;
   return {
-    x: ROUTE_SIDES[route] * (MOUTH_OFFSET + (CRUISE_OFFSET - MOUTH_OFFSET) * bend),
-    width: 1 + (mouthWidth + (width - mouthWidth) * throat - 1) * untilMerge,
+    x: ROUTE_SIDES[route] * (MOUTH_OFFSET + (CRUISE_OFFSET - MOUTH_OFFSET) * bend + bendOffset),
+    width: (1 + (mouthWidth + (width - mouthWidth) * throat - 1) * untilMerge) * (1 - pinch),
     spread: 0,
   };
 }

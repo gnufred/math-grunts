@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Navigation rooms in 18.0.0
+
+The old 8.475-second branches used one shape and stretched a sparse set of placements over it. The new 11.4-second branches carry four to twelve hazards, depending on grade. Six seeded recipes shape staggered debris lanes, bends, and short constrictions. The intake starts obstacle practice, and the shorter fork approach and exit cut waiting around the branches. Grade 1 contact now costs 7 shield after full-strength scrap hits left centered pilots short of shields for the last fight.
+
+The first cat pass placed its face behind the wingmates in the cockpit view. Cats now pounce from higher in the tube and the autopilots dip under them. Cat and saw sweeps finish before the collision plane. The threat display calls each hazard by name, and a collision sends the same event to the crew while the hazard stays in the room.
+
+A geometry sweep checked 800 seeded branches, 160 per grade, for joined rails and a reachable line through the obstacles at normal steering speeds. Chromium verified all four paws, 7 shield lost on cat contact, a live keyboard dodge past a saw, and the warning at 320 pixels in French with reduced motion. Two localhost WebSocket seats agreed on three rooms and both hazards' collisions. Strict lint, 126 tests on Node 24, both production builds, and the package archive check passed.
+
 ## Live mode handoffs in 17.0.0
 
 The section recap used to hold the outgoing stage for two seconds. That hold picked the radio corridor in WebGL and blocked the incoming mode's controls. The session now records the finished section and starts the next mode at the same time and rail station. A bottom HUD shows those frozen totals for two seconds of flight. The Sprint uses its regroup glide for standings, and finished contracts go straight to the debrief.
