@@ -26,10 +26,16 @@ export interface ForkStep { kind: 'fork'; id: string; label: string }
 export interface SprintStep { kind: 'magnetic'; id: string; label: string; layout: SprintVariant; grade?: Difficulty }
 export interface GalleryStep { kind: 'side'; id: string; label: string; layout: GalleryVariant; grade?: Difficulty; seconds: number }
 export interface DepartureStep { kind: 'departure'; id: string; label: string }
-export type CourseStep = TravelStep | ForkStep | SprintStep | GalleryStep | DepartureStep
+export interface CombatStep {
+  kind: 'combat';
+  id: string;
+  label: string;
+  enemy: EnemyKind;
+  escort?: { kind: EnemyKind; from: Difficulty; reinforcement?: EnemyKind };
+}
+export type CourseStep = TravelStep | ForkStep | SprintStep | GalleryStep | CombatStep | DepartureStep
   | { kind: 'dialogue'; beat: StoryBeat | 'earth-launch' | 'earth-station' | 'earth-board' }
   | { kind: 'dialogue'; beat: 'easter-egg'; id: string }
-  | { kind: 'combat'; id: string; label: string; enemy: EnemyKind; escort?: EnemyKind }
   | { kind: 'finish' };
 
 // The accumulated loadout changes the pace and difficulty of Normal combat.
@@ -89,9 +95,11 @@ export function planContract(seed: number, format: ContractFormat = 'mixed'): Co
     { kind: 'dialogue', beat: 'salvage' },
     { kind: 'fork', id: 'salvage-junction', label: wireText('stage.salvageJunction') },
     ...(!earlyEasterEgg ? [{ kind: 'dialogue', beat: 'easter-egg', id: 'impound' } as const] : []),
-    { kind: 'combat', id: 'impound', label: wireText('stage.impound'), enemy: impound, escort: 'printer' },
+    { kind: 'combat', id: 'impound', label: wireText('stage.impound'), enemy: impound,
+      escort: { kind: 'printer', from: 3, reinforcement: 'cutlet' } },
     { kind: 'fork', id: 'maintenance-junction', label: wireText('stage.maintenanceJunction') },
-    { kind: 'combat', id: 'arbitration', label: wireText('stage.arbitration'), enemy: 'compound', escort: arbitration },
+    { kind: 'combat', id: 'arbitration', label: wireText('stage.arbitration'), enemy: 'compound',
+      escort: { kind: arbitration, from: 3 } },
     { kind: 'dialogue', beat: 'boss' },
     { kind: 'fork', id: 'property-junction', label: wireText('stage.propertyJunction') },
     { kind: 'combat', id: 'joint-property', label: wireText('stage.jointProperty'), enemy: 'moon' },

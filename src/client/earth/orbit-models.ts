@@ -20,7 +20,7 @@ const pink = light('#f47ed1');
 const ice = light('#afe5ff');
 const ember = light('#ff7661');
 
-type Patrol = 'sun-harvester' | 'scrap-tug' | 'grok-drone';
+type Patrol = 'sun-harvester' | 'scrap-tug' | 'grok-drone' | 'relay-skimmer';
 type MovePatrol = (age: number, charge: number) => void;
 
 function panelWing(root: Group, width: number, height: number, material = panel): void {
@@ -103,8 +103,34 @@ function grokDrone(root: Group): MovePatrol {
   };
 }
 
+function relaySkimmer(root: Group): MovePatrol {
+  const ceramic = matte('#a3dae9');
+  const blue = matte('#2e6c93');
+  piece(root, facet, blue, [0, -0.02, 0.08], [1.50, 0.62, 1.84]);
+  piece(root, facet, ceramic, [0, 0.14, 0.38], [0.83, 0.50, 1.21]);
+  piece(root, box, ink, [0, 0.02, 0.82], [0.40, 0.28, 0.38]);
+  const lens = piece(root, prism, ice, [0, 0, 1.03], [0.16, 0.13, 0.15]);
+  const vanes = [-1, 1].map(side => {
+    const vane = new Group();
+    vane.position.set(side * 0.37, 0, 0.03);
+    piece(vane, facet, ceramic, [side * 0.38, 0, -0.17], [1.10, 0.18, 1.02], [0, side * 0.46, 0]);
+    link(vane, box, ink, [side * 0.55, 0.07, -0.38], [side * 0.82, 0.38, -0.70], 0.09);
+    piece(vane, chamfer, ice, [side * 0.82, 0.38, -0.70], [0.15, 0.15, 0.15]);
+    root.add(vane);
+    nozzle(root, side * 0.37, -0.08, -0.61, 0.19);
+    return vane;
+  });
+  return (age, charge) => {
+    vanes.forEach((vane, index) => {
+      const side = index ? 1 : -1;
+      vane.rotation.z = side * (0.12 + 0.21 * Math.sin(age * 2.8) - 0.38 * charge);
+    });
+    lens.scale.x = 0.16 + charge * 0.10;
+  };
+}
+
 const PATROLS: Record<Patrol, (root: Group) => MovePatrol> = {
-  'sun-harvester': sunHarvester, 'scrap-tug': scrapTug, 'grok-drone': grokDrone,
+  'sun-harvester': sunHarvester, 'scrap-tug': scrapTug, 'grok-drone': grokDrone, 'relay-skimmer': relaySkimmer,
 };
 
 export class OrbitalPatrol extends Group {
@@ -234,6 +260,49 @@ export function buildElon(root: Group): (age: number, phase: number, charge: num
       pod.position.x = side * (1.87 + (phase - 1) * 0.23 + charge * 0.22);
       pod.rotation.y = side * (0.13 + (phase - 1) * 0.09 + charge * 0.17);
       pod.rotation.z = side * 0.12 * charge;
+    });
+  };
+}
+
+export function buildArrayMarshal(root: Group): (age: number, phase: number, charge: number) => void {
+  const enamel = matte('#ad7043');
+  const amber = light('#ffc675');
+  const solarGlass = matte('#483a70');
+  piece(root, bevel, ink, [0, 0, -0.23], [1.29, 1.52, 1.29], [Math.PI / 2, 0, 0]);
+  piece(root, dish, enamel, [0, 0, 0.68], [1.14, 0.52, 1.14], [-Math.PI / 2, 0, 0]);
+  piece(root, pipe, panel, [0, 0, 0.52], [0.79, 0.48, 0.79], [Math.PI / 2, 0, 0]);
+  piece(root, belt, amber, [0, 0, 0.82], [0.73, 0.73, 0.51]);
+  const receiver = piece(root, prism, amber, [0, 0, 0.98], [0.37, 0.37, 0.35]);
+  for (const side of [-1, 1]) {
+    link(root, box, alloy, [side * 0.87, -0.27, -0.06], [side * 1.48, -0.57, 0.35], 0.31);
+    piece(root, bevel, plating, [side * 1.48, -0.57, 0.61], [0.33, 1.31, 0.33], [Math.PI / 2, 0, 0]);
+    piece(root, pipe, ember, [side * 1.48, -0.57, 1.28], [0.18, 0.06, 0.18], [Math.PI / 2, 0, 0]);
+  }
+  const wings = Array.from({ length: 6 }, (_, index) => {
+    const angle = index * Math.PI / 3 + Math.PI / 6;
+    const socket = new Group();
+    socket.rotation.z = angle;
+    socket.position.set(1.02 * Math.cos(angle), 1.02 * Math.sin(angle), -0.34);
+    root.add(socket);
+    piece(socket, pipe, plating, [0, 0, 0], [0.21, 0.69, 0.21]);
+    const wing = new Group();
+    socket.add(wing);
+    piece(wing, box, enamel, [1.38, 0, -0.07], [2.91, 0.20, 0.27]);
+    for (const offset of [0.98, 2.15]) {
+      const array = new Group();
+      array.position.x = offset;
+      panelWing(array, 1.04, 0.61 + offset * 0.14, solarGlass);
+      wing.add(array);
+      piece(wing, box, amber, [offset + 0.36, 0, 0.133], [0.17, 0.050, 0.02]);
+    }
+    return wing;
+  });
+  return (age, phase, charge) => {
+    receiver.rotation.set(age * 0.77, age * 1.45, 0.40);
+    receiver.scale.setScalar(0.35 + charge * 0.26);
+    wings.forEach((wing, index) => {
+      wing.rotation.y = 0.19 + (phase - 1) * 0.22 + 0.15 * Math.sin(age * 1.36 - index * 0.59) + charge * 0.51;
+      wing.rotation.x = Math.sin(age * 0.93 - index) * 0.14;
     });
   };
 }

@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 30.0.0
+
+- Level 2 matches Level 1 with 13 rooms, five bosses, and four ordinary enemy types. The Array Marshal and Relay Skimmer join the orbital fleet. Both campaigns schedule the same number of patrols and possible reinforcements for equivalent crew sizes and route choices.
+- Self-hosted rooms use protocol 36 for the new enemy models. Update the server and browser together.
+
 ## 29.1.0
 
 - Elon and Vesper trade two lines as the rocket breaks apart. The squad boosts out over Earth to the original two-bar cue **Clear of Orbit** before the debrief.

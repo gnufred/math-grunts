@@ -72,6 +72,7 @@ const patrolDescriptions: Record<Patrol, PlainMessageKey> = {
   'sun-harvester': 'junkYard.description.sunHarvester',
   'scrap-tug': 'junkYard.description.scrapTug',
   'grok-drone': 'junkYard.description.grokDrone',
+  'relay-skimmer': 'junkYard.description.relaySkimmer',
 };
 const patrols: Exhibit[] = (Object.keys(patrolDescriptions) as Patrol[]).map(enemy => ({
   id: enemy,
@@ -88,6 +89,7 @@ const bossDemonstrations: Record<ArmedBoss, { description: PlainMessageKey; clip
   compound: { description: 'junkYard.description.compound', clip: 'rings' },
   moon: { description: 'junkYard.description.moon', clip: 'split' },
   'number-nerd': { description: 'junkYard.description.numberNerd', clip: 'exam' },
+  'array-marshal': { description: 'junkYard.description.arrayMarshal', clip: 'shutters' },
   elon: { description: 'junkYard.description.elon', clip: 'deploy' },
   'repo-tug': { description: 'junkYard.description.repoTug', clip: 'brace' },
 };

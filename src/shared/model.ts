@@ -33,7 +33,8 @@ export type PickupItem = WeaponKind | 'bomb' | 'skip';
 export type MathSkill = 'addition' | 'subtraction' | 'division' | 'compound' | 'two-numbers' | 'three-numbers' | 'multiply' | 'multiply-first' | 'parentheses' | 'distribution' | 'difference-of-squares' | 'remainder' | 'linear-equation';
 export type ArithmeticOperator = '+' | '−' | '×' | '÷';
 export type Route = 'bypass' | 'pressure';
-export type EnemyKind = 'auditor' | 'printer' | 'goose' | 'cutlet' | 'repo-tug' | 'sun-harvester' | 'scrap-tug' | 'grok-drone' | MathBossKind;
+export type EnemyKind = 'auditor' | 'printer' | 'goose' | 'cutlet' | 'repo-tug' | 'sun-harvester' | 'scrap-tug' | 'grok-drone' |
+  'relay-skimmer' | MathBossKind;
 export type Phase = 'lobby' | 'flying' | 'dialogue' | 'won' | 'lost';
 export type FlightMode = 'math-tunnel' | 'magnetic-sprint' | 'side-shooter' | 'fast-math';
 export type SteeringMode = Exclude<FlightMode, 'fast-math'>;

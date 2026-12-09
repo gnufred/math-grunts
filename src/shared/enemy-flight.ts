@@ -6,7 +6,7 @@ import { isMathBoss } from './boss-encounters.ts';
 type EnemyPosition = Pick<EnemyView, 'kind' | 'x' | 'yOffset' | 'depth' | 'spawnedAt' | 'formationSlot'>;
 
 export function firesOrbitMissiles(kind: EnemyView['kind']): boolean {
-  return kind === 'sun-harvester' || kind === 'scrap-tug' || kind === 'grok-drone' || kind === 'elon';
+  return kind === 'sun-harvester' || kind === 'scrap-tug' || kind === 'grok-drone' || kind === 'array-marshal' || kind === 'elon';
 }
 
 const FLIGHT = {
@@ -20,7 +20,9 @@ const FLIGHT = {
   'sun-harvester': { sway: 0.79, speed: 0.94, altitude: 1.94, lift: 0.49 },
   'scrap-tug': { sway: 1.12, speed: 1.15, altitude: 1.16, lift: 0.52 },
   'grok-drone': { sway: 0.39, speed: 1.18, altitude: 2.45, lift: 0.42 },
+  'relay-skimmer': { sway: 1.21, speed: 1.94, altitude: 1.24, lift: 0.56 },
   'number-nerd': { sway: 0.64, speed: 0.77, altitude: 2.05, lift: 0.32 },
+  'array-marshal': { sway: 0.51, speed: 0.63, altitude: 2.38, lift: 0.37 },
   elon: { sway: 0.43, speed: 0.73, altitude: 2.43, lift: 0.25 },
   'repo-tug': { sway: 0.36, speed: 0.63, altitude: 1.30, lift: 0.30 },
 } as const;

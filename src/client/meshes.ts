@@ -45,7 +45,7 @@ function part(geometry: BufferGeometry, material: MeshStandardMaterial | MeshBas
 
 export function enemyMesh(kind: EnemyKind): Group {
   if (isMathBoss(kind) || kind === 'repo-tug') return new BossHull(kind);
-  if (kind === 'sun-harvester' || kind === 'scrap-tug' || kind === 'grok-drone') return new OrbitalPatrol(kind);
+  if (kind === 'sun-harvester' || kind === 'scrap-tug' || kind === 'grok-drone' || kind === 'relay-skimmer') return new OrbitalPatrol(kind);
   const model = new Group();
   const dark = matte('#36313d');
   const hot = glow('#ff9f75');

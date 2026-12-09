@@ -35,6 +35,14 @@ export const EARTH_BOSS_ARRIVALS = {
     line('tali', 'Pop quiz outside the ISS. I left my cheat sheet in a tax haven.',
       'Interro surprise devant l’ISS. J’ai laissé mon antisèche dans un paradis fiscal.'),
   ],
+  'array-marshal': [
+    line('molt', 'The Array Marshal has twelve solar panels and no fucking off switch.',
+      'Le Contremaître solaire a douze panneaux et pas un putain d’interrupteur.'),
+    line('tali', 'They signed that thing up for a free trial of daylight. Now it’s trying to collect.',
+      'Ils lui ont offert un essai gratuit de lumière du jour. Maintenant, il vient encaisser.'),
+    line('general', 'The Array Marshal has declared us a shadow. It will now attempt to invoice the eclipse.',
+      'Le Contremaître solaire nous prend pour une ombre. Il va tenter de facturer l’éclipse.'),
+  ],
   elon: [
     line('tali', 'That’s Elon Musk. The little Grok drones are here to tell him he’s winning.',
       'C’est Elon Musk. Ses petits drones Grok sont là pour lui dire qu’il est en train de gagner.'),

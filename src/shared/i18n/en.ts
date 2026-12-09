@@ -610,6 +610,7 @@ export const en = {
   'orbit.stage.constellation': 'Broken Constellation',
   'orbit.stage.harvesters': 'Harvester Line',
   'orbit.stage.reentry': 'Reentry Lane',
+  'orbit.stage.array': 'Solar Array',
   'orbit.stage.board': 'Hostile Takeover',
   'orbit.stage.exit': 'Orbital Exit',
   'orbit.route.low': 'Clear Orbit',
@@ -642,7 +643,9 @@ export const en = {
   'enemy.name.sunHarvester': 'Sun Harvester',
   'enemy.name.scrapTug': 'Salvage Cartel Tug',
   'enemy.name.grokDrone': 'Grok Drone',
+  'enemy.name.relaySkimmer': 'Relay Skimmer',
   'boss.name.numberNerd': 'Number Nerd',
+  'boss.name.arrayMarshal': 'The Array Marshal',
   'boss.name.elon': 'Elon Musk',
   'junkYard.landmark': 'Landmark',
   'junkYard.group.landmarks': 'Landmarks',
@@ -653,7 +656,9 @@ export const en = {
   'junkYard.description.sunHarvester': 'A solar array with an attitude and a missile rack. Its panels make it easy to spot edge-on.',
   'junkYard.description.scrapTug': 'A tired orbital hauler whose jaws were built for scrap and repurposed for customers.',
   'junkYard.description.grokDrone': 'A board member with one pink eye, four thrusters, and a rubber stamp for every decision.',
+  'junkYard.description.relaySkimmer': 'A light relay scout with folding aerials. It escorts the fleet and dives into the crossfire.',
   'junkYard.description.numberNerd': 'The quizmaster parks near the ISS and turns the buzzer on anyone who misses a number fact.',
+  'junkYard.description.arrayMarshal': 'The fleet’s traffic controller. Its twelve hinged solar panels pivot to feed the missile batteries.',
   'junkYard.description.elon': 'A fictional billionaire in a mirror-polished boardroom rocket. Grok escorts orbit the ship while its pilot demands remainders and equations.',
 } as const;
 

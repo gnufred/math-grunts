@@ -6,6 +6,7 @@ From a checkout with dependencies installed, use the playtest CLI to reach a gam
 npm run --silent qa -- normal --until sprint --json
 npm run --silent qa -- normal --seed 9 --until gallery --json
 npm run --silent qa -- earth --until stage:earth-nerd --json
+npm run --silent qa -- earth --pilots 4 --route pressure --until stage:earth-array --json
 npm run --silent qa -- earth --route pressure --until stage:earth-board-meeting --json
 npm run --silent qa -- earth --until stage:earth-exit --interactive
 npm run --silent qa -- math --route pressure --until stage:maintenance-junction-pressure --json

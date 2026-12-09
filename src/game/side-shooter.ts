@@ -31,7 +31,12 @@ const PATROL_HULL: Record<PatrolKind, { centerY: number; height: number; depth: 
   'sun-harvester': { centerY: 0.15, height: 0.72, depth: 1.25 },
   'scrap-tug': { centerY: 0.15, height: 0.74, depth: 1.66 },
   'grok-drone': { centerY: 0, height: 0.76, depth: 1.02 },
+  'relay-skimmer': { centerY: 0, height: 0.56, depth: 1.12 },
   'repo-tug': { centerY: 0.04, height: 1.31, depth: 2.85 },
+};
+
+const ORBIT_PATROLS: Readonly<Partial<Record<PatrolKind, PatrolKind>>> = {
+  auditor: 'scrap-tug', printer: 'sun-harvester', goose: 'grok-drone', cutlet: 'relay-skimmer',
 };
 
 export interface GalleryPlan {
@@ -95,12 +100,12 @@ interface SideEvents extends GalleryDamageEvents {
 
 export function planGallery(difficulty: Difficulty, crewSize: number, random: Random, variant: GalleryVariant, orbit = false): GalleryPlan {
   const { scrapHigh, shift, patrols: base } = GALLERY_LAYOUTS[variant];
-  // Give every crew the same brief aiming window at the start of a room.
-  const patrols: PatrolPlan[] = [{ at: 1.5, kind: 'cutlet', y: 0.2 }, ...base];
-  if (difficulty >= 3) patrols.push({ at: 11.2, kind: 'cutlet', y: -1.6, maneuver: 'climb' });
-  if (difficulty >= 5) patrols.push({ at: 11.65, kind: 'printer', y: 2.8 });
+  // Earth reserves one Gallery patrol per ship for the Grok escort in the finale.
+  const patrols: PatrolPlan[] = [{ at: 1.5, kind: 'cutlet', y: 0.2 }, ...(orbit ? base.slice(0, -1) : base)];
+  if (!orbit && difficulty >= 3) patrols.push({ at: 11.2, kind: 'cutlet', y: -1.6, maneuver: 'climb' });
+  if (!orbit && difficulty >= 5) patrols.push({ at: 11.65, kind: 'printer', y: 2.8 });
   for (let index = 1; index < crewSize; index++) {
-    patrols.push({ at: 2.4 + index * 1.6, kind: index === 3 ? 'auditor' : 'cutlet',
+    if (!orbit) patrols.push({ at: 2.4 + index * 1.6, kind: index === 3 ? 'auditor' : 'cutlet',
       y: [0, 3.6, -0.65, 2.1][index], spacing: 2 });
     patrols.push({ at: 7.8 + index * 1.05, kind: 'goose', y: [0, -1.55, 1.3, 3.8][index], spacing: 2,
       maneuver: index === 1 ? 'climb' : 'dive' });
@@ -122,9 +127,8 @@ export function planGallery(difficulty: Difficulty, crewSize: number, random: Ra
   patrols.push({ at: 8.68, kind: 'repo-tug', y: difficulty === 1 ? 2.44 : scrapHigh ? 1.68 : 1.12 });
   return {
     patrols: patrols.map(patrol => {
-      if (!orbit || patrol.kind === 'repo-tug') return patrol;
-      const kind = patrol.kind === 'printer' || patrol.kind === 'auditor' ? 'scrap-tug' : 'sun-harvester';
-      return { ...patrol, kind } satisfies PatrolPlan;
+      const kind = orbit ? ORBIT_PATROLS[patrol.kind] : undefined;
+      return kind ? { ...patrol, kind } : patrol;
     }).map((row, index) => index === 0 ? row : { ...row,
       at: row.at + (random() - 0.5) * 0.28, y: row.y + (random() - 0.5) * 0.20,
     }).sort((a, b) => a.at - b.at),

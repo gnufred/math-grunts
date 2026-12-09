@@ -2,16 +2,76 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { expectPresent } from './expect-present.ts';
 import { constrainFlight, flightPoint } from '../src/game/collision.ts';
+import { countRooms, planContract } from '../src/game/course.ts';
+import { difficultyAfterChoice, STARTING_DIFFICULTY } from '../src/game/difficulty.ts';
+import { orbitGradeAfterChoice, ORBIT_START_GRADE } from '../src/game/earth/course.ts';
 import { OrbitalField } from '../src/game/earth/debris.ts';
 import { quizAnswer } from '../src/game/earth/math.ts';
+import { hitEnemy, makeWave, tickEnemies } from '../src/game/encounter.ts';
 import { gradeShot, createMathReview, makeQuestion } from '../src/game/math.ts';
 import { seededRandom } from '../src/game/random.ts';
 import { SessionPlaytest, solvePrompt } from '../scripts/playtest/session.ts';
 import { GameSession } from '../src/game/session.ts';
+import { planGallery } from '../src/game/side-shooter.ts';
+import { isMathBoss } from '../src/shared/boss-encounters.ts';
 import { EARTH_DEPARTURE_SECONDS, EARTH_VICTORY_LINE_SECONDS } from '../src/shared/earth-victory.ts';
+import type { Difficulty, Route, EnemyKind } from '../src/shared/model.ts';
 import { SALVAGE_POINTS } from '../src/shared/orbit-salvage.ts';
 import { roomPoints } from '../src/shared/course-score.ts';
 import { STARTING_WEAPON } from '../src/shared/weapons.ts';
+
+function campaignPatrols(seed: number, format: 'mixed' | 'earth-orbit', pilots: string[], choices: readonly Route[]) {
+  const orbit = format === 'earth-orbit';
+  const steps = planContract(seed, format);
+  const advance = orbit ? orbitGradeAfterChoice : difficultyAfterChoice;
+  const patrols: EnemyKind[] = [];
+  let grade: Difficulty = orbit ? ORBIT_START_GRADE : STARTING_DIFFICULTY;
+  let fork = 0;
+  let sequence = 0;
+  let reinforcements = 0;
+  for (const step of steps) {
+    if (step.kind === 'fork') grade = advance(grade, choices[fork++]);
+    if (step.kind === 'side') {
+      const { patrols: gallery } = planGallery(step.grade ?? grade, pilots.length, seededRandom(seed), step.layout, orbit);
+      patrols.push(...gallery.map(({ kind }) => kind).filter(kind => kind !== 'repo-tug'));
+    }
+    if (step.kind === 'combat') {
+      const wave = makeWave(step, pilots, 0, grade, () => ++sequence);
+      patrols.push(...wave.map(({ kind }) => kind).filter(kind => !isMathBoss(kind)));
+      const initialSize = wave.length;
+      for (const enemy of wave) hitEnemy(enemy, enemy.maxShield * 0.3);
+      tickEnemies(wave, pilots, 0.1, () => ++sequence);
+      const afterReinforcements = wave.length;
+      tickEnemies(wave, pilots, 0.2, () => ++sequence);
+      assert.equal(wave.length, afterReinforcements);
+      reinforcements += wave.length - initialSize;
+    }
+  }
+  return { scheduled: patrols.length, reinforcements, types: new Set(patrols).size, rooms: countRooms(steps) };
+}
+
+void test('the paired campaign routes schedule the same number of patrols and reinforcements for every squad size', () => {
+  const routes = ['bypass', 'pressure'] as const;
+  const choices = routes.flatMap(first => routes.flatMap(second => routes.map(third => [first, second, third, first])));
+  // Together these seeds draw all six Gallery layouts in both campaigns.
+  for (const seed of [1, 2, 3, 6, 9, 10, 18, 34]) {
+    const seats = ['vesper', 'tali', 'wrench', 'general'];
+    for (let crew = 1; crew <= seats.length; crew++) {
+      const pilots = seats.slice(0, crew);
+      for (const path of choices) {
+        const levelOne = campaignPatrols(seed, 'mixed', pilots, path);
+        assert.deepEqual(campaignPatrols(seed, 'earth-orbit', pilots, path), levelOne, `${seed} / ${crew} / ${path.join(', ')}`);
+        assert.equal(levelOne.types, 4);
+        assert.equal(levelOne.rooms, 13);
+        if (path.every(route => route === 'bypass')) assert.equal(levelOne.scheduled, 4 + crew * 4);
+        if (path.every(route => route === 'pressure')) {
+          assert.equal(levelOne.scheduled, 4 + crew * 6);
+          assert.equal(levelOne.reinforcements, crew);
+        }
+      }
+    }
+  }
+});
 
 void test('Earth opens the same briefing for both pilots and uses an open flight envelope at grade two', () => {
   const session = new GameSession({ seed: () => 517 });
@@ -102,7 +162,7 @@ void test('defeating Elon on the pressure route holds course time through the ex
   const flyout = orbit.status();
   assert.equal(flyout.dialogue, null);
   assert.equal(flyout.time, defeat.time);
-  assert.equal(flyout.score?.completed, 11);
+  assert.equal(flyout.score?.completed, 12);
   const cueAt = expectPresent(flyout.earthVictory?.departureAt);
   assert.ok(cueAt >= EARTH_VICTORY_LINE_SECONDS * 2 - 1e-8);
   assert.deepEqual(flyout.players, defeat.players);
@@ -113,10 +173,10 @@ void test('defeating Elon on the pressure route holds course time through the ex
   const result = expectPresent(orbit.status().result);
   assert.equal(result.reason, 'complete');
   const report = expectPresent(result.report);
-  assert.equal(report.score.completed, 12);
+  assert.equal(report.score.completed, 13);
   assert.equal(result.time, defeat.time);
   assert.equal(report.score.rooms.at(-2)?.grade, 5);
   const bosses = report.waypoints.filter(entry => entry.kind === 'boss');
-  assert.ok(bosses.some(entry => entry.boss === 'number-nerd' && entry.resolution?.outcome === 'defeated'));
-  assert.ok(bosses.some(entry => entry.boss === 'elon' && entry.resolution?.outcome === 'defeated'));
+  assert.deepEqual(bosses.map(entry => entry.boss), ['spider', 'repo-tug', 'number-nerd', 'array-marshal', 'elon']);
+  for (const boss of bosses.slice(-3)) assert.equal(boss.resolution?.outcome, 'defeated');
 });

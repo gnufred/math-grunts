@@ -7,11 +7,12 @@ export const BOSS_NAME_KEYS = {
   'repo-tug': 'boss.name.repoTug',
   spider: 'boss.name.spider',
   'number-nerd': 'boss.name.numberNerd',
+  'array-marshal': 'boss.name.arrayMarshal',
   elon: 'boss.name.elon',
 } as const;
 
 export type BossId = keyof typeof BOSS_NAME_KEYS;
-export type MathBossKind = 'warden' | 'compound' | 'moon' | 'number-nerd' | 'elon';
+export type MathBossKind = Exclude<BossId, 'repo-tug' | 'spider'>;
 export type BossPhase = 1 | 2 | 3;
 export const BOSS_INTRO_SECONDS = 2.45;
 
@@ -24,7 +25,7 @@ export interface BossIntro {
 }
 
 export function isMathBoss(kind: string): kind is MathBossKind {
-  return kind === 'warden' || kind === 'compound' || kind === 'moon' || kind === 'number-nerd' || kind === 'elon';
+  return kind !== 'repo-tug' && kind !== 'spider' && Object.hasOwn(BOSS_NAME_KEYS, kind);
 }
 
 export function bossIntroHoldsRail(kind: MathBossKind | undefined): boolean {

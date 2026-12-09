@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Matching the campaign encounters in 30.0.0
+
+Both levels now schedule five bosses in thirteen rooms. Earth shifts one Gallery patrol per intact ship to the Grok escort in the finale. The same counts hold across all six Gallery layouts and all eight combinations of the first three route choices. With four intact ships the bypass schedules 20 ordinary enemies. The full pressure route schedules 28 and can bring up to four more in as reinforcements. The Relay Skimmer fills the fourth ordinary enemy slot on Earth.
+
+Putting the new boss on the final grade 5 stretch cut the four-seat pressure clear rate from eight of eight to four of eight at a 3.5-second answer pace. Moving the Array Marshal ahead of the last fork, reducing its shields, and giving its first missile more warning restored all eight clears. No clear or wipe outcomes changed across the final paired Earth runs at 3.5 and 5.5 seconds. The 64 paired Level 1 summaries matched in full.
+
+Chromium rendered both models and their animations in the Junk Yard and verified their French names at 320 pixels. Two localhost WebSocket pilots saw the same new enemies, completed all 13 rooms, and received the same debrief and victory flyout. Strict lint, 148 tests, the package archive, and the Pages build passed.
+
 ## Earth victory flyout in 29.1.0
 
 Wrench's ship overlapped the captions in the first framing. Lifting it in the formation keeps its silhouette above the panel. Each pilot banks out on a different path using their own thrusters, with a pale slipstream that builds as they accelerate. Reduced motion keeps the crew in formation and uses a localized burst for the rocket.

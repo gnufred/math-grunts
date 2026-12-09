@@ -12,6 +12,8 @@ import { SPRINT_VARIANTS } from '../sprint-layouts.ts';
 
 export const ORBIT_START_GRADE = 2;
 export const ORBIT_ROUTES = { bypass: 'orbit.route.low', pressure: 'orbit.route.high' } as const;
+// Earth starts one grade higher, so Level 1's grade 3 escort starts at grade 4 here.
+const ORBIT_ESCORT_GRADE = 4;
 
 export function orbitGradeAfterChoice(current: Difficulty, route: Route): Difficulty {
   const grade = difficultyAfterChoice(current, route);
@@ -36,12 +38,15 @@ export function planEarthCourse(seed: number): CourseStep[] {
       weaponRow: weaponRowFor(seed, 'earth-station-pass') },
     { kind: 'combat', id: 'earth-nerd', label: wireText('orbit.stage.exam'), enemy: 'number-nerd' },
     { kind: 'fork', id: 'earth-constellation-junction', label: wireText('orbit.stage.constellation') },
-    { kind: 'combat', id: 'earth-harvester-line', label: wireText('orbit.stage.harvesters'),
-      enemy: screen === 'sun-harvester' ? 'scrap-tug' : 'sun-harvester', escort: screen },
+    { kind: 'combat', id: 'earth-array', label: wireText('orbit.stage.array'), enemy: 'array-marshal',
+      escort: { kind: screen, from: ORBIT_ESCORT_GRADE, reinforcement: 'relay-skimmer' } },
     { kind: 'fork', id: 'earth-reentry-junction', label: wireText('orbit.stage.reentry') },
+    { kind: 'combat', id: 'earth-harvester-line', label: wireText('orbit.stage.harvesters'),
+      enemy: screen === 'sun-harvester' ? 'scrap-tug' : 'sun-harvester',
+      escort: { kind: screen, from: ORBIT_ESCORT_GRADE } },
     { kind: 'dialogue', beat: 'earth-board' },
     { kind: 'combat', id: 'earth-board-meeting', label: wireText('orbit.stage.board'), enemy: 'elon',
-      escort: 'grok-drone' },
+      escort: { kind: 'grok-drone', from: ORBIT_START_GRADE } },
     { kind: 'departure', id: 'earth-exit', label: wireText('orbit.stage.exit') },
     { kind: 'finish' },
   ];

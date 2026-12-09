@@ -1,6 +1,8 @@
-import type { EnemyKind, EnemyView } from '../shared/model.ts';
+import type { Difficulty, EnemyKind, EnemyView } from '../shared/model.ts';
 import { BOSS_NAME_KEYS, bossPhase, isMathBoss } from '../shared/boss-encounters.ts';
 import type { BossPhase } from '../shared/boss-encounters.ts';
+import type { CombatStep } from './course.ts';
+import { DIFFICULTIES } from './difficulty.ts';
 import type { CombatTuning } from './difficulty.ts';
 import { pick } from './random.ts';
 import type { Random } from './random.ts';
@@ -16,12 +18,14 @@ export const ENEMIES = {
   'sun-harvester': { nameKey: 'enemy.name.sunHarvester', shield: 69, interval: 4.6, first: 4.4, damage: 12, color: '#ffc16c' },
   'scrap-tug': { nameKey: 'enemy.name.scrapTug', shield: 84, interval: 5.1, first: 4.9, damage: 13, color: '#eb9480' },
   'grok-drone': { nameKey: 'enemy.name.grokDrone', shield: 56, interval: 5.7, first: 4.8, damage: 9, color: '#f37ad7' },
+  'relay-skimmer': { nameKey: 'enemy.name.relaySkimmer', shield: 32, interval: 5.1, first: 4.1, damage: 8, color: '#95dcff' },
   'number-nerd': { nameKey: BOSS_NAME_KEYS['number-nerd'], shield: 151, interval: 5.0, first: 6.1, damage: 11, color: '#7eeddb' },
+  'array-marshal': { nameKey: BOSS_NAME_KEYS['array-marshal'], shield: 94, interval: 6.05, first: 7.3, damage: 8, color: '#ffc675' },
   elon: { nameKey: BOSS_NAME_KEYS.elon, shield: 226, interval: 4.9, first: 6.7, damage: 13, color: '#ff9988' },
   'repo-tug': { nameKey: BOSS_NAME_KEYS['repo-tug'], shield: 96, interval: 2.28, first: 1.95, damage: 9, color: '#fc8e73' },
 } as const;
 
-const BOSS_DEPTH = { warden: 20.5, compound: 23.2, moon: 27, 'number-nerd': 20, elon: 23 } as const;
+const BOSS_DEPTH = { warden: 20.5, compound: 23.2, moon: 27, 'number-nerd': 20, 'array-marshal': 24, elon: 23 } as const;
 const BOSS_SHIELD_MULTIPLIER = 2;
 
 export function startingEnemyShield(kind: EnemyKind, difficultyScale: number, crewScale: number): number {
@@ -40,7 +44,7 @@ export interface Enemy {
   maxShield: number;
   attackAt: number;
   assignee: string | null;
-  printed: boolean;
+  reinforcement?: EnemyKind;
   tuning: CombatTuning;
   formationSlot?: number;
 }
@@ -79,7 +83,7 @@ function makeEnemy(id: number, kind: EnemyKind, slot: number, groupSize: number,
     depth: boss ? BOSS_DEPTH[kind] : formation.depths[slot % formation.depths.length],
     spawnedAt: now,
     attackAt: now + info.first * tuning.interval + (slot % 4) * formation.stagger,
-    assignee, printed: false, tuning,
+    assignee, tuning,
     ...(kind === 'grok-drone' ? { formationSlot: slot } : {}),
   };
 }
@@ -87,14 +91,18 @@ function makeEnemy(id: number, kind: EnemyKind, slot: number, groupSize: number,
 // Replicating the authored pack per pilot increases the number of targets
 // without multiplying the damage from each attack. Bosses stay single targets
 // and gain health for every intact ship they can threaten.
-export function makeWave(kinds: EnemyKind[], pilots: string[], now: number, tuning: CombatTuning, nextId: () => number,
+export function makeWave(step: CombatStep, pilots: readonly string[], now: number, grade: Difficulty, nextId: () => number,
   random?: Random): Enemy[] {
+  const { enemy, escort } = step;
+  const groups = [{ kind: enemy, reinforcement: undefined }, ...(escort && grade >= escort.from ? [escort] : [])];
+  const tuning = DIFFICULTIES[grade].combat;
   const formation = random ? pick(random, FORMATIONS) : INSPECTION;
-  return kinds.flatMap((kind, kindIndex) => {
+  return groups.flatMap(({ kind, reinforcement }, groupIndex) => {
     const copies = isMathBoss(kind) ? 1 : pilots.length;
-    return Array.from({ length: copies }, (_, index) => {
-      return makeEnemy(nextId(), kind, kindIndex * pilots.length + index, pilots.length, now, pilots[index] ?? null, tuning, formation);
-    });
+    return Array.from({ length: copies }, (_, index) => ({
+      ...makeEnemy(nextId(), kind, groupIndex * pilots.length + index, pilots.length, now, pilots[index] ?? null, tuning, formation),
+      reinforcement,
+    }));
   });
 }
 
@@ -125,18 +133,18 @@ export function hitEnemy(enemy: Pick<Enemy, 'shield'>, damage: number): number {
 export function tickEnemies(enemies: Enemy[], living: string[], now: number, nextId: () => number): EnemyAttack[] {
   if (!living.length) return [];
   const attacks: EnemyAttack[] = [];
-  const printed: Enemy[] = [];
+  const reinforcements: Enemy[] = [];
   for (const enemy of enemies) {
     if (enemy.shield <= 0) continue;
     if (!isMathBoss(enemy.kind) && !enemyTargets(enemy, living).length) {
       enemy.assignee = living[enemy.id % living.length];
     }
-    if (enemy.kind === 'printer' && !enemy.printed && enemy.shield < enemy.maxShield * 0.74) {
-      enemy.printed = true;
-      const cutlet = makeEnemy(nextId(), 'cutlet', 0, living.length, now, enemy.assignee, enemy.tuning);
-      cutlet.x = enemy.x <= 0 ? enemy.x + 2.2 : enemy.x - 2.2;
-      cutlet.depth = enemy.depth - 6;
-      printed.push(cutlet);
+    if (enemy.reinforcement && enemy.shield < enemy.maxShield * 0.74) {
+      const backup = makeEnemy(nextId(), enemy.reinforcement, 0, living.length, now, enemy.assignee, enemy.tuning);
+      enemy.reinforcement = undefined;
+      backup.x = enemy.x <= 0 ? enemy.x + 2.2 : enemy.x - 2.2;
+      backup.depth = enemy.depth - 6;
+      reinforcements.push(backup);
     }
     if (now < enemy.attackAt) continue;
     const info = ENEMIES[enemy.kind];
@@ -145,6 +153,6 @@ export function tickEnemies(enemies: Enemy[], living: string[], now: number, nex
     const damage = Math.round((info.damage + cracked * 1.7) * enemy.tuning.damage);
     attacks.push({ source: enemy, targets: enemyTargets(enemy, living), damage });
   }
-  enemies.push(...printed);
+  enemies.push(...reinforcements);
   return attacks;
 }

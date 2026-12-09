@@ -82,6 +82,7 @@ const WIRED_MESSAGES = {
   'orbit.stage.constellation': 'Broken Constellation',
   'orbit.stage.harvesters': 'Harvester Line',
   'orbit.stage.reentry': 'Reentry Lane',
+  'orbit.stage.array': 'Solar Array',
   'orbit.stage.board': 'Hostile Takeover',
   'orbit.stage.exit': 'Orbital Exit',
   'orbit.route.low': 'Clear Orbit',

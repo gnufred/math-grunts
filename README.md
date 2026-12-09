@@ -26,7 +26,7 @@ The launch bay offers **Level 1 · Salvage Run** and **Level 2 · Orbital Collec
 | Mode | What you fly |
 |---|---|
 | **Level 1 · Salvage Run** | 13 rooms. Race and fly the Gallery at grade 1 before the first Math Tunnel fight. |
-| **Level 2 · Orbital Collection** | 12 rooms above Earth. Dodge red wreckage, collect gold scrap during fights, and clear the air corridor, the quizmaster, and Elon’s Grok escort. |
+| **Level 2 · Orbital Collection** | 13 rooms above Earth. Dodge red wreckage, collect gold scrap during fights, and take on three math bosses across the orbital route. |
 | **Math Challenges** | 11 rooms with four junctions, weapon pickups, and math bosses, through the Divorced Moon and the salvage exit. |
 | **Race** | Run five Magnetic Sprints through a continuous cylinder. The first finisher locks each room’s standings as the crew glides to the next start. |
 | **Side Shooter** | Survive five 18-second blaster rooms with fresh patrols and equation pickups in each. The camera stays side-on during the firing break between rooms. |
@@ -40,7 +40,7 @@ Standalone Race and Side Shooter start at grade 1 and raise the difficulty by on
 
 First & Final wants a cut of a runaway satellite fleet. Start at grade 2 with Addition at level 3. Choose **Clear Orbit** or the **Junk Belt** at three junctions. The upper grade adds denser wreckage and mines. Fly close to gold tags for 24 base points per piece. The first ship there claims the piece for the squad. Blue orbs still repair shields.
 
-Boost and brake through the air corridor using the Sprint controls. The Gallery mixes blaster shots with multiplication and division. After the ISS flyby, choose the correct number fact to shoot Number Nerd. Elon and his Grok drones bring remainders and one-variable equations into the last fight. The math timer, automatic targeting, and worked answers all use the regular cockpit. The last hit stops the timer and starts a short crew flyout before the debrief.
+Boost and brake past the Spider in the air corridor. The Gallery mixes blaster shots, equation pickups, and the Repo Tug. After the ISS flyby, choose the correct number fact to shoot Number Nerd. The Array Marshal fights with rotating solar panels and missiles, then Elon and his Grok drones bring remainders and one-variable equations into the last fight. The last hit stops the timer and starts a short crew flyout before the debrief.
 
 The runaway fleet and the boss fight are fictional satire. The premise draws on the plan for up to a million orbital data centers and ESA's tracking of real debris. [Starmind plan](https://spaceflightnow.com/2026/11/26/fcc-green-lights-spacexs-plan-to-launch-1-million-starmind-data-center-satellites/) · [ESA space environment report](https://www.esa.int/articles/esa-space-environment-report-2026)
 

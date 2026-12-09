@@ -30,12 +30,11 @@ import { BOMB, bombDropPosition, supportsMathBomb } from '../shared/math-bomb.ts
 import type { BombDrop, BombHit } from '../shared/math-bomb.ts';
 import { enemyFlightOffset, firesOrbitMissiles } from '../shared/enemy-flight.ts';
 import { countRooms, planContract } from './course.ts';
-import type { CourseStep, DepartureStep, ForkStep, GalleryStep, SprintStep } from './course.ts';
+import type { CombatStep, CourseStep, DepartureStep, ForkStep, GalleryStep, SprintStep } from './course.ts';
 import { ROUTE_NAME_KEYS } from './navigation-rooms.ts';
 import { CourseRoute } from './course-route.ts';
 import type { FlightPoint } from './collision.ts';
 import { advanceRailCrew } from './rail-flight.ts';
-import { DIFFICULTIES } from './difficulty.ts';
 import { ENEMIES, enemyPhase, hitEnemy, makeWave, tickEnemies, viewEnemy } from './encounter.ts';
 import type { Enemy } from './encounter.ts';
 import { MagneticRace } from './magnetic-race.ts';
@@ -791,14 +790,12 @@ export class GameSession {
     if (section.spider) this.announceBoss('spider', this.time);
   }
 
-  private beginMathCombat(next: Extract<CourseStep, { kind: 'combat' }>): void {
+  private beginMathCombat(next: CombatStep): void {
     const pilots = this.crew.ships();
     this.wavePilots = Math.max(1, pilots.length);
-    const tuning = DIFFICULTIES[this.course.grade].combat;
-    const enemies = (tuning.escort || next.enemy === 'elon') && next.escort ? [next.enemy, next.escort] : [next.enemy];
     this.dropRandom = randomFor(this.course.seed, `drops:${next.id}`);
     const formation = next.id === 'inspection' || isMathBoss(next.enemy) ? undefined : randomFor(this.course.seed, `formation:${next.id}`);
-    this.enemies = makeWave(enemies, pilots.map(player => player.id), this.time, tuning, () => ++this.serial, formation);
+    this.enemies = makeWave(next, pilots.map(player => player.id), this.time, this.course.grade, () => ++this.serial, formation);
     const boss = this.enemies.at(0);
     let readyAt = this.time + 0.45;
     if (boss && isMathBoss(boss.kind)) {
