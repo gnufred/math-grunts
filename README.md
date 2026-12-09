@@ -73,7 +73,9 @@ Enemies keep attacking while you type, and their muzzles glow before a shot. Pra
 
 A wrong answer or timeout spends the shot and opens a worked answer. Select **Continue** to return to the weapon. Arm a collected Math Bomb from the cockpit. It deals 70 damage to every enemy from a ship when all three answers are correct within 18 seconds. A wrong or late answer can cost each ship up to 25 shield. [Math progression](MATH-PROGRESSION.md)
 
-**Crew wiped** gives you a fresh run and lets you open any pending worked answer. Cleared runs record a local best for their crew size and course version.
+The end-of-run debrief shows the route you flew across five difficulty lanes. Each waypoint marks the flight time of a mode change, chosen passage, or named boss encounter. The crew totals cover solved math shots, enemies destroyed, shield points recovered, and ships lost. Flight time follows the contract clock, which holds during shared pauses and cinematics.
+
+Use **Review last answer** to open a pending worked solution from the debrief. Cleared runs record a local best for their crew size and course version.
 
 ## Shipyard
 

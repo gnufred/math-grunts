@@ -1,6 +1,7 @@
 import type { MagneticRaceView, MagneticSection } from './magnetic-track.ts';
 import type { SideGallery, SideShooterView } from './side-shooter.ts';
 import type { BossId, BossIntro, BossPhase, MathBossKind } from './boss-encounters.ts';
+import type { RunReport } from './run-report.ts';
 
 export const MAX_PILOTS = 4;
 export const MAX_SHIELD = 100;
@@ -24,6 +25,7 @@ export type Route = 'bypass' | 'pressure';
 export type EnemyKind = 'auditor' | 'printer' | 'goose' | 'cutlet' | 'repo-tug' | MathBossKind;
 export type Phase = 'lobby' | 'flying' | 'dialogue' | 'won' | 'lost';
 export type FlightMode = 'math-tunnel' | 'magnetic-sprint' | 'side-shooter';
+export type Difficulty = 1 | 2 | 3 | 4 | 5;
 
 export interface PlayerView {
   id: string;
@@ -260,6 +262,7 @@ export interface RunResult {
   correct: number;
   attempted: number;
   job: string;
+  report?: RunReport;
 }
 
 export interface Snapshot {

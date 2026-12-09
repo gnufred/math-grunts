@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Route debrief in 7.1.0
+
+The bounded combat feed rolls past early events before a long run ends. The session now keeps the route from the zero mark through each locked choice, mode change, and boss encounter. The sprint records the Lien Spider when a racer reaches its first row of claws and marks it passed beyond the last row. Shield recovery counts points the ships actually receive. On a narrow viewport the map follows flight time, with the crew totals below the route so the player sees several waypoints on opening the board.
+
+Chromium verified the clear, wipe, and cutoff screens, a mixed route with grades 2 → 1 → 2 → 1, and returning from a pending worked answer by keyboard. A four-pilot playthrough used two Chromium cockpits and two automated pilots on one WebSocket server. Every pilot received the same route and totals, and both the English desktop and French 320-pixel cockpit showed the grade-five finish. A legacy result payload kept the basic totals visible. All 93 tests passed on Node 22.18 and 24. Strict lint, the package and archive check, and the Pages build passed.
+
 ## Boss encounters in 7.0.0
 
 The Math Tunnel bosses now reveal their hulls while the squad fans out on a held rail. The reveal clock advances independently, then the contract resumes at the same station. The Warden's first model hid its lit ring behind the front cap, so the backing plate moved aft. The tug's barrels now extend beyond its hull, and the spider's claws have lit fingers at the same angles and depths the racer collision checks use.

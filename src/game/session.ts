@@ -40,6 +40,7 @@ import { getExchange, JOBS } from './story.ts';
 import type { Job, StoryBeat } from './story.ts';
 import { crewLossReaction } from './story/crew-loss.ts';
 import { bossArrival, bossVent } from './story/encounter-bosses.ts';
+import { RunJournal } from './run-journal.ts';
 
 const DIALOGUE_AUTO_ADVANCE = 18;
 const MAX_EVENTS = 32;
@@ -116,6 +117,7 @@ export class GameSession {
   private result: RunResult | null = null;
   private crewSize = 1;
   private counters = { kills: 0, correct: 0, attempted: 0 };
+  private journal = new RunJournal();
   private events: GameEvent[] = [];
 
   constructor(options: SessionOptions = {}) {
@@ -419,7 +421,10 @@ export class GameSession {
         this.recordKill(enemy, actorId, wreck);
         this.shieldOrbs.push(scatterSideShieldOrb(enemy, wreck, end, ++this.serial, this.dropRandom));
       },
-      bossArrival: id => { this.announceBoss('repo-tug', end, id); },
+      bossArrival: id => {
+        this.journal.reachBoss('repo-tug', end, this.difficulty);
+        this.announceBoss('repo-tug', end, id);
+      },
       bossVent: (id, point) => {
         const position = { ...point, x: 0 };
         this.shieldOrbs.push(scatterSideShieldOrb({ id, kind: 'repo-tug' }, position, end, ++this.serial, this.dropRandom));
@@ -428,6 +433,7 @@ export class GameSession {
     });
     if (this.finishIfWiped()) return;
     if (this.stage?.kind === 'side' && end >= this.stageStarted + this.stage.seconds) {
+      this.journal.resolveBoss('repo-tug', 'passed', this.time);
       this.sideShooter = null;
       this.debris = [];
       this.shieldOrbs = [];
@@ -510,6 +516,8 @@ export class GameSession {
     this.remaining = planContract(randomFor(seed, 'contract'));
     this.events = [];
     this.counters = { kills: 0, correct: 0, attempted: 0 };
+    this.journal = new RunJournal();
+    this.journal.enterMode('math-tunnel', this.time, this.difficulty);
     this.crewSize = crew.length;
     for (const [index, member] of [...this.players.values()].entries()) {
       member.weaponCycle = { mode: 'rearming', readyAt: 0 };
@@ -568,6 +576,8 @@ export class GameSession {
     this.stage = next.kind === 'fork' ? { ...next, seconds: JUNCTION_SECONDS } : next;
     this.stageStarted = this.time;
     this.phase = 'flying';
+    const mode = next.kind === 'side' ? 'side-shooter' : next.kind === 'magnetic' ? 'magnetic-sprint' : 'math-tunnel';
+    this.journal.enterMode(mode, this.time, this.difficulty);
     if (next.kind === 'fork') {
       this.openJunction(next);
     } else if (next.kind === 'side') {
@@ -578,7 +588,11 @@ export class GameSession {
       this.retireUnfiredShots();
       this.debris = [];
       const pilots = [...this.players.values()].filter(pilotCanFly);
-      this.magneticRace = new MagneticRace(pilots, section.obstacles, section.spider);
+      this.magneticRace = new MagneticRace(pilots, section.obstacles, section.spider, (progress, age) => {
+        const time = section.startAt + age;
+        if (progress === 'reached') this.journal.reachBoss('spider', time, this.difficulty);
+        else this.journal.resolveBoss('spider', 'passed', time);
+      });
       for (const pilot of pilots) {
         pilot.steering = NEUTRAL;
         pilot.raceControls = NEUTRAL_RACE;
@@ -595,6 +609,7 @@ export class GameSession {
       this.enemies = makeWave(enemies, pilots.map(player => player.id), this.time, tuning, () => ++this.serial, formation);
       const boss = this.enemies.at(0);
       if (boss && isMathBoss(boss.kind)) {
+        this.journal.reachBoss(boss.kind, this.time, this.difficulty);
         this.bossIntro = {
           age: 0, duration: BOSS_INTRO_SECONDS, enemyId: boss.id, kind: boss.kind,
           line: bossArrival(boss.kind, randomFor(this.courseSeed, `boss:${boss.kind}:arrival`)),
@@ -767,7 +782,9 @@ export class GameSession {
 
   private commitRoute(): void {
     const junction = this.track.junctions.at(-1);
-    if (!junction || !this.upcomingPassages) throw new Error('Expected two planned passages at the junction.');
+    if (this.stage?.kind !== 'fork' || !junction || !this.upcomingPassages) {
+      throw new Error('Expected two planned passages at the junction.');
+    }
     const leader = this.players.get(this.leaderId);
     const route = routeFromSteering(leader?.x ?? 0);
     const chosen = this.upcomingPassages[route];
@@ -777,6 +794,7 @@ export class GameSession {
     this.track = { ...this.track, junctions: [...this.track.junctions.slice(0, -1), { ...junction, route }] };
     this.upcomingPassages = null;
     this.remaining.unshift(chosen.travel);
+    this.journal.choosePassage(this.stage.label, route, this.time, this.difficulty);
     this.emit({ type: 'route', route, text: `${ROUTE_NAMES[route]} locked` });
   }
 
@@ -825,6 +843,7 @@ export class GameSession {
     const restored = Math.min(SHIELD_PER_ORB, MAX_SHIELD - player.shield);
     player.collectedOrbs.add(orbId);
     player.shield += restored;
+    this.journal.repairShield(restored);
     this.emit({ type: 'shield-pickup', actorId: player.id, shieldPickup: { orbId, at, position, restored } });
   }
 
@@ -948,6 +967,7 @@ export class GameSession {
     player.shield -= actual;
     this.emit({ type: 'impact', targetId: player.id, source, amount: actual, ...details });
     if (player.shield > 0) return true;
+    this.journal.loseShip();
     if (this.code && this.crewSize > 1 && this.pilotedShips().length) {
       // The short grace period lets the suit leave the contact that destroyed the ship.
       player.inSpacesuit = true;
@@ -996,6 +1016,7 @@ export class GameSession {
 
   private recordKill(enemy: Pick<Enemy, 'id' | 'kind'>, actorId: string, wreckPosition?: GameEvent['wreckPosition']): void {
     this.counters.kills++;
+    if (isMathBoss(enemy.kind) || enemy.kind === 'repo-tug') this.journal.resolveBoss(enemy.kind, 'defeated', this.time);
     this.emit({ type: 'destroy', actorId, enemyId: enemy.id, enemyKind: enemy.kind, wreckPosition, text: `${ENEMIES[enemy.kind].name} cleared` });
   }
 
@@ -1015,7 +1036,10 @@ export class GameSession {
     this.shieldOrbs = [];
     if (reason === 'wipe') for (const pilot of this.players.values()) pilot.inSpacesuit = false;
     this.retireUnfiredShots();
-    this.result = { reason, time: this.time, route: this.route, crewSize: this.crewSize, job: this.job.label, ...this.counters };
+    this.result = {
+      reason, time: this.time, route: this.route, crewSize: this.crewSize, job: this.job.label,
+      ...this.counters, report: this.journal.finish(),
+    };
     if (bombFailure) this.result.bombFailure = bombFailure;
   }
 

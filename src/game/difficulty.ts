@@ -1,6 +1,6 @@
-import type { PassageView, Route } from '../shared/model.ts';
+import type { Difficulty, PassageView, Route } from '../shared/model.ts';
 
-export type Difficulty = 1 | 2 | 3 | 4 | 5;
+export type { Difficulty } from '../shared/model.ts';
 export type Hazard = 'scrap' | 'pillar' | 'canister' | 'floor-beam' | 'ceiling-beam' | 'roll-gate' | 'mines';
 
 export interface CombatTuning {

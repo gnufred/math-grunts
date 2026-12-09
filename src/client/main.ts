@@ -1,4 +1,5 @@
 import './styles.css';
+import './run-debrief.css';
 import { CODE_PATTERN } from '../shared/protocol.ts';
 import type { GameInput, RoomRequest } from '../shared/protocol.ts';
 import { clamp, isPilot, pilotCanFly } from '../shared/model.ts';

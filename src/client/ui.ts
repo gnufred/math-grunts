@@ -2,7 +2,6 @@ import { BOMB, WEAPONS } from '../game/math.ts';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { ENEMIES } from '../game/encounter.ts';
 import { COURSE_RECORD_VERSION, ROUTE_NAMES } from '../game/course.ts';
-import { JOBS } from '../game/story.ts';
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import { SPACESUIT_DAMAGE_SCALE, clamp, PILOTS, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
 import type { GameEvent, PickupResult, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
@@ -13,7 +12,7 @@ import { pilotHull } from '../shared/ship-roll.ts';
 import { APP_VERSION } from '../shared/version.ts';
 import { CrewShields } from './crew-shields.ts';
 import { CrewReactions, crewReactionMarkup } from './crew-reactions.ts';
-import { bombBackblastFor, MATH_FAILURE_LABELS, PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
+import { bombBackblastFor, PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
 import { pickupIconMarkup } from './pickup-icons.ts';
 import { MathReviewPanel } from './math-review.ts';
 import { FlightGuide } from './flight-guide.ts';
@@ -23,7 +22,9 @@ import { SideShooterHud, sideShooterHudMarkup } from './side-shooter-hud.ts';
 import { ControlGuide, controlsMarkup, flightKeyHints, keycaps, keyShortcuts, primaryKey } from './control-guide.ts';
 import { flightKeyboard, launchNavigation } from './keyboard.ts';
 import { CREW_ROOMS_AVAILABLE, portraitUrl, SITE_BASE } from './site.ts';
-import { chooseLanguage, language, languageQuery, localize, numberLabel, percentLabel, secondsLabel, t } from './locale.ts';
+import { chooseLanguage, language, languageQuery, localize, numberLabel, percentLabel, secondsLabel, t, timecode } from './locale.ts';
+import { escapeHtml } from './dom.ts';
+import { renderRunDebrief, runDebriefMarkup } from './run-debrief.ts';
 
 export interface UiActions {
   action: (name: string, value?: string) => void;
@@ -39,20 +40,6 @@ const modes = [
     { action: 'join', name: t('Join crew'), detail: t('Enter a room code'), icon: '⌁' },
   ] : []),
 ];
-function esc(value: string): string {
-  return value.replace(/[&<>"']/g, character => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[character] ?? character);
-}
-
-export function timecode(seconds: number, hundredths = true): string {
-  const centiseconds = Math.max(0, Math.floor(seconds * 100 + 1e-6));
-  const minutes = Math.floor(centiseconds / 6000);
-  const remaining = Math.floor(centiseconds / 100) % 60;
-  const base = `${String(minutes).padStart(2, '0')}:${String(remaining).padStart(2, '0')}`;
-  return hundredths ? `${base}.${String(centiseconds % 100).padStart(2, '0')}` : base;
-}
-
 function previousBest(size: number): number | null {
   try {
     const stored = localStorage.getItem(bestTimeKey(size));
@@ -81,7 +68,7 @@ const contentWarning = `
 
 function uiTemplate(): string {
   const sourceUrl = import.meta.env.VITE_SOURCE_URL;
-  const version = sourceUrl ? `<a class="game-version" href="${esc(sourceUrl)}">${t('v{version} source', { version: APP_VERSION })}</a>` :
+  const version = sourceUrl ? `<a class="game-version" href="${escapeHtml(sourceUrl)}">${t('v{version} source', { version: APP_VERSION })}</a>` :
     `<span class="game-version">v${APP_VERSION}</span>`;
   return `
     <canvas id="world" aria-label="${t('3D salvage tunnel')}"></canvas>
@@ -245,18 +232,7 @@ function uiTemplate(): string {
     ${controlsMarkup}
 
     <p id="breakup-status" class="visually-hidden" role="status"></p>
-    <section id="result" class="result heavy-panel" aria-live="polite" hidden>
-      <p id="result-kicker" class="eyebrow"></p>
-      <h2 id="result-heading"></h2>
-      <p id="result-cause" class="result-cause" hidden></p>
-      <strong id="result-time" class="result-time"></strong>
-      <div id="result-stats" class="result-stats"></div>
-      <button type="button" class="text-button result-review" id="result-review" hidden>${t('Review last answer')}</button>
-      <div class="result-actions">
-        <button type="button" data-action="leave" class="text-button" id="result-leave">${t('Exit to launch bay')}</button>
-        <button type="button" id="result-action" data-action="repeat" class="primary">${t('Run again')} ${primaryKey('confirm')}</button>
-      </div>
-    </section>
+    ${runDebriefMarkup}
 
     <div id="notice" class="notice" role="status" hidden></div>`;
 }
@@ -530,8 +506,11 @@ export class CockpitUI {
     this.renderDialogue(view === 'flight' ? state : null);
     this.renderMathReview(showingBreakup || state?.bossIntro ? null : state);
     this.renderBossIntro(view === 'flight' ? state : null);
-    this.get('result').hidden = view !== 'result' || this.mathReviewVisible;
+    const resultPanel = this.get('result');
+    const revealResult = resultPanel.hidden && view === 'result' && !this.mathReviewVisible;
+    resultPanel.hidden = view !== 'result' || this.mathReviewVisible;
     if (state && view === 'result') this.renderResult(state);
+    if (revealResult) resultPanel.focus({ preventScroll: true });
     if (wasPaused && !state?.paused && view === 'flight') this.restoreFlightFocus();
   }
 
@@ -734,7 +713,7 @@ export class CockpitUI {
     submit.disabled = false;
     this.get('equations').innerHTML = question.expressions.map((expression, index) => {
       const label = isBomb ? t('Answer {number}', { number: index + 1 }) : t('Answer');
-      return `<label class="equation"><span id="expression-${index}" class="expression">${esc(expression)}</span>
+      return `<label class="equation"><span id="expression-${index}" class="expression">${escapeHtml(expression)}</span>
         <input aria-label="${label}" aria-describedby="expression-${index} hint" type="text" inputmode="numeric" maxlength="10" autocomplete="off" spellcheck="false" required placeholder="?"></label>`;
     }).join('');
     this.lastAnswer = this.get('equations').querySelector('input');
@@ -757,7 +736,7 @@ export class CockpitUI {
   private renderMathReview(state: Snapshot | null): void {
     const review = state?.mathReview ?? null;
     if (state?.phase === 'won' || state?.phase === 'lost') {
-      const context = state.result?.reason === 'wipe' && !this.resultReviewOpen ? 'hidden' : 'results';
+      const context = this.resultReviewOpen ? 'results' : 'hidden';
       this.mathReview.render(review, context);
     } else if (state?.phase === 'flying' && state.flightMode === 'math-tunnel' && review) {
       const alive = state.players.some(player => player.id === state.selfId && pilotCanFly(player));
@@ -812,29 +791,16 @@ export class CockpitUI {
   private renderResult(state: Snapshot): void {
     const result = state.result;
     if (!result) return;
-    const won = result.reason === 'complete';
     if (state.runId !== this.resultId) {
       this.resultId = state.runId;
-      this.get('result').dataset.reason = result.reason;
-      const previous = previousBest(result.crewSize);
-      const record = won && (previous === null || previous > result.time);
-      if (record) saveBest(result.crewSize, result.time);
-      const best = record ? result.time : previous;
-      this.get('result-kicker').textContent = record ? t('PERSONAL BEST') : won ? t('SALVAGE SECURED') : t('SALVAGE CONTRACT FAILED');
-      this.get('result-heading').textContent = won ? t('Job cleared') : result.reason === 'limit' ? t('Cutoff reached') : t('Crew wiped');
-      const cause = this.get('result-cause');
-      cause.hidden = !result.bombFailure;
-      cause.textContent = result.bombFailure ? `${t('Math Bomb backblast')} · ${MATH_FAILURE_LABELS[result.bombFailure]}` : '';
-      this.get('result-time').textContent = timecode(result.time);
-      const contract = language === 'fr' ? JOBS.find(job => job.label === result.job)?.fr.label ?? result.job : result.job;
-      const crewRecord = t(result.crewSize === 1 ? 'Local best · {count} pilot' : 'Local best · {count} pilots', { count: result.crewSize });
-      this.get('result-stats').innerHTML = `<span>${t('Contract')} <b>${esc(contract)}</b></span>
-        <span>${t('Last route')} <b>${result.route ? t(ROUTE_NAMES[result.route]) : t('Intake')}</b></span>
-        <span>${crewRecord} <b>${best === null ? '—' : timecode(best)}</b></span>
-        <span>${t('Correct shots')} <b>${result.correct} / ${result.attempted}</b></span><span>${t('Contacts cleared')} <b>${result.kills}</b></span>`;
+      if (result.reason === 'complete') {
+        const previous = previousBest(result.crewSize);
+        if (previous === null || previous > result.time) saveBest(result.crewSize, result.time);
+      }
+      renderRunDebrief(this.get('result'), result);
     }
     const primary = this.get('result-action', HTMLButtonElement);
-    this.get('result-review').hidden = result.reason !== 'wipe' || !state.mathReview;
+    this.get('result-review').hidden = !state.mathReview;
     primary.disabled = state.online && state.hostId !== state.selfId;
     const text = primary.disabled ? t('Waiting for the host') : `${t(state.online ? 'Return crew to bay' : 'Run again')} ${primaryKey('confirm')}`;
     if (primary.innerHTML !== text) primary.innerHTML = text;

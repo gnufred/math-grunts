@@ -5,3 +5,9 @@ export function requireElement(root: ParentNode, selector: string, type: new () 
   if (!(element instanceof type)) throw new Error(`Expected ${type.name} at ${selector}`);
   return element;
 }
+
+export function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[character] ?? character);
+}

@@ -62,3 +62,10 @@ export function secondsLabel(seconds: number, precision = 0): string {
   const number = seconds.toFixed(precision);
   return language === 'fr' ? `${number.replace('.', ',')}\u00a0s` : `${number}s`;
 }
+
+export function timecode(seconds: number): string {
+  const centiseconds = Math.max(0, Math.floor(seconds * 100 + 1e-6));
+  const minutes = Math.floor(centiseconds / 6000);
+  const remaining = Math.floor(centiseconds / 100) % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(remaining).padStart(2, '0')}.${String(centiseconds % 100).padStart(2, '0')}`;
+}

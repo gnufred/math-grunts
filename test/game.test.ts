@@ -720,6 +720,19 @@ void test('a solo and four-pilot crew can finish a full course and reset run gea
     assert.equal(result.route, 'pressure');
     assert.ok(result.time > 35 && result.time < 125);
     assert.ok(result.kills >= 3 * size + 3);
+    const { waypoints } = expectPresent(result.report);
+    assert.deepEqual(waypoints.filter(point => point.kind === 'mode').map(({ mode, grade }) => [mode, grade]),
+      [['math-tunnel', 1], ['side-shooter', 5], ['magnetic-sprint', 5], ['math-tunnel', 5]]);
+    assert.deepEqual(waypoints.filter(point => point.kind === 'junction').map(({ choice, grade }) => [choice, grade]),
+      [['pressure', 2], ['pressure', 3], ['pressure', 4], ['pressure', 5]]);
+    const encounters = waypoints.filter(point => point.kind === 'boss');
+    assert.deepEqual(encounters.map(({ boss, resolution }) => [boss, resolution?.outcome]),
+      [['warden', 'defeated'], ['compound', 'defeated'], ['repo-tug', 'passed'], ['spider', 'passed'], ['moon', 'defeated']]);
+    const sprintStart = expectPresent(waypoints.find(point => point.kind === 'mode' && point.mode === 'magnetic-sprint'));
+    const spider = expectPresent(encounters.find(point => point.boss === 'spider'));
+    assert.ok(spider.at > sprintStart.at && expectPresent(spider.resolution).at < boss.time);
+    assert.ok(waypoints.every((point, index) => point.at >= (waypoints[index - 1]?.at ?? 0) && point.at <= result.time));
+    for (const id of crew.slice(1, size)) assert.deepEqual(game.snapshot(id).result, result);
     game.command(crew[0], { type: 'lobby' });
     const reset = game.snapshot(crew[0]);
     assert.equal(reset.phase, 'lobby');
@@ -1227,12 +1240,18 @@ void test('idle ticks do not produce new lobby or results snapshots', () => {
 });
 
 void test('shield loss can wipe the crew, and the five-minute active clock is a hard cutoff', () => {
-  const lost = until(start(1), snap => snap.phase === 'lost', { answer: false });
+  const game = start(1);
+  const lost = until(game, snap => snap.phase === 'lost', { answer: false });
   assert.equal(lost.result?.reason, 'wipe');
   assert.equal(lost.players[0].shield, 0);
-  const game = start(1);
+  const wipe = expectPresent(lost.result.report);
+  assert.deepEqual(wipe, { shipsLost: 1, shieldRestored: 0, waypoints: [{ kind: 'mode', mode: 'math-tunnel', at: 0, grade: 1 }] });
+  game.command(crew[0], { type: 'lobby' });
+  game.command(crew[0], { type: 'start' });
   clearDialogue(game, 1);
   game.tick(300);
-  assert.equal(game.snapshot(crew[0]).result?.reason, 'limit');
-  assert.equal(game.snapshot(crew[0]).time, 300);
+  const cutoff = game.snapshot(crew[0]);
+  assert.equal(cutoff.result?.reason, 'limit');
+  assert.equal(cutoff.time, 300);
+  assert.deepEqual(cutoff.result.report, { ...wipe, shipsLost: 0 });
 });

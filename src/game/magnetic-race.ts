@@ -35,6 +35,8 @@ type ReportImpact = (pilot: string, opponent?: string, boss?: 'spider') => void;
 // Returning true keeps the racer on the cylinder in their jetpack suit.
 type ReportMine = (pilot: string, raceAge: number) => boolean;
 type ReportSpiderCell = (pilot: string, raceAge: number) => void;
+type SpiderProgress = 'reached' | 'passed';
+type ReportSpider = (progress: SpiderProgress, raceAge: number) => void;
 
 type PlatePosition = readonly [fromStart: number, angle: number];
 interface SprintPlate {
@@ -213,6 +215,8 @@ export class MagneticRace {
   private readonly mines: readonly MagneticObstacle[];
   private readonly racers: Racer[];
   private readonly spider?: SprintSpider;
+  private readonly reportSpider?: ReportSpider;
+  private readonly spiderGates: { distance: number; progress: SpiderProgress }[];
   private readonly mineLosses = new Set<string>();
   private touching = new Set<number>();
   private age = 0;
@@ -221,10 +225,17 @@ export class MagneticRace {
   private standings: MagneticStanding[] = [];
   phase: MagneticRaceView['phase'] = 'entry';
 
-  constructor(pilots: readonly Pick<PlayerView, 'id' | 'roll' | 'inSpacesuit'>[], obstacles: readonly MagneticObstacle[], spider?: SprintSpider) {
+  constructor(pilots: readonly Pick<PlayerView, 'id' | 'roll' | 'inSpacesuit'>[], obstacles: readonly MagneticObstacle[],
+    spider?: SprintSpider, reportSpider?: ReportSpider) {
     this.plates = obstacles.filter(obstacle => obstacle.kind !== 'mine');
     this.mines = obstacles.filter(obstacle => obstacle.kind === 'mine');
     this.spider = spider;
+    this.reportSpider = reportSpider;
+    const legs = spider?.legs.map(leg => leg.distance) ?? [];
+    this.spiderGates = reportSpider && legs.length ? [
+      { distance: Math.min(...legs) - SPIDER_LEG_HALF_DEPTH, progress: 'reached' },
+      { distance: Math.max(...legs) + SPIDER_LEG_HALF_DEPTH, progress: 'passed' },
+    ] : [];
     this.racers = pilots.map(({ id, roll, inSpacesuit }, slot) => ({
       id, slot, roll, inSpacesuit, angle: GRID_ANGLES[slot], distance: 0, speed: FORWARD_SPEED,
       penaltyUntil: 0, orbitRebound: 0, impacts: new Set(),
@@ -316,6 +327,7 @@ export class MagneticRace {
     const crew = this.sweepCrew(moves, delta, Math.min(1, finish));
     const { fraction, strikes } = this.sweepMines(moves, delta, crew.fraction);
     const advanced = delta * fraction;
+    this.recordSpiderCrossings(moves, delta, fraction);
     const reboundRemaining = Math.exp(-REBOUND_DECAY * advanced);
     for (const { racer, speed, distance, turn, rollDirection } of moves) {
       const before = racer.distance;
@@ -364,6 +376,17 @@ export class MagneticRace {
     const finished = finish <= fraction && moves.some(({ racer }) =>
       drivers.has(racer.id) && racer.distance >= MAGNETIC_FINISH - FINISH_EPSILON);
     return { advanced, finished };
+  }
+
+  private recordSpiderCrossings(moves: readonly RaceMove[], delta: number, fraction: number): void {
+    // Sample the active sweep, so a wipe before the legs never records an encounter.
+    while (this.spiderGates.length) {
+      const gate = this.spiderGates[0];
+      const crossing = Math.min(...moves.map(({ racer, distance }) => (gate.distance - racer.distance) / distance));
+      if (crossing > fraction) return;
+      this.spiderGates.shift();
+      this.reportSpider?.(gate.progress, this.age + delta * Math.max(0, crossing));
+    }
   }
 
   private sweepMines(moves: readonly RaceMove[], delta: number, limit: number) {

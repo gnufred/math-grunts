@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 7.1.0
+
+- See the route you actually flew after every clear, wipe, or cutoff. The debrief plots difficulty grades, junction choices, mode changes, and named boss encounters against flight time.
+- Review crew totals for math shots, enemies destroyed, shield recovered, and ships lost. Open any pending worked answer from the debrief.
+
 ## 7.0.0
 
 - Fight Write-Off Warden and Compounding Error in the Math Tunnel, then finish the contract against a rebuilt Divorced Moon. The bosses reveal themselves in short shared cinematics and vent shield cells as their armor cracks.
