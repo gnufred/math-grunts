@@ -39,7 +39,7 @@ The cockpit guide shows the next set of gates. Line up laterally with a weapon g
 
 Defeated ships explode and scatter cyan shield orbs. Once the wave is clear, fly near the orbs as the squad passes them. Each gives up to 10 shield, with a limit of three per pilot each fight. In co-op, two pilots can each gather the same orb by flying close to it. The cockpit shows the recovery countdown and the shield restored. Flight continues automatically when the 3.25-second stretch ends.
 
-Wall scrapes cost 8 shield and obstacle hits cost 14. Pull away from the wall before another scrape can register. Solo wingmates steer around obstacles near their formation and fire cosmetic shots.
+Wall scrapes cost 8 shield and obstacle hits cost 14. Loose scrap and canisters break on impact, while pillars and barriers shed chips and stay solid. Pull away from the wall before another scrape can register. Solo wingmates steer around obstacles near their formation and fire cosmetic shots.
 
 In co-op, all pilots appear at their steering positions on the same depth plane. Your ship is fully opaque. Other players and solo wingmates appear at 50% opacity.
 

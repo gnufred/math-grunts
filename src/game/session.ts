@@ -11,7 +11,7 @@ import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } f
 import { CONTRACT, planPassage, ROUTE_NAMES } from './course.ts';
 import type { CourseStep, ForkStep, PassagePlan } from './course.ts';
 import {
-  constrainFlight, crossesDebris, DEBRIS_DAMAGE, flightPoint, WALL_DAMAGE, WALL_REARM_DISTANCE, WALL_REARM_SECONDS,
+  constrainFlight, debrisContact, DEBRIS_DAMAGE, flightPoint, WALL_DAMAGE, WALL_REARM_DISTANCE, WALL_REARM_SECONDS,
 } from './collision.ts';
 import type { FlightPoint } from './collision.ts';
 import { DIFFICULTIES, STARTING_DIFFICULTY } from './difficulty.ts';
@@ -403,6 +403,7 @@ export class GameSession {
     const after = trackDistance(this.time, this.track);
     const marks = trackLandmarks(this.track);
     if (advancing) this.debris = this.debris.filter(obstacle => obstacle.at >= previousTime - 2);
+    const shattered = new Set<number>();
 
     // Only human-controlled, living craft exist in the authoritative player
     // list. Keep a contact latched while the pilot holds an arrow into a wall.
@@ -429,13 +430,19 @@ export class GameSession {
       const to = flightPoint(player, after, marks);
       for (const obstacle of this.debris) {
         if (player.shield <= 0) break;
-        if (!player.debrisHits.has(obstacle.id) && crossesDebris(from, to, obstacle, marks)) {
-          player.debrisHits.add(obstacle.id);
-          this.damagePilot(player, DEBRIS_DAMAGE, 'debris');
-        }
+        if (player.debrisHits.has(obstacle.id)) continue;
+        const point = debrisContact(from, to, obstacle, marks);
+        if (!point) continue;
+        player.debrisHits.add(obstacle.id);
+        const shatters = 'radius' in obstacle && !shattered.has(obstacle.id);
+        if (shatters) shattered.add(obstacle.id);
+        this.damagePilot(player, DEBRIS_DAMAGE, 'debris', { debrisImpact: { obstacle, at: this.time, point, shatters } });
       }
       if (this.stage?.kind === 'recovery' && player.shield > 0) this.collectShieldOrbs(player, from, to, previousTime, marks);
     }
+    // All pilots sweeping the object this tick can hit it before it breaks.
+    // The next snapshot drops it for the whole room, including later collisions.
+    if (shattered.size) this.debris = this.debris.filter(obstacle => !shattered.has(obstacle.id));
   }
 
   private beginDialogue(beat: StoryBeat): void {
@@ -540,7 +547,7 @@ export class GameSession {
       for (const id of attack.targets) {
         const player = this.players.get(id);
         if (!player) continue;
-        this.damagePilot(player, attack.damage, 'enemy', attack.source.id);
+        this.damagePilot(player, attack.damage, 'enemy', { enemyId: attack.source.id });
       }
     }
     if (this.finishIfWiped()) return;
@@ -646,11 +653,12 @@ export class GameSession {
     player.weaponCycle = { mode: 'rearming', readyAt: Math.max(this.time, cycle.readyAt) };
   }
 
-  private damagePilot(player: Player, damage: number, source: ImpactSource, enemyId?: number): void {
+  private damagePilot(player: Player, damage: number, source: ImpactSource,
+    details: Pick<GameEvent, 'enemyId' | 'debrisImpact'> = {}): void {
     if (player.shield <= 0) return;
     const actual = Math.min(player.shield, damage);
     player.shield -= actual;
-    this.emit({ type: 'impact', targetId: player.id, source, enemyId, amount: actual });
+    this.emit({ type: 'impact', targetId: player.id, source, amount: actual, ...details });
     if (player.shield === 0) {
       if (player.weaponCycle.mode === 'answering') player.weaponCycle = { mode: 'rearming', readyAt: this.time };
       player.steering = NEUTRAL;

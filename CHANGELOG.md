@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 0.10.1
+
+- Loose debris shatters into low-poly fragments on contact. Pillars and barriers scatter chips, and the pilot who hits them gets a short camera jolt and a sharper impact sound.
+
 ## 0.10.0
 
 - Four live route choices raise or lower the challenge carried to the next section. The easiest course has a clear center line through the boss.

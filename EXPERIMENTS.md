@@ -1,5 +1,13 @@
 # MATH GRUNTS experiment log
 
+## Debris impact and shatter
+
+The old burst came from the ship, so the object looked intact after a hit. The session now records the swept contact and removes loose debris after checking every pilot in the tick. Both clients get the same break. Pillars and beams stay solid and throw chips from the point of contact.
+
+The first fragments stayed close to the hull and were hard to read. A wider, upward kick moves them into view. Seven four-triangle shards share a single instanced draw, and the same pool renders three chips on fixed obstacles. The local camera jolt respects the reduced-motion preference.
+
+In Chromium, the solo pilot went from 100 to 86 shield and the scrap broke into seven visible pieces. In a two-client WebSocket room on one machine, both clients drew the same seven fragments but only the pilot who hit the debris lost shield. A subsequent pillar hit sent three chips across both screens and the pillar stayed solid. The shared collision tests also check simultaneous pilot hits and the effect position on a swept pillar impact.
+
 ## Adaptive tunnel routes
 
 One static fork gave the crew a single chance to adjust the challenge. The contract now has four junctions so a crew that starts at 1 can reach 5 by the boss or back off mid-run. Each fork generates two adjacent difficulty options. Mouth and passage widths narrow at each step. The hazards build from loose scrap to pillars and canisters, then to barriers that require altitude changes. The seed varies the obstacle placement within those patterns. Players see the opening and the hazard names, and the next fight scales from the same internal grade.

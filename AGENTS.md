@@ -13,6 +13,7 @@ These are the current gameplay rules to preserve as the game evolves.
 - A wrong or expired shot puts only its pilot in math review. Space finishes the review. The pilot can still steer, and combat and the race clock continue for the whole room.
 - Each run starts at route difficulty 1. At every fork Vesper can lower it by one on the left or raise it by one on the right, within 1–5. Keep the number private to the simulation. The HUD describes the mouth and hazards, and neutral steering chooses the easier passage.
 - Grade 1 leaves the center clear from the intake through the boss so a pilot can play by solving math alone. Higher grades keep earlier hazards and add new ones, narrow the walls, and make the next fight tougher. Human collision damage follows the visible walls and obstacles, with one charge per continuous wall scrape. Solo wingmates dodge and shoot as cosmetic parts of the formation.
+- Resolve loose debris against every pilot in the current simulation tick before removing it for the room. One impact starts the shared shatter. Fixed pillars and beams stay solid and shed chips at the point of contact.
 - The race starts fresh after a wipe. Best times are stored locally by crew size, and the five-minute cutoff counts active play.
 
 ## Where changes belong

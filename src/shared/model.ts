@@ -149,6 +149,13 @@ export type DebrisView = DebrisPlacement & {
   station: number;
 };
 
+export interface DebrisImpact {
+  obstacle: DebrisView;
+  at: number;
+  point: Steering & { station: number };
+  shatters: boolean;
+}
+
 export type ImpactSource = 'enemy' | 'bomb' | 'wall' | 'debris';
 export type MathFailureReason = 'wrong-answer' | 'timeout';
 
@@ -197,6 +204,7 @@ export interface GameEvent {
   failure?: { reason: MathFailureReason; at: number };
   pickup?: PickupResult;
   shieldPickup?: ShieldPickup;
+  debrisImpact?: DebrisImpact;
   text?: string;
 }
 

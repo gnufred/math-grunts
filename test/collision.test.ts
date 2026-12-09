@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { escortDodge } from '../src/client/escort.ts';
-import { constrainFlight, constrainToTunnel, crossesDebris, flightPoint } from '../src/game/collision.ts';
+import { constrainFlight, constrainToTunnel, debrisContact, flightPoint } from '../src/game/collision.ts';
 import { shieldOrbContact } from '../src/game/shield-recovery.ts';
 import { DIFFICULTIES } from '../src/game/difficulty.ts';
 import type { DebrisView, ShieldOrb } from '../src/shared/model.ts';
@@ -34,26 +34,28 @@ test('a fast crossing can scrape the visible narrow mouth before the passage wid
   assert.equal(constrainFlight(centered, centered, 88, 112, [junction]).hit, false);
 });
 
-test('the full face of a rectangular pillar can hit a ship going past between ticks', () => {
+test('a fast hit on a pillar puts the chips on its forward face', () => {
   const pillar = { id: 22, at: 5, station: 180, x: 0, y: 1.85, kind: 'pillar',
     halfSize: { x: 0.9, y: 4.55, z: 0.68 } } satisfies DebrisView;
   const approach = flightPoint({ x: 0, y: 4 }, 176, marks);
   const through = flightPoint({ x: 0, y: 4 }, 185, marks);
-  assert.equal(crossesDebris(approach, through, pillar, marks), true);
-  assert.equal(crossesDebris({ ...approach, x: 3 }, { ...through, x: 3 }, pillar, marks), false);
+  assert.deepEqual(debrisContact(approach, through, pillar, marks), { x: 0, y: 4, station: 179.32 });
+  assert.equal(debrisContact({ ...approach, x: 3 }, { ...through, x: 3 }, pillar, marks), null);
 });
 
 test('a swept debris hit survives a tick that starts and ends past the surface', () => {
   const start = obstacle.station - 0.35 * FORWARD_SPEED;
   const end = obstacle.station + 0.35 * FORWARD_SPEED;
-  assert.equal(crossesDebris(
+  const contact = debrisContact(
     flightPoint({ x: obstacle.x - 3.65, y: obstacle.y }, start, marks),
     flightPoint({ x: obstacle.x + 3.65, y: obstacle.y }, end, marks),
     obstacle, marks,
-  ), true);
+  );
+  assert.ok(contact);
+  assert.ok(Math.abs(contact.x - obstacle.x) < 1e-8);
+  assert.equal(contact.station, obstacle.station);
   const above = { x: obstacle.x, y: obstacle.y + 2.8 };
-  assert.equal(crossesDebris(flightPoint(above, start, marks), flightPoint(above, end, marks),
-    obstacle, marks), false);
+  assert.equal(debrisContact(flightPoint(above, start, marks), flightPoint(above, end, marks), obstacle, marks), null);
 });
 
 test('a fast pass can gather an orb between samples and a parallel pass below it misses', () => {

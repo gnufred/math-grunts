@@ -5,6 +5,8 @@ import {
 } from 'three';
 import type { Texture } from 'three';
 import { seededRandom } from '../game/random.ts';
+import type { DebrisImpact } from '../shared/model.ts';
+import { DebrisShards } from './debris-shards.ts';
 
 type BurstColor = 'fire' | 'backblast' | 'math';
 
@@ -51,6 +53,7 @@ export class FlightEffects {
   private readonly sparks: Spark[] = [];
   private readonly pulses: Pulse[] = [];
   private readonly transfers: GearTransfer[] = [];
+  private readonly debrisShards = new DebrisShards();
   private readonly positions = new Float32BufferAttribute(new Float32Array(MAX_SPARKS * 3), 3).setUsage(DynamicDrawUsage);
   private readonly colors = new Float32BufferAttribute(new Float32Array(MAX_SPARKS * 3), 3).setUsage(DynamicDrawUsage);
   private readonly points = new BufferGeometry();
@@ -64,7 +67,7 @@ export class FlightEffects {
       size: 0.22, vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false,
     }));
     this.sparkField.frustumCulled = false;
-    this.group.add(this.sparkField);
+    this.group.add(this.sparkField, this.debrisShards.mesh);
   }
 
   beam(from: Vector3, to: Vector3, color: string, time: number, faint = false): void {
@@ -95,6 +98,12 @@ export class FlightEffects {
     this.burst(position, 2.10, ['#fff6dc', color, color, '#a79183'], time, seed);
   }
 
+  hitDebris(impact: DebrisImpact, centerX: number, contact: Vector3, time: number, seed: number): void {
+    if (!impact.shatters && 'radius' in impact.obstacle) return;
+    this.debrisShards.scatter(impact, centerX, time, seed);
+    this.burst(contact, 0.8, ['#fff0c8', '#ffbc73', '#b87854', '#855038'], time, seed);
+  }
+
   transferPickup(origin: Vector3, ship: Vector3, texture: Texture, color: string, time: number): void {
     const icon = new Sprite(new SpriteMaterial({
       map: texture, transparent: true, depthWrite: false, toneMapped: false,
@@ -110,7 +119,8 @@ export class FlightEffects {
     this.transfers.push({ icon, trail, origin, ship, color, at: time });
   }
 
-  draw(time: number): void {
+  draw(time: number, distance: number): void {
+    this.debrisShards.draw(time, distance);
     this.drawTransfers(time);
     let active = 0;
     let retained = 0;
@@ -151,6 +161,7 @@ export class FlightEffects {
   }
 
   clear(): void {
+    this.debrisShards.clear();
     this.sparks.length = 0;
     this.points.setDrawRange(0, 0);
     this.pulses.forEach(pulse => this.disposePulse(pulse));

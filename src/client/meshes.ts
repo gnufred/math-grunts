@@ -138,13 +138,18 @@ export function shieldOrbMesh(): Group {
   return orb;
 }
 
+export const DEBRIS_STRIPE = '#eab453';
+export const DEBRIS_PAINT: Record<DebrisView['kind'], string> = {
+  scrap: '#986450', canister: '#7e696b', pillar: '#625540', beam: '#625540',
+};
+
 export function debrisMesh(obstacle: DebrisView): Group {
   const root = new Group();
-  const warning = matte('#eab453');
+  const warning = matte(DEBRIS_STRIPE);
+  const paint = matte(DEBRIS_PAINT[obstacle.kind]);
   if ('halfSize' in obstacle) {
     const { x, y, z } = obstacle.halfSize;
-    const metal = matte('#625540');
-    root.add(part(box, metal, 0, 0, 0, x * 2, y * 2, z * 2));
+    root.add(part(box, paint, 0, 0, 0, x * 2, y * 2, z * 2));
     if (obstacle.kind === 'pillar') {
       for (const height of [-y * 0.78, -y * 0.52, y * 0.51, y * 0.77]) {
         root.add(part(box, warning, 0, height, z + 0.023, x * 1.72, 0.32, 0.06));
@@ -161,13 +166,13 @@ export function debrisMesh(obstacle: DebrisView): Group {
     return root;
   }
   if (obstacle.kind === 'canister') {
-    root.add(part(pipe, matte('#7e696b'), 0, 0, 0, 0.61, 1.55, 0.61));
+    root.add(part(pipe, paint, 0, 0, 0, 0.61, 1.55, 0.61));
     for (const y of [-0.54, 0.54]) {
       root.add(part(pipe, warning, 0, y, 0, 0.627, 0.17, 0.627));
     }
     root.add(part(box, matte('#382c35'), 0, 0.11, 0.61, 0.51, 0.4, 0.052));
   } else {
-    root.add(part(stone, matte('#986450'), 0, 0, 0, 0.96, 0.72, 0.82));
+    root.add(part(stone, paint, 0, 0, 0, 0.96, 0.72, 0.82));
     const sheet = part(box, warning, 0.01, 0.18, 0.55, 1.1, 0.19, 0.3);
     sheet.rotation.z = 0.36;
     root.add(sheet);

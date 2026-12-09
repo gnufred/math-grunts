@@ -1,5 +1,5 @@
 import { clamp } from '../shared/model.ts';
-import type { DebrisView, Steering } from '../shared/model.ts';
+import type { DebrisImpact, DebrisView, Steering } from '../shared/model.ts';
 import { obstacleHalfSize } from '../shared/obstacles.ts';
 import { FLIGHT_CENTER_Y, flightSection, profileX, railX, TUNNEL_POINTS } from '../shared/track-layout.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
@@ -92,17 +92,24 @@ export function flightPoint(local: Steering, distance: number, marks: Landmarks)
 
 // Test the whole tick against an inflated obstacle. An object crossed in a
 // slow update, or while steering diagonally, can still hit the pilot.
-export function crossesDebris(from: FlightPoint, to: FlightPoint, debris: DebrisView, marks: Landmarks): boolean {
+export function debrisContact(from: FlightPoint, to: FlightPoint, debris: DebrisView, marks: Landmarks): DebrisImpact['point'] | null {
   const { station } = debris;
   const size = obstacleHalfSize(debris);
-  if (to.distance < station - size.z - HULL.z || from.distance > station + size.z + HULL.z) return false;
+  if (to.distance < station - size.z - HULL.z || from.distance > station + size.z + HULL.z) return null;
   const obstacle = flightPoint(debris, station, marks);
   const reach = { x: size.x + HULL.x, y: size.y + HULL.y, distance: size.z + HULL.z };
-  return 'radius' in debris ? closestContact(from, to, obstacle, obstacle, reach) !== null :
-    crossesBox(from, to, obstacle, reach);
+  const fraction = 'radius' in debris ? closestContact(from, to, obstacle, obstacle, reach) : boxContact(from, to, obstacle, reach);
+  if (fraction === null) return null;
+  // Clip effects to the object itself. Collision uses the larger bounds that
+  // account for the ship's hull, including when a tick jumps past the face.
+  return {
+    x: clamp(from.x + (to.x - from.x) * fraction, obstacle.x - size.x, obstacle.x + size.x),
+    y: clamp(from.y + (to.y - from.y) * fraction, obstacle.y - size.y, obstacle.y + size.y),
+    station: clamp(from.distance + (to.distance - from.distance) * fraction, station - size.z, station + size.z),
+  };
 }
 
-function crossesBox(from: FlightPoint, to: FlightPoint, center: FlightPoint, reach: FlightPoint): boolean {
+function boxContact(from: FlightPoint, to: FlightPoint, center: FlightPoint, reach: FlightPoint): number | null {
   let enter = 0;
   let leave = 1;
   for (const axis of ['x', 'y', 'distance'] as const) {
@@ -110,16 +117,16 @@ function crossesBox(from: FlightPoint, to: FlightPoint, center: FlightPoint, rea
     const movement = to[axis] - from[axis];
     const limit = reach[axis];
     if (movement === 0) {
-      if (Math.abs(offset) > limit) return false;
+      if (Math.abs(offset) > limit) return null;
       continue;
     }
     const near = (-limit - offset) / movement;
     const far = (limit - offset) / movement;
     enter = Math.max(enter, Math.min(near, far));
     leave = Math.min(leave, Math.max(near, far));
-    if (enter > leave) return false;
+    if (enter > leave) return null;
   }
-  return true;
+  return enter;
 }
 
 export function closestContact(from: FlightPoint, to: FlightPoint, targetFrom: FlightPoint, targetTo: FlightPoint, reach: FlightPoint): number | null {

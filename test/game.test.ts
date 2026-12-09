@@ -297,7 +297,7 @@ test('a human wall scrape is charged once until the pilot separates, and the ope
   assert.equal(game.snapshot(crew[0]).players[0].shield, 100 - WALL_DAMAGE * 2);
 });
 
-test('the first harder passage charges each human on contact and a pilot can fly over it', () => {
+test('scrap shatters once for the room and damages every pilot who hits it on that step', () => {
   const game = start(4);
   const approach = until(game, snap => snap.stage?.id === 'junction-pressure', { size: 4, x: 1.45 });
   const [obstacle] = approach.debris;
@@ -309,6 +309,12 @@ test('the first harder passage charges each human on contact and a pilot can fly
   const passed = game.snapshot(crew[0]);
   const hits = passed.events.filter(event => event.source === 'debris');
   assert.deepEqual(hits.map(event => event.targetId), [crew[0], crew[1], crew[3]]);
+  const impacts = hits.map(event => event.debrisImpact!);
+  assert.deepEqual(impacts.map(impact => impact.obstacle.id), hits.map(() => obstacle.id));
+  assert.equal(new Set(impacts.map(impact => impact.at)).size, 1);
+  assert.deepEqual(impacts.map(impact => impact.shatters), [true, false, false]);
+  assert.deepEqual(passed.debris, []);
+  assert.deepEqual(game.snapshot(crew[2]).events, passed.events);
   const charges = passed.players.map((player, index) => approach.players[index].shield - player.shield);
   assert.deepEqual(charges, [DEBRIS_DAMAGE, DEBRIS_DAMAGE, 0, DEBRIS_DAMAGE]);
 });
@@ -386,6 +392,9 @@ test('a late passage barrier stays at its boosted world station and still hits a
   const approach = until(game, snap => snap.time > obstacle.at - 0.5, { pose: flyHardRoutes });
   const passed = until(game, snap => snap.time > obstacle.at + 0.2, { pose: () => ({ x: 0, y: 0 }) });
   assert.equal(passed.players[0].shield, approach.players[0].shield - DEBRIS_DAMAGE);
+  const hit = passed.events.find(event => event.debrisImpact?.obstacle.id === obstacle.id);
+  assert.equal(hit?.debrisImpact?.shatters, false);
+  assert.ok(passed.debris.some(item => item.id === obstacle.id));
 });
 
 test('a gate confirms gear already equipped and ignores ships outside its lane', () => {
