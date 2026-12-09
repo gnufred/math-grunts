@@ -8,9 +8,10 @@ import { WEAPON_GATE_REACH } from '../src/game/pickups.ts';
 import { BOMB } from '../src/shared/math-bomb.ts';
 import { bombPodContact } from '../src/game/math-bomb.ts';
 import { flightPoint } from '../src/game/collision.ts';
-import { trackLandmarks } from '../src/shared/track-layout.ts';
+import { railOffsetAt, railX, trackLandmarks } from '../src/shared/track-layout.ts';
 import { DIFFICULTIES } from '../src/game/difficulty.ts';
 import { ENEMIES } from '../src/game/encounter.ts';
+import { LATERAL_SPEED } from '../src/game/math-tunnel.ts';
 import { planGallery, SideShooter } from '../src/game/side-shooter.ts';
 import { planGalleryMath, sweepGalleryMath } from '../src/game/gallery-math.ts';
 import { randomFor } from '../src/game/random.ts';
@@ -52,11 +53,21 @@ function clearDialogue(game: GameSession, size: number): void {
   assert.fail('Shared conversation did not finish.');
 }
 
-function steer(game: GameSession, id: string, x: number, y?: number, roll?: -1 | 0 | 1): void {
-  const player = game.snapshot(id).players.find(candidate => candidate.id === id);
+function steer(game: GameSession, id: string, x: number, y?: number, roll?: -1 | 0 | 1, seconds = 0.05): void {
+  const state = game.snapshot(id);
+  const player = state.players.find(candidate => candidate.id === id);
   assert.ok(player);
-  game.command(id, { type: 'drive', x: Math.abs(x - player.x) < 0.45 ? 0 : Math.sign(x - player.x),
+  const track = state.track;
+  const station = trackDistance(state.time, track);
+  const target = state.sideShooter ? x : railOffsetAt(x, trackDistance(state.time + seconds, track), station, trackLandmarks(track));
+  const aim = target === x ? Math.abs(x - player.x) < 0.45 ? 0 : Math.sign(x - player.x) :
+    clamp((target - player.x) / (seconds * LATERAL_SPEED), -1, 1);
+  game.command(id, { type: 'drive', x: aim,
     y: y === undefined || Math.abs(y - player.y) < 0.28 ? 0 : Math.sign(y - player.y), roll });
+}
+
+function followBypass(state: Snapshot): FlightPose {
+  return { x: state.stage?.kind === 'fork' ? -6.4 : 0, y: 0 };
 }
 
 function pilotIn(state: Snapshot, id: string) {
@@ -403,7 +414,7 @@ void test('early weapon upgrades keep the ordered lessons through the new encoun
 void test('the Warden reveal moves the shared rail, then live shield cells repair each pilot once', () => {
   const game = start(2);
   const [pilot, wing] = crew;
-  const intro = until(game, state => state.bossIntro?.kind === 'warden', { size: 2 });
+  const intro = until(game, state => state.bossIntro?.kind === 'warden', { size: 2, pose: followBypass });
   assert.deepEqual(intro.bossIntro, game.snapshot(wing).bossIntro);
   assert.equal(intro.question, null);
   const ships = intro.players.filter(player => player.shield > 0).length;
@@ -848,7 +859,7 @@ void test('the live fork passes from combat to Vesper’s shared route without a
 
   game.command(crew[0], { type: 'drive', x: -1, y: 0 });
   game.command(crew[1], { type: 'drive', x: 1, y: 0 });
-  game.tick(0.5);
+  game.tick(0.75);
   game.command(crew[0], { type: 'drive', x: 0, y: 0 });
   game.command(crew[1], { type: 'drive', x: 0, y: 0 });
   const steering = game.snapshot(crew[0]);
@@ -887,6 +898,45 @@ void test('the live fork passes from combat to Vesper’s shared route without a
   assert.equal(atMerge.stage?.id, 'junction-pressure');
   const canteen = until(game, snap => snap.stage?.id === 'canteen', { size: 2, x: 0 });
   assert.ok(Math.abs(canteen.time - expectPresent(canteen.stage).age - junction.mergeAt - MERGE_EXIT_SECONDS) < 1e-8);
+});
+
+void test('humans hold their heading through a tunnel bend while autopilot follows the rail', () => {
+  const game = start(2);
+  const [pilot, guest] = crew;
+  until(game, state => state.stage?.id === 'junction', { size: 2 });
+  game.command(pilot, { type: 'drive', x: 1, y: 0 });
+  game.tick(0.76);
+  game.command(pilot, { type: 'drive', x: 0, y: 0 });
+  const entry = until(game, state => state.stage?.id === 'junction-pressure', { size: 2 });
+  const bot = expectPresent(entry.players.find(member => member.autopilot !== undefined)).id;
+  const rail = (state: Snapshot) => railX(trackDistance(state.time, state.track), trackLandmarks(state.track));
+  const worldX = (state: Snapshot, id: string) => pilotIn(state, id).x + rail(state);
+
+  game.tick(0.32);
+  const bending = game.snapshot(pilot);
+  assert.ok(rail(bending) - rail(entry) > 1);
+  assert.ok(Math.abs(worldX(bending, pilot) - worldX(entry, pilot)) < 1e-8);
+  assert.ok(Math.abs(worldX(bending, guest) - worldX(entry, guest)) < 1e-8);
+  assert.ok(worldX(bending, bot) - worldX(entry, bot) > 1);
+
+  game.command(pilot, { type: 'drive', x: 1, y: 0 });
+  game.tick(0.15);
+  const steered = game.snapshot(pilot);
+  assert.ok(Math.abs(worldX(steered, pilot) - worldX(bending, pilot) - 0.15 * LATERAL_SPEED) < 1e-8);
+  game.command(pilot, { type: 'drive', x: 0, y: 0 });
+  const junction = expectPresent(entry.track.junctions.at(-1));
+  const passed = until(game, state => state.time > junction.splitAt + 0.1, { size: 2 });
+  assert.equal(pilotIn(passed, pilot).shield, pilotIn(entry, pilot).shield);
+  assert.equal(pilotIn(passed, guest).shield, pilotIn(entry, guest).shield - WALL_DAMAGE);
+  assert.deepEqual(game.snapshot(guest).players, passed.players);
+
+  const inside = until(game, state => state.time >= junction.splitAt + 1.4,
+    { size: 2, pose: () => ({ x: 0, y: 2.2 }) });
+  game.command(pilot, { type: 'drive', x: 0, y: 0 });
+  game.tick(0.4);
+  const coasting = game.snapshot(pilot);
+  assert.ok(Math.abs(rail(coasting) - rail(inside)) > 0.1);
+  assert.ok(Math.abs(worldX(coasting, pilot) - worldX(inside, pilot)) < 1e-8);
 });
 
 void test('a late passage barrier stays at its boosted world station and still hits at crossing', () => {
@@ -1824,21 +1874,19 @@ void test('a crew shares its seeded layouts and a missed shot cannot reroll the 
   for (const key of ['tunnel', 'wave', 'gallery', 'sprint'] as const) assert.notDeepEqual(other[key], first[key], key);
 });
 
-void test('the gentlest routes have scrap and leave a centered pilot enough shield to finish', () => {
+void test('the gentlest routes have scrap and leave enough shield to finish when the pilot follows the bends', () => {
   const encounteredScrap = new Set<number>();
   const hits = new Set<number>();
   for (const seed of [517, 3, 1]) {
     const game = start(1, seed);
     const done = until(game, snap => {
-      assert.equal(snap.players[0].x, 0);
-      assert.equal(snap.players[0].y, 0);
       if (snap.debris.some(item => item.kind === 'scrap')) encounteredScrap.add(seed);
       if (snap.events.some(event => event.targetId === crew[0] && event.source === 'debris' &&
         event.amount === EASY_TUNNEL_DEBRIS_DAMAGE)) hits.add(seed);
       assert.ok(!snap.events.some(event => event.type === 'impact' && event.targetId === crew[0] &&
         (event.source === 'wall' || event.source === 'mine')));
       return snap.phase === 'won';
-    }, { pace: 2 });
+    }, { pace: 2, pose: followBypass });
     assert.ok(done.players[0].shield > 0);
     assert.deepEqual(done.track.junctions.map(junction => [junction.route, junction.passages.bypass.mouthWidth]),
       Array.from({ length: 4 }, () => ['bypass', DIFFICULTIES[1].mouthWidth]));
@@ -1918,7 +1966,7 @@ function approachOrb(game: GameSession, orb: ShieldOrb, pilots: string[]): Snaps
     const collected = state.events.filter(event => event.shieldPickup?.orbId === orb.id).map(event => event.actorId);
     if (pilots.every(pilot => collected.includes(pilot))) return state;
     if (state.stage?.id !== stage) break;
-    for (const pilot of pilots) steer(game, pilot, orb.landing.x, orb.landing.y);
+    for (const pilot of pilots) steer(game, pilot, orb.landing.x, orb.landing.y, 0, 0.025);
     game.tick(0.025);
   }
   assert.fail('The pilots passed the orb without gathering it in this stage.');
@@ -1926,9 +1974,10 @@ function approachOrb(game: GameSession, orb: ShieldOrb, pilots: string[]): Snaps
 
 void test('co-op pilots can gather the same orb independently and an altitude miss leaves shield as-is', () => {
   const game = start(3);
-  until(game, snap => snap.players.every(player => player.shield < 100), { size: 3, answer: false });
+  until(game, snap => snap.stage?.id === 'inspection' && snap.players.slice(0, 3).every(player => player.shield < 100),
+    { size: 3, answer: false });
   const recovery = until(game, snap => snap.stage?.kind === 'recovery', { size: 3 });
-  const orb = [...recovery.shieldOrbs].sort((a, b) => a.landing.depth - b.landing.depth)[0];
+  const orb = expectPresent([...recovery.shieldOrbs].sort((a, b) => a.landing.depth - b.landing.depth)[0]);
   const after = approachOrb(game, orb, crew.slice(0, 2));
   assert.deepEqual(after.players.slice(0, 3).map(player => player.shield), [
     Math.min(100, recovery.players[0].shield + SHIELD_PER_ORB), Math.min(100, recovery.players[1].shield + SHIELD_PER_ORB), recovery.players[2].shield,

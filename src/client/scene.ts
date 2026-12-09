@@ -521,17 +521,23 @@ export class TunnelScene {
 
   private drawShips(state: Snapshot, distance: number, speed: number, now: number, dt: number, shake: number, sideMix: number): void {
     for (const ship of this.ships.values()) if (ship.field) ship.field.visible = false;
-    const ease = 1 - Math.exp(-(state.sideShooter ? 29 : 13) * dt);
+    const gallery = state.sideShooter;
+    const snapshotRail = railX(trackDistance(state.time, state.track), this.marks);
+    const ease = 1 - Math.exp(-(gallery ? 29 : 13) * dt);
     for (const player of state.players) {
       const ship = this.ships.get(player.id);
       if (!ship) continue;
       // The gallery lets every pilot slide forward or back on that rail.
-      const x = player.x;
       const y = FLIGHT_CENTER_Y + player.y;
-      const lead = state.sideShooter?.pilots.find(pose => pose.id === player.id)?.lead ?? 0;
-      ship.lead = state.sideShooter ? ship.lead + (lead - ship.lead) * ease : 0;
+      const lead = gallery?.pilots.find(pose => pose.id === player.id)?.lead ?? 0;
+      ship.lead = gallery ? ship.lead + (lead - ship.lead) * ease : 0;
+      const rail = railX(distance + ship.lead, this.marks);
+      const holdsHeading = player.connected && !gallery;
+      const x = holdsHeading ? player.x + (snapshotRail - rail) : player.x;
+      // Smooth a human ship in world space so the rendered rail cannot pull it around a bend.
+      if (holdsHeading) ship.localX = ship.group.position.x - rail;
       ship.roll += (player.roll - ship.roll) * (this.reduceMotion.matches ? 1 : 1 - Math.exp(-34 * dt));
-      this.positionShip(ship, railX(distance + ship.lead, this.marks), x, y, -ship.lead, dt, ease, ship.roll);
+      this.positionShip(ship, rail, x, y, -ship.lead, dt, ease, ship.roll);
       ship.hull.rotation.set(0, 0, ship.roll);
       ship.hull.position.set(0, 0, 0);
       if (ship.hull instanceof Spacesuit) {

@@ -2,7 +2,7 @@ import { clamp } from '../shared/model.ts';
 import type { DebrisImpact, DebrisView, Steering } from '../shared/model.ts';
 import { obstacleHalfSize, rollGatePanels } from '../shared/obstacles.ts';
 import { hullRadius, pilotHull, ROLL_GATE_HULL, sweptHull } from '../shared/ship-roll.ts';
-import { FLIGHT_CENTER_Y, flightSection, profileX, railX, TUNNEL_POINTS } from '../shared/track-layout.ts';
+import { FLIGHT_CENTER_Y, flightSection, profileX, railOffsetAt, railX, TUNNEL_POINTS } from '../shared/track-layout.ts';
 import type { ChannelProfile, Landmarks } from '../shared/track-layout.ts';
 
 export const WALL_DAMAGE = 8;
@@ -90,17 +90,23 @@ export function constrainToTunnel(point: Steering, distance: number, marks: Land
 }
 
 export function constrainFlight(from: Steering, desired: Steering, before: number, after: number, marks: Landmarks,
-  beforeRoll = 0, afterRoll = beforeRoll, inSpacesuit = false) {
+  beforeRoll = 0, afterRoll = beforeRoll, inSpacesuit = false, holdsHeading = false) {
+  // Manual input adds a world-space displacement. Check the walls in the rail frame at the destination.
+  const destination = holdsHeading ? { x: railOffsetAt(desired.x, before, after, marks), y: desired.y } : desired;
   const entrance = marks.find(junction => junction.route && before < junction.split && junction.split <= after);
-  if (!entrance) return constrainToTunnel(desired, after, marks, afterRoll, inSpacesuit);
+  if (!entrance) return constrainToTunnel(destination, after, marks, afterRoll, inSpacesuit);
 
   // Measure at the actual bulkhead. A fast tick can end in a wider stretch
   // behind it even though the hull had to fit through the smaller aperture.
   const fraction = (entrance.split - before) / (after - before);
-  const crossing = { x: from.x + (desired.x - from.x) * fraction, y: from.y + (desired.y - from.y) * fraction };
+  const crossingX = from.x + (desired.x - from.x) * fraction;
+  const crossing = {
+    x: holdsHeading ? railOffsetAt(crossingX, before, entrance.split, marks) : crossingX,
+    y: from.y + (desired.y - from.y) * fraction,
+  };
   const mouth = constrainToTunnel(crossing, entrance.split, marks, beforeRoll + (afterRoll - beforeRoll) * fraction, inSpacesuit);
-  if (!mouth.hit) return constrainToTunnel(desired, after, marks, afterRoll, inSpacesuit);
-  const remaining = { x: mouth.position.x + desired.x - crossing.x, y: mouth.position.y + desired.y - crossing.y };
+  if (!mouth.hit) return constrainToTunnel(destination, after, marks, afterRoll, inSpacesuit);
+  const remaining = { x: mouth.position.x + destination.x - crossing.x, y: mouth.position.y + destination.y - crossing.y };
   return { ...constrainToTunnel(remaining, after, marks, afterRoll, inSpacesuit), hit: true, clearance: 0 };
 }
 

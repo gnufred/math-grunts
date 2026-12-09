@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Manual tunnel turns in 24.1.0
+
+The cockpit stored every ship as an offset from the rail, so a held offset carried a human ship around each bend. Manual steering now holds a world-space heading. The collision sweep projects that heading into the entrance at the moment the ship crosses it. The cockpit points out which way to steer toward the opening, and autopilot ships use the rail to follow the squad.
+
+Chromium verified a keyboard turn through the pressure mouth and an idle scrape with the French approach cue at 320 pixels. Two localhost WebSocket pilots agreed on positions and damage. Autopilot guided the disconnected seat, and the pilot resumed manual steering with their existing position. All 64 paired Normal and Math Challenges runs matched their prior clear or failure result when the scripted pilots steered through the bends. The 12 standalone Gallery and Race result comparisons matched in full.
+
 ## Connected Race and Side Shooter rooms in 24.0.2
 
 Each Gallery room used to turn the camera forward during its firing break. Each Sprint also flattened the cylinder while the crew regrouped. Adjacent rooms now share the side camera or magnetic wall through that interval. The next Sprint's fixtures are visible ahead of the join, and the renderer keeps those meshes when the new race starts. The recap timing and room rules stay the same.

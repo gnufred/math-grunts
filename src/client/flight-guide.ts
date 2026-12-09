@@ -7,7 +7,7 @@ import { trackDistance } from '../shared/flight-path.ts';
 import { MAX_SHIELD, PILOTS, pilotCanFly, pilotDamageScale } from '../shared/model.ts';
 import type { Difficulty, JunctionView, PickupView, PlayerView, Route, Snapshot, StageView } from '../shared/model.ts';
 import { ORBS_PER_PILOT, SHIELD_ORB_COLOR, SHIELD_PER_ORB } from '../shared/shield-orbs.ts';
-import { routeFromSteering, trackLandmarks } from '../shared/track-layout.ts';
+import { railOffsetAt, routeFromSteering, trackLandmarks } from '../shared/track-layout.ts';
 import { pickupIconMarkup } from './pickup-icons.ts';
 import { requireElement } from './dom.ts';
 import { wireLabel, numberLabel, secondsLabel, t } from './locale.ts';
@@ -104,10 +104,15 @@ export class FlightGuide {
     this.show('entry', `entry:${junction.id}`, () => `<span>${t('passage.locked')}</span><strong>${t(ROUTE_NAME_KEYS[route])}</strong>
       <span data-entry-hint></span>`);
     const entrance = trackDistance(junction.splitAt, state.track);
-    const needsRoom = constrainToTunnel(self, entrance, trackLandmarks(state.track), self.roll, self.inSpacesuit).hit;
+    const station = trackDistance(state.time, state.track);
+    const marks = trackLandmarks(state.track);
+    const x = railOffsetAt(self.x, station, entrance, marks);
+    const fit = constrainToTunnel({ x, y: self.y }, entrance, marks, self.roll, self.inSpacesuit);
+    const correction = fit.position.x - x;
+    const cue = correction < -0.05 ? 'passage.steerLeft' : correction > 0.05 ? 'passage.steerRight' : 'passage.centerHint';
     const hint = requireElement(this.root, '[data-entry-hint]');
-    setLabel(hint, needsRoom ? t('passage.centerHint') : t('passage.mouthApproach'));
-    hint.classList.toggle('entry-warning', needsRoom);
+    setLabel(hint, t(fit.hit ? cue : 'passage.mouthApproach'));
+    hint.classList.toggle('entry-warning', fit.hit);
   }
 
   private recovery(stage: Extract<StageView, { kind: 'recovery' }>, self: PlayerView): void {

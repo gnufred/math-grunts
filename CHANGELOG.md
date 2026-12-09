@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 24.1.0
+
+- Human pilots steer through Math Tunnel bends. Autopilot ships follow the rail, and the cockpit shows which way to steer into the selected opening.
+- Start a new Normal best-time record for the manual route.
+
 ## 24.0.2
 
 - Keep the Gallery camera side-on between consecutive rooms and keep consecutive Sprints connected on one round wall. The recap stays at the bottom of the cockpit.

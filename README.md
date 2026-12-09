@@ -105,6 +105,7 @@ The crew wipes when its last piloted ship is lost. With one ship, its breakup le
 ### Routes and repairs
 
 - At each junction, the route leader has 2.8 seconds to choose for the crew. A human flying Vesper leads when available, even if another pilot hosts. A centered leader takes the Flood Bypass. The selected mouth arrives 3.75 seconds after the choice opens. Harder passages tighten the entrance, add obstacles, and toughen the next encounter.
+- Steer toward the highlighted opening and follow the tunnel as it bends. Human ships hold their heading when you release the controls. Wingmates on autopilot follow the rail.
 - Dodge floating scrap from the intake. Junctions lead through curved passages, short constrictions, and staggered hazards. A harder route adds spinning saws and canisters before pillars, roll gaps, and barriers appear. A flying cat can pounce across a lane in any navigation room.
 - Take all four Pressure Lines to reach the route with red spiky mines. They destroy any ship that touches them, even at full shield. The rest of the crew can keep flying, and each mine stays armed for the next pilot.
 - Each run changes the tunnel layouts, enemy formations, Gallery patrols, and Sprint plates. The room shares one layout for each section, and the next junction offers two layouts different from the one you just flew.

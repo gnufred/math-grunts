@@ -6,7 +6,7 @@ import type { MathPractice } from './math-curriculum.ts';
 import type { Random } from './random.ts';
 import type { MathBossKind } from '../shared/boss-encounters.ts';
 
-const LATERAL_SPEED = 8.5;
+export const LATERAL_SPEED = 8.5;
 const VERTICAL_SPEED = 6.3;
 
 const REARM_AFTER_HIT = 0.85;

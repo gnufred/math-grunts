@@ -118,6 +118,11 @@ export function railX(station: number, marks: Landmarks): number {
   return passageProfile(junction.route, station, junction).x;
 }
 
+// Express the same world position relative to the rail at a different station.
+export function railOffsetAt(x: number, from: number, to: number, marks: Landmarks): number {
+  return x + (railX(from, marks) - railX(to, marks));
+}
+
 export function flightSection(station: number, marks: Landmarks): { channel: Channel; profile: ChannelProfile } {
   const junction = nearbyJunction(station, marks);
   if (junction?.route && station >= junction.split && station < junction.merge) {

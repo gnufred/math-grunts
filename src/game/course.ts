@@ -25,8 +25,8 @@ export type CourseStep = TravelStep | ForkStep
   | { kind: 'side'; id: string; label: string; seconds: number; grade?: Difficulty }
   | { kind: 'finish' };
 
-// Earlier weapon pickups and shorter low-grade passages change comparable times.
-export const COURSE_RECORD_VERSION = 20;
+// Manual tunnel turns change which Normal times are comparable.
+export const COURSE_RECORD_VERSION = 21;
 
 const GALLERY = { kind: 'side', id: 'seizure-gallery', label: wireText('mode.sideShooter'), seconds: SIDE_SECONDS } as const;
 const SPRINT = { kind: 'magnetic', id: 'magnetic-sprint', label: wireText('mode.magneticSprint') } as const;

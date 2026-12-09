@@ -3,11 +3,14 @@ import { chooseNumberTiles, solve } from '../../src/game/autopilot-math.ts';
 import { autopilotProfile } from '../../src/game/autopilot-profile.ts';
 import { GameSession } from '../../src/game/session.ts';
 import { SESSION_STEP_MS, SessionLoop } from '../../src/game/session-loop.ts';
+import { LATERAL_SPEED } from '../../src/game/math-tunnel.ts';
 import type { ContractFormat } from '../../src/shared/contract-format.ts';
+import { trackDistance } from '../../src/shared/flight-path.ts';
 import type { QuestionView, Route, Snapshot } from '../../src/shared/model.ts';
 import { clamp, MAX_PILOTS, RUN_LIMIT } from '../../src/shared/model.ts';
 import { parseClientMessage } from '../../src/shared/protocol.ts';
 import type { GameInput } from '../../src/shared/protocol.ts';
+import { railX, ROUTE_SIDES, trackLandmarks } from '../../src/shared/track-layout.ts';
 
 export const MODES = {
   normal: 'mixed',
@@ -163,11 +166,17 @@ export class SessionPlaytest {
       const { drive, firing } = galleryAutopilot(state, pilot, PROFILE);
       this.command(id, { type: 'drive', ...drive });
       this.command(id, { type: 'blaster', firing });
-    } else if (state.stage?.kind === 'fork' && state.leaderId === id) {
-      const target = this.route === 'pressure' ? 1.75 : -1.75;
+    } else if (state.stage?.kind === 'fork') {
+      const target = ROUTE_SIDES[this.route] * 6.4;
       this.command(id, { type: 'drive', x: clamp((target - pilot.x) * 3, -1, 1), y: 0 });
     } else {
-      this.command(id, { type: 'drive', ...tunnelAutopilot(state, pilot, PROFILE) });
+      const drive = tunnelAutopilot(state, pilot, PROFILE);
+      const marks = trackLandmarks(state.track);
+      const before = railX(trackDistance(state.time, state.track), marks);
+      const after = railX(trackDistance(state.time + STEP, state.track), marks);
+      // The scripted human supplies its own steering around the bend.
+      const turn = (after - before) / (STEP * LATERAL_SPEED);
+      this.command(id, { type: 'drive', ...drive, x: clamp(drive.x + turn, -1, 1) });
     }
   }
 }
