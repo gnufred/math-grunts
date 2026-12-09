@@ -28,6 +28,8 @@ import type { Difficulty } from './difficulty.ts';
 import { ENEMIES, enemyPhase, hitEnemy, makeWave, tickEnemies, viewEnemy } from './encounter.ts';
 import type { Enemy } from './encounter.ts';
 import { MagneticRace, magneticObstacles, planSprintSpider } from './magnetic-race.ts';
+import { planSprintMath } from './sprint-math.ts';
+import type { SprintMathPlan } from './sprint-math.ts';
 import { mathReviewCycle, mathTarget, openMathShot, rearmSolvedShot, resolveMathShot, steerMathTunnel } from './math-tunnel.ts';
 import type { QuestionSource, WeaponCycle } from './math-tunnel.ts';
 import { BOMB, WEAPONS } from './math.ts';
@@ -119,6 +121,7 @@ export class GameSession {
   private stageStarted = 0;
   private stage: ActiveStage | null = null;
   private magneticRace: MagneticRace | null = null;
+  private sprintMath: readonly SprintMathPlan[] = [];
   private sideShooter: SideShooter | null = null;
   private remaining: CourseStep[] = [];
   private dialogue: Dialogue | null = null;
@@ -519,7 +522,7 @@ export class GameSession {
       players, time: this.time, route: this.route, stage, track: { ...this.track }, debris: this.debris.slice(),
       flightMode: this.flightMode, modeRecap: this.modeRecap,
       matchMode: this.matchMode, fastMathTier: player?.fastMathTier ?? 'basic', fastMath,
-      magneticRace: this.magneticRace?.view() ?? null,
+      magneticRace: this.magneticRace?.view(player?.connected && pilotCanFly(player) ? id : undefined) ?? null,
       sideShooter: this.sideShooter?.view() ?? null,
       enemies: this.fastMath ? this.fastMath.targets(id) :
         this.enemies.filter(enemy => enemy.shield > 0).map(enemy => viewEnemy(enemy, targets, this.time)),
@@ -563,6 +566,7 @@ export class GameSession {
     this.stage = null;
     this.bossIntro = undefined;
     this.magneticRace = null;
+    this.sprintMath = [];
     this.sideShooter = null;
     this.modeRecap = undefined;
     this.stageStarted = 0;
@@ -625,6 +629,7 @@ export class GameSession {
     this.stage = null;
     this.bossIntro = undefined;
     this.magneticRace = null;
+    this.sprintMath = [];
     this.sideShooter = null;
     this.fastMath = null;
     this.modeRecap = undefined;
@@ -706,7 +711,7 @@ export class GameSession {
         const time = section.startAt + age;
         if (progress === 'reached') this.journal.reachBoss('spider', time, this.difficulty);
         else this.journal.resolveBoss('spider', 'passed', time);
-      });
+      }, this.sprintMath);
       for (const pilot of pilots) {
         pilot.steering = NEUTRAL;
         pilot.raceControls = NEUTRAL_RACE;
@@ -777,13 +782,14 @@ export class GameSession {
   private surveyMagneticSection(startAt: number) {
     const station = trackDistance(startAt, this.track);
     const spider = planSprintSpider(this.difficulty, randomFor(this.courseSeed, 'sprint-spider'));
+    this.sprintMath = planSprintMath(randomFor(this.courseSeed, 'sprint-math'));
     // The leg rows take the place of ordinary plates here. Keep the red
     // mines and the later roll gates on the authored grade lines.
     const obstacles = magneticObstacles(this.difficulty, randomFor(this.courseSeed, 'magnetic-sprint'))
       .filter(obstacle => obstacle.kind === 'mine' || obstacle.slotHalfArc !== undefined ||
         obstacle.distance < spider.distance - 26 || obstacle.distance > spider.cell.distance + 4);
     const magnetic = {
-      startAt, station, exitAt: null, obstacles, spider,
+      startAt, station, exitAt: null, obstacles, spider, mathGates: this.sprintMath.map(plan => plan.gate),
     };
     this.track = { ...this.track, magnetic };
     return magnetic;

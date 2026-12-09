@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 10.0.0
+
+- Pick up two optional math boosts in the Magnetic Sprint. Remember the result from a passing sign and steer through its numbered lane to accelerate for 1.2 seconds. Missing a lane or picking the wrong number costs no shield or speed.
+- The Sprint recap shows your earned boosts. The course has fresh solo and crew record slots, and all multiplayer pilots use protocol 19 for the same track and scoring rules.
+
 ## 9.0.0
 
 - Refreshing a tab after its multiplayer seat moves leaves the other tab flying. The old tab returns to the launch bay.

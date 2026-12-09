@@ -11,11 +11,14 @@ import type { PlayerView } from '../shared/model.ts';
 import { MINE_RADIUS } from '../shared/obstacles.ts';
 import { advanceRoll, FLIGHT_HULL, hullRadius, pilotHull, ROLL_GATE_HULL, sweptHull } from '../shared/ship-roll.ts';
 import type { RollDirection } from '../shared/ship-roll.ts';
+import { SPRINT_MATH_SECONDS, SPRINT_MATH_SPEED, sprintMathLane } from '../shared/sprint-math.ts';
+import type { SprintMathCue } from '../shared/sprint-math.ts';
 import { SPIDER_CELL_READY_AT, SPIDER_LEG_HALF_DEPTH, spiderLegAngle } from '../shared/sprint-spider.ts';
 import type { SpiderLeg, SprintSpider } from '../shared/sprint-spider.ts';
 import type { Difficulty } from './difficulty.ts';
 import { integer } from './random.ts';
 import type { Random } from './random.ts';
+import type { SprintMathPlan } from './sprint-math.ts';
 
 const GRID_ANGLES = [0, -0.51, 0.51, 1.02];
 const FORMATION_X = [0, -1.7, 1.7, 3.4];
@@ -30,6 +33,7 @@ const SEPARATION_SQUARED = 1.15 ** 2;
 const REBOUND = 1.38;
 const REBOUND_DECAY = 7.6;
 const CONTACT_EPSILON = 1e-8;
+const WRONG_LANE_CUE_SECONDS = 0.9;
 
 type ReportImpact = (pilot: string, opponent?: string, boss?: 'spider') => void;
 // Returning true keeps the racer on the cylinder in their jetpack suit.
@@ -119,6 +123,9 @@ interface Racer extends Pace {
   inSpacesuit: boolean;
   orbitRebound: number;
   penaltyUntil: number;
+  mathBoostUntil: number;
+  mathBoosts: number;
+  mathMiss?: { answer: number; until: number };
   readonly impacts: Set<number>;
   turnout?: Pace & { angle: number; turn: number; roll: number };
 }
@@ -217,6 +224,7 @@ export class MagneticRace {
   private readonly spider?: SprintSpider;
   private readonly reportSpider?: ReportSpider;
   private readonly spiderGates: { distance: number; progress: SpiderProgress }[];
+  private readonly mathGates: readonly SprintMathPlan[];
   private readonly mineLosses = new Set<string>();
   private touching = new Set<number>();
   private age = 0;
@@ -226,11 +234,12 @@ export class MagneticRace {
   phase: MagneticRaceView['phase'] = 'entry';
 
   constructor(pilots: readonly Pick<PlayerView, 'id' | 'roll' | 'inSpacesuit'>[], obstacles: readonly MagneticObstacle[],
-    spider?: SprintSpider, reportSpider?: ReportSpider) {
+    spider?: SprintSpider, reportSpider?: ReportSpider, mathGates: readonly SprintMathPlan[] = []) {
     this.plates = obstacles.filter(obstacle => obstacle.kind !== 'mine');
     this.mines = obstacles.filter(obstacle => obstacle.kind === 'mine');
     this.spider = spider;
     this.reportSpider = reportSpider;
+    this.mathGates = mathGates;
     const legs = spider?.legs.map(leg => leg.distance) ?? [];
     this.spiderGates = reportSpider && legs.length ? [
       { distance: Math.min(...legs) - SPIDER_LEG_HALF_DEPTH, progress: 'reached' },
@@ -238,7 +247,7 @@ export class MagneticRace {
     ] : [];
     this.racers = pilots.map(({ id, roll, inSpacesuit }, slot) => ({
       id, slot, roll, inSpacesuit, angle: GRID_ANGLES[slot], distance: 0, speed: FORWARD_SPEED,
-      penaltyUntil: 0, orbitRebound: 0, impacts: new Set(),
+      penaltyUntil: 0, mathBoostUntil: 0, mathBoosts: 0, orbitRebound: 0, impacts: new Set(),
     }));
   }
 
@@ -246,14 +255,29 @@ export class MagneticRace {
     return this.phase === 'regroup' && this.phaseAge >= MAGNETIC_RESULTS_SECONDS;
   }
 
-  view(): MagneticRaceView {
-    const racers: MagneticRacerView[] = this.racers.map(({ id, distance, speed, angle, roll, penaltyUntil }) => ({
-      id, distance, speed, angle, roll, penalty: this.phase === 'racing' ? Math.max(0, penaltyUntil - this.elapsed) : 0,
+  view(observer?: string): MagneticRaceView {
+    const racing = this.phase === 'racing';
+    const racers: MagneticRacerView[] = this.racers.map(({ id, distance, speed, angle, roll, penaltyUntil, mathBoostUntil, mathBoosts }) => ({
+      id, distance, speed, angle, roll, penalty: racing ? Math.max(0, penaltyUntil - this.elapsed) : 0,
+      mathBoost: racing ? Math.max(0, mathBoostUntil - this.elapsed) : 0, mathBoosts,
     }));
     return {
       phase: this.phase, age: this.age, phaseAge: this.phaseAge, elapsed: this.elapsed,
-      racers, standings: this.standings,
+      racers, standings: this.standings, mathCue: this.mathCue(observer),
     };
+  }
+
+  private mathCue(observer: string | undefined): SprintMathCue | null {
+    if (this.phase === 'regroup' || observer === undefined) return null;
+    const racer = this.racers.find(candidate => candidate.id === observer);
+    if (!racer || this.mineLosses.has(racer.id)) return null;
+    const plan = this.mathGates.find(({ gate }) => racer.distance >= gate.previewFrom && racer.distance < gate.distance);
+    if (plan) {
+      const { distance, previewUntil } = plan.gate;
+      return racer.distance < previewUntil ? { kind: 'remember', distance, expression: plan.expression } : { kind: 'choose', distance };
+    }
+    const miss = racer.mathMiss;
+    return miss && miss.until > this.elapsed ? { kind: 'missed', answer: miss.answer } : null;
   }
 
   formation(): { id: string; x: number }[] {
@@ -310,7 +334,8 @@ export class MagneticRace {
       }
       const { turn, throttle } = controls;
       const { boost, cruise, brake } = MAGNETIC_SPEED;
-      const target = cruise + throttle * (throttle < 0 ? cruise - brake : boost - cruise);
+      const target = throttle >= 0 && this.elapsed < racer.mathBoostUntil ? SPRINT_MATH_SPEED :
+        cruise + throttle * (throttle < 0 ? cruise - brake : boost - cruise);
       const capped = this.elapsed < racer.penaltyUntil ? Math.min(target, brake + 2) : target;
       const speed = racer.speed + clamp(capped - racer.speed, -62 * delta, 48 * delta);
       const average = (racer.speed + speed) / 2;
@@ -354,6 +379,7 @@ export class MagneticRace {
           catchSpiderCell?.(racer.id, this.age + delta * crossing);
         }
       }
+      if (!strikes.has(racer)) this.crossMathGate(racer, sweep);
       racer.angle += turn * fraction;
       racer.orbitRebound *= reboundRemaining;
       racer.roll = advanceRoll(racer.roll, rollDirection, advanced);
@@ -376,6 +402,22 @@ export class MagneticRace {
     const finished = finish <= fraction && moves.some(({ racer }) =>
       drivers.has(racer.id) && racer.distance >= MAGNETIC_FINISH - FINISH_EPSILON);
     return { advanced, finished };
+  }
+
+  private crossMathGate(racer: Racer, sweep: RaceSweep): void {
+    const plan = this.mathGates.find(({ gate }) => sweep.distance < gate.distance && racer.distance >= gate.distance);
+    if (!plan) return;
+    // Sample the angular sweep at the gate plane so a late turn in the same
+    // tick can't change the selected digit, even across the circular seam.
+    const crossing = (plan.gate.distance - sweep.distance) / sweep.forward;
+    const lane = sprintMathLane(plan.gate, sweep.angle + sweep.turn * crossing);
+    if (!lane) return;
+    const at = this.elapsed + sweep.delta * crossing;
+    if (lane.value === plan.answer) {
+      racer.mathBoosts++;
+      racer.mathBoostUntil = at + SPRINT_MATH_SECONDS;
+      racer.mathMiss = undefined;
+    } else racer.mathMiss = { answer: plan.answer, until: at + WRONG_LANE_CUE_SECONDS };
   }
 
   private recordSpiderCrossings(moves: readonly RaceMove[], delta: number, fraction: number): void {

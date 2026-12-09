@@ -14,6 +14,8 @@ import { isMesh, releaseModel } from './release-model.ts';
 import { MineMesh } from './mine-mesh.ts';
 import { SPIDER_LEG_HALF_DEPTH, SPIDER_LEG_INNER_RADIUS } from '../shared/sprint-spider.ts';
 import { SprintSpiderMesh } from './sprint-spider-mesh.ts';
+import { SprintMathScenery } from './sprint-math-scenery.ts';
+import type { SprintMathCue } from '../shared/sprint-math.ts';
 
 const SUBDIVISIONS = 8;
 const RAILS = TUNNEL_POINTS.flatMap(([x, y], facet) => {
@@ -121,6 +123,7 @@ function gate(finish: boolean): Group {
 
 export class MagneticScenery {
   readonly group = new Group();
+  private readonly math = new SprintMathScenery();
   private station: number | undefined;
   private fixtures: { group: Group; distance: number }[] = [];
   private spider?: SprintSpiderMesh;
@@ -144,12 +147,16 @@ export class MagneticScenery {
       sector(0, halfArc, SPIDER_LEG_INNER_RADIUS, MAGNETIC_RADIUS - 0.13, SPIDER_LEG_HALF_DEPTH * 2)
         .translate(0, -MAGNETIC_CENTER_Y, 0));
     if (this.spider) this.group.add(this.spider);
+    this.math.sync(section?.mathGates ?? []);
+    if (section) this.group.add(this.math.group);
   }
 
-  draw(distance: number, time: number, reducedMotion: boolean, raceElapsed = 0): void {
+  draw(distance: number, time: number, reducedMotion: boolean,
+    flight?: { elapsed: number; mathCue: SprintMathCue | null; angle?: number }): void {
     if (this.station === undefined) return;
     const local = distance - this.station;
-    this.spider?.draw(local, raceElapsed, reducedMotion);
+    this.spider?.draw(local, flight?.elapsed ?? 0, reducedMotion);
+    this.math.draw(local, flight?.mathCue ?? null, flight?.angle);
     for (const fixture of this.fixtures) {
       const z = local - fixture.distance;
       fixture.group.position.z = z;

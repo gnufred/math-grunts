@@ -337,6 +337,13 @@ kbd {
 .magnetic-controls { font-size: 0.68rem; }
 .magnetic-controls b { color: var(--magnetic-accent); }
 .magnetic-slot { margin: 6px 0 0; color: var(--magnetic-accent); font-size: 0.72rem; }
+.magnetic-math {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px;
+  margin: 6px 0 0; padding: 5px 7px; color: var(--sprint-math);
+  background: #d78a291b; border-left: 2px solid var(--sprint-math);
+}
+.magnetic-math b:empty { display: none; }
+.magnetic-math-lanes { display: none; }
 
 .cockpit[data-flight-mode="side-shooter"] .loadout,
 .cockpit[data-flight-mode="side-shooter"] .flight-keys { display: none; }
@@ -596,6 +603,19 @@ kbd {
   .target-card { padding: 7px; }
   .incoming { font-size: 0.57rem; padding: 4px 6px; }
   .crew-reaction { width: min(270px, calc(100% - 118px - 2 * var(--edge) - 6px)); top: 245px; }
+  .cockpit:is([data-magnetic="entry"], [data-magnetic="racing"]) .left-stack { top: 136px; }
+  .cockpit:is([data-magnetic="entry"], [data-magnetic="racing"]) .crew-reaction {
+    top: 136px; grid-template-columns: 27px minmax(0, 1fr); gap: 5px; padding: 6px;
+  }
+  .cockpit:is([data-magnetic="entry"], [data-magnetic="racing"]) .crew-reaction img { width: 27px; }
+  .cockpit:is([data-magnetic="entry"], [data-magnetic="racing"]) .crew-reaction p { font-size: 0.72rem; }
+  .magnetic-math[data-step="choose"] #magnetic-math-detail { display: none; }
+  .magnetic-math-lanes {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; list-style: none; padding: 0; margin: 4px 0 0;
+    text-align: center; color: var(--sprint-math); font-weight: 720;
+  }
+  .magnetic-math-lanes li { padding: 3px; border: 1px solid #ffd17c45; background: #d78a291b; }
+  .magnetic-math-lanes li[data-aligned="true"] { background: var(--sprint-math); color: #24201c; }
   .cockpit:is([data-view="wreck"], [data-view="result"]) .crew-reaction { width: min(290px, calc(100% - 2 * var(--edge))); }
   .crew-panel { padding: 5px 4px 4px; }
   .crew-heading { font-size: 0.52rem; padding: 2px 3px 6px; }

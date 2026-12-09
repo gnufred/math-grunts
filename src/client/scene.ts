@@ -30,7 +30,7 @@ import { MagneticMotion } from './magnetic-motion.ts';
 import { MagneticField, MagneticScenery } from './magnetic-scenery.ts';
 import { MineMesh } from './mine-mesh.ts';
 import { SideShooterScene, turnSideCamera } from './side-shooter-scene.ts';
-import { observedSprintThrottle, SprintPropulsion } from './sprint-propulsion.ts';
+import { MATH_BOOST_THRUST, observedSprintThrottle, SprintPropulsion } from './sprint-propulsion.ts';
 import { BOSS_INTRO_SECONDS, isMathBoss } from '../shared/boss-encounters.ts';
 import { BossHull } from './boss-meshes.ts';
 import { SPIDER_CELL_ID } from '../shared/sprint-spider.ts';
@@ -289,8 +289,10 @@ export class TunnelScene {
     const scenerySpeed = held ? coastSpeed * (this.reduceMotion.matches ? 0.5 : 1) : intro ? 2 : speed;
     const boost = follow ? clamp((speed - MAGNETIC_SPEED.cruise) / (MAGNETIC_SPEED.boost - MAGNETIC_SPEED.cruise), 0, 1) :
       clamp((speed / FORWARD_SPEED - 1) / 2.8, 0, 1);
-    const sprintThrottle = state?.phase === 'flying' && state.magneticRace?.phase === 'racing' &&
-      me && pilotCanFly(me) && localRacer ? throttle : 0;
+    const magneticRace = state?.phase === 'flying' ? state.magneticRace : null;
+    const mathThrust = localRacer && localRacer.mathBoost > 0 && localRacer.penalty === 0 && throttle >= 0;
+    const sprintThrottle = magneticRace?.phase === 'racing' && me && pilotCanFly(me) && localRacer ?
+      (mathThrust ? MATH_BOOST_THRUST : throttle) : 0;
     const lensTarget = sprintThrottle * (sprintThrottle < 0 ? 2.8 : 3.4);
     if (this.reduceMotion.matches) this.sprintLens = 0;
     else if (!state?.paused) this.sprintLens += (lensTarget - this.sprintLens) * -Math.expm1(-10 * dt);
@@ -314,9 +316,10 @@ export class TunnelScene {
       this.coastingTrack.draw(distance + this.sceneryOffset);
     } else {
       this.track.draw(distance);
-      const raceElapsed = section && state.magneticRace ?
-        Math.min(state.magneticRace.elapsed, Math.max(0, flightTime - section.startAt - MAGNETIC_ENTRY_SECONDS)) : 0;
-      this.magneticScenery.draw(distance, flightTime, this.reduceMotion.matches, raceElapsed);
+      this.magneticScenery.draw(distance, flightTime, this.reduceMotion.matches, section && magneticRace ? {
+        elapsed: Math.min(magneticRace.elapsed, Math.max(0, flightTime - section.startAt - MAGNETIC_ENTRY_SECONDS)),
+        mathCue: magneticRace.mathCue, angle: follow?.angle,
+      } : undefined);
     }
     this.dustDistance += scenerySpeed * dt;
     this.drawDust(center, (atBay ? 0.035 : held ? 0.25 : 0.32) * (1 - 0.7 * sideMix), boost);

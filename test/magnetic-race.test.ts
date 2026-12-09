@@ -1,13 +1,77 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Difficulty } from '../src/game/difficulty.ts';
-import { MagneticRace, magneticObstacles } from '../src/game/magnetic-race.ts';
+import { MagneticRace, magneticObstacles, planSprintSpider } from '../src/game/magnetic-race.ts';
+import { planSprintMath } from '../src/game/sprint-math.ts';
+import { seededRandom } from '../src/game/random.ts';
+import { SPRINT_MATH_LANE_HALF_ARC } from '../src/shared/sprint-math.ts';
 import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_FINISH, MAGNETIC_SPEED, MAGNETIC_START } from '../src/shared/magnetic-track.ts';
 import type { MagneticControls } from '../src/shared/magnetic-track.ts';
 import { clamp } from '../src/shared/model.ts';
 import type { SprintSpider } from '../src/shared/sprint-spider.ts';
 
 const lineUp = (...ids: string[]) => ids.map(id => ({ id, roll: 0, inSpacesuit: false }));
+
+void test('both seeded boost rows have readable choices clear of sprint hazards', () => {
+  const grades: Difficulty[] = [1, 2, 3, 4, 5];
+  for (const seed of [8, 24, 517, 741]) {
+    const gates = planSprintMath(seededRandom(seed));
+    assert.deepEqual(gates, planSprintMath(seededRandom(seed)));
+    assert.equal(gates.length, 2);
+    for (const { gate, answer, expression } of gates) {
+      assert.match(expression, /^[1-9] [−+] [1-9]$/);
+      const [left, operation, right] = expression.split(' ');
+      assert.equal(answer, operation === '+' ? Number(left) + Number(right) : Number(left) - Number(right));
+      assert.ok(gate.previewUntil - gate.previewFrom >= 30 && gate.distance - gate.previewUntil >= 36);
+      assert.equal(new Set(gate.lanes.map(lane => lane.value)).size, 3);
+      assert.equal(gate.lanes.filter(lane => lane.value === answer).length, 1);
+      assert.ok(gate.lanes.every(lane => Math.abs(lane.angle) > SPRINT_MATH_LANE_HALF_ARC));
+      for (const grade of grades) {
+        const hazards = [...magneticObstacles(grade, seededRandom(seed)), ...planSprintSpider(grade, seededRandom(seed)).legs];
+        assert.ok(hazards.every(hazard => Math.abs(hazard.distance - gate.distance) > 3.5));
+      }
+    }
+  }
+});
+
+void test('a sprint answer is recalled at the gate and gives only its pilot a brakeable burst', () => {
+  const gate = { distance: 76, previewFrom: 4, previewUntil: 37, lanes: [
+    { angle: 0, value: 7 }, { angle: -0.51, value: 6 }, { angle: 1.4, value: 8 },
+  ] };
+  const race = new MagneticRace(lineUp('right', 'wrong', 'skip'), [], undefined, undefined, [
+    { gate, expression: '3 + 4', answer: 7 },
+  ]);
+  const drivers = new Map<string, MagneticControls>([
+    ['right', { turn: 0, throttle: 0 }], ['wrong', { turn: 0, throttle: 0 }], ['skip', { turn: 0, throttle: 0 }],
+  ]);
+  const step = (seconds: number) => race.advance(seconds, drivers, () => assert.fail('Unexpected contact on a clear track.'));
+  step(0.8);
+  assert.deepEqual(race.view('right').mathCue, { kind: 'remember', distance: 76, expression: '3 + 4' });
+  assert.equal(race.view().mathCue, null);
+  step(MAGNETIC_ENTRY_SECONDS - 0.8);
+  assert.deepEqual(race.view('right').mathCue, { kind: 'choose', distance: 76 });
+  step(1.0);
+  const [right, wrong, skip] = race.view().racers;
+  assert.deepEqual([right.mathBoosts, wrong.mathBoosts, skip.mathBoosts], [1, 0, 0]);
+  assert.ok(right.mathBoost > 1);
+  assert.equal(wrong.speed, MAGNETIC_SPEED.cruise);
+  assert.equal(skip.speed, MAGNETIC_SPEED.cruise);
+  assert.deepEqual(race.view('wrong').mathCue, { kind: 'missed', answer: 7 });
+  assert.equal(race.view('skip').mathCue, null);
+  assert.equal(race.view('right').mathCue, null);
+  step(0.55);
+  const boosted = race.view().racers[0];
+  assert.ok(boosted.speed > MAGNETIC_SPEED.boost);
+  drivers.set('right', { turn: 0, throttle: -1 });
+  step(0.16);
+  const braking = race.view().racers[0];
+  assert.ok(braking.speed < boosted.speed && braking.mathBoost > 0);
+  drivers.set('right', { turn: 0, throttle: 0 });
+  step(10);
+  assert.equal(race.view().racers[0].mathBoost, 0);
+  assert.equal(race.view().racers[0].mathBoosts, 1);
+  assert.equal(race.view('wrong').mathCue, null);
+});
 
 void test('the route grades keep earlier magnetic plates and make later layouts tighter', () => {
   const grades: Difficulty[] = [1, 2, 3, 4, 5];

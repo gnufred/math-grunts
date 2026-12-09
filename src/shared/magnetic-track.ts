@@ -1,6 +1,7 @@
 import { clamp } from './model.ts';
 import { hullRadius, pilotHull, ROLL_GATE_HULL } from './ship-roll.ts';
 import type { RollDirection } from './ship-roll.ts';
+import type { SprintMathCue, SprintMathGate } from './sprint-math.ts';
 import type { SprintSpider } from './sprint-spider.ts';
 
 export const MAGNETIC_CENTER_Y = 1.55;
@@ -20,6 +21,7 @@ export interface MagneticSection {
   readonly station: number;
   readonly exitAt: number | null;
   readonly obstacles: readonly MagneticObstacle[];
+  readonly mathGates: readonly SprintMathGate[];
   readonly spider?: SprintSpider;
 }
 
@@ -47,6 +49,8 @@ export interface MagneticRacerView {
   readonly speed: number;
   readonly roll: number;
   readonly penalty: number;
+  readonly mathBoost: number;
+  readonly mathBoosts: number;
 }
 
 export interface MagneticStanding {
@@ -62,6 +66,7 @@ export interface MagneticRaceView {
   readonly elapsed: number;
   readonly racers: readonly MagneticRacerView[];
   readonly standings: readonly MagneticStanding[];
+  readonly mathCue: SprintMathCue | null;
 }
 
 export function angleBetween(from: number, to: number): number {

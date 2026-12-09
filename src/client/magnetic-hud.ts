@@ -2,14 +2,17 @@ import {
   angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_PLATE_HALF_DEPTH, MAGNETIC_SPEED,
   magneticProgress, magneticSlotHullArc,
 } from '../shared/magnetic-track.ts';
+import type { MagneticRacerView } from '../shared/magnetic-track.ts';
+import { SPRINT_MATH_ACCENT, sprintMathLane } from '../shared/sprint-math.ts';
+import type { SprintMathCue } from '../shared/sprint-math.ts';
 import { pilotHull, ROLL_GATE_HULL } from '../shared/ship-roll.ts';
 import { PILOTS, pilotCanFly } from '../shared/model.ts';
 import type { Snapshot } from '../shared/model.ts';
-import { secondsLabel, t } from './locale.ts';
+import { numberLabel, secondsLabel, t } from './locale.ts';
 import { flightKeyHints } from './control-guide.ts';
 
 export const magneticHudMarkup = `
-  <section id="magnetic-hud" class="magnetic-hud heavy-panel" aria-label="${t('mode.magneticSprint')}" hidden>
+  <section id="magnetic-hud" class="magnetic-hud heavy-panel" style="--sprint-math:${SPRINT_MATH_ACCENT}" aria-label="${t('mode.magneticSprint')}" hidden>
     <div class="magnetic-head">
       <strong id="magnetic-status" role="status"></strong>
       <span id="magnetic-position"></span>
@@ -20,6 +23,8 @@ export const magneticHudMarkup = `
       ${flightKeyHints('magnetic-sprint')}
       <b id="magnetic-pace"></b>
     </div>
+    <p class="magnetic-math" id="magnetic-math" role="status" hidden><span id="magnetic-math-label"></span><b id="magnetic-math-detail"></b></p>
+    <ul class="magnetic-math-lanes" id="magnetic-math-lanes" aria-label="${t('sprintMath.lanes')}" hidden></ul>
     <p class="magnetic-slot" id="magnetic-slot" hidden></p>
     <p class="magnetic-slot" id="magnetic-spider" hidden></p>
   </section>`;
@@ -27,6 +32,7 @@ export const magneticHudMarkup = `
 export class MagneticHud {
   private readonly root: HTMLElement;
   private readonly elements = new Map<string, HTMLElement>();
+  private lastLanes = '';
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -52,11 +58,53 @@ export class MagneticHud {
     this.text('magnetic-pace', me && !entry ?
       `${me.speed > MAGNETIC_SPEED.cruise + 2 ? t('controls.boost') : me.speed < MAGNETIC_SPEED.cruise - 2 ? t('sprint.slow') : t('sprint.cruise')} ${Math.round(me.speed)}` : '');
     const inSpacesuit = state.players.some(player => player.id === state.selfId && player.inSpacesuit);
+    this.showMath(state, me, race.mathCue);
     this.showSlot(state, entry ? undefined : me, inSpacesuit);
     this.showSpider(state, entry ? undefined : me?.distance, inSpacesuit);
     const meter = this.get('magnetic-progress');
     meter.style.setProperty('--magnetic-progress', String(progress));
     meter.setAttribute('aria-valuenow', String(Math.floor(progress * 100)));
+  }
+
+  private showMath(state: Snapshot, racer: MagneticRacerView | undefined, cue: SprintMathCue | null): void {
+    let label = '';
+    let detail = '';
+    let lanes = '';
+    if (racer) {
+      switch (cue?.kind) {
+        case 'remember':
+          label = t('sprintMath.remember');
+          detail = cue.expression;
+          break;
+        case 'choose': {
+          label = t('sprintMath.choose');
+          const gate = state.track.magnetic?.mathGates.find(gate => gate.distance === cue.distance);
+          const aligned = gate && sprintMathLane(gate, racer.angle);
+          if (aligned) detail = t('sprintMath.lane', { value: numberLabel(aligned.value) });
+          if (gate) lanes = gate.lanes.map(lane => {
+            const direction = angleBetween(racer.angle, lane.angle) < 0 ? '←' : '→';
+            return `<li data-aligned="${String(lane === aligned)}">${numberLabel(lane.value)}${lane === aligned ? '' : ` <span>${direction}</span>`}</li>`;
+          }).join('');
+          break;
+        }
+        case 'missed':
+          label = t('sprintMath.missed', { value: numberLabel(cue.answer) });
+          break;
+        default:
+          if (racer.mathBoost > 0) label = t('sprintMath.active');
+      }
+    }
+    const status = this.get('magnetic-math');
+    status.hidden = !label;
+    status.dataset.step = cue?.kind ?? '';
+    this.text('magnetic-math-label', label);
+    this.text('magnetic-math-detail', detail);
+    const laneList = this.get('magnetic-math-lanes');
+    laneList.hidden = !lanes;
+    if (lanes !== this.lastLanes) {
+      this.lastLanes = lanes;
+      laneList.innerHTML = lanes;
+    }
   }
 
   private impactLabel(state: Snapshot): string {

@@ -66,9 +66,13 @@ function contentFor(state: Snapshot): RecapContent | null {
     } else if (row.place > 1) score = percentLabel(Math.floor(magneticProgress(row.distance) * 100) / 100);
     return scoreLine(player.pilot, row.id === state.selfId, row.place, score);
   });
+  const self = race.racers.find(racer => racer.id === state.selfId);
+  const total = state.track.magnetic?.mathGates.length ?? 0;
+  const boosts = self && total > 0 ? `<small>${t('sprintMath.count', { count: numberLabel(self.mathBoosts), total: numberLabel(total) })}</small>` : '';
   return {
     mode: 'magnetic-sprint', seconds: race.elapsed, remaining: MODE_RECAP_SECONDS - race.phaseAge,
-    body: `<ol class="mode-recap-scores" aria-label="${t('sprint.standings')}">${rows.join('')}</ol><small>${t('sprint.reforming')}</small>`,
+    body: `<ol class="mode-recap-scores" aria-label="${t('sprint.standings')}">${rows.join('')}</ol>
+      <div class="mode-recap-notes"><small>${t('sprint.reforming')}</small>${boosts}</div>`,
   };
 }
 

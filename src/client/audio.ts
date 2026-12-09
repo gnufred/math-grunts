@@ -35,6 +35,8 @@ export class CueAudio {
     else this.tone(520, 396, 0.32, 'sine', 0.13);
   }
 
+  mathBoost(): void { this.tone(470, 970, 0.21, 'triangle', 0.14); }
+
   bossReveal(): void {
     this.tone(70, 47, 0.65, 'triangle', 0.13);
     this.tone(148, 112, 0.50, 'sine', 0.075);

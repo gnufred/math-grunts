@@ -76,8 +76,10 @@ export function observedSprintThrottle(racer: MagneticRacerView): number {
   if (racer.penalty > 0) return 0;
   const { cruise, boost, brake } = MAGNETIC_SPEED;
   const difference = racer.speed - cruise;
-  return clamp(difference / (difference < 0 ? cruise - brake : boost - cruise), -1, 1);
+  return clamp(difference / (difference < 0 ? cruise - brake : boost - cruise), -1, racer.mathBoost > 0 ? MATH_BOOST_THRUST : 1);
 }
+
+export const MATH_BOOST_THRUST = 1.25;
 
 export class SprintPropulsion extends Group {
   private readonly jets: ReturnType<typeof exhaust>[];
@@ -139,8 +141,8 @@ export class SprintPropulsion extends Group {
       const width = radius * (0.69 + 0.27 * boost + 0.10 * this.surge - 0.12 * brake);
       outer.scale.set(width, width, length);
       core.scale.set(width * 0.63, width * 0.63, length * 0.69);
-      outer.material.opacity = 0.52 + 0.44 * boost - 0.14 * brake;
-      core.material.opacity = 0.80 + 0.20 * boost - 0.19 * brake;
+      outer.material.opacity = Math.min(1, 0.52 + 0.44 * boost - 0.14 * brake);
+      core.material.opacity = Math.min(1, 0.80 + 0.20 * boost - 0.19 * brake);
     }
   }
 

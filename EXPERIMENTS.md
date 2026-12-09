@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Magnetic Sprint math boosts in 10.0.0
+
+Each sprint gives pilots two chances to remember a result and fly through its number. The first equation appears during magnetic lock, and the second appears near the last spider claws. Both disappear before the answer lanes light up. The private read window gives the sprint the delayed recall of Devilish Calculations while leaving time to steer and brake. The course and the server use the same lane angles. [Nintendo’s description](https://www.nintendo.com/en-gb/News/2013/January/Hone-your-powers-of-concentration-with-Dr-Kawashima-s-Devilish-Brain-Training-Can-you-stay-focused-717543.html)
+
+The boss radio covered the answer lanes on a 320-pixel viewport during the first browser check. Moving it up and adding a row of numbered turn cues made the choices readable in French at that width. English and French Chromium runs verified the signs, both read windows, steering into a correct and an incorrect lane, a burst above normal boost, braking, and the boost count on the recap.
+
+All four starting slots reached the first answer at full throttle across 512 seeds in clear-track simulations. A separate spacing check kept both rows clear of hazards across every grade and seed. Two Chromium cockpits and two automated pilots on one WebSocket server used a grade-five sprint fixture. They saw shared choices, and the server awarded the burst and missed-answer feedback independently. All 104 tests passed on Node 22.18 and 24, as did strict lint, the package and archive check, and the Pages build.
+
 ## Maintenance for 9.0.0
 
 Two Chromium tabs reproduced a seat moving back when the old tab refreshed. The room already closed the old socket, but that tab kept saving the token as its own. The old tab now clears its saved seat and returns to the launch bay. Refreshing it leaves the new cockpit in the room. The reconnect regression still verifies that an ordinary interruption preserves a pending answer.

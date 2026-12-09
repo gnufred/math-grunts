@@ -112,6 +112,9 @@ function update(snapshot: Snapshot): void {
   if (magneticPhase !== state?.magneticRace?.phase) {
     if (magneticPhase === 'racing' || magneticPhase === 'regroup') audio.sprint(magneticPhase);
   }
+  const racer = snapshot.magneticRace?.racers.find(racer => racer.id === snapshot.selfId);
+  const previousRacer = state?.magneticRace?.racers.find(racer => racer.id === snapshot.selfId);
+  if (samePilot && racer && previousRacer && racer.mathBoosts > previousRacer.mathBoosts) audio.mathBoost();
   state = snapshot;
   scene?.update(snapshot, losses, focus?.id, now);
   ui.render(snapshot, now < breakupUntil);
