@@ -1,7 +1,7 @@
 import { wireText } from '../shared/i18n/wire-text.ts';
 import type { WireTextKey } from '../shared/i18n/wire-text.ts';
 import type { ContractFormat } from '../shared/contract-format.ts';
-import { BRANCH_SECONDS, MERGE_EXIT_SECONDS, PORTAL_AFTER_DECISION } from '../shared/flight-path.ts';
+import { BRANCH_DURATION_SCALE, BRANCH_SECONDS, MERGE_EXIT_SECONDS, PORTAL_AFTER_DECISION } from '../shared/flight-path.ts';
 import type { DebrisPlacement, EnemyKind, PassageView, PickupView, Route } from '../shared/model.ts';
 import { MINE_RADIUS } from '../shared/obstacles.ts';
 import { SIDE_SECONDS } from '../shared/side-shooter.ts';
@@ -22,7 +22,7 @@ export type CourseStep = TravelStep | ForkStep
   | { kind: 'finish' };
 
 // Solo and crew records can move independently when their times stop being comparable.
-export const COURSE_RECORD_VERSION = { solo: 11, crew: 13 } as const;
+export const COURSE_RECORD_VERSION = { solo: 12, crew: 14 } as const;
 
 const GALLERY = { kind: 'side', id: 'seizure-gallery', label: wireText('mode.sideShooter'), seconds: SIDE_SECONDS } as const;
 const SPRINT = { kind: 'magnetic', id: 'magnetic-sprint', label: wireText('mode.magneticSprint') } as const;
@@ -80,20 +80,25 @@ type PassagePattern = (typeof PASSAGE_LAYOUTS)[number];
 type PassageLayout = PassagePattern['id'];
 const FIXED_HAZARD_TIMES = { 'roll-gate': 3.87, 'floor-beam': 4.62, 'ceiling-beam': 5.38 };
 
+// Passage layouts measure offsets from the split. Stretch them with the branch to spread out encounters.
+function passageTime(offset: number): number {
+  return PORTAL_AFTER_DECISION + offset * BRANCH_DURATION_SCALE;
+}
+
 function placeHazard(hazard: Exclude<Hazard, 'mines'>, layout: PassagePattern, side: number, width: number, difficulty: Difficulty,
   random: Random): DebrisPlacement {
-  const approach = PORTAL_AFTER_DECISION + (random() - 0.5) * 0.17;
+  const timingJitter = (random() - 0.5) * 0.17;
   const offset = (random() - 0.5) * 0.44;
   if (hazard === 'scrap' || hazard === 'canister') {
     const shape = layout[hazard];
-    return { kind: hazard, at: approach + shape.at, x: side * (shape.x + offset), y: shape.y + offset * 0.5,
+    return { kind: hazard, at: passageTime(shape.at + timingJitter), x: side * (shape.x + offset), y: shape.y + offset * 0.5,
       radius: hazard === 'scrap' ? 0.76 : 0.89 };
   }
   if (hazard === 'pillar') {
-    return { kind: hazard, at: approach + layout.pillar.at, x: side * (layout.pillar.x + offset),
+    return { kind: hazard, at: passageTime(layout.pillar.at + timingJitter), x: side * (layout.pillar.x + offset),
       y: 1.85, halfSize: { x: 0.89, y: 4.55, z: 0.68 } };
   }
-  const at = approach + FIXED_HAZARD_TIMES[hazard];
+  const at = passageTime(FIXED_HAZARD_TIMES[hazard] + timingJitter);
   const beamHalfWidth = width * TUNNEL_HALF_WIDTH + 0.08;
   switch (hazard) {
     case 'floor-beam':
@@ -115,9 +120,9 @@ function passageMines(side: number, random: Random): DebrisPlacement[] {
   // Keep the mines between existing obstacles. The high mine leaves the
   // center lane and its roll-gate approach open.
   return [
-    { kind: 'mine', radius: MINE_RADIUS, at: PORTAL_AFTER_DECISION + 0.62,
+    { kind: 'mine', radius: MINE_RADIUS, at: passageTime(0.62),
       x: side * (0.32 + random() * 0.40), y: -0.48 },
-    { kind: 'mine', radius: MINE_RADIUS, at: PORTAL_AFTER_DECISION + 3.28,
+    { kind: 'mine', radius: MINE_RADIUS, at: passageTime(3.28),
       x: -side * (1.3 + random() * 0.60), y: 3.32 },
   ];
 }
@@ -129,7 +134,9 @@ export function planPassage(fork: ForkStep, current: Difficulty, route: Route, r
   const side = random() < 0.5 ? -1 : 1;
   const debris = hazards.flatMap(hazard => hazard === 'mines' ? passageMines(side, random) :
     [placeHazard(hazard, layout, side, width, difficulty, random)]).sort((a, b) => a.at - b.at);
-  const at = PORTAL_AFTER_DECISION + (difficulty >= 4 ? 6.10 + layout.gearShift * 0.3 : 5.02 + layout.gearShift);
+  const mergeAt = PORTAL_AFTER_DECISION + BRANCH_SECONDS;
+  // On the narrowest grades, pilots pick up gear after the walls open at the merge.
+  const at = difficulty >= 4 ? mergeAt + 0.45 + layout.gearShift * 0.3 : passageTime(5.02 + layout.gearShift);
   const pickups: PickupView[] = [
     { x: -layout.gearLane, at, item: 1 }, { x: layout.gearLane, at, item: difficulty >= 2 ? 3 : 2 },
   ];
@@ -137,7 +144,7 @@ export function planPassage(fork: ForkStep, current: Difficulty, route: Route, r
   return {
     difficulty, layout: layout.id, view: { mouthWidth, width, hazardLabel },
     travel: { kind: 'travel', id: `${fork.id}-${route}`, label: wireText(ROUTE_NAME_KEYS[route]),
-      seconds: PORTAL_AFTER_DECISION + BRANCH_SECONDS + MERGE_EXIT_SECONDS, pickups, debris },
+      seconds: mergeAt + MERGE_EXIT_SECONDS, pickups, debris },
   };
 }
 

@@ -623,6 +623,7 @@ void test('the live fork passes from combat to Vesper’s shared route without a
   assert.ok(Math.abs(forkStarted - (recovery.time - expectPresent(recovery.stage).age + RECOVERY_SECONDS)) < 1e-8);
   const [junction] = fork.track.junctions;
   assert.ok(Math.abs(junction.splitAt - forkStarted - 4.5) < 1e-8);
+  assert.ok(Math.abs(junction.mergeAt - junction.splitAt - 8.475) < 1e-8);
   assert.ok(junction.passages.pressure.mouthWidth < junction.passages.bypass.mouthWidth);
 
   game.command(crew[0], { type: 'drive', x: -1, y: 0 });
@@ -651,6 +652,11 @@ void test('the live fork passes from combat to Vesper’s shared route without a
   assert.equal(passed.stage?.id, 'junction-pressure');
   assert.equal(passed.dialogue, null);
   assert.equal(passed.events.filter(event => event.type === 'route').length, 1);
+
+  const atMerge = until(game, snap => snap.time >= junction.mergeAt, { size: 2, x: 0 });
+  assert.equal(atMerge.stage?.id, 'junction-pressure');
+  const canteen = until(game, snap => snap.stage?.id === 'canteen', { size: 2, x: 0 });
+  assert.ok(Math.abs(canteen.time - expectPresent(canteen.stage).age - junction.mergeAt - 0.85) < 1e-8);
 });
 
 void test('a late passage barrier stays at its boosted world station and still hits at crossing', () => {
@@ -658,6 +664,8 @@ void test('a late passage barrier stays at its boosted world station and still h
   const arrival = until(game, snap => snap.stage?.id === 'maintenance-junction-pressure', { pose: flyHardRoutes });
   const obstacle = arrival.debris.find(debris => debris.kind === 'beam');
   assert.ok(obstacle);
+  const junction = expectPresent(arrival.track.junctions.at(-1));
+  assert.ok(obstacle.at > junction.splitAt + 5.65 && obstacle.at < junction.mergeAt);
   assert.equal(obstacle.station, trackDistance(obstacle.at, arrival.track));
   assert.ok(trackSpeed(obstacle.at, arrival.track) > FORWARD_SPEED);
   const approach = until(game, snap => snap.time > obstacle.at - 0.5, { pose: flyHardRoutes });

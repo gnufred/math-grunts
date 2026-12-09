@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Longer Math Tunnel splits in 14.2.4
+
+Flight from the physical split to the merge grew from 5.65 to 8.475 seconds. That adds just over 31 rail units at cruise speed. Hazards and gear inside the branch use the longer schedule. The tightest grades place gear after the merge. Normal best times use new course record versions.
+
+A check of 1,000 seeded passages across both routes and all five grades verified hazard stations, gate timing, and continuous rails at both seams. Chromium flew Flood Bypass solo in Math Challenges and Pressure Line in a two-client Normal room on one machine. Both routes held their geometry through the longer split and eased through the merge into the next fight. All 118 tests passed on Node 22.18 and 24, along with strict lint, the package and archive check, and the Pages build.
+
 ## Gallery patrol pacing in 14.2.3
 
 The opening patrol used to pass a centered ship 2.66 seconds after spawning. The Gallery now defines patrol speed from a closing rate of 4.2 units per second, giving the pilot 4.05 seconds to line up before that flyby. The simulation and the renderer share the speed. A delayed-shot regression failed with the earlier pacing and passed after the change.

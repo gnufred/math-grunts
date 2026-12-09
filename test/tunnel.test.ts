@@ -4,6 +4,7 @@ import { Color, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Vector3 } from 
 import { DIFFICULTIES } from '../src/game/difficulty.ts';
 import { fixtureStyle, lightColor, TunnelScenery } from '../src/client/tunnel-scenery.ts';
 import { TunnelTrack } from '../src/client/tunnel.ts';
+import { BRANCH_SECONDS, PORTAL_AFTER_DECISION } from '../src/shared/flight-path.ts';
 import type { Route, TrackView } from '../src/shared/model.ts';
 import { trackLandmarks, trunkProfile } from '../src/shared/track-layout.ts';
 
@@ -66,7 +67,8 @@ void test('both lane palettes meet the shared rail and only the locked grade fol
   const track: TrackView = {
     junctions: ids.map((id, index) => {
       const lockAt = 19 + 26 * index;
-      return { id, lockAt, splitAt: lockAt + 1.25, mergeAt: lockAt + 6.9,
+      const splitAt = lockAt + PORTAL_AFTER_DECISION;
+      return { id, lockAt, splitAt, mergeAt: splitAt + BRANCH_SECONDS,
         route: route[index], passages: { bypass: DIFFICULTIES[1], pressure: DIFFICULTIES[2] } };
     }),
   };
