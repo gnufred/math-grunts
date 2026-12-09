@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 0.9.0 · 9 December 2026
+
+- Enemy wrecks scatter shield orbs. Fly close to them in the short recovery stretch after each fight for up to 10 shield per orb and three orbs per pilot.
+- The race clock includes recovery stretches. Times on the longer course have their own local records.
+- Multiplayer protocol revision 8 shares orb movement and logs each pilot's collection separately.
+
 ## 0.8.1 · 9 December 2026
 
 - Published the full solo contract and Shipyard on GitHub Pages. The public build loads assets under the project path and links to the source for the deployed version.

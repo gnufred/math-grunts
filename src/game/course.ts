@@ -25,7 +25,7 @@ export const INTRO: CourseStep[] = [
 export const BRANCHES: Record<Route, CourseStep[]> = {
   bypass: [
     { kind: 'travel', id: 'bypass', label: 'Flood Bypass', seconds: 10,
-      pickups: [{ x: 3.8, at: 4.8, item: 'shield' }, { x: -3.8, at: 6.5, item: 1 }, { x: 3.8, at: 6.5, item: 2 }],
+      pickups: [{ x: -3.8, at: 6.5, item: 1 }, { x: 3.8, at: 6.5, item: 2 }],
       debris: [
         { at: 3.9, x: -3.45, y: -0.38, radius: 0.83, kind: 'scrap' },
         { at: 8.15, x: 1.15, y: 1.05, radius: 0.95, kind: 'canister' },
@@ -35,9 +35,7 @@ export const BRANCHES: Record<Route, CourseStep[]> = {
   ],
   pressure: [
     { kind: 'travel', id: 'pressure', label: 'Pressure Line', seconds: 5,
-      // The charge sits past the mouth and before the canister. Give the
-      // pilot a gap to cross the lane or climb before the debris plane.
-      pickups: [{ x: -3.8, at: 1.95, item: 'shield' }, { x: -3.8, at: 3.6, item: 2 }, { x: 3.8, at: 3.6, item: 3 }],
+      pickups: [{ x: -3.8, at: 3.6, item: 2 }, { x: 3.8, at: 3.6, item: 3 }],
       debris: [
         { at: 2.75, x: -3.2, y: -0.18, radius: 0.92, kind: 'canister' },
         { at: 4.65, x: 0.35, y: 0.07, radius: 0.83, kind: 'scrap' },
@@ -51,7 +49,6 @@ export const EXIT: CourseStep[] = [
   { kind: 'dialogue', beat: 'salvage' },
   { kind: 'travel', id: 'salvage', label: 'Salvage Conveyor', seconds: 8.5,
     pickups: [
-      { x: -3.8, at: 3.95, item: 'shield' },
       { x: -3.8, at: 5.5, item: 1 }, { x: 0, at: 5.5, item: 'bomb' }, { x: 3.8, at: 5.5, item: 3 },
     ],
     debris: [
@@ -64,7 +61,6 @@ export const EXIT: CourseStep[] = [
   { kind: 'travel', id: 'approach', label: 'Joint Property Approach', seconds: 5.5,
     pickups: [
       { x: -3.8, at: 3.5, item: 1 }, { x: 0, at: 3.5, item: 2 }, { x: 3.8, at: 3.5, item: 3 },
-      { x: 3.8, at: 4.75, item: 'shield' },
     ],
     debris: [{ at: 2.3, x: 3.5, y: 0.04, radius: 0.78, kind: 'scrap' }],
   },

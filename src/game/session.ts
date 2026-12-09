@@ -1,22 +1,25 @@
 import { clamp, MAX_PILOTS, MAX_SHIELD, PILOTS, RUN_LIMIT } from '../shared/model.ts';
 import type {
   DebrisView, DialogueView, GameEvent, ImpactSource, MathFailureReason, MathReview, Phase, PickupView, PilotId, PlayerView, Route, RunResult,
-  Snapshot, Steering, StoryLine, TrackView,
+  ShieldOrb, Snapshot, StageView, Steering, StoryLine, TrackView,
 } from '../shared/model.ts';
 import type { GameInput } from '../shared/protocol.ts';
 import { MERGE_APPROACH_SECONDS, PORTAL_AFTER_DECISION, SPLIT_APPROACH_DISTANCE, trackDistance } from '../shared/flight-path.ts';
 import { trackLandmarks } from '../shared/track-layout.ts';
+import type { Landmarks } from '../shared/track-layout.ts';
+import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../shared/shield-orbs.ts';
 import { BRANCHES, EXIT, INTRO } from './course.ts';
 import type { CourseStep } from './course.ts';
 import {
   constrainToTunnel, crossesDebris, DEBRIS_DAMAGE, flightPoint, WALL_DAMAGE, WALL_REARM_DISTANCE, WALL_REARM_SECONDS,
 } from './collision.ts';
+import type { FlightPoint } from './collision.ts';
 import { ENEMIES, hitEnemy, makeWave, tickEnemies, viewEnemy } from './encounter.ts';
 import type { Enemy } from './encounter.ts';
 import { BOMB, createMathReview, gradeShot, makeQuestion, WEAPONS } from './math.ts';
 import type { FailedAnswer, Question } from './math.ts';
 import type { MathPractice } from './math-curriculum.ts';
-import { SHIELD_CHARGE } from './pickups.ts';
+import { scatterShieldOrbs, shieldOrbContact } from './shield-recovery.ts';
 import { pick, seededRandom } from './random.ts';
 import type { Random } from './random.ts';
 import { getExchange, JOBS } from './story.ts';
@@ -45,9 +48,11 @@ interface Player extends PlayerView {
   touchingWall: boolean;
   wallReadyAt: number;
   debrisHits: Set<number>;
+  collectedOrbs: Set<number>;
 }
 
-type ActiveStage = Exclude<CourseStep, { kind: 'dialogue' | 'branch' | 'finish' }>;
+type ActiveStage = Exclude<CourseStep, { kind: 'dialogue' | 'branch' | 'finish' }> |
+  { kind: 'recovery'; id: string; label: string; seconds: number };
 
 interface Dialogue {
   id: number;
@@ -81,6 +86,8 @@ export class GameSession {
   private remaining: CourseStep[] = [];
   private dialogue: Dialogue | null = null;
   private enemies: Enemy[] = [];
+  private wavePilots = 1;
+  private shieldOrbs: ShieldOrb[] = [];
   private route: Route | null = null;
   private track: TrackView = { splitAt: null, mergeAt: null };
   private debris: DebrisView[] = [];
@@ -102,7 +109,7 @@ export class GameSession {
     this.players.set(id, {
       id, pilot, x: 0, y: 0, shield: MAX_SHIELD, weapon: 1, bomb: false, armed: false,
       connected: true, ready: this.players.size === 0, steering: NEUTRAL, weaponCycle: { mode: 'rearming', readyAt: 0 },
-      practice: {}, touchingWall: false, wallReadyAt: 0, debrisHits: new Set(),
+      practice: {}, touchingWall: false, wallReadyAt: 0, debrisHits: new Set(), collectedOrbs: new Set(),
     });
     this.revision++;
     return true;
@@ -195,13 +202,13 @@ export class GameSession {
     if (this.phase !== 'flying' || !this.stage) return;
 
     const end = Math.min(this.time + delta, RUN_LIMIT);
-    if (this.stage.kind === 'fork') {
-      // Resolve the leader's position at the lock, then fly the rest of the
-      // tick on the selected rail. Packet timing cannot extend the decision.
-      const lock = this.stageStarted + this.stage.seconds;
-      if (this.time < lock && lock < end) this.flyTo(lock);
+    while (this.phase === 'flying' && this.stage && this.time < end) {
+      // Split ticks at timed decisions so steering in the following stretch
+      // can't change a collection or route choice that just ended.
+      const { kind } = this.stage;
+      const boundary = kind === 'fork' || kind === 'recovery' ? this.stageStarted + this.stage.seconds : end;
+      this.flyTo(Math.min(end, boundary));
     }
-    if (this.phase === 'flying') this.flyTo(end);
   }
 
   private flyTo(end: number): void {
@@ -215,8 +222,8 @@ export class GameSession {
     }
 
     const age = this.time - this.stageStarted;
-    const crossedGates = this.stage.kind === 'combat' ? [] :
-      this.stage.pickups.filter(pickup => before < pickup.at && age >= pickup.at);
+    const crossedGates = 'pickups' in this.stage ?
+      this.stage.pickups.filter(pickup => before < pickup.at && age >= pickup.at) : [];
     const previousX = crossedGates.length ? new Map(this.livingPlayers().map(player => [player.id, player.x])) : null;
     this.movePilots(this.time - previousTime, previousTime);
     if (this.finishIfWiped()) return;
@@ -237,26 +244,30 @@ export class GameSession {
   }
 
   snapshot(id: string): Snapshot {
-    const weaponCycle = this.players.get(id)?.weaponCycle;
+    const player = this.players.get(id);
+    const weaponCycle = player?.weaponCycle;
+    const orbsCollected = player?.collectedOrbs.size ?? 0;
     const living = this.livingPlayers().map(member => member.id);
     const players = [...this.players.values()].map(member => {
       const {
         steering: _steering, weaponCycle: _weaponCycle, touchingWall: _touchingWall, practice: _practice,
-        wallReadyAt: _wallReadyAt, debrisHits: _debrisHits, ...view
+        wallReadyAt: _wallReadyAt, debrisHits: _debrisHits, collectedOrbs: _collectedOrbs, ...view
       } = member;
       return view;
     });
-    const stage = this.stage && {
-      id: this.stage.id, label: this.stage.label, kind: this.stage.kind,
+    const stage: StageView | null = this.stage && {
+      id: this.stage.id, label: this.stage.label,
       age: this.time - this.stageStarted,
       duration: this.stage.kind === 'combat' ? 0 : this.stage.seconds,
-      pickups: this.stage.kind === 'combat' ? [] : this.stage.pickups,
+      pickups: 'pickups' in this.stage ? this.stage.pickups : [],
+      ...(this.stage.kind === 'recovery' ? { kind: this.stage.kind, orbsCollected } : { kind: this.stage.kind }),
     };
     return {
       revision: this.revision, runId: this.runId, phase: this.phase, code: this.code,
       online: Boolean(this.code), selfId: id, hostId: this.hostId, leaderId: this.leaderId,
       players, time: this.time, route: this.route, stage, track: { ...this.track }, debris: this.debris.slice(),
       enemies: this.enemies.filter(enemy => enemy.shield > 0).map(enemy => viewEnemy(enemy, living, this.time)),
+      shieldOrbs: orbsCollected >= ORBS_PER_PILOT ? [] : this.shieldOrbs.filter(orb => !player?.collectedOrbs.has(orb.id)),
       question: weaponCycle?.mode === 'answering' ? weaponCycle.question.prompt : null,
       mathReview: weaponCycle?.mode === 'reviewing' ? weaponCycle.review : null,
       dialogue: this.dialogueFor(id), result: this.result, events: this.events.slice(),
@@ -292,12 +303,14 @@ export class GameSession {
     this.track = { splitAt: null, mergeAt: null };
     this.debris = [];
     this.enemies = [];
+    this.shieldOrbs = [];
     this.remaining = INTRO.slice();
     this.events = [];
     this.counters = { kills: 0, correct: 0, attempted: 0 };
     this.crewSize = crew.length;
     for (const [index, member] of [...this.players.values()].entries()) {
       member.weaponCycle = { mode: 'rearming', readyAt: 0 };
+      member.collectedOrbs.clear();
       Object.assign(member, {
         x: [0, -0.75, 0.75, 1.5][index], y: 0, shield: member.connected ? MAX_SHIELD : 0,
         weapon: 1, bomb: false, armed: false, steering: NEUTRAL,
@@ -314,12 +327,14 @@ export class GameSession {
     this.stage = null;
     this.time = 0;
     this.enemies = [];
+    this.shieldOrbs = [];
     this.events = [];
     this.route = null;
     this.track = { splitAt: null, mergeAt: null };
     this.debris = [];
     for (const player of this.players.values()) {
       player.weaponCycle = { mode: 'rearming', readyAt: 0 };
+      player.collectedOrbs.clear();
       Object.assign(player, {
         ready: player.id === this.hostId, steering: NEUTRAL, shield: MAX_SHIELD, weapon: 1,
         bomb: false, armed: false, practice: {},
@@ -328,6 +343,7 @@ export class GameSession {
   }
 
   private nextStep(): void {
+    if (this.stage?.kind === 'recovery') this.shieldOrbs = [];
     const next = this.remaining.shift();
     if (!next || next.kind === 'finish') {
       this.finish('complete');
@@ -351,8 +367,11 @@ export class GameSession {
       this.track.splitAt = this.stageStarted + next.seconds + PORTAL_AFTER_DECISION;
     }
     if (next.kind === 'combat') {
-      this.enemies = makeWave(next.enemies, this.livingPlayers().map(player => player.id), this.time, () => ++this.serial);
-      for (const player of this.livingPlayers()) {
+      const pilots = this.livingPlayers();
+      this.wavePilots = Math.max(1, pilots.length);
+      this.enemies = makeWave(next.enemies, pilots.map(player => player.id), this.time, () => ++this.serial);
+      for (const player of this.players.values()) {
+        player.collectedOrbs.clear();
         if (player.weaponCycle.mode !== 'reviewing') player.weaponCycle = { mode: 'rearming', readyAt: this.time + 0.45 };
       }
     } else {
@@ -408,6 +427,7 @@ export class GameSession {
           this.damagePilot(player, DEBRIS_DAMAGE, 'debris');
         }
       }
+      if (this.stage?.kind === 'recovery' && player.shield > 0) this.collectShieldOrbs(player, from, to, previousTime, marks);
     }
   }
 
@@ -467,17 +487,6 @@ export class GameSession {
       const startX = previousX.get(player.id) ?? player.x;
       const crossingX = startX + (player.x - startX) * progress;
       if (Math.abs(crossingX - pickup.x) > radius) continue;
-      if (pickup.item === 'shield') {
-        // Everyone who reaches the lane can use the gate once. Restoration
-        // belongs only to that pilot and stops at their existing shield cap.
-        const restored = Math.min(SHIELD_CHARGE.amount, MAX_SHIELD - player.shield);
-        player.shield += restored;
-        this.emit({
-          type: 'pickup', actorId: player.id, pickup: { ...crossing, restored },
-          text: restored ? `+${restored} shield` : 'Shield full',
-        });
-        continue;
-      }
       const bomb = pickup.item === 'bomb';
       const equipped = bomb ? !player.bomb : player.weapon !== pickup.item;
       if (pickup.item === 'bomb') player.bomb = true;
@@ -491,6 +500,21 @@ export class GameSession {
         pickup: { ...crossing, equipped },
         text,
       });
+    }
+  }
+
+  private collectShieldOrbs(player: Player, from: FlightPoint, to: FlightPoint, previousTime: number, marks: Landmarks): void {
+    for (const orb of this.shieldOrbs) {
+      if (player.collectedOrbs.size >= ORBS_PER_PILOT) return;
+      if (player.collectedOrbs.has(orb.id)) continue;
+      const contact = shieldOrbContact(orb, from, to, previousTime, this.time, this.stageStarted, this.track, this.route, marks);
+      if (contact === null) continue;
+      const at = previousTime + (this.time - previousTime) * contact;
+      const position = shieldOrbPosition(orb, at, this.track, this.stageStarted);
+      const restored = Math.min(SHIELD_PER_ORB, MAX_SHIELD - player.shield);
+      player.collectedOrbs.add(orb.id);
+      player.shield += restored;
+      this.emit({ type: 'shield-pickup', actorId: player.id, shieldPickup: { orbId: orb.id, at, position, restored } });
     }
   }
 
@@ -575,11 +599,14 @@ export class GameSession {
         this.damageEnemy(target, damage, player.id);
       }
     }
-    if (this.enemies.every(enemy => enemy.shield <= 0)) {
-      this.enemies = [];
-      this.retireUnfiredShots();
-      this.nextStep();
-    }
+    if (this.stage?.kind === 'combat' && this.enemies.every(enemy => enemy.shield <= 0)) this.beginShieldRecovery(this.stage.id);
+  }
+
+  private beginShieldRecovery(encounterId: string): void {
+    this.enemies = [];
+    this.retireUnfiredShots();
+    this.stage = { kind: 'recovery', id: `recovery-${encounterId}`, label: 'Shield Recovery', seconds: RECOVERY_SECONDS };
+    this.stageStarted = this.time;
   }
 
   private beginMathReview(player: Player, question: Question, failedAnswer: FailedAnswer): void {
@@ -624,6 +651,7 @@ export class GameSession {
     if (hitEnemy(enemy, amount) && enemy.shield === 0) {
       this.counters.kills++;
       this.emit({ type: 'destroy', actorId, enemyId: enemy.id, text: `${ENEMIES[enemy.kind].name} cleared` });
+      this.shieldOrbs.push(...scatterShieldOrbs(enemy, this.time, this.wavePilots, () => ++this.serial));
     }
   }
 
@@ -638,6 +666,7 @@ export class GameSession {
   private finish(reason: RunResult['reason'], bombFailure?: MathFailureReason): void {
     this.phase = reason === 'complete' ? 'won' : 'lost';
     this.dialogue = null;
+    this.shieldOrbs = [];
     this.retireUnfiredShots();
     this.result = { reason, time: this.time, route: this.route, crewSize: this.crewSize, job: this.job.label, ...this.counters };
     if (bombFailure) this.result.bombFailure = bombFailure;

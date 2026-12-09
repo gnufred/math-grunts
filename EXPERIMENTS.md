@@ -1,5 +1,13 @@
 # MATH GRUNTS experiment log
 
+## 9 December 2026 · Gathering shield orbs from wrecks
+
+Each wreck scatters its orbs from the rendered enemy position. While the wave is active, the drops stay ahead of the squad. As the wave ends they settle in space so pilots have 3.25 seconds to fly past the high and low drops. Contact checks both steering axes and the full distance covered in a tick. The route guide starts after that stretch, so the leader has the full decision window. Each crew member can gather their own three orbs for up to 30 shield.
+
+On a scripted Pressure Line run with weapon upgrades and a correct shot every six seconds, steering toward the drops restored 104 shield across the four fights and left 42 at the finish. Skipping the drops ended the run at Impound Patrol. The longer course has a fresh set of best times by crew size, and the previous times remain in browser storage.
+
+Both production builds and all 48 tests passed. In a local Chromium preview of the Pages build, the first solo wreck scattered three orbs. Steering upward and sideways gathered the first and raised shield from 88 to 98. The route guide then opened on schedule. In a two-pilot WebSocket room on one machine, both clients received the same collection event. Only the ship that flew close gained shield, and the other pilot could still gather that orb.
+
 ## 9 December 2026 · Publishing the game on GitHub Pages
 
 The cockpit and Shipyard used root-relative paths for portraits and navigation. The public build now uses the project base path that Pages reports. The Pages workflow builds only the browser game and Shipyard, runs the shared tests, and uploads the static files with a link to the source commit. The Node build continues to serve the frontend and WebSocket rooms together.

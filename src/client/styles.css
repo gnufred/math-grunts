@@ -245,6 +245,15 @@ kbd {
 .guide-item b { display: flex; justify-content: center; align-items: center; gap: 3px; font-size: 0.8rem; }
 .guide-item > span, .stage-guide > span:not(.guide-caption) { font-size: 0.72rem; color: var(--muted); }
 .guide-item > .guide-stat { color: var(--paper); font-weight: 720; }
+.recovery-guide {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto 4ch; align-items: center; gap: 8px;
+  padding: 8px 10px; text-align: left; background: #24353eed; border-top: 2px solid var(--orb);
+  font: 0.76rem/1.26 var(--mono);
+}
+.recovery-guide div { display: grid; gap: 3px; }
+.recovery-guide strong, .recovery-guide b { color: var(--orb); }
+.recovery-guide span { color: var(--paper); }
+.recovery-guide [role="timer"] { text-align: right; font-variant-numeric: tabular-nums; }
 .touch-control { display: none; }
 
 .math {

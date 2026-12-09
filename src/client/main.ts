@@ -57,7 +57,8 @@ function update(snapshot: Snapshot): void {
   for (const event of snapshot.events) {
     if (event.id > lastAudioEvent) {
       lastAudioEvent = event.id;
-      if (event.pickup && (snapshot.phase !== 'flying' || snapshot.time - event.pickup.at > PICKUP_CUE_MAX_AGE)) continue;
+      const pickupAt = event.pickup?.at ?? event.shieldPickup?.at;
+      if (pickupAt !== undefined && (snapshot.phase !== 'flying' || snapshot.time - pickupAt > PICKUP_CUE_MAX_AGE)) continue;
       audio.cue(event, snapshot.selfId);
     }
   }

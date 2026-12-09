@@ -1,8 +1,9 @@
 import { BOMB, WEAPONS } from '../game/math.ts';
-import { PICKUP_DETAILS, SHIELD_CHARGE } from '../game/pickups.ts';
+import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { ENEMIES } from '../game/encounter.ts';
-import { clamp, MAX_SHIELD, PILOTS, RUN_LIMIT } from '../shared/model.ts';
-import type { GameEvent, PickupResult, PilotId, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
+import { clamp, PILOTS, RUN_LIMIT } from '../shared/model.ts';
+import type { GameEvent, PickupResult, PilotId, PlayerView, QuestionView, Snapshot, StageView } from '../shared/model.ts';
+import { ORBS_PER_PILOT, SHIELD_ORB_COLOR, SHIELD_PER_ORB } from '../shared/shield-orbs.ts';
 import { APP_VERSION } from '../shared/version.ts';
 import { crewSlots } from './crew-roster.ts';
 import type { CrewSlot } from './crew-roster.ts';
@@ -26,6 +27,8 @@ const modes = [
   ] : []),
 ];
 const routeNames = { bypass: 'Flood Bypass', pressure: 'Pressure Line' } as const;
+// Recovery adds timed flight to the course, so older runs are a different record.
+const COURSE_RECORD_VERSION = 2;
 
 function esc(value: string): string {
   return value.replace(/[&<>"']/g, character => ({
@@ -43,14 +46,18 @@ export function timecode(seconds: number, hundredths = true): string {
 
 function previousBest(size: number): number | null {
   try {
-    const stored = localStorage.getItem(`math-grunts:best:${size}`);
+    const stored = localStorage.getItem(bestTimeKey(size));
     const value = stored === null ? 0 : Number(stored);
     return Number.isFinite(value) && value > 0 ? value : null;
   } catch { return null; }
 }
 
 function saveBest(size: number, time: number): void {
-  try { localStorage.setItem(`math-grunts:best:${size}`, String(time)); } catch { /* Private sessions can still race. */ }
+  try { localStorage.setItem(bestTimeKey(size), String(time)); } catch { /* Private sessions can still race. */ }
+}
+
+function bestTimeKey(crewSize: number): string {
+  return `math-grunts:best:course-${COURSE_RECORD_VERSION}:${crewSize}`;
 }
 
 function uiTemplate(): string {
@@ -121,7 +128,7 @@ function uiTemplate(): string {
       </div>
 
       <aside class="left-stack">
-        <section id="crew-panel" class="crew-panel heavy-panel" style="--repair:${SHIELD_CHARGE.color}" aria-label="Crew shields">
+        <section id="crew-panel" class="crew-panel heavy-panel" style="--repair:${SHIELD_ORB_COLOR}" aria-label="Crew shields">
           <div class="crew-heading"><span>CREW</span><span>SHIELD</span></div>
           <div id="crew-shields" class="crew-shields"></div>
           <p id="shield-feedback" class="shield-feedback" role="status"></p>
@@ -332,6 +339,7 @@ export class CockpitUI {
     this.root.dataset.view = view;
     this.root.dataset.phase = phase;
     this.root.dataset.stage = state?.stage?.id ?? '';
+    this.root.dataset.stageKind = state?.stage?.kind ?? '';
     this.root.dataset.run = state?.runId ?? '';
     this.root.dataset.time = String(state?.time ?? 0);
     this.get('bay').hidden = view !== 'bay';
@@ -410,7 +418,7 @@ export class CockpitUI {
   private renderFlight(state: Snapshot): void {
     const self = state.players.find(player => player.id === state.selfId);
     if (!self) return;
-    this.get('fire-keys').hidden = state.phase !== 'flying' || Boolean(state.mathReview);
+    this.get('fire-keys').hidden = state.phase !== 'flying' || state.stage?.kind === 'recovery' || Boolean(state.mathReview);
     this.get('stage-label').textContent = state.stage?.label ?? 'Sewage Intake';
     this.get('race-route').textContent = state.route ? `${routeNames[state.route]} · 5:00 cutoff` : '5:00 cutoff';
     this.root.dataset.shield = String(self.shield);
@@ -485,7 +493,8 @@ export class CockpitUI {
     // and still ask the pilot to make different choices when they get there.
     const nextAt = Math.min(...approaching.map(pickup => pickup.at));
     const pickups = approaching.filter(pickup => pickup.at === nextAt);
-    box.hidden = state.phase !== 'flying' || (self.shield > 0 && stage?.kind !== 'fork' && !pickups.length);
+    const timedGuide = stage?.kind === 'fork' || stage?.kind === 'recovery';
+    box.hidden = state.phase !== 'flying' || (self.shield > 0 && !timedGuide && !pickups.length);
     if (box.hidden) {
       this.stageKey = '';
       return;
@@ -493,6 +502,8 @@ export class CockpitUI {
     if (self.shield <= 0) {
       if (this.stageKey !== 'down') box.innerHTML = '<strong>Ship down</strong><span>Spectating your crew</span>';
       this.stageKey = 'down';
+    } else if (stage?.kind === 'recovery') {
+      this.renderRecoveryGuide(box, stage);
     } else if (stage?.kind === 'fork') {
       const leader = state.players.find(player => player.id === state.leaderId) ?? self;
       const selected = leader.x > 0.5 ? 'pressure' : 'bypass';
@@ -512,8 +523,7 @@ export class CockpitUI {
       const remaining = `${Math.max(0, stage.duration - stage.age).toFixed(1)}s`;
       if (countdown && countdown.textContent !== remaining) countdown.textContent = remaining;
     } else {
-      const full = self.shield === MAX_SHIELD;
-      const key = JSON.stringify([self.weapon, self.bomb, full, pickups]);
+      const key = JSON.stringify([self.weapon, self.bomb, pickups]);
       if (this.stageKey !== key) {
         box.innerHTML = `<span class="guide-caption">Line up with the next gate</span><div class="guide-grid">${pickups.map(pickup => {
           const { item } = pickup;
@@ -523,11 +533,7 @@ export class CockpitUI {
           let stat: string;
           let detail: string;
           let status: string;
-          if (item === 'shield') {
-            stat = `Up to +${SHIELD_CHARGE.amount} shield`;
-            detail = '';
-            status = full ? 'Shield full' : '';
-          } else if (item === 'bomb') {
+          if (item === 'bomb') {
             stat = `${BOMB.damage} damage to all enemies`;
             detail = '3 review answers';
             status = self.bomb ? 'Already carried' : '';
@@ -543,6 +549,22 @@ export class CockpitUI {
         this.stageKey = key;
       }
     }
+  }
+
+  private renderRecoveryGuide(box: HTMLElement, stage: Extract<StageView, { kind: 'recovery' }>): void {
+    const key = `recovery:${stage.orbsCollected}`;
+    if (this.stageKey !== key) {
+      box.innerHTML = `<div class="recovery-guide" style="--orb:${SHIELD_ORB_COLOR}">
+        ${pickupIconMarkup('shield')}
+        <div><strong>Fly near the shield orbs</strong><span>+${SHIELD_PER_ORB} shield each</span></div>
+        <b aria-label="Orbs collected">${stage.orbsCollected}/${ORBS_PER_PILOT}</b>
+        <span role="timer" data-recovery-time></span>
+      </div>`;
+      this.stageKey = key;
+    }
+    const timer = box.querySelector('[data-recovery-time]')!;
+    const remaining = `${Math.max(0, stage.duration - stage.age).toFixed(1)}s`;
+    if (timer.textContent !== remaining) timer.textContent = remaining;
   }
 
   private renderMath(question: QuestionView | null): void {
@@ -674,6 +696,9 @@ export class CockpitUI {
           if (event.actorId === state.selfId && event.pickup && state.time - event.pickup.at <= PICKUP_CUE_MAX_AGE) {
             this.renderPickup(event.pickup);
           }
+          if (event.actorId === state.selfId && event.shieldPickup && state.time - event.shieldPickup.at <= PICKUP_CUE_MAX_AGE) {
+            this.renderShieldPickup(event.shieldPickup.restored);
+          }
         }
         this.feedback(event, state.selfId);
       }
@@ -683,11 +708,6 @@ export class CockpitUI {
   private renderPickup(pickup: PickupResult): void {
     this.clearPickup();
     this.pickupUntil = this.updatedAt + 2200;
-    if (pickup.restored !== undefined) {
-      if (pickup.restored > 0) this.get('crew-panel').dataset.repair = 'true';
-      this.get('shield-feedback').textContent = pickup.restored ? `+${pickup.restored} shield` : 'Shield full';
-      return;
-    }
     const { item } = pickup.gate;
     const gear = PICKUP_DETAILS[item];
     const panel = this.get('loadout');
@@ -698,6 +718,13 @@ export class CockpitUI {
     this.get('pickup-feedback').innerHTML = item === 'bomb' ?
       (pickup.equipped ? 'Math Bomb stowed' : 'Math Bomb already carried') :
       `<span class="visually-hidden">${gear.name} </span>${pickup.equipped ? 'Equipped' : 'Already equipped'}`;
+  }
+
+  private renderShieldPickup(restored: number): void {
+    this.clearPickup();
+    this.pickupUntil = this.updatedAt + 2200;
+    if (restored > 0) this.get('crew-panel').dataset.repair = 'true';
+    this.get('shield-feedback').textContent = restored ? `+${restored} shield` : 'Shield full';
   }
 
   private clearPickup(): void {

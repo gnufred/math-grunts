@@ -13,6 +13,7 @@ export interface Enemy {
   kind: EnemyKind;
   x: number;
   depth: number;
+  spawnedAt: number;
   shield: number;
   maxShield: number;
   attackAt: number;
@@ -36,6 +37,7 @@ function makeEnemy(id: number, kind: EnemyKind, slot: number, groupSize: number,
     id, kind, shield, maxShield: shield,
     x: kind === 'moon' || solo ? 0 : lanes[slot % lanes.length],
     depth: kind === 'moon' ? 30 : 20 + (slot % 3) * 7,
+    spawnedAt: now,
     attackAt: now + info.first + (slot % 4) * 0.32,
     assignee, printed: false,
   };
@@ -64,7 +66,7 @@ export function enemyTargets(enemy: Enemy, living: string[]): string[] {
 
 export function viewEnemy(enemy: Enemy, living: string[], time: number): EnemyView {
   return {
-    id: enemy.id, kind: enemy.kind, x: enemy.x, depth: enemy.depth,
+    id: enemy.id, kind: enemy.kind, x: enemy.x, depth: enemy.depth, spawnedAt: enemy.spawnedAt,
     shield: enemy.shield, maxShield: enemy.maxShield, attackingIn: Math.max(0, enemy.attackAt - time),
     targetIds: enemyTargets(enemy, living), phase: enemyPhase(enemy),
   };

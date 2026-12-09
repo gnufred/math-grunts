@@ -15,7 +15,7 @@ interface Plane {
   threshold: number;
 }
 
-interface FlightPoint extends Steering {
+export interface FlightPoint extends Steering {
   distance: number;
 }
 
@@ -80,14 +80,19 @@ export function crossesDebris(from: FlightPoint, to: FlightPoint, debris: Debris
   const { station } = debris;
   const depth = debris.radius + HULL.z;
   if (to.distance < station - depth || from.distance > station + depth) return false;
-  const objectX = debris.x + railX(route, station, marks);
-  const x = (from.x - objectX) / (debris.radius + HULL.x);
-  const y = (from.y - debris.y) / (debris.radius + HULL.y);
-  const z = (from.distance - station) / depth;
-  const dx = (to.x - from.x) / (debris.radius + HULL.x);
-  const dy = (to.y - from.y) / (debris.radius + HULL.y);
-  const dz = (to.distance - from.distance) / depth;
+  const obstacle = flightPoint(debris, station, route, marks);
+  const reach = { x: debris.radius + HULL.x, y: debris.radius + HULL.y, distance: depth };
+  return closestContact(from, to, obstacle, obstacle, reach) !== null;
+}
+
+export function closestContact(from: FlightPoint, to: FlightPoint, targetFrom: FlightPoint, targetTo: FlightPoint, reach: FlightPoint): number | null {
+  const x = (from.x - targetFrom.x) / reach.x;
+  const y = (from.y - targetFrom.y) / reach.y;
+  const z = (from.distance - targetFrom.distance) / reach.distance;
+  const dx = ((to.x - targetTo.x) - (from.x - targetFrom.x)) / reach.x;
+  const dy = ((to.y - targetTo.y) - (from.y - targetFrom.y)) / reach.y;
+  const dz = ((to.distance - targetTo.distance) - (from.distance - targetFrom.distance)) / reach.distance;
   const length = dx * dx + dy * dy + dz * dz;
   const closest = length ? clamp(-(x * dx + y * dy + z * dz) / length, 0, 1) : 0;
-  return (x + closest * dx) ** 2 + (y + closest * dy) ** 2 + (z + closest * dz) ** 2 <= 1;
+  return (x + closest * dx) ** 2 + (y + closest * dy) ** 2 + (z + closest * dz) ** 2 <= 1 ? closest : null;
 }

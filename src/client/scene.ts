@@ -3,8 +3,9 @@ import {
   Float32BufferAttribute, Fog, Group, HemisphereLight, LineBasicMaterial, LineSegments,
   PerspectiveCamera, Scene, Vector3, WebGLRenderer,
 } from 'three';
+import { enemyFlightOffset } from '../shared/enemy-flight.ts';
 import { clamp, PILOTS } from '../shared/model.ts';
-import type { EnemyKind, GameEvent, PickupResult, PickupView, PilotId, Snapshot } from '../shared/model.ts';
+import type { EnemyKind, GameEvent, PickupResult, PickupView, PilotId, ShieldPickup, Snapshot } from '../shared/model.ts';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { FlightEffects } from './effects.ts';
 import { debrisMesh, enemyMesh, pickupMesh } from './meshes.ts';
@@ -13,10 +14,12 @@ import { shipMesh } from './ships/models.ts';
 import { escortDodge } from './escort.ts';
 import { FORWARD_SPEED, PORTAL_AFTER_DECISION, trackDistance, trackSpeed } from '../shared/flight-path.ts';
 import { channelProfile, flightChannel, FLIGHT_CENTER_Y, railX, trackLandmarks } from '../shared/track-layout.ts';
+import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
 import { TunnelTrack } from './tunnel.ts';
 import { WingmateLayer } from './wingmate-layer.ts';
 import { PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
 import { pickupIconTexture } from './pickup-icons.ts';
+import { placeShieldOrb, ShieldOrbLayer } from './shield-orb-layer.ts';
 
 const PREVIEW_X = 3.8;
 const DUST_COUNT = 34;
@@ -43,7 +46,6 @@ interface Ship {
 interface Hostile {
   group: Group;
   kind: EnemyKind;
-  arrived: number;
 }
 
 interface Pickup {
@@ -68,6 +70,7 @@ export class TunnelScene {
   private readonly ships = new Map<string, Ship>();
   private readonly enemies = new Map<number, Hostile>();
   private readonly pickups = new Map<string, Pickup>();
+  private readonly shieldOrbs = new ShieldOrbLayer();
   private readonly obstacles = new Map<number, Group>();
   private readonly effects = new FlightEffects();
   private readonly wingmates: WingmateLayer;
@@ -107,6 +110,7 @@ export class TunnelScene {
     this.scene.add(...lights);
     this.wingmates = new WingmateLayer(this.scene.fog, lights);
     this.hangar.add(shipMesh('vesper'));
+    this.courseObjects.add(this.shieldOrbs.group);
     this.scene.add(this.hangar, this.track.group, this.commsTrack.group, this.courseObjects, this.effects.group);
     this.makeDust();
     this.resize(canvas);
@@ -164,6 +168,8 @@ export class TunnelScene {
     }
     this.syncShips(state);
     this.syncPickups(state, now);
+    this.shieldOrbs.sync(state?.shieldOrbs ?? []);
+    this.canvas.dataset.shieldOrbs = String(state?.shieldOrbs.length ?? 0);
     this.syncDebris(state);
   }
 
@@ -203,6 +209,7 @@ export class TunnelScene {
       if (!comms) {
         this.drawEnemies(state, distance, flightTime);
         this.drawPickups(state, distance, now);
+        this.shieldOrbs.draw(state, flightTime, distance);
         this.drawDebris(state, distance, flightTime);
         this.escortFire(state, flightTime, now);
       }
@@ -245,7 +252,7 @@ export class TunnelScene {
     let accent = '#392930';
     if (channel === 'bypass') accent = '#293c43';
     if (channel === 'pressure') accent = '#4c302c';
-    if (state?.stage?.id === 'joint-property') accent = '#3b2b4a';
+    if (state?.stage?.id === 'joint-property' || state?.stage?.id === 'recovery-joint-property') accent = '#3b2b4a';
     this.fogColor.lerp(this.desiredFog.set(accent), 1 - Math.exp(-2.2 * dt));
     this.fog.color.copy(this.fogColor);
     const range = state?.phase === 'dialogue' ? COMMS_VISIBILITY : FLIGHT_VISIBILITY;
@@ -355,14 +362,16 @@ export class TunnelScene {
   }
 
   private syncEnemies(state: Snapshot | null): void {
-    for (const enemy of state?.enemies ?? []) {
+    if (!state) return;
+    const marks = trackLandmarks(state.track);
+    const station = trackDistance(state.time, state.track);
+    for (const enemy of state.enemies) {
       if (this.enemies.has(enemy.id)) continue;
       const group = enemyMesh(enemy.kind);
-      const time = state?.time ?? 0;
-      const center = railX(state?.route ?? null, trackDistance(time, state?.track) + enemy.depth, trackLandmarks(state?.track));
-      group.position.set(center + enemy.x, 0.45, -enemy.depth - 10);
+      const { x, y, depth } = enemyFlightOffset(enemy, state.time);
+      group.position.set(railX(state.route, station + depth, marks) + x, FLIGHT_CENTER_Y + y, -depth);
       group.scale.setScalar(0.35);
-      this.enemies.set(enemy.id, { group, kind: enemy.kind, arrived: time });
+      this.enemies.set(enemy.id, { group, kind: enemy.kind });
       this.courseObjects.add(group);
     }
   }
@@ -374,11 +383,8 @@ export class TunnelScene {
       if (!model) continue;
       const { group } = model;
       const boss = enemy.kind === 'moon';
-      const arrival = clamp((time - model.arrived) / 0.82, 0, 1);
-      const depth = enemy.depth + (1 - arrival) ** 2 * 11;
-      group.position.z = -depth;
-      group.position.x = railX(state.route, distance + depth, marks) + enemy.x + Math.sin(time * (boss ? 0.83 : 1.75) + enemy.id) * (boss ? 0.23 : 0.62);
-      group.position.y = (boss ? 0.86 : 0.62) + Math.cos(time * 1.61 + enemy.id) * 0.39;
+      const { x, y, depth, arrival } = enemyFlightOffset(enemy, time);
+      group.position.set(railX(state.route, distance + depth, marks) + x, FLIGHT_CENTER_Y + y, -depth);
       group.rotation.z = Math.sin(time * 2.1 + enemy.id) * (boss ? 0.035 : 0.16);
       group.rotation.y = Math.sin(time * 1.2 + enemy.id) * 0.18;
       const warn = enemy.attackingIn <= 1.25;
@@ -496,6 +502,7 @@ export class TunnelScene {
     const ship = event.actorId ? this.ships.get(event.actorId)?.group.position : undefined;
     const target = event.targetId ? this.ships.get(event.targetId)?.group.position : undefined;
     if (event.pickup) this.playPickup(event.pickup, ship, time, event.id);
+    if (event.shieldPickup) this.playShieldPickup(event.shieldPickup, ship, time, event.id);
     if (event.type === 'shot' && ship && enemy) {
       this.effects.beam(ship, enemy, '#dbf38f', time);
       this.effects.burst(enemy, 0.64, 'fire', time, event.id);
@@ -515,6 +522,7 @@ export class TunnelScene {
         this.effects.burst(enemy, 2.2, 'fire', time, event.id);
         this.effects.burst(enemy.clone().add(new Vector3(0.36, 0.34, 0.9)), 1.3, 'fire', time + 0.16, event.id + 1);
       }
+      this.effects.burst(enemy, 0.95, ['#ebffff', SHIELD_ORB_COLOR, '#2799ad'], time + 0.05, event.id + 3);
     }
     if (event.type === 'bomb' && ship) {
       const success = !event.failure;
@@ -546,8 +554,19 @@ export class TunnelScene {
       this.pickups.delete(key);
       this.effects.pickupBurst(origin, color, time, seed);
     }
-    if (ship && (pickup.equipped || pickup.restored)) {
+    if (ship && pickup.equipped) {
       this.effects.transferPickup(origin, ship, pickupIconTexture(item), color, time);
+    }
+  }
+
+  private playShieldPickup(pickup: ShieldPickup, ship: Vector3 | undefined, time: number, seed: number): void {
+    const state = this.state;
+    if (state?.phase !== 'flying' || state.time - pickup.at > PICKUP_CUE_MAX_AGE) return;
+    const distance = trackDistance(this.renderedTime, state.track);
+    const origin = placeShieldOrb(new Vector3(), pickup.position, distance, state.route, trackLandmarks(state.track));
+    this.effects.burst(origin, 1.05, ['#e5ffff', SHIELD_ORB_COLOR, '#53adc5'], time, seed);
+    if (ship && pickup.restored > 0) {
+      this.effects.transferPickup(origin, ship, pickupIconTexture('shield'), SHIELD_ORB_COLOR, time);
     }
   }
 }

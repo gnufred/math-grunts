@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GameSession } from '../src/game/session.ts';
 import { BOMB, WEAPONS } from '../src/game/math.ts';
-import { SHIELD_CHARGE } from '../src/game/pickups.ts';
-import type { Snapshot } from '../src/shared/model.ts';
+import type { ShieldOrb, Snapshot } from '../src/shared/model.ts';
 import { DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
 import { FORWARD_SPEED, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
+import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../src/shared/shield-orbs.ts';
 import { bombBackblastFor } from '../src/client/weapon-feedback.ts';
 import { solve } from './solve.ts';
 
@@ -30,10 +30,11 @@ function clearDialogue(game: GameSession, size: number): void {
   assert.fail('Shared conversation did not finish.');
 }
 
-function steer(game: GameSession, id: string, x: number): void {
+function steer(game: GameSession, id: string, x: number, y?: number): void {
   const player = game.snapshot(id).players.find(candidate => candidate.id === id);
   assert.ok(player);
-  game.command(id, { type: 'drive', x: Math.abs(x - player.x) < 0.45 ? 0 : Math.sign(x - player.x), y: 0 });
+  game.command(id, { type: 'drive', x: Math.abs(x - player.x) < 0.45 ? 0 : Math.sign(x - player.x),
+    y: y === undefined || Math.abs(y - player.y) < 0.28 ? 0 : Math.sign(y - player.y) });
 }
 
 function until(game: GameSession, predicate: (snap: Snapshot) => boolean, options: { size?: number; x?: number; answer?: boolean } = {}): Snapshot {
@@ -313,6 +314,9 @@ test('the live fork passes from combat to Vesper’s shared route without a dial
   game.command(crew[1], { type: 'ready' });
   game.command(crew[0], { type: 'start' });
   until(game, snap => snap.stage?.id === 'inspection', { size: 2 });
+  const recovery = until(game, snap => snap.stage?.kind === 'recovery', { size: 2 });
+  assert.equal(recovery.dialogue, null);
+  assert.equal(recovery.track.splitAt, null);
   const fork = until(game, snap => snap.stage?.kind === 'fork' || snap.phase === 'dialogue', { size: 2 });
   assert.equal(fork.phase, 'flying');
   assert.equal(fork.dialogue, null);
@@ -320,6 +324,7 @@ test('the live fork passes from combat to Vesper’s shared route without a dial
   assert.ok(fork.stage?.kind === 'fork');
   assert.equal(fork.stage.duration, 3.25);
   const forkStarted = fork.time - fork.stage.age;
+  assert.ok(Math.abs(forkStarted - (recovery.time - recovery.stage!.age + RECOVERY_SECONDS)) < 1e-8);
   assert.ok(Math.abs(fork.track.splitAt! - forkStarted - 4.5) < 1e-8);
 
   game.command(crew[0], { type: 'drive', x: -1, y: 0 });
@@ -546,35 +551,88 @@ test('a pilot can downgrade through the outside gate and finish the safer route'
   assert.equal(done.result?.route, 'bypass');
 });
 
-test('a shield gate restores each pilot in its lane once and leaves the other pilot alone', () => {
-  const game = start(3);
-  until(game, snap => snap.players.every(player => player.shield <= 64), { size: 3, answer: false });
-  const bypass = until(game, snap => snap.stage?.id === 'bypass', { size: 3 });
-  for (const id of crew.slice(0, 2)) game.command(id, { type: 'drive', x: 1, y: 0 });
-  game.tick(0.45);
-  for (const id of crew.slice(0, 2)) game.command(id, { type: 'drive', x: 0, y: 0 });
-  const first = until(game, snap => snap.events.some(event => event.pickup?.gate.item === 'shield'), { size: 3 });
-  const repairs = first.events.filter(event => event.pickup?.gate.item === 'shield');
-  assert.deepEqual(repairs.map(event => event.actorId), crew.slice(0, 2));
-  assert.ok(repairs.every(event => event.pickup?.restored === SHIELD_CHARGE.amount));
-  assert.deepEqual(first.players.map(player => player.shield), [
-    bypass.players[0].shield + SHIELD_CHARGE.amount, bypass.players[1].shield + SHIELD_CHARGE.amount, bypass.players[2].shield,
-  ]);
-  game.tick(0.3);
-  assert.deepEqual(game.snapshot(crew[2]).events.filter(event => event.pickup?.gate.item === 'shield'), repairs);
+test('enemy wrecks scatter their own drops and the squad only sweeps past them after the wave clears', () => {
+  const game = start(2);
+  for (let shot = 0; shot < 2; shot++) {
+    const state = until(game, snap => snap.question !== null, { size: 2, answer: false });
+    const question = state.question!;
+    game.command(crew[0], { type: 'answer', question: question.id, values: question.expressions.map(solve) });
+  }
+  const fighting = game.snapshot(crew[0]);
+  const wreck = fighting.events.find(event => event.type === 'destroy');
+  assert.ok(wreck);
+  assert.equal(fighting.enemies.length, 1);
+  assert.equal(fighting.stage?.kind, 'combat');
+  assert.equal(fighting.shieldOrbs.length, 2);
+  assert.ok(fighting.shieldOrbs.every(orb => orb.enemyId === wreck.enemyId));
+  game.tick(1.5);
+  assert.ok(!game.snapshot(crew[0]).events.some(event => event.shieldPickup));
+
+  const recovery = until(game, snap => snap.stage?.kind === 'recovery', { size: 2 });
+  const began = recovery.time - recovery.stage!.age;
+  assert.equal(recovery.enemies.length, 0);
+  assert.equal(recovery.shieldOrbs.length, 4);
+  assert.equal(recovery.question, null);
+  assert.deepEqual(recovery.shieldOrbs, game.snapshot(crew[1]).shieldOrbs);
+  const orb = fighting.shieldOrbs[0];
+  assert.deepEqual(shieldOrbPosition(orb, began, recovery.track, null), shieldOrbPosition(orb, began, recovery.track, began));
+  const later = shieldOrbPosition(orb, began + 0.7, recovery.track, began);
+  assert.equal(later.station, shieldOrbPosition(orb, began, recovery.track, began).station);
 });
 
-test('a shield gate reports the actual gain and caps a topped-up ship at 100', () => {
-  for (const waitForHit of [true, false]) {
-    const game = start(1);
-    if (waitForHit) until(game, snap => snap.players[0].shield < 100, { answer: false });
-    const before = until(game, snap => snap.stage?.id === 'bypass').players[0].shield;
-    const after = until(game, snap => snap.events.some(event => event.pickup?.gate.item === 'shield'), { x: 3.8 });
-    const repair = after.events.find(event => event.pickup?.gate.item === 'shield');
-    assert.equal(after.players[0].shield, 100);
-    assert.equal(repair?.pickup?.restored, 100 - before);
-    assert.equal(repair?.text, waitForHit ? `+${100 - before} shield` : 'Shield full');
+function approachOrb(game: GameSession, orb: ShieldOrb, pilots: string[]): Snapshot {
+  for (let tick = 0; tick < 140; tick++) {
+    const state = game.snapshot(pilots[0]);
+    const collected = state.events.filter(event => event.shieldPickup?.orbId === orb.id).map(event => event.actorId);
+    if (pilots.every(pilot => collected.includes(pilot))) return state;
+    if (state.stage?.kind !== 'recovery') break;
+    for (const pilot of pilots) steer(game, pilot, orb.landing.x, orb.landing.y);
+    game.tick(0.025);
   }
+  assert.fail('The pilots passed the recovery window without gathering this orb.');
+}
+
+test('co-op pilots can gather the same orb independently and an altitude miss leaves shield as-is', () => {
+  const game = start(3);
+  until(game, snap => snap.players.every(player => player.shield < 100), { size: 3, answer: false });
+  const recovery = until(game, snap => snap.stage?.kind === 'recovery', { size: 3 });
+  const orb = [...recovery.shieldOrbs].sort((a, b) => a.landing.depth - b.landing.depth)[0];
+  const after = approachOrb(game, orb, crew.slice(0, 2));
+  assert.deepEqual(after.players.map(player => player.shield), [
+    recovery.players[0].shield + SHIELD_PER_ORB, recovery.players[1].shield + SHIELD_PER_ORB, recovery.players[2].shield,
+  ]);
+  assert.equal(after.shieldOrbs.some(candidate => candidate.id === orb.id), false);
+  assert.equal(game.snapshot(crew[1]).shieldOrbs.some(candidate => candidate.id === orb.id), false);
+  assert.equal(game.snapshot(crew[2]).shieldOrbs.some(candidate => candidate.id === orb.id), true);
+  assert.ok(game.setConnected(crew[1], false));
+  assert.ok(game.setConnected(crew[1], true));
+  assert.equal(game.snapshot(crew[1]).shieldOrbs.some(candidate => candidate.id === orb.id), false);
+  game.tick(0.28);
+  assert.equal(game.snapshot(crew[2]).events.filter(event => event.shieldPickup?.orbId === orb.id).length, 2);
+});
+
+test('sweeping all three solo orbs reports partial repairs and caps the shield gauge at 100', () => {
+  const game = start(1);
+  until(game, snap => snap.players[0].shield === 88, { answer: false });
+  const initial = until(game, snap => snap.stage?.kind === 'recovery');
+  assert.equal(initial.shieldOrbs.length, ORBS_PER_PILOT);
+  const orbs = [...initial.shieldOrbs].sort((a, b) => a.landing.depth - b.landing.depth);
+  for (const orb of orbs) approachOrb(game, orb, [crew[0]]);
+  const full = game.snapshot(crew[0]);
+  assert.equal(full.players[0].shield, 100);
+  assert.equal(full.stage?.kind === 'recovery' && full.stage.orbsCollected, ORBS_PER_PILOT);
+  assert.deepEqual(full.events.flatMap(event => event.shieldPickup ? [event.shieldPickup.restored] : []), [10, 2, 0]);
+  assert.deepEqual(full.shieldOrbs, []);
+});
+
+test('a neutral ship leaves all orbs behind when the route guide opens', () => {
+  const game = start(1);
+  until(game, snap => snap.players[0].shield === 88, { answer: false });
+  const recovery = until(game, snap => snap.stage?.kind === 'recovery');
+  const fork = until(game, snap => snap.stage?.kind === 'fork');
+  assert.equal(fork.players[0].shield, recovery.players[0].shield);
+  assert.deepEqual(fork.shieldOrbs, []);
+  assert.ok(!fork.events.some(event => event.shieldPickup));
 });
 
 test('shield loss can wipe the crew, and the five-minute active clock is a hard cutoff', () => {

@@ -11,7 +11,7 @@ export const PILOTS = {
 
 export type PilotId = keyof typeof PILOTS;
 export type WeaponRank = 1 | 2 | 3;
-export type PickupItem = WeaponRank | 'bomb' | 'shield';
+export type PickupItem = WeaponRank | 'bomb';
 export type MathSkill = 'two-numbers' | 'three-numbers' | 'multiply' | 'multiply-first' | 'parentheses';
 export type ArithmeticOperator = '+' | '−' | '×';
 export type Route = 'bypass' | 'pressure';
@@ -48,6 +48,7 @@ export interface EnemyView {
   kind: EnemyKind;
   x: number;
   depth: number;
+  spawnedAt: number;
   shield: number;
   maxShield: number;
   attackingIn: number;
@@ -92,12 +93,32 @@ export interface PickupView {
   item: PickupItem;
 }
 
-export type PickupResult = {
+export interface PickupResult {
   stageId: string;
   gate: PickupView;
   /** Absolute race time at the gate plane. */
   at: number;
-} & ({ equipped: boolean; restored?: never } | { restored: number; equipped?: never });
+  equipped: boolean;
+}
+
+export interface ShieldOrb {
+  id: number;
+  enemyId: number;
+  releasedAt: number;
+  origin: Steering & { depth: number };
+  landing: Steering & { depth: number };
+}
+
+export interface ShieldOrbPosition extends Steering {
+  station: number;
+}
+
+export interface ShieldPickup {
+  orbId: number;
+  at: number;
+  position: ShieldOrbPosition;
+  restored: number;
+}
 
 export interface DebrisPlacement {
   /** Seconds into the course step, or absolute race seconds in a snapshot. */
@@ -143,18 +164,17 @@ export interface MathReview {
   problems: { solution: WorkedSolution; submitted: number | null }[];
 }
 
-export interface StageView {
+export type StageView = {
   id: string;
   label: string;
-  kind: 'travel' | 'fork' | 'combat';
   age: number;
   duration: number;
   pickups: PickupView[];
-}
+} & ({ kind: 'travel' | 'fork' | 'combat' } | { kind: 'recovery'; orbsCollected: number });
 
 export interface GameEvent {
   id: number;
-  type: 'shot' | 'impact' | 'destroy' | 'bomb' | 'misfire' | 'pickup' | 'route' | 'timeout' | 'down';
+  type: 'shot' | 'impact' | 'destroy' | 'bomb' | 'misfire' | 'pickup' | 'shield-pickup' | 'route' | 'timeout' | 'down';
   actorId?: string;
   targetId?: string;
   enemyId?: number;
@@ -162,6 +182,7 @@ export interface GameEvent {
   source?: ImpactSource;
   failure?: { reason: MathFailureReason; at: number };
   pickup?: PickupResult;
+  shieldPickup?: ShieldPickup;
   text?: string;
 }
 
@@ -193,6 +214,7 @@ export interface Snapshot {
   track: TrackView;
   debris: DebrisView[];
   enemies: EnemyView[];
+  shieldOrbs: ShieldOrb[];
   question: QuestionView | null;
   mathReview: MathReview | null;
   dialogue: DialogueView | null;

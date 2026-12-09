@@ -13,10 +13,9 @@ export class CueAudio {
   cue(event: GameEvent, self: string): void {
     if (event.type === 'shot' && event.actorId === self) this.tone(470, 160, 0.13, 'triangle', 0.13);
     if (event.type === 'impact' && event.targetId === self) this.tone(118, 49, 0.22, 'triangle', 0.18);
-    if (event.type === 'pickup' && event.actorId === self && (event.pickup?.equipped || event.pickup?.restored)) {
-      const shield = event.pickup.restored !== undefined;
-      this.tone(shield ? 410 : 300, shield ? 780 : 640, 0.28, 'sine', 0.14);
-    }
+    if (event.pickup?.equipped && event.actorId === self) this.tone(300, 640, 0.28, 'sine', 0.14);
+    if (event.shieldPickup && event.actorId === self) this.tone(440, 780, 0.21, 'sine', 0.13);
+    if (event.type === 'destroy' && event.actorId === self) this.tone(132, 43, 0.27, 'sawtooth', 0.06);
     if (event.type === 'bomb') this.tone(event.failure ? 108 : 195, 40, 0.42, 'sawtooth', 0.1);
     if (event.type === 'misfire' && event.actorId === self) this.tone(170, 95, 0.14, 'square', 0.065);
     if (event.type === 'timeout' && event.actorId === self) this.tone(245, 100, 0.22, 'triangle', 0.11);

@@ -1,10 +1,13 @@
 import { CanvasTexture, NearestFilter, SRGBColorSpace } from 'three';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
 import type { PickupItem } from '../shared/model.ts';
+import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
+
+type PickupIcon = PickupItem | 'shield';
 
 // Each silhouette is legible at HUD size. The cockpit and the WebGL gates
 // draw from the same pixels so the lane preview matches the item in flight.
-const SHAPES: Record<PickupItem, readonly string[]> = {
+const SHAPES: Record<PickupIcon, readonly string[]> = {
   1: [
     '................',
     '................',
@@ -87,16 +90,16 @@ const SHAPES: Record<PickupItem, readonly string[]> = {
   ],
 };
 
-const cache = new Map<PickupItem, { url: string; texture: CanvasTexture }>();
+const cache = new Map<PickupIcon, { url: string; texture: CanvasTexture }>();
 
-function icon(item: PickupItem): { url: string; texture: CanvasTexture } {
+function icon(item: PickupIcon): { url: string; texture: CanvasTexture } {
   const cached = cache.get(item);
   if (cached) return cached;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 16;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Pickup icon canvas unavailable.');
-  const { color } = PICKUP_DETAILS[item];
+  const color = item === 'shield' ? SHIELD_ORB_COLOR : PICKUP_DETAILS[item].color;
   SHAPES[item].forEach((row, y) => [...row].forEach((pixel, x) => {
     if (pixel === '.') return;
     context.globalAlpha = pixel === '+' ? 0.63 : 1;
@@ -112,10 +115,10 @@ function icon(item: PickupItem): { url: string; texture: CanvasTexture } {
   return created;
 }
 
-export function pickupIconMarkup(item: PickupItem): string {
+export function pickupIconMarkup(item: PickupIcon): string {
   return `<img class="pickup-icon" data-pickup-icon="${item}" src="${icon(item).url}" alt="">`;
 }
 
-export function pickupIconTexture(item: PickupItem): CanvasTexture {
+export function pickupIconTexture(item: PickupIcon): CanvasTexture {
   return icon(item).texture;
 }

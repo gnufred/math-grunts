@@ -6,6 +6,7 @@ import {
 import type { DebrisView, EnemyKind } from '../shared/model.ts';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
 import type { PickupItem } from '../shared/model.ts';
+import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
 import { pickupIconTexture } from './pickup-icons.ts';
 
 const box = new BoxGeometry(1, 1, 1);
@@ -13,6 +14,7 @@ const sphere = new SphereGeometry(1, 8, 5);
 const cone = new ConeGeometry(1, 1, 5);
 const pipe = new CylinderGeometry(1, 1, 1, 8);
 const ring = new TorusGeometry(1, 0.12, 4, 18);
+const orbRing = new TorusGeometry(1, 0.04, 4, 16);
 const jewel = new OctahedronGeometry(1);
 const stone = new DodecahedronGeometry(1, 0);
 
@@ -123,8 +125,18 @@ const PICKUP_RINGS = {
   2: new TorusGeometry(1, 0.035, 4, 6),
   3: new TorusGeometry(1, 0.035, 4, 3),
   bomb: new TorusGeometry(1, 0.037, 4, 14),
-  shield: new TorusGeometry(1, 0.057, 4, 8),
 };
+
+export function shieldOrbMesh(): Group {
+  const orb = new Group();
+  const core = part(jewel, glow('#bdfcff'), 0, 0, 0, 0.37, 0.37, 0.37);
+  const shell = part(sphere, new MeshBasicMaterial({ color: SHIELD_ORB_COLOR, wireframe: true, transparent: true,
+    opacity: 0.46, depthWrite: false }), 0, 0, 0, 0.66, 0.66, 0.66);
+  const orbit = part(orbRing, glow(SHIELD_ORB_COLOR), 0, 0, 0, 0.82, 0.82, 0.82);
+  orbit.rotation.set(0.7, 0.3, 0.21);
+  orb.add(core, shell, orbit);
+  return orb;
+}
 
 export function debrisMesh(obstacle: DebrisView): Group {
   const root = new Group();

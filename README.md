@@ -33,7 +33,9 @@ The [keyboard guide](KEYBOARD.md) lists the controls for every screen.
 
 The squad shares a forward speed that ramps up through the tunnel split and merge and eases back to cruise. At Overflow Junction, the live HUD shows the safer Flood Bypass on the left and the harder Pressure Line on the right. Vesper has 3.25 seconds to steer toward a route before the choice locks. The squad reaches the selected mouth 4.5 seconds after the choice opens.
 
-The cockpit guide shows the next set of gates. Line up laterally with a weapon gate to equip its level. New gear bursts out of the gate and snaps into your ship. The loadout confirms the change or tells you that the gear is already equipped. Fly through a cyan Shield Charge gate to recover up to 30 shield on your ship. Each pilot can collect it once on that pass. The gauge shows how much you recovered.
+The cockpit guide shows the next set of gates. Line up laterally with a weapon gate to equip its level. New gear bursts out of the gate and snaps into your ship. The loadout confirms the change or tells you that the gear is already equipped.
+
+Defeated ships explode and scatter cyan shield orbs. Once the wave is clear, fly near the orbs as the squad passes them. Each gives up to 10 shield, with a limit of three per pilot each fight. In co-op, two pilots can each gather the same orb by flying close to it. The cockpit shows the recovery countdown and the shield restored. Flight continues automatically when the 3.25-second stretch ends.
 
 The opening is clear of debris. Farther into the course, wall scrapes cost 8 shield and debris hits cost 14. Pull away from the wall before another scrape can register. Solo wingmates steer over obstacles in their formation lane and fire cosmetic shots.
 
@@ -45,7 +47,7 @@ A wrong answer or timeout spends the shot and opens a worked answer. Follow the 
 
 The Math Bomb is spent when its three problems open. Get all three right in 18 seconds to deal 70 damage to every enemy. A wrong or late answer costs each active pilot up to 25 shield. The pilot who armed the bomb can review all three worked answers. Each crewmate sees their own damage by the shield bars.
 
-The active stopwatch counts up to a five-minute cutoff. During crew dialogue the walls and lights keep passing the cockpit, and upcoming routes come into view after flight resumes. Race position, enemies, damage, and the stopwatch hold while pilots steer within the current section. In a room, each living pilot can ready the next line, with automatic advance after 18 seconds. Finish with one pilot alive to set a local best for that crew size. A wipe starts a fresh run with fresh math and a new draw from the story exchanges.
+The active stopwatch counts up to a five-minute cutoff, including shield recovery. During crew dialogue the walls and lights keep passing the cockpit, and upcoming routes come into view after flight resumes. Race position, enemies, damage, and the stopwatch hold while pilots steer within the current section. In a room, each living pilot can ready the next line, with automatic advance after 18 seconds. Finish with one pilot alive to set a local best for that crew size and course version. A wipe starts a fresh run with fresh math and a new draw from the story exchanges.
 
 ## Shipyard
 
@@ -60,6 +62,7 @@ Agents can open a reproducible view directly, such as `/shipyard/?pilot=molt&vie
 | Room entry, reconnects, and authoritative snapshots | `server/rooms.ts`, `src/shared/protocol.ts` |
 | Shared flight, combat, and run clock | `src/game/session.ts` |
 | Tunnel sequence, both routes, debris, and pickup gates | `src/game/course.ts`, `src/game/pickups.ts` |
+| Shield-orb scatter, collection, and rendering | `src/game/shield-recovery.ts`, `src/shared/shield-orbs.ts`, `src/client/shield-orb-layer.ts` |
 | Forward speed and distance along the course | `src/shared/flight-path.ts` |
 | Physical track profile and collision rules | `src/shared/track-layout.ts`, `src/game/collision.ts` |
 | Weapon levels, damage, and question construction | `src/game/math.ts` |

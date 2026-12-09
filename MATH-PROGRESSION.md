@@ -27,7 +27,7 @@ The gate sets the weapon's damage immediately. Each pilot starts with the first 
 | Compound Interest | 54 to one enemy | Multiplication before adding or subtracting, then parentheses |
 | Math Bomb | 70 to every enemy | Three review answers in 18 seconds, with a backblast of up to 25 shield per active pilot |
 
-The bomb draws from skills already finished by the pilot and fills empty slots with basic addition and subtraction. It uses the skills available to the equipped weapon. Regular shots advance the sequence. Enemy fire stays live throughout. Pilots recover shield by flying through Shield Charge gates between fights.
+The bomb draws from skills already finished by the pilot and fills empty slots with basic addition and subtraction. It uses the skills available to the equipped weapon. Regular shots advance the sequence. Enemy fire stays live throughout. After clearing a fight, pilots can steer close to the shield orbs scattered by the wrecks.
 
 ## Reviewing a missed shot
 

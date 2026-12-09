@@ -2,13 +2,14 @@
 
 ## What we are building
 
-MATH GRUNTS is a browser speedrun roguelike for one to four salvage pilots. Correct math answers fire weapons under live enemy fire. Pilots recover shield by flying through Shield Charge gates. The crew flies original low-poly ships through an industrial wreck, with absurd adult workplace comedy delivered through cockpit portraits.
+MATH GRUNTS is a browser speedrun roguelike for one to four salvage pilots. Correct math answers fire weapons under live enemy fire. Defeated enemies scatter shield orbs that pilots can gather after clearing the wave. The crew flies original low-poly ships through an industrial wreck, with absurd adult workplace comedy delivered through cockpit portraits.
 
 These are the current gameplay rules to preserve as the game evolves.
 
 - The squad shares forward progress. Each human pilot steers independently on two axes, including while typing an answer. Vesper picks the physical route for the whole squad, independent of who hosts.
 - Render co-op ships on the shared rail at their steering coordinates. The local ship is opaque, and the other crew ships blend at 50% per hull.
 - Math runs during combat. Story dialogue holds race position, enemies, attacks, and the clock. The cockpit scrolls a single visual corridor during comms. Pilots can steer within the held course section, and the whole room gets the same dialogue.
+- Shield recovery is timed flight after each fight. Each pilot can gather three orbs by steering close in both axes. Orbs are available separately to each pilot, and the race clock keeps running.
 - A wrong or expired shot puts only its pilot in math review. Space finishes the review. The pilot can still steer, and combat and the race clock continue for the whole room.
 - Human collision damage follows the visible tunnel walls and authored debris. The opening is clear, and a continuous wall scrape charges once per contact. Solo wingmates dodge and shoot as cosmetic parts of the formation.
 - The race starts fresh after a wipe. Best times are stored locally by crew size, and the five-minute cutoff counts active play.
@@ -18,6 +19,7 @@ These are the current gameplay rules to preserve as the game evolves.
 - Keep gameplay rules in `src/game/` so solo and co-op use the same simulation. In multiplayer, `server/rooms.ts` runs the authoritative session and passes snapshots through `src/shared/protocol.ts`.
 - Use `src/shared/track-layout.ts` for the geometry that both rendering and collision depend on. Put changes to encounters, pickups, and debris in `src/game/course.ts` when they belong to the authored level.
 - Keep forward speed in `src/shared/flight-path.ts`. Convert race time to world distance there so junction geometry, hazards, and the camera follow the same motion through a boost.
+- Keep shield-orb layouts and swept collection in `src/game/shield-recovery.ts`. The renderer and simulation use the same positions from `src/shared/shield-orbs.ts`. Reserve course gates for weapons and bombs.
 - Read the math progression before adding a question family or changing weapon difficulty. Keep prerequisite order and problem generators in `src/game/math-curriculum.ts`. [MATH-PROGRESSION.md](MATH-PROGRESSION.md)
 - Build each practice problem from an arithmetic expression. `src/game/math-solution.ts` works through it once to produce both the graded answer and the visual steps. The session sends the worked solution only to the pilot who missed the shot. The cockpit renders those steps in `src/client/math-review.ts`.
 - Keep keyboard input, focus, HUD, WebGL, audio, and cosmetic motion in `src/client/`. The asset and gameplay source map is in [README.md](README.md).

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { escortDodge } from '../src/client/escort.ts';
 import { constrainToTunnel, crossesDebris, flightPoint } from '../src/game/collision.ts';
-import type { DebrisView } from '../src/shared/model.ts';
+import { shieldOrbContact } from '../src/game/shield-recovery.ts';
+import type { DebrisView, ShieldOrb } from '../src/shared/model.ts';
 import { FORWARD_SPEED } from '../src/shared/flight-path.ts';
 import { trackLandmarks } from '../src/shared/track-layout.ts';
 
@@ -31,6 +32,16 @@ test('a swept debris hit survives a tick that starts and ends past the surface',
   const above = { x: obstacle.x, y: obstacle.y + 2.8 };
   assert.equal(crossesDebris(flightPoint(above, start, null, marks), flightPoint(above, end, null, marks),
     obstacle, null, marks), false);
+});
+
+test('a fast pass can gather an orb between samples and a parallel pass below it misses', () => {
+  const landing = { x: 0, y: 1.65, depth: 22 };
+  const orb: ShieldOrb = { id: 8, enemyId: 7, releasedAt: 0, origin: landing, landing };
+  const track = { splitAt: null, mergeAt: null };
+  const from = flightPoint({ x: -3.1, y: landing.y }, 18.15, null, marks);
+  const to = flightPoint({ x: 3.1, y: landing.y }, 25.85, null, marks);
+  assert.equal(shieldOrbContact(orb, from, to, 1.65, 2.35, 0, track, null, marks), 0.5);
+  assert.equal(shieldOrbContact(orb, { ...from, y: 0 }, { ...to, y: 0 }, 1.65, 2.35, 0, track, null, marks), null);
 });
 
 test('a wingmate climbs for an upcoming object in its lane and comes back afterwards', () => {

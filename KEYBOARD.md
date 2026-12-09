@@ -4,7 +4,7 @@
 
 | Key | Action |
 | --- | --- |
-| **↑ ↓ ← →** | Steer a living ship up, down, left, and right. The arrows work during crew dialogue, while typing an answer, and while reviewing a miss. Hold two directions to steer diagonally. |
+| **↑ ↓ ← →** | Steer a living ship up, down, left, and right, including through shield orbs after fights. The arrows work during crew dialogue, while typing an answer, and while reviewing a miss. Hold two directions to steer diagonally. |
 | **Space** | Continue from a worked answer or the current crew portrait. In co-op a portrait waits for the crew, and a worked answer waits for its pilot. |
 | **Enter** | Fire the current weapon or detonate an armed Math Bomb when the required fields are filled. Enter also works as a secondary shortcut for Continue. |
 | **Number keys** | Type an integer answer in the focused field. Standard text editing keys work inside the field. |
