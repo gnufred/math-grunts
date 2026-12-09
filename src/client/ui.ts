@@ -492,11 +492,6 @@ export class CockpitUI {
     if (view !== 'lobby') this.crewBay.closeDossier();
     this.get('lobby').hidden = view !== 'lobby';
     this.get('flight').hidden = view !== 'flight';
-    const comms = this.get('crew-reaction');
-    const reports = this.get('flight-reports');
-    if (view === 'flight' && !state?.fastMath) {
-      if (comms.parentElement !== reports) reports.append(comms);
-    } else if (comms.parentElement !== this.root) this.get('pause-indicator').before(comms);
     if (view !== 'bay' && this.joinVisible) this.hideJoin();
 
     if (view === 'bay') {
@@ -525,11 +520,21 @@ export class CockpitUI {
     const showSalvageResult = showResults && !state?.fastMath;
     const revealResult = resultPanel.hidden && showSalvageResult;
     resultPanel.hidden = !showSalvageResult;
+    this.placeCrewReaction(view === 'flight' && !state?.fastMath, showSalvageResult && state?.result?.reason === 'wipe');
     if (state && showSalvageResult) this.renderResult(state);
     this.fastMathHud.render(state, view === 'flight', showResults);
     this.modeRecapHud.render(view === 'flight' ? state : null);
     if (revealResult) resultPanel.focus({ preventScroll: true });
     if (wasPaused && !state?.paused && view === 'flight') this.restoreFlightFocus();
+  }
+
+  private placeCrewReaction(inFlight: boolean, inWipeDebrief: boolean): void {
+    const comms = this.get('crew-reaction');
+    const container = inWipeDebrief ? this.get('result-scroll') : inFlight ? this.get('flight-reports') : this.root;
+    if (comms.parentElement === container) return;
+    if (inWipeDebrief) container.prepend(comms);
+    else if (inFlight) container.append(comms);
+    else this.get('pause-indicator').before(comms);
   }
 
   private renderVerticalTouchControls(mode: FlightMode): void {

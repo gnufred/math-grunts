@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 20.0.1
+
+- Give the crew’s last words a full-width card above the wipe debrief, with a larger portrait and dialogue.
+
 ## 20.0.0
 
 - Score each room for the squad. Math Tunnel and Gallery count damage dealt minus damage taken. Magnetic Sprint awards more points for a faster first finish.

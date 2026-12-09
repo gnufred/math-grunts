@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Wipe dialogue in 20.0.1
+
+The crew reaction leads the scrollable wipe debrief with a larger portrait and dialogue. Keeping it inside the debrief leaves the return buttons in view when the text wraps. The first phone check still picked up the overlay’s width limit, so that rule now applies only to reactions outside the debrief.
+
+Chromium verified the English desktop and French 320-pixel layouts after a full crew wipe. The final line remained on screen, and returning to the Crew Bay cleared it.
+
 ## Shared room scores in 20.0.0
 
 The schedule gives Normal 13 rooms and Math Challenges 11. The fork, branch, and merge share a score at the chosen grade. Combat and recovery share a room, with shield repair recorded separately from damage. Story cards hold the clock and the score. Wipes and cutoffs preserve the interrupted room’s points.

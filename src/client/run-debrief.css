@@ -8,7 +8,7 @@
   gap: 8px;
 }
 
-.cockpit[data-view="result"]:has(.result:not([hidden])) .crew-reaction {
+.cockpit[data-view="result"]:has(.result:not([hidden])) > .crew-reaction {
   position: relative;
   inset: auto;
   flex: none;
@@ -31,15 +31,32 @@
   padding: clamp(13px, 2.4vw, 23px);
 }
 #result-scroll {
-  display: grid; grid-template: "summary route" auto "pilots pilots" auto / minmax(0, .85fr) minmax(0, 1.65fr);
+  --debrief-areas: "summary route" "pilots pilots";
+  display: grid; grid-template-areas: var(--debrief-areas); grid-template-columns: minmax(0, .85fr) minmax(0, 1.65fr);
   align-items: start; align-content: start; gap: 12px clamp(13px, 3vw, 30px);
 }
+#result-scroll:has(> .crew-reaction:not([hidden])) { grid-template-areas: "reaction reaction" var(--debrief-areas); }
 .result-scroll:focus-visible { outline: 2px solid var(--lime); outline-offset: -2px; }
 
 .result:is([data-reason="wipe"], [data-reason="limit"]) { --result-accent: #ff9c8b; }
 .result:focus-visible { outline: 1px solid var(--result-accent); outline-offset: -3px; }
 .result[data-reason="wipe"] { animation: reveal-wipe 220ms ease-out; }
 @keyframes reveal-wipe { from { opacity: 0; } to { opacity: 1; } }
+
+.result-scroll > .crew-reaction {
+  position: static; grid-area: reaction; width: 100%; pointer-events: auto;
+  grid-template-columns: clamp(52px, 8vw, 100px) minmax(0, 1fr);
+  align-items: center; gap: clamp(10px, 2vw, 24px); padding: clamp(10px, 2vw, 20px);
+  border-inline-start-width: 4px; border-radius: 4px;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--speaker, var(--lime)) 13%, #211b24), #28212b 70%);
+}
+.result-scroll > .crew-reaction img { display: block; width: 100%; border-radius: 3px; }
+.result-scroll > .crew-reaction strong { font-size: clamp(.95rem, 1.7vw, 1.18rem); }
+.result-scroll > .crew-reaction header span { font-size: clamp(.74rem, 1.25vw, .9rem); }
+.result-scroll > .crew-reaction p {
+  max-inline-size: 58ch; font-size: clamp(1.12rem, 2.4vw, 1.65rem); font-weight: 720; line-height: 1.25;
+  overflow-wrap: anywhere; text-wrap: pretty;
+}
 
 .debrief-summary { grid-area: summary; display: grid; gap: 12px; }
 .debrief-overview h2 {
@@ -202,7 +219,8 @@
 .debrief-legacy { display: grid; gap: 8px; color: var(--muted); font-size: .88rem; }
 
 @media (max-width: 670px) {
-  #result-scroll { grid-template: "summary" "pilots" "route" / minmax(0, 1fr); gap: 12px; }
+  #result-scroll { --debrief-areas: "summary" "pilots" "route"; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #result-scroll:has(> .crew-reaction:not([hidden])) { grid-template-areas: "reaction" var(--debrief-areas); }
   .debrief-overview h2 { text-wrap: wrap; }
   .debrief-clock { margin-top: 8px; padding: 6px 0; }
   .debrief-totals-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

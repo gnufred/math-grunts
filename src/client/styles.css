@@ -547,7 +547,7 @@ kbd {
 .crew-reaction strong { color: var(--speaker, var(--lime)); font: 750 0.8rem/1.2 var(--mono); }
 .crew-reaction header span { color: #ffafb7; font: 0.68rem/1.2 var(--mono); }
 .crew-reaction p { font-size: 0.83rem; line-height: 1.3; }
-.cockpit:is([data-view="wreck"], [data-view="result"]) .crew-reaction { top: 64px; }
+.cockpit:is([data-view="wreck"], [data-view="result"]) > .crew-reaction { top: 64px; }
 
 .game-menu {
   width: min(calc(100% - 32px), 350px); padding: 22px; color: var(--paper); border-top: 2px solid var(--lime);
@@ -671,7 +671,7 @@ kbd {
   }
   .magnetic-math-lanes li { padding: 3px; border: 1px solid #ffd17c45; background: #d78a291b; }
   .magnetic-math-lanes li[data-aligned="true"] { background: var(--sprint-math); color: #24201c; }
-  .cockpit:is([data-view="wreck"], [data-view="result"]) .crew-reaction { width: min(290px, calc(100% - 2 * var(--edge))); }
+  .cockpit:is([data-view="wreck"], [data-view="result"]) > .crew-reaction { width: min(290px, calc(100% - 2 * var(--edge))); }
   .flight-keys { display: none; }
   .math, .math[data-bomb="true"] {
     width: min(91%, 410px); padding: 9px;
