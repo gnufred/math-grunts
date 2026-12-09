@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Off the Clock in 27.0.2
+
+The debrief cue used a second kick an eighth note after the rim click and held a pad close to the piano’s register. The revision pairs the downbeat kick and beat-three rim click with bass accents. Lower chord voicings give the piano space, and two short vibraphone replies sit in the rests. The dominant leads into a held D minor triad before the loop repeats.
+
+The game synth rendered both versions at 13.333 seconds, with matching measured loop endpoints and integrated levels within 0.1 LUFS. Chromium played and downloaded the new MIDI from Music Garage. A seeded Math Challenges clear started the debrief on the next downbeat, with the tunnel cue fading 55 ms before it. Strict lint, the test suite, and the Pages build passed.
+
 ## Junk Yard ship list in 27.0.1
 
 The Ships category now shows the four pilot ships. Previously shared spacesuit links open the corresponding pilot’s ship at the saved camera angle. Chromium verified the English desktop list, the French picker at 320 pixels, and the saved links. Strict lint, the test suite, and the Pages build passed.

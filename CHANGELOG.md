@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 27.0.2
+
+- Rearrange Off the Clock with a steadier half-time pulse, softer chord voicings, and a quiet D-minor finish.
+
 ## 27.0.1
 
 - Remove spacesuit exhibits from the Junk Yard and rename the category to Ships. Shared spacesuit links open the corresponding pilot’s ship.

@@ -12,12 +12,12 @@ Open **Music Garage** beside **Junk Yard** to audition the same synth mix used i
 | `sprint.mid` | Magnet Run | 12 | Quarter-note kick, offbeat octave bass, and a square lead that states the theme in the first bar. |
 | `fast.mid` | Carry the One | 12 | Mallet calls and replies over a light arcade beat. |
 | `boss.mid` | Final Notice | 16 | Low brass and floor toms, with a higher brass reply before the return to D minor. |
-| `debrief.mid` | Off the Clock | 8 | Electric piano and a soft rim click bring the theme back down to a quiet finish. |
+| `debrief.mid` | Off the Clock | 8 | Electric piano over a steady half-time bass and rim pulse, with short vibraphone replies and a quiet D-minor landing. |
 
 ## Editing the score
 
 - The cues share **144 BPM, 4/4** and open on D minor. The recurring figure is **D–F–E–A**. Quiet cues feel half as fast because the main backbeat lands on beat 3. Busier cues use beats 2 and 4.
-- The [arrangements](arrangements.mjs) give each bar its harmony, melody, and any reply or fill. Motifs recur with a deliberate change at the end of the phrase. The [grooves](grooves.mjs) hold the bass, chord, and drum patterns. Position and length are in sixteenths, with step 0 at the downbeat.
+- The [arrangements](arrangements.mjs) give each bar its harmony, melody, and any reply or fill. A cue can supply its own chord voicings. Motifs recur with a deliberate change at the end of the phrase. The [grooves](grooves.mjs) hold the bass, chord, and drum patterns. Position and length are in sixteenths, with step 0 at the downbeat.
 - Keep the bass and kick clear first. Set the snare or clap accents, then write a short melody over that groove. Repeat the idea before changing its ending. Give an answer part the space left by the main phrase. [Ableton’s backbeat lesson](https://learningmusic.ableton.com/make-beats/backbeats.html) · [Open Music Theory on phrase forms](https://viva.pressbooks.pub/openmusictheory/chapter/hybrid-phrase-level-forms/)
 - Export with separate instrument channels and General MIDI channel 10 for percussion. Mark the start at bar 1 and place `LOOP_END` on the next downbeat after the final complete bar. Without that marker, the player uses the last MIDI event. The browser reads note lengths, velocities, tempo, time signatures, programs, channel volume (CC7), and pan (CC10). Print sustain-pedal or other DAW-specific automation into the notes for the browser.
 - Run `npm run music:compose -- sprint` to recreate one cue or `npm run music:compose` for all seven. This overwrites the selected files. If you replace a cue by hand, keep the DAW session and use its exported MIDI as that cue’s source.

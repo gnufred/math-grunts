@@ -26,6 +26,7 @@ const sprintTheme = [[0, 'D5', 2, 111], [2, 'F5', 2, 93], [4, 'E5', 3, 88], [8, 
 const galleryRiff = [[0, 'D4', 3, 107], [4, 'F4', 2, 94], [6, 'A4', 3, 101], [10, 'G4', 2, 88], [12, 'F4', 3, 93]];
 const mathCall = [[0, 'D5', 2, 104], [4, 'F5', 2, 89], [6, 'E5', 2, 84], [8, 'A5', 3, 101]];
 const bossCall = [[0, 'D4', 5, 115], [6, 'F4', 2, 97], [8, 'E4', 2, 89], [10, 'A4', 5, 111]];
+const debriefTheme = [[0, 'D4', 4, 92], [4, 'F4', 2, 81], [6, 'E4', 2, 73], [8, 'A4', 6, 88]];
 
 export const arrangements = {
   bay: {
@@ -176,17 +177,25 @@ export const arrangements = {
   },
   debrief: {
     title: 'Off the Clock',
-    instruments: [4, 89, 33, 46], levels: [97, 63, 87, 61, 61],
-    bass: 'pedal', chords: 'sustain', drums: 'soft',
+    instruments: [4, 89, 33, 11], levels: [101, 57, 91, 63, 59],
+    bass: 'debrief', chords: 'debrief', drums: 'debrief',
+    voicings: {
+      Dm7: ['D2', 'F3', 'A3', 'C4'],
+      Fmaj7: ['F2', 'E3', 'A3', 'C4'],
+      Gm7: ['G2', 'F3', 'Bb3', 'D4'],
+      A7: ['A2', 'E3', 'G3', 'C#4'],
+      Dm: ['D2', 'A2', 'F3', 'A3'],
+    },
     bars: [
-      bar('Dm9', crewTheme),
-      bar('Bbmaj7', [[0, 'F4', 4, 87], [6, 'D4', 3, 77], [10, 'A4', 4, 84]]),
-      bar('Fmaj7', [[0, 'C5', 7, 94], [8, 'A4', 4, 87]]),
-      bar('Cadd9', [[0, 'G4', 6, 86]], { response: [[9, 'E5', 3, 68], [13, 'D5', 2, 62]] }),
-      bar('Dm9', crewTheme),
-      bar('Gm7', [[0, 'Bb4', 7, 91], [8, 'G4', 5, 83]]),
-      bar('A7', [[0, 'E4', 6, 85], [8, 'C#4', 5, 77]]),
-      bar('Dm9', [[0, 'D4', 10, 81]], { response: [[5, 'F4', 4, 67], [9, 'A4', 3, 63]], chords: 'release', drums: 'breath' }),
+      bar('Dm7', debriefTheme),
+      bar('Bbmaj7', [[0, 'F4', 6, 85], [8, 'D4', 4, 77]], { response: [[12, 'A4', 3, 66]] }),
+      bar('Fmaj7', [[0, 'C5', 7, 91], [8, 'A4', 5, 83]]),
+      bar('Cadd9', [[0, 'G4', 6, 84], [8, 'E4', 5, 78]]),
+
+      bar('Dm7', debriefTheme),
+      bar('Gm7', [[0, 'Bb4', 6, 87], [8, 'G4', 4, 80]], { response: [[12, 'D5', 3, 64]] }),
+      bar('A7', [[0, 'E4', 6, 82], [8, 'C#4', 6, 76]]),
+      bar('Dm', [[0, 'D4', 12, 88]], { bass: 'pedal', chords: 'release', drums: 'debriefEnd' }),
     ],
   },
 };
@@ -196,7 +205,7 @@ export function arrange(score, parts) {
   for (const [index, measure] of score.bars.entries()) {
     const barStart = index * BEATS_PER_BAR;
     const at = step => barStart + step / STEPS_PER_BEAT;
-    const [root, ...voicing] = harmony[measure.chord];
+    const [root, ...voicing] = score.voicings?.[measure.chord] ?? harmony[measure.chord];
 
     for (const [step, pitch, length, velocity] of measure.melody) lead.note(pitch, at(step), length / STEPS_PER_BEAT, velocity);
     for (const [step, pitch, length, velocity] of measure.response ?? []) reply.note(pitch, at(step), length / STEPS_PER_BEAT, velocity);
