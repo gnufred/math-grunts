@@ -2,6 +2,10 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Junk Yard ship list in 27.0.1
+
+The Ships category now shows the four pilot ships. Previously shared spacesuit links open the corresponding pilot’s ship at the saved camera angle. Chromium verified the English desktop list, the French picker at 320 pixels, and the saved links. Strict lint, the test suite, and the Pages build passed.
+
 ## Accumulating Math Tunnel weapons in 27.0.0
 
 Rotating through individually ranked weapons initially made a new level 1 type dilute stronger shots. Several scripted crews reached the last boss with too little shield. The verified build grants 14 damage to the whole loadout per pickup, plus the firing weapon's own damage. A duplicate raises the level for just its own operation. The three stops share a seeded offer order, with the center always available to keep the current loadout.

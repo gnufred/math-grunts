@@ -33,7 +33,7 @@ export type Animation = keyof typeof ANIMATIONS;
 type ArmedBoss = Exclude<BossId, 'spider'>;
 type Patrol = Exclude<EnemyKind, ArmedBoss>;
 type Subject =
-  | { kind: 'ship' | 'suit'; pilot: PilotId }
+  | { kind: 'ship'; pilot: PilotId }
   | { kind: 'patrol'; enemy: Patrol }
   | { kind: 'boss'; enemy: ArmedBoss }
   | { kind: 'spider' | 'repo-clamp' };
@@ -59,16 +59,6 @@ const ships: Exhibit[] = pilots.map(pilot => ({
   description: SHIP_DESIGNS[pilot].briefKey,
   color: SHIP_DESIGNS[pilot].color,
   clips: ['drift', 'roll', 'boost', 'brake'],
-}));
-const suits: Exhibit[] = pilots.map(pilot => ({
-  id: `${pilot}-suit`,
-  group: 'ships',
-  subject: { kind: 'suit', pilot },
-  name: PILOTS[pilot].name,
-  subtitle: 'junkYard.spacesuit',
-  description: `junkYard.description.suit.${pilot}`,
-  color: PILOTS[pilot].color,
-  clips: ['drift', 'boost', 'brake'],
 }));
 
 const patrolDescriptions: Record<Patrol, PlainMessageKey> = {
@@ -105,7 +95,6 @@ const bosses: Exhibit[] = (Object.keys(bossDemonstrations) as ArmedBoss[]).map(e
 
 export const EXHIBITS: readonly Exhibit[] = [
   ...ships,
-  ...suits,
   ...patrols,
   {
     id: 'repo-clamp',

@@ -14,7 +14,8 @@ export type View = keyof typeof VIEWS;
 export function readInspection(params: URLSearchParams) {
   const requested = params.get('model') ?? params.get('pilot');
   const id = requested === 'flying-cat' ? 'repo-clamp' : requested;
-  const exhibit = EXHIBITS.find(item => item.id === id) ?? EXHIBITS[0];
+  // Previously shared spacesuit links open the corresponding pilot's ship.
+  const exhibit = EXHIBITS.find(item => item.id === id || (item.group === 'ships' && `${item.id}-suit` === id)) ?? EXHIBITS[0];
   const view = (Object.keys(VIEWS) as View[]).find(angle => angle === params.get('view')) ?? 'quarter';
   return { exhibit, view };
 }

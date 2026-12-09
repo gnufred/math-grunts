@@ -142,7 +142,6 @@ button, select { cursor: pointer; }
 }
 
 .yard-list button[aria-pressed="true"] { border-color: var(--model-color); background: #3a3447; }
-.yard-list small { display: block; color: var(--yard-muted); font-size: 0.68rem; font-weight: 500; }
 .yard-picker { display: none; }
 
 .model-heading { padding: 12px clamp(12px, 1.6vw, 20px); }

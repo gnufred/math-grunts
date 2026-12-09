@@ -155,19 +155,12 @@ function showGroup(category: ExhibitGroup, exhibit?: Exhibit): void {
     const element = button(exhibitName(entry));
     element.dataset.model = entry.id;
     element.style.setProperty('--model-color', entry.color);
-    if (entry.subject.kind === 'suit') {
-      const type = document.createElement('small');
-      type.textContent = t('junkYard.spacesuit');
-      element.append(type);
-    }
     element.addEventListener('click', () => {
       if (selected !== entry) showExhibit(entry);
     });
     return element;
   }));
-  picker.replaceChildren(...entries.map(entry => new Option(
-    entry.subject.kind === 'suit' ? `${exhibitName(entry)} · ${t('junkYard.spacesuit')}` : exhibitName(entry), entry.id,
-  )));
+  picker.replaceChildren(...entries.map(entry => new Option(exhibitName(entry), entry.id)));
   showExhibit(exhibit ?? entries[0]);
 }
 

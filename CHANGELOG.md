@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 27.0.1
+
+- Remove spacesuit exhibits from the Junk Yard and rename the category to Ships. Shared spacesuit links open the corresponding pilot’s ship.
+
 ## 27.0.0
 
 - Start with Addition and accumulate six operation-based weapons. New types join the firing rotation, and repeated pickups raise that weapon's damage and math level up to 3.

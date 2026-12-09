@@ -157,7 +157,7 @@ Press **Enter**, **Space**, or **Fire** to submit a typed answer or a complete t
 
 ## Junk Yard
 
-Open **Junk Yard** from the launch bay to browse the crew’s ships and spacesuits, enemy patrols, and bosses. Each model has a description and animations from the game. Drag to orbit, scroll or pinch to zoom, or choose a camera view. The address holds the selected model and camera preset so you can share a view, for example `/junk-yard/?model=spider&view=front`.
+Open **Junk Yard** from the launch bay to browse the crew’s ships, enemy patrols, and bosses. Each model has a description and animations from the game. Drag to orbit, scroll or pinch to zoom, or choose a camera view. The address holds the selected model and camera preset so you can share a view, for example `/junk-yard/?model=spider&view=front`.
 
 ## Music Garage
 

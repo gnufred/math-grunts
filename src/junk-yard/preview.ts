@@ -3,7 +3,6 @@ import { BossHull } from '../client/boss-meshes.ts';
 import { enemyMesh } from '../client/meshes.ts';
 import { RepoClampMesh } from '../client/navigation-hazard-meshes.ts';
 import { shipMesh } from '../client/ships/models.ts';
-import { Spacesuit } from '../client/ships/spacesuits.ts';
 import { SprintPropulsion } from '../client/sprint-propulsion.ts';
 import { SprintSpiderMesh } from '../client/sprint-spider-mesh.ts';
 import { EnemyCharge } from '../client/weapon-effects.ts';
@@ -22,15 +21,15 @@ interface Preview {
   draw(clip: Animation, elapsed: number, dt: number): void;
 }
 
-function pilotPreview(pilot: PilotId, suit: boolean): Preview {
-  const hull = suit ? new Spacesuit(pilot) : shipMesh(pilot);
-  const drive = new SprintPropulsion(hull, suit, false);
+function shipPreview(pilot: PilotId): Preview {
+  const hull = shipMesh(pilot);
+  const drive = new SprintPropulsion(hull, false, false);
   const body = new Group().add(hull, drive);
   return {
     rig: body,
     body: hull,
     draw(clip, time, dt) {
-      body.position.y = Math.sin(time * 2.0) * (suit ? 0.09 : 0.17);
+      body.position.y = Math.sin(time * 2.0) * 0.17;
       body.rotation.y = Math.sin(time * 0.85) * 0.20;
       const beat = time % 4;
       if (clip === 'roll') {
@@ -124,8 +123,7 @@ function repoClampPreview(): Preview {
 
 export function previewExhibit({ subject }: Exhibit): Preview {
   switch (subject.kind) {
-    case 'ship': return pilotPreview(subject.pilot, false);
-    case 'suit': return pilotPreview(subject.pilot, true);
+    case 'ship': return shipPreview(subject.pilot);
     case 'patrol':
     case 'boss': return enemyPreview(subject.enemy);
     case 'spider': return spiderPreview();
