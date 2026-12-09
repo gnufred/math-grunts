@@ -6,6 +6,7 @@ import type { Material } from 'three';
 import { seededRandom } from '../game/random.ts';
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import { MAGNETIC_LENGTH, MAGNETIC_RADIUS, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
+import type { Difficulty } from '../shared/model.ts';
 import { SIDE_SECONDS } from '../shared/side-shooter.ts';
 import {
   CELL_LENGTH, cellSpans, passageProfile, profileX, trunkProfile,
@@ -14,31 +15,30 @@ import {
 import type { Channel, ChannelProfile, ChannelSpan, JunctionLandmark, Landmarks } from '../shared/track-layout.ts';
 import { ROUND_FACETS, roundedFrame } from './magnetic-scenery.ts';
 import { isMesh } from './release-model.ts';
+import { fixtureStyle, lightColor, TunnelScenery } from './tunnel-scenery.ts';
+import type { TunnelLight, TunnelStyle } from './tunnel-scenery.ts';
 
 const AHEAD = 148;
 const BEHIND = 27;
-const COLORS: Record<Channel, string[]> = {
-  trunk: ['#504550', '#5b3b3e', '#3d333c', '#503844', '#392d3b', '#4b3442', '#41343e', '#56383c'],
-  bypass: ['#314a50', '#43575d', '#2c3f4a', '#41515b', '#2e3b46', '#394b54', '#304652', '#40565d'],
-  pressure: ['#62464a', '#754f42', '#512f38', '#694141', '#462e3e', '#5d3742', '#523542', '#786054'],
+const LAMP_STATION = 4.7;
+const FACET_SHADE = [0.96, 1.10, 0.86, 1.13, 0.76, 0.96, 0.83, 1.04];
+const RIBS_BY_GRADE: Record<Difficulty, readonly number[]> = {
+  1: [0.2, 8.15], 2: [0.2, 8.15, 13.3], 3: [0.2, 6.7, 11.6],
+  4: [0.2, 6.7, 11.6, 14.8], 5: [0.2, 6.7, 9.2, 11.6, 14.8],
 };
-const TRIM: Record<Channel, string> = { trunk: '#93665c', bypass: '#599594', pressure: '#b17455' };
-const RAIL: Record<Channel, string> = { trunk: '#c28a69', bypass: '#88b4a1', pressure: '#e9a064' };
+const MARKERS_BY_GRADE: Record<Difficulty, readonly number[]> = {
+  1: [], 2: [11.4], 3: [9.6, 11.4], 4: [9.6, 11.4, 13.2], 5: [9.6, 11.4, 13.2, 15],
+};
 const bodyMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.94, side: DoubleSide });
 const drainMaterial = new MeshStandardMaterial({ color: '#655961', roughness: 0.9, side: DoubleSide });
 const trimBox = new BoxGeometry(1, 1, 1);
-const tinyLamp = new MeshBasicMaterial({ color: '#f5bc8d' });
+const tinyLamp = new MeshBasicMaterial();
 const gateColors = { bypass: new MeshBasicMaterial({ color: '#bdd776' }), pressure: new MeshBasicMaterial({ color: '#f4a078' }) };
-const MAGNETIC_PANELS = ['#263d47', '#2d4852', '#34505a', '#2b414d'].map(tint => new Color(tint));
-const MAGNETIC_RIB = new Color('#537e82');
-const MAGNETIC_RAIL = new Color('#72bfb8');
-const GALLERY_PANELS = ['#414a50', '#40515a', '#354349', '#344a4d'].map(tint => new Color(tint));
-const GALLERY_RIB = new Color('#80725a');
-const galleryFixture = new MeshStandardMaterial({ color: '#293940', roughness: 0.9 });
-const galleryLamp = new MeshBasicMaterial({ color: '#87aaab' });
+const galleryFixture = new MeshStandardMaterial({ roughness: 0.9 });
 
 type Frame = [number, number, number];
-type FixtureBatches = Map<Material, Matrix4[]>;
+type FixtureBatches = Map<Material, { matrix: Matrix4; color: Color }[]>;
+type LightAt = (station: number) => TunnelLight;
 
 interface Cell {
   group: Group;
@@ -53,6 +53,7 @@ interface Portal {
 interface Corridor {
   channel: Channel;
   profile: ChannelProfile;
+  station: number;
 }
 
 interface SceneryCell {
@@ -68,8 +69,10 @@ function sceneryCells(span: Pick<ChannelSpan, 'start' | 'end'>, offset: number):
   return cells;
 }
 
-function quad(positions: number[], colors: number[], tint: Color, a: Frame, b: Frame, c: Frame, d: Frame): void {
-  for (const point of [a, b, c, a, c, d]) {
+function quad(positions: number[], colors: number[], front: Color, back: Color, a: Frame, b: Frame, c: Frame, d: Frame): void {
+  const points = [a, b, c, a, c, d];
+  for (const [index, point] of points.entries()) {
+    const tint = index < 2 || index === 3 ? front : back;
     positions.push(...point);
     colors.push(tint.r, tint.g, tint.b);
   }
@@ -95,70 +98,114 @@ function overlapsGallery(start: number, end: number, station: number | undefined
   return station !== undefined && start < station + SIDE_SECONDS * FORWARD_SPEED + 27 && end > station - 23;
 }
 
-function addFixture(batches: FixtureBatches, material: Material, position: Frame, size: Frame): void {
-  const instance = new Matrix4().makeScale(...size).setPosition(...position);
+function addFixture(batches: FixtureBatches, material: Material, color: Color, position: Frame, size: Frame, rotation = 0): void {
+  const matrix = rotation === 0 ? new Matrix4().makeScale(...size) : new Matrix4().makeRotationZ(rotation).scale(new Vector3(...size));
+  matrix.setPosition(...position);
+  const instance = { matrix, color };
   const batch = batches.get(material);
   if (batch) batch.push(instance);
   else batches.set(material, [instance]);
 }
 
-function addGalleryFixtures(batches: FixtureBatches, profile: ChannelProfile, z: number): void {
+function addGalleryFixtures(batches: FixtureBatches, profile: ChannelProfile, z: number, style: TunnelStyle, lamp: Color): void {
   const wallX = profileX(profile, -TUNNEL_HALF_WIDTH);
-  addFixture(batches, galleryFixture, [wallX + 0.06, 1.18, z], [0.13, 2.95, 4.65]);
-  for (const y of [-0.08, 2.43]) {
-    addFixture(batches, galleryLamp, [wallX + 0.14, y, z - 0.67], [0.07, 0.075, 2.85]);
+  addFixture(batches, galleryFixture, style.floor, [wallX + 0.055, 1.34, z], [0.11, 3.15, 5.2]);
+  for (const y of [0.12, 1.5, 2.55]) {
+    addFixture(batches, tinyLamp, lamp, [wallX + 0.13, y, z - 0.55], [0.055, 0.085, 2.75]);
   }
 }
 
-function skin(span: Pick<ChannelSpan, 'channel' | 'start' | 'end'>, origin: number,
-  profileAt: (station: number) => ChannelProfile, scenery: SceneryCell[], magnetic?: number, galleryStation?: number): Mesh {
+function addRailLamps(batches: FixtureBatches, profile: ChannelProfile, z: number,
+  roundness: number, style: TunnelStyle, lamp: Color, marker: boolean): void {
+  if (roundness > 0) {
+    // Follow the skin all the way through the turnout. A fixed circular
+    // radius would put the lights in the flight lane during the transition.
+    const facets = marker ? [12, 44] : [5, 22, 38, 55];
+    for (const facet of facets) {
+      const [x, y] = roundedFrame(facet, profile, z, 0.98, roundness);
+      const [nextX, nextY] = roundedFrame(facet + 1, profile, z, 0.98, roundness);
+      addFixture(batches, tinyLamp, lamp, [x, y, z], [0.28, 0.055, marker ? 0.42 : 2.15], Math.atan2(nextY - y, nextX - x));
+    }
+    return;
+  }
+
+  for (const side of [-1, 1]) {
+    if (marker) {
+      addFixture(batches, tinyLamp, lamp, [profileX(profile, side * 6.17), 6.02, z], [0.24, 0.07, 0.53]);
+    } else if (style.mount === 'ceiling') {
+      addFixture(batches, tinyLamp, lamp, [profileX(profile, side * 4.45), 6.02, z], [0.47, 0.075, 2.36]);
+    } else {
+      const upright = style.mount === 'upright';
+      addFixture(batches, tinyLamp, lamp, [profileX(profile, side * 9.49), upright ? 3.13 : 3.56, z],
+        [0.08, upright ? 1.16 : 0.13, upright ? 0.33 : 3.26]);
+    }
+  }
+}
+
+function litPanel(tint: Color, sample: TunnelLight, lamp: Color, wall: number, wash: number, trim: boolean): Color {
+  const base = trim ? 'rib' : wall === 0 ? 'floor' : 'wall';
+  return lightColor(tint, sample, base).multiplyScalar(FACET_SHADE[wall])
+    .lerp(lamp, wash * (wall === 0 || trim ? 0.045 : 0.12));
+}
+
+function skin(span: Pick<ChannelSpan, 'start' | 'end'>, origin: number, offset: number,
+  profileAt: (station: number) => ChannelProfile, lightAt: LightAt, scenery: SceneryCell[],
+  magnetic?: number, galleryStation?: number): Mesh {
   const positions: number[] = [];
   const colors: number[] = [];
-  const tones = COLORS[span.channel].map(value => new Color(value));
-  const trim = new Color(TRIM[span.channel]);
-  const rail = new Color(RAIL[span.channel]);
   const facets = magnetic === undefined ? TUNNEL_POINTS.length : ROUND_FACETS;
-  const tint = new Color();
+  const frontTint = new Color();
+  const backTint = new Color();
+  const frontLamp = new Color();
+  const backLamp = new Color();
+  // Bake a gentle falloff around the main lamp into the skin itself. The
+  // effect needs no point lights, shadow maps or per-frame animation.
+  const washAt = (station: number) => 0.5 + 0.5 * Math.cos((station + offset - LAMP_STATION) * 2 * Math.PI / CELL_LENGTH);
   function sweep(start: number, end: number, inset: number, trimPass: boolean): void {
     const front = profileAt(start);
     const back = profileAt(end);
+    const frontLight = lightAt(start);
+    const backLight = lightAt(end);
+    lightColor(frontLamp, frontLight, 'lamp');
+    lightColor(backLamp, backLight, 'lamp');
+    const frontWash = washAt(start);
+    const backWash = washAt(end);
     const za = origin - start;
     const zb = origin - end;
     const from = magnetic === undefined ? 0 : magneticRoundness(start - magnetic);
     const to = magnetic === undefined ? 0 : magneticRoundness(end - magnetic);
-    const blend = (from + to) / 2;
     const frame = magnetic === undefined ? framePoint : roundedFrame;
     // The Gallery cutaway can share a cell with the Sprint's flat entrance.
     // Keep it open until the cylinder itself starts rounding out.
-    const gallery = blend === 0 && overlapsGallery(start, end, galleryStation);
+    const gallery = from + to === 0 && overlapsGallery(start, end, galleryStation);
     for (let side = 0; side < facets; side++) {
       const wall = Math.floor(side * TUNNEL_POINTS.length / facets);
       // Remove only the camera-facing skin and ribs. The physical collision
       // planes stay intact, with floor and ceiling visible from the side.
       if (gallery && wall >= 1 && wall <= 3) continue;
       const next = (side + 1) % facets;
-      const tone = tones[Math.floor(side * tones.length / facets)];
-      tint.copy(trimPass ? trim : tone);
-      if (blend > 0) tint.lerp(trimPass ? MAGNETIC_RIB : MAGNETIC_PANELS[Math.floor(side / 3) % 4], blend);
-      if (gallery) tint.copy(trimPass ? GALLERY_RIB : GALLERY_PANELS[wall % 4]);
-      quad(positions, colors, tint,
+      litPanel(frontTint, frontLight, frontLamp, wall, frontWash, trimPass);
+      litPanel(backTint, backLight, backLamp, wall, backWash, trimPass);
+      quad(positions, colors, frontTint, backTint,
         frame(side, front, za, inset, from), frame(next, front, za, inset, from),
         frame(next, back, zb, inset, to), frame(side, back, zb, inset, to));
     }
     if (trimPass) return;
     for (const side of [-1, 1]) {
-      tint.copy(rail).lerp(MAGNETIC_RAIL, blend);
-      quad(positions, colors, tint, magneticRail(front, side, za, -1, from), magneticRail(front, side, za, 1, from),
+      lightColor(frontTint, frontLight, 'rail');
+      lightColor(backTint, backLight, 'rail');
+      quad(positions, colors, frontTint, backTint, magneticRail(front, side, za, -1, from), magneticRail(front, side, za, 1, from),
         magneticRail(back, side, zb, 1, to), magneticRail(back, side, zb, -1, to));
     }
   }
   for (let station = span.start; station < span.end; station += 4) sweep(station, Math.min(station + 4, span.end), 1, false);
-  const ribs = span.channel === 'pressure' ? [0.1, 6.4, 12.6] : [0.18, 8.15];
   for (const cell of scenery) {
-    for (const offset of ribs) {
-      const start = Math.max(span.start, cell.start + offset);
-      const end = Math.min(span.end, cell.start + offset + (offset < 1 ? 1.15 : 0.31));
-      if (end > start) sweep(start, end, offset < 1 ? 0.969 : 0.99, true);
+    const style = fixtureStyle(lightAt(Math.min(span.end, Math.max(span.start, cell.start + LAMP_STATION))));
+    const ribs = RIBS_BY_GRADE[style.grade];
+    for (const band of ribs) {
+      const start = Math.max(span.start, cell.start + band);
+      const end = Math.min(span.end, cell.start + band + (band < 1 ? 1.15 : 0.31));
+      if (end > start) sweep(start, end, band < 1 ? 0.969 : 0.99, true);
     }
   }
   const geometry = new BufferGeometry();
@@ -168,7 +215,8 @@ function skin(span: Pick<ChannelSpan, 'channel' | 'start' | 'end'>, origin: numb
   return new Mesh(geometry, bodyMaterial);
 }
 
-function createCell(index: number, marks: Landmarks, offset: number, corridor?: Corridor, magnetic?: number, gallery?: number): Cell {
+function createCell(index: number, marks: Landmarks, offset: number, appearance: TunnelScenery, corridor?: Corridor,
+  magnetic?: number, gallery?: number): Cell {
   const station = index * CELL_LENGTH;
   const group = new Group();
   const fixtures: FixtureBatches = new Map();
@@ -178,25 +226,42 @@ function createCell(index: number, marks: Landmarks, offset: number, corridor?: 
       passageProfile(span.channel, at, span.junction) : trunkProfile(at, marks));
     const scenery = sceneryCells(span, offset);
     const round = span.channel === 'trunk' && overlapsMagnetic(span.start, span.end, magnetic) ? magnetic : undefined;
-    group.add(skin(span, station, profileAt, scenery, round, span.channel === 'trunk' ? gallery : undefined));
+    const cutaway = span.channel === 'trunk' ? gallery : undefined;
+    const lightAt = (at: number) => appearance.lightAt(corridor?.station ?? at, span.channel);
+    group.add(skin(span, station, offset, profileAt, lightAt, scenery, round, cutaway));
     const channelId = span.channel === 'trunk' ? 71 : span.channel === 'bypass' ? 31 : 87;
     for (const cell of scenery) {
       const random = seededRandom(Math.imul(cell.index, 4567) + channelId);
-      const at = cell.start + 2.2 + random() * 11;
-      if (at < span.start || at >= span.end) continue;
-      if (round !== undefined && magneticRoundness(at - round) > 0) continue;
-      const profile = profileAt(at);
-      if (span.channel === 'trunk' && overlapsGallery(at, at, gallery)) addGalleryFixtures(fixtures, profile, station - at);
-      for (const sign of [-1, 1]) {
-        addFixture(fixtures, tinyLamp, [profileX(profile, sign * 6.57), 5.85, station - at], [0.56, 0.07, 1.28]);
+      const at = cell.start + LAMP_STATION + (random() - 0.5) * 1.5;
+      const sample = lightAt(Math.min(span.end, Math.max(span.start, at)));
+      const style = fixtureStyle(sample);
+      if (at >= span.start && at < span.end) {
+        const lamp = lightColor(new Color(), sample, 'lamp');
+        const profile = profileAt(at);
+        const blend = round === undefined ? 0 : magneticRoundness(at - round);
+        if (blend === 0 && overlapsGallery(at, at, cutaway)) addGalleryFixtures(fixtures, profile, station - at, style, lamp);
+        else addRailLamps(fixtures, profile, station - at, blend, style, lamp, false);
+      }
+      const markerColor = lightColor(new Color(), sample, 'lamp').multiplyScalar(0.43 + 0.055 * style.grade);
+      for (const position of MARKERS_BY_GRADE[style.grade]) {
+        const crossing = cell.start + position;
+        if (crossing < span.start || crossing >= span.end) continue;
+        const profile = profileAt(crossing);
+        const blend = round === undefined ? 0 : magneticRoundness(crossing - round);
+        if (blend === 0 && overlapsGallery(crossing, crossing, cutaway)) {
+          addFixture(fixtures, tinyLamp, markerColor, [profileX(profile, -9.49), 3.32, station - crossing], [0.09, 0.13, 0.62]);
+        } else addRailLamps(fixtures, profile, station - crossing, blend, style, markerColor, true);
       }
     }
   }
   // Batch repeated fixtures within a cell so each material needs one draw.
   // Keeping the batches local preserves cell culling and the scenery offset.
-  for (const [material, transforms] of fixtures) {
-    const batch = new InstancedMesh(trimBox, material, transforms.length);
-    transforms.forEach((transform, index) => batch.setMatrixAt(index, transform));
+  for (const [material, instances] of fixtures) {
+    const batch = new InstancedMesh(trimBox, material, instances.length);
+    instances.forEach(({ matrix, color }, index) => {
+      batch.setMatrixAt(index, matrix);
+      batch.setColorAt(index, color);
+    });
     group.add(batch);
   }
   return { group, station };
@@ -247,6 +312,7 @@ function freeCell(cell: Cell): void {
 
 export class TunnelTrack {
   readonly group = new Group();
+  private readonly appearance: TunnelScenery;
   private readonly cells = new Map<number, Cell>();
   private portals: Portal[] = [];
   private marks: Landmarks = [];
@@ -256,9 +322,13 @@ export class TunnelTrack {
   private magneticStation?: number;
   private galleryStation?: number;
 
-  setCorridor(channel: Channel, profile: ChannelProfile): void {
+  constructor(appearance = new TunnelScenery()) {
+    this.appearance = appearance;
+  }
+
+  setCorridor(channel: Channel, profile: ChannelProfile, station: number): void {
     this.clearCells();
-    this.corridor = { channel, profile };
+    this.corridor = { channel, profile, station };
   }
 
   setSceneryOffset(offset: number): void {
@@ -270,6 +340,15 @@ export class TunnelTrack {
   clearCells(): void {
     for (const cell of this.cells.values()) freeCell(cell);
     this.cells.clear();
+  }
+
+  refreshScenery(firstChangedStation: number): void {
+    if (firstChangedStation === Infinity) return;
+    for (const [index, cell] of this.cells) {
+      if (cell.station + CELL_LENGTH < firstChangedStation) continue;
+      freeCell(cell);
+      this.cells.delete(index);
+    }
   }
 
   setMagneticSection(station: number | undefined): void {
@@ -301,12 +380,7 @@ export class TunnelTrack {
     if (unchanged === keys.length && unchanged === this.geometryKeys.length) return;
 
     const affected = Math.min(this.marks[unchanged]?.approach ?? Infinity, next[unchanged]?.approach ?? Infinity);
-    for (const [index, cell] of this.cells) {
-      if (cell.station + CELL_LENGTH > affected) {
-        freeCell(cell);
-        this.cells.delete(index);
-      }
-    }
+    this.refreshScenery(affected);
     this.marks = next;
     this.geometryKeys = keys;
     for (const portal of this.portals) {
@@ -331,7 +405,7 @@ export class TunnelTrack {
     for (let index = first; index <= last; index++) {
       let cell = this.cells.get(index);
       if (!cell) {
-        cell = createCell(index, this.marks, this.sceneryOffset, this.corridor, this.magneticStation, this.galleryStation);
+        cell = createCell(index, this.marks, this.sceneryOffset, this.appearance, this.corridor, this.magneticStation, this.galleryStation);
         this.cells.set(index, cell);
         this.group.add(cell.group);
       }

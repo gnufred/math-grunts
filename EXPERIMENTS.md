@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Sector lighting in 14.2.0
+
+Most of the shared corridor reused one palette. The new pass follows the run from the warm intake through the green canteen, steel-blue impound, violet arbitration hall, amber Gallery, blue Sprint, and the final chamber and exit. Each sector sets its floor, walls, fog, and fixture placement. The five route grades vary the wall shade, rib spacing, and density of inset guide lights within that palette.
+
+The renderer blends colors between rail stations and bakes the wash around each lamp into the tunnel surface. The lights are steady, batched fixtures. Sprint lamps follow the wall through the turnout. A fork lock can change the fade several meters before the merge, so the renderer refreshes cached cells from the start of that fade. The seam test checks both candidate lanes, the locked grade, and the survey a reconnecting pilot receives.
+
+Chromium reached the exit on both an all-bypass run and an all-pressure run reaching grade five. Desktop captures covered each sector, and French touch captures compared grades one and five in the standalone Gallery and Sprint under reduced motion. The denser Sprint sample drew about 18,600 triangles in its main pass. Two clients on one local WebSocket server saw the same grade-five Gallery colors, and a guest reload recovered the same seat and palette. All 117 tests passed on Node 22.18 and 24. Strict lint, the package and archive check, and the Pages build also passed.
+
 ## Interface review in 14.1.0
 
 The launch bay gives solo and room play clear entry points. One Crew Bay picker names the five ways to play and reveals difficulty for Race and Side Shooter or scoring tiers for Fast Math. In flight, the crew shields stay together, and the active panel carries the task, timer, and relevant feedback. These changes apply clear-language, objective, and disclosure guidance to each screen. [Game Accessibility Guidelines](https://gameaccessibilityguidelines.com/use-simple-clear-language/) · [Xbox objective clarity](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/109) · [Nielsen Norman Group on progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/)

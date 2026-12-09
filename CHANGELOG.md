@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 14.2.0
+
+- Give the intake, canteen, impound, arbitration hall, Gallery, Sprint, and finale their own palettes and light fixtures.
+- Build up wall ribs and inset guide lights as the route gets harder. Colors blend along the existing rail as branches join and flight modes change.
+
 ## 14.1.0
 
 - Simplify the launch bay and combine the five ways to play into one Crew Bay picker. Pin launch and ready actions on small screens and show room-code errors in the join dialog.

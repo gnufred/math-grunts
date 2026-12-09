@@ -55,6 +55,7 @@ MATH GRUNTS is a browser speedrun roguelike for one to four salvage pilots. The 
 - Play hull breakups on newly observed zero-shield transitions in `src/client/ship-breakups.ts`. Hold the results panel during the final explosion. Keep the simulation and the surviving pilots on their regular timelines, and make any pending worked answer available from the wipe screen.
 - Keep the hull and tunnel visible around the combat console. `src/client/flight-guide.ts` uses the session's lane reach and entrance geometry to show the next cue. `src/client/crew-shields.ts` updates the roster meters in place.
 - Survey the tunnel in `src/client/tunnel.ts` and composite translucent hulls in `src/client/wingmate-layer.ts`. The main scene can retain a still frame during shared pause and pilot selection. Repaint on state, viewport, or WebGL context changes.
+- Keep sector palettes, route accents, and grade-dependent lighting in `src/client/tunnel-scenery.ts`. Anchor transitions to the surveyed rail so they look the same after a reconnect. Bake light spill into the tunnel skin and batch wall fixtures per cell. Give hazards, shield orbs, and route openings enough contrast to read over the scenery.
 
 ## Keyboard controls
 

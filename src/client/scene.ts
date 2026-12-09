@@ -21,6 +21,7 @@ import type { Landmarks } from '../shared/track-layout.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
 import { sideTurnBlend } from '../shared/side-shooter.ts';
 import { TunnelTrack } from './tunnel.ts';
+import { lightColor, TunnelScenery } from './tunnel-scenery.ts';
 import { WingmateLayer } from './wingmate-layer.ts';
 import { PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
 import { pickupIconTexture } from './pickup-icons.ts';
@@ -106,8 +107,9 @@ export class TunnelScene {
     color: '#d3ef83', transparent: true, opacity: 0.82, depthWrite: false,
   }));
   private readonly camera = new PerspectiveCamera(65, 1, 0.12, 170);
-  private readonly track = new TunnelTrack();
-  private readonly coastingTrack = new TunnelTrack();
+  private readonly appearance = new TunnelScenery();
+  private readonly track = new TunnelTrack(this.appearance);
+  private readonly coastingTrack = new TunnelTrack(this.appearance);
   private readonly magneticScenery = new MagneticScenery();
   private readonly magneticMotion = new MagneticMotion();
   private readonly sideScene = new SideShooterScene();
@@ -203,6 +205,7 @@ export class TunnelScene {
     }
     this.track.setMagneticSection(state?.track.magnetic?.station);
     this.track.setSideGallery(state?.track.sideGallery?.station);
+    this.track.refreshScenery(this.appearance.sync(state, this.marks));
     this.sideScene.sync(state?.sideShooter ?? null);
     this.magneticScenery.sync(state?.track.magnetic);
     this.magneticMotion.sync(state?.magneticRace ?? null, now);
@@ -213,7 +216,7 @@ export class TunnelScene {
       const { channel, profile } = flightSection(station, this.marks);
       // Scroll one cross-section from the held route. The real course keeps
       // its branches and hazards ready behind this view.
-      this.coastingTrack.setCorridor(channel, profile);
+      this.coastingTrack.setCorridor(channel, profile, station);
     } else if (wasHeld && !held) {
       // Keep every nearby rib and light at its last visual position when the
       // scan of the real track resumes at the same race station.
@@ -297,7 +300,7 @@ export class TunnelScene {
 
     const ahead = held ? center : railX(distance + 16, this.marks);
     this.aimCamera(atBay, held, now, dt, center, ahead, fov, follow?.angle ?? 0, sprinting?.contact ?? 0, sideMix, cinematic);
-    this.setFog(distance, state, dt, sprinting?.contact ?? 0, sideMix);
+    this.setFog(distance, held, dt, sideMix);
     this.track.group.visible = !held;
     this.coastingTrack.group.visible = held;
     this.courseObjects.visible = !atBay && !held && !sprinting;
@@ -385,17 +388,12 @@ export class TunnelScene {
     }
   }
 
-  private setFog(distance: number, state: Snapshot | null, dt: number, contact: number, sideMix: number): void {
+  private setFog(distance: number, held: boolean, dt: number, sideMix: number): void {
     const { channel } = flightSection(distance, this.marks);
-    let accent = '#392930';
-    if (channel === 'bypass') accent = '#293c43';
-    if (channel === 'pressure') accent = '#4c302c';
-    if (contact > 0.5) accent = '#23333e';
-    if (sideMix > 0.45) accent = '#263039';
-    if (state?.stage?.id === 'joint-property' || state?.stage?.id === 'recovery-joint-property') accent = '#3b2b4a';
-    this.fogColor.lerp(this.desiredFog.set(accent), 1 - Math.exp(-2.2 * dt));
+    lightColor(this.desiredFog, this.appearance.lightAt(distance, channel), 'fog');
+    this.fogColor.lerp(this.desiredFog, 1 - Math.exp(-2.2 * dt));
     this.fog.color.copy(this.fogColor);
-    const range = holdsCourseRail(state) ? COMMS_VISIBILITY : FLIGHT_VISIBILITY;
+    const range = held ? COMMS_VISIBILITY : FLIGHT_VISIBILITY;
     this.fog.near = 14 + sideMix * 13;
     this.fog.far += (range - this.fog.far) * (1 - Math.exp(-3.2 * dt));
   }
