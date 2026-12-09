@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 7.2.0
+
+- Enable inverted vertical steering in **Controls** for the Math Tunnel, Seizure Gallery, or both. Each mode saves its own preference. The ship pitches down as it dives and up as it climbs.
+
 ## 7.1.1
 
 - Keep English and French UI copy in matching catalogs with named placeholders. Tests reject missing or blank translations and mismatched parameters, and check authored dialogue in both languages.

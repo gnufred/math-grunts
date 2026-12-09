@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Vertical steering in 7.2.0
+
+The Math Tunnel and Seizure Gallery have independent inversion settings. Keyboard, controller, and touch input go through the same vertical mapping before the cockpit sends steering to the session. The rendered pitch now follows the ship's vertical movement. The previous pitch calculation tilted the nose down during a climb because the ship faces negative Z.
+
+Chromium verified both directions and the 3D nose tilt in both modes, persistence after reload, and steering while a math answer retained focus. A simulated controller stick and French touch controls both steered in the configured direction. W and S still sent boost and brake commands in the Magnetic Sprint. Two Chromium pilots on one local WebSocket server used opposite preferences and saw both ships move accordingly. All 97 tests passed on Node 22.18 and 24. Strict lint, the package and archive check, and the Pages build passed.
+
 ## Translation coverage in 7.1.1
 
 The old check compared placeholders only for messages already in the French dictionary. English and French now use the same 450 message IDs. The type checker verifies IDs and arguments at each call site, and the tests compare both catalogs and the paired narrative. The sound toggle had its own English markup for the on and off states. Both states now use the catalog.

@@ -2,6 +2,8 @@
 
 Open **Controls** in the launch bay or in-flight menu for the current keys. The guide covers the Math Tunnel, Seizure Gallery, Magnetic Sprint, and menu navigation in English and French. The in-flight guide opens on the active mode. Keycaps in flight and in menus come from the same defaults as the keyboard input. [Keyboard catalog](src/client/keyboard.ts)
 
+To make Up dive and Down climb, enable **Invert vertical controls** on the **Math Tunnel** or **Seizure Gallery** tab. Each mode saves its own setting in your browser and applies it to keyboard, controller, and touch steering.
+
 ## Keyboard behavior
 
 - In the Math Tunnel, steering and roll stay available while a portrait, answer field, or worked answer is open. Enter an integer in each answer field. The forward and backward focus shortcuts stay within the fields while a problem is open.
@@ -26,4 +28,4 @@ Use the same mode controls after ejecting into a spacesuit. Type math answers us
 
 ## Maintaining the controls
 
-Edit the default bindings and mode axes in the keyboard catalog. The event handler resolves presses by context, and the guide renders the same actions for keycaps and accessible shortcut labels. Keep touch and controller input mapped to the same flight commands. [Keyboard handler](src/client/keyboard-input.ts) · [Control guide](src/client/control-guide.ts) · [Cockpit](src/client/ui.ts)
+Edit the default bindings and mode axes in the keyboard catalog. The event handler resolves presses by context, and the guide renders the same actions for keycaps and accessible shortcut labels. Apply each pilot's vertical preference after selecting the active device and before sending steering to the session. [Keyboard handler](src/client/keyboard-input.ts) · [Control guide](src/client/control-guide.ts) · [Vertical preferences](src/client/vertical-controls.ts) · [Cockpit](src/client/ui.ts)

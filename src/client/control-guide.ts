@@ -4,6 +4,8 @@ import { bindingKeys, flightKeyboard, KEYBOARD_KEYS, launchNavigation } from './
 import type { KeyboardAction, KeyboardKey } from './keyboard.ts';
 import { t } from './locale.ts';
 import type { PlainMessageKey } from '../shared/i18n/translate.ts';
+import { INVERTIBLE_MODES } from './vertical-controls.ts';
+import type { VerticalControls } from './vertical-controls.ts';
 
 interface ControlRow {
   actions: readonly KeyboardAction[];
@@ -104,6 +106,17 @@ export function flightKeyHints(mode: FlightMode): string {
     `<span class="flight-key-hint">${keycaps(actions)} ${t(label)}</span>`).join('');
 }
 
+function inversionOption(section: GuideSection): string {
+  if (!INVERTIBLE_MODES.some(mode => mode === section)) return '';
+  return `<label class="control-option">
+    <input id="invert-vertical-${section}" type="checkbox" aria-labelledby="invert-label-${section}" aria-describedby="invert-hint-${section}">
+    <span>
+      <strong id="invert-label-${section}">${t('controls.invertVertical')}</strong>
+      <small id="invert-hint-${section}">${t('controls.invertVerticalDetail')}</small>
+    </span>
+  </label>`;
+}
+
 export const controlsMarkup = `
   <dialog id="controls-dialog" class="controls-dialog heavy-panel" aria-labelledby="controls-title">
     <header class="controls-header">
@@ -116,6 +129,7 @@ export const controlsMarkup = `
     </div>
     <div class="controls-content" tabindex="0">
       ${sections.map(section => `<section id="controls-${section}" aria-label="${t(guide[section].title)}" hidden>
+        ${inversionOption(section)}
         <dl>${guide[section].rows.map(({ actions, label, detail }) => `<div class="control-row">
           <dt>${t(label)}</dt><dd class="control-keycaps">${keycaps(actions)}</dd><dd class="control-detail">${t(detail)}</dd>
         </div>`).join('')}</dl>
@@ -128,7 +142,7 @@ export class ControlGuide {
   private readonly body: HTMLElement;
   private readonly views: { section: GuideSection; button: HTMLButtonElement; panel: HTMLElement }[];
 
-  constructor(dialog: HTMLDialogElement) {
+  constructor(dialog: HTMLDialogElement, settings: VerticalControls, onInversionChange: () => void) {
     this.dialog = dialog;
     this.body = requireElement(dialog, '.controls-content');
     this.views = sections.map(section => {
@@ -136,6 +150,14 @@ export class ControlGuide {
       button.addEventListener('click', () => { this.select(section); });
       return { section, button, panel: requireElement(dialog, `#controls-${section}`) };
     });
+    for (const mode of INVERTIBLE_MODES) {
+      const option = requireElement(dialog, `#invert-vertical-${mode}`, HTMLInputElement);
+      option.checked = settings.isInverted(mode);
+      option.addEventListener('change', () => {
+        settings.setInverted(mode, option.checked);
+        onInversionChange();
+      });
+    }
     requireElement(dialog, '#controls-close').addEventListener('click', () => { this.close(); });
     dialog.addEventListener('cancel', event => { event.preventDefault(); this.close(); });
   }

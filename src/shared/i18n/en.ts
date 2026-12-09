@@ -75,6 +75,8 @@ export const en = {
   'controls.galleryFire': 'Tap for a single blaster pulse or hold for continuous fire.',
   'controls.gallerySteering': 'Move ahead or fall back, and climb or descend in the side view.',
   'controls.holdFire': 'Hold to fire blaster',
+  'controls.invertVertical': 'Invert vertical controls',
+  'controls.invertVerticalDetail': 'When enabled, up descends and down climbs.',
   'controls.keyboard': 'Keyboard controls',
   'controls.launchNavigation': 'Highlight an option in the launch bay.',
   'controls.mathSteering': 'Fly in two axes during combat, crew comms, and questions.',

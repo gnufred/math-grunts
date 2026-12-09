@@ -4,7 +4,7 @@ import { ENEMIES } from '../game/encounter.ts';
 import { COURSE_RECORD_VERSION, ROUTE_NAME_KEYS } from '../game/course.ts';
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import { SPACESUIT_DAMAGE_SCALE, clamp, PILOTS, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
-import type { GameEvent, PickupResult, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
+import type { FlightMode, GameEvent, PickupResult, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
 import { obstacleHalfSize } from '../shared/obstacles.ts';
 import { BOSS_NAME_KEYS, isMathBoss } from '../shared/boss-encounters.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
@@ -23,6 +23,7 @@ import { MagneticHud, magneticHudMarkup } from './magnetic-hud.ts';
 import { SideShooterHud, sideShooterHudMarkup } from './side-shooter-hud.ts';
 import { ControlGuide, controlsMarkup, flightKeyHints, keycaps, keyShortcuts, primaryKey } from './control-guide.ts';
 import { flightKeyboard, launchNavigation } from './keyboard.ts';
+import type { VerticalControls } from './vertical-controls.ts';
 import { CREW_ROOMS_AVAILABLE, portraitUrl, SITE_BASE } from './site.ts';
 import {
   chooseLanguage, language, languageQuery, numberLabel, percentLabel, secondsLabel, singular, storyText, t, timecode, wireLabel,
@@ -171,8 +172,12 @@ function uiTemplate(): string {
       <div id="touch-control" class="touch-control" role="group" aria-label="${t('controls.flight')}">
         <button type="button" data-roll="left" aria-label="${t('controls.rollLeft')}" aria-keyshortcuts="${keyShortcuts('rollLeft')}">↶ ${t('controls.roll')}</button>
         <button type="button" data-steer-x="-1" aria-label="${t('controls.steerLeft')}" aria-keyshortcuts="${keyShortcuts('steerLeft')}">◀</button>
-        <button type="button" id="touch-down" data-steer-y="-1" aria-label="${t('controls.steerDown')}"><span class="touch-flight">▼</span><span class="touch-race">${t('controls.brake')}</span></button>
-        <button type="button" id="touch-up" data-steer-y="1" aria-label="${t('controls.steerUp')}"><span class="touch-flight">▲</span><span class="touch-race">${t('controls.boost')}</span></button>
+        <button type="button" id="touch-down" data-steer-y="-1" aria-label="${t('controls.steerDown')}">
+          <span id="touch-down-arrow" class="touch-flight">▼</span><span class="touch-race">${t('controls.brake')}</span>
+        </button>
+        <button type="button" id="touch-up" data-steer-y="1" aria-label="${t('controls.steerUp')}">
+          <span id="touch-up-arrow" class="touch-flight">▲</span><span class="touch-race">${t('controls.boost')}</span>
+        </button>
         <button type="button" data-steer-x="1" aria-label="${t('controls.steerRight')}" aria-keyshortcuts="${keyShortcuts('steerRight')}">▶</button>
         <button type="button" data-roll="right" aria-label="${t('controls.rollRight')}" aria-keyshortcuts="${keyShortcuts('rollRight')}">${t('controls.roll')} ↷</button>
         <button type="button" id="touch-fire" class="touch-fire" aria-label="${t('controls.holdFire')}"
@@ -242,6 +247,7 @@ function uiTemplate(): string {
 export class CockpitUI {
   private readonly root: HTMLElement;
   private readonly actions: UiActions;
+  private readonly verticalControls: VerticalControls;
   private readonly elements = new Map<string, HTMLElement>();
   private readonly mathReview: MathReviewPanel;
   private readonly flightGuide: FlightGuide;
@@ -267,9 +273,10 @@ export class CockpitUI {
   private backblastUntil = 0;
   private noticeTimer = 0;
 
-  constructor(root: HTMLElement, actions: UiActions) {
+  constructor(root: HTMLElement, actions: UiActions, verticalControls: VerticalControls) {
     this.root = root;
     this.actions = actions;
+    this.verticalControls = verticalControls;
     root.className = 'cockpit';
     root.innerHTML = uiTemplate();
     root.querySelectorAll<HTMLElement>('[id]').forEach(element => this.elements.set(element.id, element));
@@ -284,7 +291,8 @@ export class CockpitUI {
     this.crewReactions = new CrewReactions(this.get('crew-reaction'));
     this.magneticHud = new MagneticHud(this.get('magnetic-hud'));
     this.sideHud = new SideShooterHud(this.get('side-hud'));
-    this.controls = new ControlGuide(this.get('controls-dialog', HTMLDialogElement));
+    this.controls = new ControlGuide(this.get('controls-dialog', HTMLDialogElement), verticalControls,
+      () => { this.renderVerticalTouchControls(this.state?.flightMode ?? 'math-tunnel'); });
     this.get('game-menu', HTMLDialogElement).addEventListener('cancel', event => {
       event.preventDefault();
       this.actions.action('close-game-menu');
@@ -466,16 +474,8 @@ export class CockpitUI {
     this.root.dataset.time = String(state?.time ?? 0);
     this.renderGameMenu(state);
     const magnetic = phase === 'flying' ? state?.magneticRace?.phase ?? '' : '';
-    if (this.root.dataset.magnetic !== magnetic) {
-      this.root.dataset.magnetic = magnetic;
-      const [down, up] = flightKeyboard[magnetic ? 'magnetic-sprint' : 'math-tunnel'].vertical;
-      const lower = this.get('touch-down');
-      lower.setAttribute('aria-label', magnetic ? t('controls.brake') : t('controls.steerDown'));
-      lower.setAttribute('aria-keyshortcuts', keyShortcuts(down));
-      const upper = this.get('touch-up');
-      upper.setAttribute('aria-label', magnetic ? t('controls.boost') : t('controls.steerUp'));
-      upper.setAttribute('aria-keyshortcuts', keyShortcuts(up));
-    }
+    if (this.root.dataset.magnetic !== magnetic) this.root.dataset.magnetic = magnetic;
+    if (previous?.flightMode !== state?.flightMode) this.renderVerticalTouchControls(state?.flightMode ?? 'math-tunnel');
     this.get('bay').hidden = view !== 'bay';
     if (view !== 'bay' && !this.gameMenuVisible) this.hideControls();
     if (view !== 'lobby') this.crewBay.closeDossier();
@@ -514,6 +514,20 @@ export class CockpitUI {
     if (state && view === 'result') this.renderResult(state);
     if (revealResult) resultPanel.focus({ preventScroll: true });
     if (wasPaused && !state?.paused && view === 'flight') this.restoreFlightFocus();
+  }
+
+  private renderVerticalTouchControls(mode: FlightMode): void {
+    const magnetic = mode === 'magnetic-sprint';
+    const inverted = this.verticalControls.isInverted(mode);
+    const [down, up] = flightKeyboard[mode].vertical;
+    const lower = this.get('touch-down');
+    lower.setAttribute('aria-label', t(magnetic ? 'controls.brake' : inverted ? 'controls.steerUp' : 'controls.steerDown'));
+    lower.setAttribute('aria-keyshortcuts', keyShortcuts(down));
+    const upper = this.get('touch-up');
+    upper.setAttribute('aria-label', t(magnetic ? 'controls.boost' : inverted ? 'controls.steerDown' : 'controls.steerUp'));
+    upper.setAttribute('aria-keyshortcuts', keyShortcuts(up));
+    this.setText('touch-down-arrow', inverted ? '▲' : '▼');
+    this.setText('touch-up-arrow', inverted ? '▼' : '▲');
   }
 
   private renderGameMenu(state: Snapshot | null): void {

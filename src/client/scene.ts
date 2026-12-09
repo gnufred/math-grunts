@@ -600,7 +600,9 @@ export class TunnelScene {
     model.position.z = z;
     const turn = clamp((model.position.x - ship.heading) * -0.045 / Math.max(dt, 0.01), -0.53, 0.53);
     model.rotation.z += (turn * Math.cos(roll) - model.rotation.z) * ease;
-    model.rotation.x += (clamp((model.position.y - y) * 0.36, -0.18, 0.18) - model.rotation.x) * ease;
+    // The ships face negative Z, so positive pitch lifts the nose as they climb.
+    const pitch = clamp((y - model.position.y) * 0.36, -0.18, 0.18);
+    model.rotation.x += (pitch - model.rotation.x) * ease;
     ship.heading = model.position.x;
   }
 

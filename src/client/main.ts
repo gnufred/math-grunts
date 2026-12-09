@@ -19,6 +19,7 @@ import { language, t } from './locale.ts';
 import { bindingHeld, bindingKeys, flightKeyboard, keyboardSteering } from './keyboard.ts';
 import type { KeyboardKey } from './keyboard.ts';
 import { bindKeyboard } from './keyboard-input.ts';
+import { VerticalControls } from './vertical-controls.ts';
 
 const root = document.querySelector<HTMLElement>('#game');
 if (!root) throw new Error('Missing game screen.');
@@ -34,6 +35,7 @@ const audio = new CueAudio();
 const damage = new DamageFeedback();
 const flightClock = new FlightClock();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const verticalControls = new VerticalControls();
 const held = new Set<KeyboardKey>();
 const touches = new Map<number, Steering>();
 const rollTouches = new Map<number, RollDirection>();
@@ -56,7 +58,7 @@ const ui = new CockpitUI(root, {
   answer: (question, values) => send({ type: 'answer', question, values }),
   continueMathReview: question => send({ type: 'continue-math-review', question }),
   lane: index => scene?.setLane(index),
-});
+}, verticalControls);
 const damageTint = ui.get('damage-tint');
 let lastTint = 0;
 reduceMotion.addEventListener('change', () => { damage.clear(); });
@@ -276,7 +278,7 @@ function clearFlightInput(): void {
 function updateDirection(now = performance.now()): void {
   const magnetic = state?.phase === 'flying' ? state.magneticRace : null;
   const mode = !steeringActive() || magnetic?.phase === 'regroup' ? 'idle' : state?.flightMode ?? 'math-tunnel';
-  const desired = mode === 'idle' ? still : controlDirection(mode);
+  const desired = mode === 'idle' ? still : verticalControls.apply(mode, controlDirection(mode));
   const desiredRoll = mode === 'idle' ? 0 : controlRoll(mode);
   // Repeat only a held input. This also repairs a lost first steering message
   // after a tab reconnects, while key release is sent immediately.

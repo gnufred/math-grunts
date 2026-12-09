@@ -79,6 +79,8 @@ export const fr = {
   'controls.galleryFire': 'Appuyez brièvement pour tirer une fois, ou maintenez la touche pour tirer en continu.',
   'controls.gallerySteering': 'Avancez, reculez, montez ou descendez dans la vue de profil.',
   'controls.holdFire': 'Maintenez pour tirer au blaster',
+  'controls.invertVertical': 'Inverser l’axe vertical',
+  'controls.invertVerticalDetail': 'Une fois l’option activée, haut fait descendre le vaisseau et bas le fait monter.',
   'controls.keyboard': 'Commandes au clavier',
   'controls.launchNavigation': 'Mettez une option en surbrillance dans le hangar de départ.',
   'controls.mathSteering': 'Déplacez-vous sur deux axes, même pendant les combats, les échanges radio et les calculs.',

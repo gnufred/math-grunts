@@ -530,6 +530,13 @@ kbd {
 .controls-content { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 clamp(12px, 3vw, 22px) 12px; }
 .controls-content:focus-visible { outline: 2px solid var(--lime); outline-offset: -2px; }
 .controls-content dl, .controls-content dd { margin: 0; }
+.control-option {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-bottom: 8px;
+  min-height: 44px; border: 1px solid var(--line); background: #ffffff08; cursor: pointer;
+  font-size: 0.88rem;
+}
+.control-option input { margin: 0; inline-size: 16px; block-size: 16px; flex: none; accent-color: var(--lime); }
+.control-option small { display: block; color: var(--muted); font-size: 0.77rem; line-height: 1.4; }
 .control-row {
   display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: baseline; gap: 4px 8px;
   border-top: 1px solid var(--line); padding-block: 8px;

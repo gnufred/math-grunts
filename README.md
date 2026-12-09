@@ -30,7 +30,7 @@ Defeat the Divorced Moon and reach the salvage exit with at least one piloted sh
 | **Seizure Gallery** | After the final junction, the camera swings to the side for 18 seconds. Steer and hold fire to clear the patrol. Dodge orange shots and collect cyan shield orbs from wrecks. |
 | **Magnetic Sprint** | The rail curves into the sprint after the Gallery. Orbit the circular wall, boost on the straights, and brake or roll past obstacles. Bumping another pilot slows both ships. The first finisher locks the standings, then the squad reforms for the boss. |
 
-Open **Controls** from the launch bay or in-flight menu to see the keyboard shortcuts for each mode. The in-flight menu can return you to the launch bay. The current squad leader can pause or resume for everyone. In co-op, a pilot can leave while the others keep flying. [Keyboard, controller, and touch behavior](KEYBOARD.md)
+Open **Controls** from the launch bay or in-flight menu to see the shortcuts and set **Invert vertical controls** separately for the Math Tunnel and Seizure Gallery. The in-flight menu can return you to the launch bay. The current squad leader can pause or resume for everyone. In co-op, a pilot can leave while the others keep flying. [Keyboard, controller, and touch behavior](KEYBOARD.md)
 
 Refreshing or reconnecting in the same tab reclaims your pilot seat while the room still has it reserved. Returning to the launch bay releases your seat when the crew is in its lobby.
 
