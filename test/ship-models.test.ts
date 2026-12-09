@@ -9,7 +9,6 @@ import { Spacesuit } from '../src/client/ships/spacesuits.ts';
 import { SprintPropulsion } from '../src/client/sprint-propulsion.ts';
 import { PILOTS } from '../src/shared/model.ts';
 import type { PilotId, PlayerView } from '../src/shared/model.ts';
-import { draftParams, newDraft, readDraft } from '../src/shipyard/draft.ts';
 
 const pilots = Object.keys(PILOTS) as PilotId[];
 
@@ -43,7 +42,7 @@ void test('the four-pilot roster shows current shields, ejections and losses thr
   assert.deepEqual(resumed, { ...slots[1], autopilot: undefined, own: true });
 });
 
-void test('the shipyard and the game can construct four different named hulls with distinct colors', () => {
+void test('the game can construct four different named hulls with distinct colors', () => {
   const sizes = new Set<string>();
   const paints = new Set<string>();
   for (const pilot of pilots) {
@@ -177,18 +176,4 @@ void test('Fine Print wing armor clears the rims and apertures from aft', () => 
       }
     }
   }
-});
-
-void test('shipyard preset links round-trip and bound unsupported adjustments', () => {
-  assert.deepEqual(readDraft(new URLSearchParams()), newDraft('vesper'));
-  const draft = readDraft(new URLSearchParams('pilot=molt&view=top&paint=FF8800&span=114&height=102&length=80&grid=0&wire=1'));
-  assert.equal(draft.pilot, 'molt');
-  assert.equal(draft.view, 'top');
-  assert.equal(draft.paint, '#ff8800');
-  assert.deepEqual(readDraft(draftParams(draft)), draft);
-  const invalid = readDraft(new URLSearchParams('pilot=missing&view=other&paint=transparent&span=9&height=450&length=NaN'));
-  assert.equal(invalid.pilot, 'vesper');
-  assert.equal(invalid.view, 'quarter');
-  assert.equal(invalid.paint, PILOTS.vesper.color);
-  assert.deepEqual(invalid.proportions, { span: 70, height: 130, length: 100 });
 });

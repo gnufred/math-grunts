@@ -1,0 +1,221 @@
+:root {
+  color-scheme: dark;
+  color: #f0eced;
+  background: #191622;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --yard-accent: #d3ef83;
+  --yard-muted: #c3bacc;
+  --yard-panel: #211d2b;
+  --yard-surface: #2e293b;
+  --yard-line: #ffffff24;
+  --yard-mono: "DejaVu Sans Mono", Consolas, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body, h1, h2, h3, p { margin: 0; }
+button, select { font: inherit; }
+button, select, a { color: inherit; }
+button, select { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--yard-accent); outline-offset: 3px; }
+
+.yard-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px clamp(12px, 4vw, 46px);
+  background: #201c2a;
+  border-bottom: 1px solid var(--yard-line);
+}
+
+.yard-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: 760 0.78rem/1.1 var(--yard-mono);
+  letter-spacing: 0.07em;
+  text-decoration: none;
+}
+
+.yard-brand span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: #201c2a;
+  background: var(--yard-accent);
+  font-weight: 900;
+  letter-spacing: -0.07em;
+  clip-path: polygon(0 0, 100% 0, 100% 76%, 77% 100%, 0 100%);
+}
+
+.yard-return, .yard-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 37px;
+  padding: 6px 12px;
+  border: 1px solid var(--yard-line);
+  background: var(--yard-surface);
+  font-size: 0.8rem;
+  font-weight: 730;
+  text-align: center;
+  text-decoration: none;
+}
+
+.yard-main {
+  width: min(100%, 1310px);
+  margin: 0 auto;
+  padding: clamp(18px, 3.2vw, 36px) clamp(12px, 4vw, 46px) 28px;
+}
+
+.yard-title { margin-bottom: clamp(16px, 2.4vw, 26px); }
+.yard-title h1 {
+  font-size: clamp(2.5rem, 5.2vw, 4.7rem);
+  font-weight: 890;
+  letter-spacing: -0.07em;
+  line-height: 0.98;
+}
+.yard-title p { margin-top: 9px; color: var(--yard-muted); font-size: 0.93rem; }
+
+.yard-layout {
+  display: grid;
+  grid-template-columns: minmax(214px, 0.88fr) minmax(0, 3fr);
+  gap: clamp(10px, 1.4vw, 17px);
+  align-items: start;
+}
+
+.yard-index, .yard-exhibit {
+  min-width: 0;
+  border: 1px solid var(--yard-line);
+  background: var(--yard-panel);
+}
+
+.yard-groups, .yard-views, .yard-clips { display: flex; flex-wrap: wrap; gap: 5px; }
+.yard-groups { padding: 9px; border-bottom: 1px solid var(--yard-line); }
+.yard-groups button { flex: 1 1 auto; }
+.yard-groups button, .yard-views button, .yard-clips button {
+  min-height: 35px;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  background: var(--yard-surface);
+  color: var(--yard-muted);
+  font-size: 0.77rem;
+  font-weight: 710;
+}
+
+.yard-groups button[aria-pressed="true"], .yard-clips button[aria-pressed="true"] {
+  border-color: var(--yard-accent);
+  background: var(--yard-accent);
+  color: #24202f;
+}
+
+.yard-views button[aria-pressed="true"] { border-color: #b7adca; color: #fff; background: #40384f; }
+.yard-return:hover, .yard-play:hover,
+.yard-index button:hover, .yard-views button:hover, .yard-clips button:hover { filter: brightness(1.16); }
+
+.yard-list { display: grid; gap: 5px; padding: 9px; }
+.yard-list button {
+  display: block;
+  width: 100%;
+  min-height: 41px;
+  padding: 7px 8px 7px 26px;
+  position: relative;
+  border: 1px solid transparent;
+  background: var(--yard-surface);
+  font-size: 0.84rem;
+  font-weight: 730;
+  text-align: left;
+}
+
+.yard-list button::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  width: 8px;
+  height: 8px;
+  transform: translateY(-50%) rotate(45deg);
+  background: var(--model-color);
+}
+
+.yard-list button[aria-pressed="true"] { border-color: var(--model-color); background: #3a3447; }
+.yard-list small { display: block; color: var(--yard-muted); font-size: 0.68rem; font-weight: 500; }
+.yard-picker { display: none; }
+
+.model-heading { padding: 12px clamp(12px, 1.6vw, 20px); }
+.model-heading h2 {
+  overflow-wrap: anywhere;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: clamp(1.5rem, 2.8vw, 2.45rem);
+  letter-spacing: -0.055em;
+  font-weight: 840;
+  line-height: 1.1;
+}
+
+.model-heading h2::before {
+  content: "";
+  flex: 0 0 7px;
+  height: 0.57em;
+  background: var(--model-color, var(--yard-accent));
+}
+
+.model-heading p { padding: 3px 0 0 15px; color: var(--yard-muted); font-size: 0.78rem; }
+
+.yard-viewport {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(330px, 51vh, 590px);
+  background: #242032;
+  border-block: 1px solid var(--yard-line);
+}
+
+#yard-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+#yard-canvas:active { cursor: grabbing; }
+#yard-render-error { margin: 16px; max-width: 34ch; text-align: center; }
+
+.yard-camera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 7px clamp(10px, 1.4vw, 18px);
+  border-bottom: 1px solid var(--yard-line);
+}
+
+.yard-camera p { color: var(--yard-muted); font-size: 0.73rem; }
+.yard-details { display: grid; gap: 12px; padding: 12px clamp(12px, 1.6vw, 20px) 16px; }
+.yard-motion { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.yard-motion h3 { font-size: 0.76rem; font-weight: 730; }
+.yard-play { margin-inline-start: auto; }
+#yard-description { max-width: 74ch; font-size: 0.91rem; line-height: 1.52; }
+
+@media (max-width: 740px) {
+  .yard-layout { grid-template-columns: minmax(0, 1fr); }
+  .yard-list { display: none; }
+  .yard-picker {
+    display: block;
+    width: calc(100% - 18px);
+    min-height: 40px;
+    margin: 8px 9px;
+    padding: 5px 8px;
+    border: 1px solid var(--yard-line);
+    background: var(--yard-surface);
+    font-size: 0.86rem;
+  }
+  .yard-viewport { height: clamp(250px, 53vw, 380px); }
+}
+
+@media (max-width: 440px) {
+  .yard-views { gap: 4px; }
+  .yard-views button, .yard-clips button { min-height: 37px; padding-inline: 5px; }
+  .yard-motion { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .yard-play { grid-column: 2; grid-row: 1; }
+  .yard-clips { grid-column: 1 / -1; }
+}

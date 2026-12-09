@@ -114,7 +114,7 @@ function uiTemplate(): string {
           </a>
           <button type="button" class="text-button" id="bay-controls-help" data-action="show-controls"
             aria-haspopup="dialog" aria-controls="controls-dialog">${t('controls.title')}</button>
-          <a class="text-button shipyard-link" href="${SITE_BASE}shipyard/${languageQuery}">${t('app.shipyard')}</a>
+          <a class="text-button junk-yard-link" href="${SITE_BASE}junk-yard/${languageQuery}">${t('app.junkYard')}</a>
           <a class="text-button music-garage-link" href="${SITE_BASE}music-garage/${languageQuery}">${t('music.garage')}</a>
           <label class="language-picker" for="game-language"><span class="visually-hidden">${t('language.label')}</span>
             <select id="game-language">

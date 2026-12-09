@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
 } from 'three';
 import {
   MAGNETIC_ACCENT, MAGNETIC_CENTER_Y, MAGNETIC_FINISH, MAGNETIC_PLATE_HALF_DEPTH, MAGNETIC_RADIUS, MAGNETIC_SHIP_RADIUS,
@@ -11,7 +11,7 @@ import { profileX, TUNNEL_POINTS } from '../shared/track-layout.ts';
 import type { ChannelProfile } from '../shared/track-layout.ts';
 import { isMesh, releaseModel } from './release-model.ts';
 import { MineMesh } from './mine-mesh.ts';
-import { SPIDER_LEG_HALF_DEPTH, SPIDER_LEG_INNER_RADIUS } from '../shared/sprint-spider.ts';
+import { magneticSector } from './magnetic-sector.ts';
 import { SprintSpiderMesh } from './sprint-spider-mesh.ts';
 import { SprintMathScenery } from './sprint-math-scenery.ts';
 import type { SprintMathCue } from '../shared/sprint-math.ts';
@@ -46,43 +46,17 @@ const CHECKER = new MeshBasicMaterial({ color: '#24464b', side: DoubleSide });
 const SLOT_EDGE = new MeshBasicMaterial({ color: '#8fffd9', side: DoubleSide });
 const PLATE_INNER_RADIUS = MAGNETIC_RADIUS - 2.45;
 
-function sector(angle: number, halfArc: number, inner: number, outer: number, depth: number): BufferGeometry {
-  const vertices: number[] = [];
-  type Point = [number, number, number];
-  const point = (at: number, radius: number, z: number): Point => {
-    const { x, y } = magneticPoint(at, radius);
-    return [x, y, z];
-  };
-  const face = (a: Point, b: Point, c: Point, d: Point) => vertices.push(...a, ...b, ...c, ...a, ...c, ...d);
-  const pieces = Math.max(1, Math.ceil(halfArc * 15));
-  const start = angle - halfArc;
-  const end = angle + halfArc;
-  const front = depth / 2;
-  const back = -front;
-  for (let index = 0; index < pieces; index++) {
-    const from = start + 2 * halfArc * index / pieces;
-    const to = start + 2 * halfArc * (index + 1) / pieces;
-    face(point(from, inner, front), point(from, outer, front), point(to, outer, front), point(to, inner, front));
-    face(point(from, inner, back), point(from, inner, front), point(to, inner, front), point(to, inner, back));
-    face(point(to, inner, back), point(to, outer, back), point(from, outer, back), point(from, inner, back));
-  }
-  for (const at of [start, end]) face(point(at, inner, front), point(at, inner, back), point(at, outer, back), point(at, outer, front));
-  const geometry = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(vertices, 3));
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
 function hazardPlate({ angle, halfArc }: Pick<MagneticObstacle, 'angle' | 'halfArc'>): Group {
   const group = new Group();
   const inner = PLATE_INNER_RADIUS;
-  group.add(new Mesh(sector(angle, halfArc, inner, MAGNETIC_RADIUS, 2 * MAGNETIC_PLATE_HALF_DEPTH), PLATE));
-  const lip = new Mesh(sector(angle, halfArc, inner, inner + 0.17, 0.05), STRIPE);
+  group.add(new Mesh(magneticSector(angle, halfArc, inner, MAGNETIC_RADIUS, 2 * MAGNETIC_PLATE_HALF_DEPTH), PLATE));
+  const lip = new Mesh(magneticSector(angle, halfArc, inner, inner + 0.17, 0.05), STRIPE);
   lip.position.z = 1.28;
   group.add(lip);
   const bands = Math.ceil(halfArc * 5);
   for (let index = 0; index < bands; index++) {
     const at = angle - halfArc + (index + 0.5) * 2 * halfArc / bands;
-    const marker = new Mesh(sector(at, halfArc * 0.36 / bands, inner + 0.34, MAGNETIC_RADIUS - 0.16, 0.05),
+    const marker = new Mesh(magneticSector(at, halfArc * 0.36 / bands, inner + 0.34, MAGNETIC_RADIUS - 0.16, 0.05),
       index % 2 === 0 ? STRIPE : PITCH);
     marker.position.z = 1.29;
     group.add(marker);
@@ -102,7 +76,7 @@ function obstacleMesh(obstacle: MagneticObstacle): Group {
   for (const plate of magneticPlateArcs(obstacle)) group.add(hazardPlate(plate));
   for (const side of [-1, 1]) {
     const edge = obstacle.angle + side * (obstacle.slotHalfArc + 0.018);
-    const stripe = new Mesh(sector(edge, 0.018, PLATE_INNER_RADIUS, MAGNETIC_RADIUS - 0.06, 0.06), SLOT_EDGE);
+    const stripe = new Mesh(magneticSector(edge, 0.018, PLATE_INNER_RADIUS, MAGNETIC_RADIUS - 0.06, 0.06), SLOT_EDGE);
     stripe.position.z = MAGNETIC_PLATE_HALF_DEPTH + 0.065;
     group.add(stripe);
   }
@@ -115,7 +89,7 @@ function gate(finish: boolean): Group {
   for (let panel = 0; panel < panels; panel++) {
     const angle = panel * 2 * Math.PI / panels;
     const material = finish ? (panel % 2 === 0 ? FINISH_GATE : CHECKER) : START_GATE;
-    group.add(new Mesh(sector(angle, Math.PI / panels - 0.015, MAGNETIC_RADIUS - 0.39, MAGNETIC_RADIUS, 0.47), material));
+    group.add(new Mesh(magneticSector(angle, Math.PI / panels - 0.015, MAGNETIC_RADIUS - 0.39, MAGNETIC_RADIUS, 0.47), material));
   }
   return group;
 }
@@ -142,9 +116,7 @@ export class MagneticScenery {
       { group: gate(true), distance: MAGNETIC_FINISH },
     ] : [];
     for (const fixture of this.fixtures) this.group.add(fixture.group);
-    this.spider = section?.spider && new SprintSpiderMesh(section.spider, halfArc =>
-      sector(0, halfArc, SPIDER_LEG_INNER_RADIUS, MAGNETIC_RADIUS - 0.13, SPIDER_LEG_HALF_DEPTH * 2)
-        .translate(0, -MAGNETIC_CENTER_Y, 0));
+    this.spider = section?.spider && new SprintSpiderMesh(section.spider);
     if (this.spider) this.group.add(this.spider);
     this.math.sync(section?.mathGates ?? []);
     if (section) this.group.add(this.math.group);

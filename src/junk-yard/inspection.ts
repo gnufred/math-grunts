@@ -1,0 +1,26 @@
+import { isLanguage } from '../shared/language.ts';
+import { EXHIBITS } from './catalog.ts';
+
+export const VIEWS = {
+  quarter: { label: 'junkYard.view.quarter', camera: [6.8, 4.65, -8.7] },
+  front: { label: 'junkYard.view.front', camera: [0, 0, -11] },
+  side: { label: 'junkYard.view.side', camera: [11, 0, 0] },
+  rear: { label: 'junkYard.view.rear', camera: [0, 0, 11] },
+  top: { label: 'junkYard.view.top', camera: [0, 11, -0.02] },
+} as const;
+
+export type View = keyof typeof VIEWS;
+
+export function readInspection(params: URLSearchParams) {
+  const id = params.get('model') ?? params.get('pilot');
+  const exhibit = EXHIBITS.find(item => item.id === id) ?? EXHIBITS[0];
+  const view = (Object.keys(VIEWS) as View[]).find(angle => angle === params.get('view')) ?? 'quarter';
+  return { exhibit, view };
+}
+
+export function inspectionParams(id: string, view: View, lang: string | null): URLSearchParams {
+  const params = new URLSearchParams({ model: id });
+  if (view !== 'quarter') params.set('view', view);
+  if (isLanguage(lang)) params.set('lang', lang);
+  return params;
+}

@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 21.1.0
+
+- Open the Junk Yard from the launch bay to inspect stock ships, spacesuits, enemies, and bosses. Each exhibit has a description and playable 3D animations in English and French.
+- Retire the ship editor and redirect old Shipyard links to the corresponding stock hull and camera view.
+
 ## 21.0.0
 
 - Give three-weapon gates a wider middle lane and the same alignment rule in the HUD and flight simulation.

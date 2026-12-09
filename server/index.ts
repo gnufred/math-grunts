@@ -28,7 +28,7 @@ async function serveBuild(request: IncomingMessage, response: ServerResponse): P
   try {
     const path = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
     const page = path.replace(/\/$/u, '');
-    const entry = page === '' || page === '/shipyard' || page === '/music-garage' ?
+    const entry = ['', '/junk-yard', '/shipyard', '/music-garage'].includes(page) ?
       `.${page}/index.html` : `.${path}`;
     const filename = resolve(webRoot, entry);
     if (!filename.startsWith(webRoot + sep)) {

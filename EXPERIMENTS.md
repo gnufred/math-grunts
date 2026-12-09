@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Junk Yard in 21.1.0
+
+The old hull editor is now a catalog of 18 exhibits. It opens the ship, spacesuit, patrol, and boss meshes from flight and drives their original effects with short repeatable sequences. The Spider’s feet normally stretch along the race corridor. The exhibit brings them into view together and keeps their sweep motion and shield drop.
+
+The first framing pass left the ship hulls small inside the desktop viewport. The camera now scales each whole model uniformly, with extra space on narrow screens for moving parts. Reduced-motion browsers open on a still frame and can start playback on demand.
+
+Chromium opened all 18 exhibits and checked playback, orbit while paused, French and English layouts at 320 pixels, and descriptions without WebGL. A legacy link retained the pilot, camera preset, and language as it opened the new page.
+
 ## Weapon gates and the Math Bomb in 21.0.0
 
 The old center slot was 2.56 flight units wide. It now takes a 4-unit lane and wins any overlap with its neighbors. The HUD uses the same selector as the gate crossing. A seeded wreck drops the bomb as a separate pod, and the pod goes to the first human sweep that enters its pickup bounds. A seeded solo Gallery verified that General could pass through the pod on autopilot while it stayed available.

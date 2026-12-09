@@ -18,7 +18,7 @@ export const SPACESUIT_DAMAGE_SCALE = 0.25;
 export const PILOTS = {
   vesper: { name: 'Vesper', roleKey: 'pilot.role.captain', speciesKey: 'pilot.species.skunk', color: '#c7ed51', descriptionKey: 'pilot.description.vesper' },
   tali: { name: 'Tali', roleKey: 'pilot.role.navigator', speciesKey: 'pilot.species.hyena', color: '#ff7950', descriptionKey: 'pilot.description.tali' },
-  // Wrench uses the existing pilot ID in room messages and Shipyard presets.
+  // Wrench uses the existing pilot ID in room messages and Junk Yard links.
   molt: { name: 'Wrench', roleKey: 'pilot.role.mechanic', speciesKey: 'pilot.species.monkey', color: '#45d9ca', descriptionKey: 'pilot.description.molt' },
   general: { name: 'General', roleKey: 'pilot.role.tactician', speciesKey: 'pilot.species.cyborg', color: '#b48fff', descriptionKey: 'pilot.description.general' },
 } as const;

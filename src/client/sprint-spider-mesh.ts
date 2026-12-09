@@ -1,8 +1,8 @@
 import { BoxGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from 'three';
-import type { BufferGeometry } from 'three';
-import { MAGNETIC_CENTER_Y, MAGNETIC_SHIP_RADIUS, magneticPoint } from '../shared/magnetic-track.ts';
-import { spiderCellTravel, spiderLegAngle } from '../shared/sprint-spider.ts';
+import { MAGNETIC_CENTER_Y, MAGNETIC_RADIUS, MAGNETIC_SHIP_RADIUS, magneticPoint } from '../shared/magnetic-track.ts';
+import { SPIDER_LEG_HALF_DEPTH, SPIDER_LEG_INNER_RADIUS, spiderCellTravel, spiderLegAngle } from '../shared/sprint-spider.ts';
 import type { SprintSpider } from '../shared/sprint-spider.ts';
+import { magneticSector } from './magnetic-sector.ts';
 import { shieldOrbMesh } from './meshes.ts';
 
 const FACET = new IcosahedronGeometry(1, 0);
@@ -26,7 +26,7 @@ export class SprintSpiderMesh extends Group {
   private readonly bend = new Vector3();
   private readonly span = new Vector3();
 
-  constructor(plan: SprintSpider, footGeometry: (halfArc: number) => BufferGeometry) {
+  constructor(plan: SprintSpider) {
     super();
     this.name = 'Lien Spider';
     this.plan = plan;
@@ -71,7 +71,8 @@ export class SprintSpiderMesh extends Group {
       const shin = new Mesh(BEAM, shell);
       const knee = new Mesh(FACET, glow);
       knee.scale.setScalar(0.34);
-      const pad = footGeometry(leg.halfArc);
+      const pad = magneticSector(0, leg.halfArc, SPIDER_LEG_INNER_RADIUS, MAGNETIC_RADIUS - 0.13, SPIDER_LEG_HALF_DEPTH * 2)
+        .translate(0, -MAGNETIC_CENTER_Y, 0);
       pad.userData.ownedByModel = true;
       const toe = new Group().add(new Mesh(pad, padColor));
       for (const side of [-1, 1]) {
@@ -91,7 +92,7 @@ export class SprintSpiderMesh extends Group {
     });
   }
 
-  draw(distance: number, elapsed: number, reducedMotion: boolean): void {
+  draw(distance: number, elapsed: number, reducedMotion: boolean, showCell = true): void {
     this.position.z = distance - this.plan.distance;
     this.visible = this.position.z > -115 && this.position.z < 24;
     if (!this.visible) return;
@@ -111,7 +112,7 @@ export class SprintSpiderMesh extends Group {
       link(thigh, shoulder, this.bend, 0.28, this.span);
       link(shin, this.bend, this.tip, 0.21, this.span);
     }
-    const travel = spiderCellTravel(elapsed);
+    const travel = showCell ? spiderCellTravel(elapsed) : 0;
     this.cell.visible = travel > 0;
     if (!this.cell.visible) return;
     const { x, y } = magneticPoint(this.plan.cell.angle, MAGNETIC_SHIP_RADIUS);

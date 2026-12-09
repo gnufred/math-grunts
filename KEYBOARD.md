@@ -16,7 +16,7 @@ To make Up dive and Down climb, enable **Invert vertical controls** on the **Mat
 - The game menu releases held flight inputs. Opening Controls from that menu keeps it underneath the guide. Closing both restores any open answer and its draft. Only the current squad leader can pause or resume a crew.
 - In the launch bay, use the selection and confirm shortcuts or focus and activate the individual buttons. Use native text entry in the crew-code form. The back shortcut closes the join form and crew dossier, or returns from the crew bay to the launch bay. At debrief, the host can confirm to return the crew to the bay.
 - In **Meet the crew**, Tab to the comment and press Space or Enter to read the next one. Focusing the comment with the keyboard pauses its rotation. The Play button resumes it.
-- Shipyard uses native focus and activation. Focus a range control to adjust it with its arrow keys, or focus a checkbox to toggle the grid, wireframe, or turntable.
+- In the Junk Yard, use Tab to move between controls and Enter or Space to choose a model, camera view, or animation. The narrow layout uses a native model picker.
 
 ## Controller and touch
 

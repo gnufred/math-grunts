@@ -18,7 +18,7 @@ MATH GRUNTS is a WebGL speedrun roguelike for one to four salvage pilots. Every 
 - **Math.** Read [MATH-PROGRESSION.md](MATH-PROGRESSION.md) before changing lessons or weapons. Grade and explain answers from the same expression. Keep worked answers and open questions private to each pilot. The [Math Bomb](docs/ARCHITECTURE.md#course-and-encounters) holds the shared fight while its own fuse advances.
 - **Cockpit and input.** Use [KEYBOARD.md](KEYBOARD.md) and [the client map](docs/ARCHITECTURE.md#cockpit-and-controls). Keep binding definitions in [keyboard.ts](src/client/keyboard.ts). Preserve steering when an answer or dialogue owns focus. Keep both languages legible at 320 pixels.
 - **Dialogue and translation.** Read [CREW.md](CREW.md) for voices and continuity. Keep bilingual UI strings in the two catalogs and use `t()` with named parameters. Share selected story cards with the room. [Story and localization](docs/ARCHITECTURE.md#story-and-localization)
-- **Art and music.** The Crew Bay, Shipyard, conversion workflow, and MIDI handoff are in [Art and audio](docs/ARCHITECTURE.md#art-and-audio). Keep GPL-3.0-only code and review asset terms separately. [License](LICENSE)
+- **Art and music.** The Crew Bay, Junk Yard, conversion workflow, and MIDI handoff are in [Art and audio](docs/ARCHITECTURE.md#art-and-audio). Keep GPL-3.0-only code and review asset terms separately. [License](LICENSE)
 
 ## Versions and commits
 

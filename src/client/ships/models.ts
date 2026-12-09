@@ -270,9 +270,9 @@ const factories: Record<PilotId, (paint: string) => Group> = {
   vesper: finePrint, tali: exitFee, molt: patchwork, general: hardReset,
 };
 
-/** Shipyard and flight both render these hulls. Paint overrides are for previews. */
-export function shipMesh(pilot: PilotId, paint: string = SHIP_DESIGNS[pilot].color): Group {
-  const ship = factories[pilot](paint);
+/** Flight, the Crew Bay, and the Junk Yard share the stock hulls. */
+export function shipMesh(pilot: PilotId): Group {
+  const ship = factories[pilot](SHIP_DESIGNS[pilot].color);
   ship.name = SHIP_DESIGNS[pilot].name;
   return ship;
 }

@@ -1,6 +1,6 @@
 # MATH GRUNTS MIDI score
 
-Import the files in [`tracks/`](tracks/) into your DAW with their tempo map. They are editable Standard MIDI Format 1 files with individual tracks for lead, chords, bass, answer, and drums. In-game, open **Music Garage** beside **Shipyard** to hear the browser mix or download individual files.
+Import the files in [`tracks/`](tracks/) into your DAW with their tempo map. They are editable Standard MIDI Format 1 files with individual tracks for lead, chords, bass, answer, and drums. In-game, open **Music Garage** beside **Junk Yard** to hear the browser mix or download individual files.
 
 ## What plays where
 

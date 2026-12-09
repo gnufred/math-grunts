@@ -8,11 +8,12 @@ export default defineConfig({
     rollupOptions: {
       input: {
         game: fileURLToPath(new URL('./index.html', import.meta.url)),
-        shipyard: fileURLToPath(new URL('./shipyard/index.html', import.meta.url)),
+        junkYard: fileURLToPath(new URL('./junk-yard/index.html', import.meta.url)),
+        legacyShipyard: fileURLToPath(new URL('./shipyard/index.html', import.meta.url)),
         musicGarage: fileURLToPath(new URL('./music-garage/index.html', import.meta.url)),
       },
       output: {
-        // All three entry points can reuse Three.js core independently of the renderer.
+        // The game and its galleries share Three.js core independently of the renderer.
         manualChunks(id) {
           if (id.endsWith('/node_modules/three/build/three.core.js')) return 'three-core';
         },
