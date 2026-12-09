@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { onlineConnection, readSeat, soloConnection } from '../src/client/transport.ts';
+import { GameSession } from '../src/game/session.ts';
 import type { Snapshot } from '../src/shared/model.ts';
 import type { GameInput } from '../src/shared/protocol.ts';
 import { ROOM_LEAVE_CODE, SEAT_REPLACED_CODE } from '../src/shared/protocol.ts';
@@ -68,8 +69,10 @@ function roomFixture(t: TestContext) {
     send(json: string): void { this.sent.push(JSON.parse(json)); }
 
     receive(message: object): void {
-      this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message) }));
+      this.receiveRaw(JSON.stringify(message));
     }
+
+    receiveRaw(data: string): void { this.dispatchEvent(new MessageEvent('message', { data })); }
 
     close(code = 1000): void {
       this.closeCode = code;
@@ -129,6 +132,33 @@ void test('an interrupted shot can be retried after the room acknowledges the re
   }
   assert.equal(sockets[1].closeCode, ROOM_LEAVE_CODE);
   assert.equal(readSeat(), null);
+});
+
+void test('the cockpit waits for the room handshake and ignores malformed frames', t => {
+  const { sockets } = roomFixture(t);
+  const game = new GameSession();
+  assert.ok(game.addPlayer(joined.playerId));
+  const state = game.snapshot(joined.playerId);
+  const states: Snapshot[] = [];
+  const connection = onlineConnection({ type: 'create' }, {
+    state: snapshot => states.push(snapshot),
+    status: () => undefined,
+    error: message => { assert.fail(message); },
+  });
+  try {
+    const socket = sockets[0];
+    socket.open();
+    socket.receive({ type: 'state', state });
+    assert.deepEqual(states, []);
+    socket.receive(joined);
+    socket.receiveRaw('{bad json');
+    socket.receive({ type: 'state', state: null });
+    socket.receive({ type: 'state', state: { revision: 1 } });
+    socket.receive({ type: 'state', state });
+    assert.deepEqual(states, [JSON.parse(JSON.stringify(state))]);
+  } finally {
+    connection.close();
+  }
 });
 
 void test('a replaced tab clears its seat instead of reclaiming it on refresh', t => {

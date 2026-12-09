@@ -6,10 +6,8 @@ import { ROUTE_NAME_KEYS } from '../game/navigation-rooms.ts';
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import { includesMathTunnel } from '../shared/contract-format.ts';
 import { CODE_PATTERN } from '../shared/protocol.ts';
-import { FAST_MATH_TIERS } from '../shared/fast-math.ts';
-import type { FastMathTier } from '../shared/fast-math.ts';
 import { SPACESUIT_DAMAGE_SCALE, clamp, PILOTS, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
-import type { FlightMode, GameEvent, PickupResult, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
+import type { FlightMode, GameEvent, PickupResult, PlayerView, Snapshot } from '../shared/model.ts';
 import { obstacleHalfSize } from '../shared/obstacles.ts';
 import { BOSS_NAME_KEYS, bossIntroHoldsRail, isMathBoss } from '../shared/boss-encounters.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
@@ -22,9 +20,9 @@ import { CrewReactions, crewReactionMarkup } from './crew-reactions.ts';
 import { bombBackblastFor, PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
 import { pickupIconMarkup } from './pickup-icons.ts';
 import { MathReviewPanel } from './math-review.ts';
-import { NumberTargetInput } from './number-target.ts';
+import { MathConsole, mathConsoleMarkup } from './math-console.ts';
 import { FlightGuide } from './flight-guide.ts';
-import { FastMathHud, fastMathLiveMarkup, fastMathPoints, fastMathResultMarkup, fastMathTierName } from './fast-math-hud.ts';
+import { FastMathHud, fastMathLiveMarkup, fastMathResultMarkup } from './fast-math-hud.ts';
 import { ModeRecapHud, modeRecapMarkup } from './mode-recap-hud.ts';
 import { CrewBay, crewBayMarkup } from './crew-bay.ts';
 import { MagneticHud, magneticHudMarkup } from './magnetic-hud.ts';
@@ -34,7 +32,7 @@ import { flightKeyboard } from './keyboard.ts';
 import type { VerticalControls } from './vertical-controls.ts';
 import { CREW_ROOMS_AVAILABLE, portraitUrl, SITE_BASE } from './site.ts';
 import {
-  chooseLanguage, language, languageQuery, numberLabel, percentLabel, secondsLabel, singular, storyText, t, timecode, wireLabel,
+  chooseLanguage, language, languageQuery, numberLabel, percentLabel, storyText, t, timecode, wireLabel,
 } from './locale.ts';
 import { escapeHtml } from './dom.ts';
 import { renderRunDebrief, runDebriefMarkup } from './run-debrief.ts';
@@ -198,26 +196,7 @@ function uiTemplate(): string {
       </div>
     </div>
 
-    <section id="math" class="math heavy-panel" aria-label="${t('math.console')}" hidden>
-      <div id="math-prompt">
-        <div class="math-header">
-          <span id="math-weapon"></span>
-          <div class="math-readout"><span id="math-damage"></span><strong id="math-time" class="math-time"></strong></div>
-        </div>
-        <div class="math-timer-track"><div id="math-fill" class="math-timer"></div></div>
-        <form id="math-form" autocomplete="off">
-          <div id="equations" class="equations"></div>
-          <button id="math-submit" class="primary" type="submit" aria-keyshortcuts="${keyShortcuts('submitMath')}">
-            <span id="math-submit-label">${t('controls.fire')}</span> ${primaryKey('submitMath')}
-          </button>
-        </form>
-        <div class="math-details">
-          <strong id="math-skill"></strong>
-          <div id="math-example" class="math-example" hidden><span>${t('math.example')}</span><strong id="example-expression"></strong></div>
-        </div>
-        <div class="math-guidance"><p id="hint"></p><p id="math-next" hidden></p></div>
-      </div>
-    </section>
+    ${mathConsoleMarkup()}
     <section id="math-review" class="math-review heavy-panel" role="dialog" aria-labelledby="math-review-title" aria-describedby="math-review-outcome" hidden></section>
 
     <section id="dialogue" class="dialogue heavy-panel" aria-label="${t('comms.ariaLabel')}" hidden>
@@ -281,10 +260,7 @@ export class CockpitUI {
   private updatedAt = 0;
   private shownTime = 0;
   private selected = 0;
-  private questionId: number | null = null;
-  private answerPending = false;
-  private numberTarget: NumberTargetInput | null = null;
-  private lastAnswer: HTMLInputElement | null = null;
+  private readonly math: MathConsole;
   private dialogueId: number | null = null;
   private resultId: string | null = null;
   private resultReviewOpen = false;
@@ -307,6 +283,7 @@ export class CockpitUI {
     languagePicker.addEventListener('change', () => {
       if (this.bayVisible) chooseLanguage(languagePicker.value);
     });
+    this.math = new MathConsole(this.get('math'), actions.answer, () => this.flightFocusBlocked());
     this.mathReview = new MathReviewPanel(this.get('math-review'), actions.continueMathReview);
     this.flightGuide = new FlightGuide(this.get('stage-guide'));
     this.fastMathHud = new FastMathHud(this.get('fast-math-live'), this.get('fast-math-result'));
@@ -329,18 +306,13 @@ export class CockpitUI {
         this.render(this.state);
       });
     }
-    root.addEventListener('pointerdown', event => {
-      if (this.questionId !== null && !this.gameMenuVisible && !this.controlsVisible &&
-          event.target instanceof Element && !event.target.closest('input, button, label')) {
-        event.preventDefault();
-      }
-    });
+    root.addEventListener('pointerdown', event => { this.math.preserveFocus(event); });
     root.addEventListener('click', event => {
       const target = event.target instanceof Element ? event.target.closest('[data-action]') : null;
       if (target instanceof HTMLElement && target.dataset.action) {
         this.actions.action(target.dataset.action, target.dataset.value);
       }
-      this.keepAnswerFocus();
+      this.math.restoreFocus();
     });
     this.launchCards.forEach((card, index) => {
       card.addEventListener('pointerenter', () => { this.setLane(index); });
@@ -370,36 +342,11 @@ export class CockpitUI {
       submit.disabled = true;
       this.actions.action('submit-join', code.value);
     });
-    this.get('math-form', HTMLFormElement).addEventListener('submit', event => {
-      event.preventDefault();
-      if (this.gameMenuVisible || this.state?.paused) return;
-      const question = this.questionId;
-      const fire = this.get('math-submit', HTMLButtonElement);
-      if (question === null || fire.disabled) return;
-      const values = this.numberTarget ? this.numberTarget.values :
-        [...this.get('equations').querySelectorAll('input')].map(input => input.value);
-      if (!values) return;
-      // Solo can already have rendered the next state before sending returns.
-      if (this.actions.answer(question, values) && this.questionId === question) {
-        this.answerPending = true;
-        this.updateMathSubmit();
-      }
-    });
-    this.get('equations').addEventListener('focusin', event => {
-      if (event.target instanceof HTMLInputElement) this.lastAnswer = event.target;
-    });
     this.get('debrief-show-route').addEventListener('click', () => {
       const heading = this.get('result-route-title');
       heading.focus({ preventScroll: true });
       heading.scrollIntoView({ block: 'start' });
     });
-    // Clicks on the scene can blur an input without focusing another element.
-    // Restore after the click, and recover focus from other controls or a tab
-    // switch. Bomb fields keep their selection until the player tabs or clicks one.
-    document.addEventListener('focusin', () => {
-      queueMicrotask(() => { this.keepAnswerFocus(); });
-    });
-    window.addEventListener('focus', () => { this.keepAnswerFocus(); });
     this.setLane(0);
     this.render(null);
   }
@@ -430,14 +377,7 @@ export class CockpitUI {
 
   hideControls(): void { this.controls.close(); }
 
-  cycleAnswerFocus(step: -1 | 1): boolean {
-    if (this.questionId === null) return false;
-    const inputs = [...this.get('equations').querySelectorAll('input')];
-    if (!inputs.length) return false;
-    const index = inputs.indexOf(this.lastAnswer ?? inputs[0]);
-    inputs[(index + step + inputs.length) % inputs.length].focus({ preventScroll: true });
-    return true;
-  }
+  cycleAnswerFocus(step: -1 | 1): boolean { return this.math.cycleFocus(step); }
 
   showGameMenu(): void {
     if (!this.canOpenGameMenu || this.gameMenuVisible) return;
@@ -455,21 +395,9 @@ export class CockpitUI {
     this.restoreFlightFocus();
   }
 
-  allowAnswerRetry(): void {
-    // A resumed socket can bring back the same question with the same input.
-    this.answerPending = false;
-    this.updateMathSubmit();
-  }
-
-  chooseNumberTile(tile: number): void {
-    if (!this.numberTarget || this.answerPending || this.gameMenuVisible || this.controlsVisible || this.state?.paused) return;
-    this.numberTarget.toggle(tile);
-    this.updateMathSubmit();
-  }
-
-  private updateMathSubmit(): void {
-    this.get('math-submit', HTMLButtonElement).disabled = this.answerPending || Boolean(this.numberTarget && !this.numberTarget.values);
-  }
+  allowAnswerRetry(): void { this.math.allowRetry(); }
+  chooseNumberTile(tile: number): void { this.math.toggleTile(tile); }
+  submitAnswer(): void { this.math.requestSubmit(); }
 
   private setText(id: string, value: string): void {
     const element = this.get(id);
@@ -584,7 +512,7 @@ export class CockpitUI {
     this.renderEvents(state);
     const question = view === 'flight' && phase === 'flying' &&
       (state?.flightMode === 'math-tunnel' || state?.fastMath) ? state.question : null;
-    this.renderMath(question, self?.inSpacesuit ?? false, state?.fastMath ? state.fastMathTier : undefined);
+    this.math.render(question, self?.inSpacesuit ?? false, state?.fastMath ? state.fastMathTier : undefined);
     this.renderDialogue(view === 'flight' ? state : null);
     this.renderMathReview(showingBreakup || state?.bossIntro ? null : state);
     this.renderBossIntro(view === 'flight' ? state : null);
@@ -661,15 +589,7 @@ export class CockpitUI {
     const time = this.shownTime;
     if (state.fastMath) this.fastMathHud.frame(time);
     else if (!this.get('flight').hidden) this.setText('race-time', timecode(Math.min(time, RUN_LIMIT)));
-    const question = state.question;
-    if (question && !this.get('math').hidden) {
-      const left = Math.max(0, question.deadline - time);
-      this.get('math-fill').style.setProperty('--time-left', String(clamp(left / (question.deadline - question.openedAt), 0, 1)));
-      this.setText('math-time', secondsLabel(left, 1));
-      const math = this.get('math');
-      const urgent = String(left < 2);
-      if (math.dataset.urgent !== urgent) math.dataset.urgent = urgent;
-    }
+    this.math.frame(time);
     if (this.feedbackUntil && now > this.feedbackUntil) {
       this.get('flight-feedback').textContent = '';
       this.feedbackUntil = 0;
@@ -789,71 +709,14 @@ export class CockpitUI {
     if (incoming.textContent !== cue) incoming.textContent = cue;
   }
 
-  private renderMath(question: QuestionView | null, inSpacesuit: boolean, tier?: FastMathTier): void {
-    const box = this.get('math');
-    box.hidden = !question;
-    this.get('math-prompt').hidden = !question;
-    if (!question) {
-      this.questionId = null;
-      this.answerPending = false;
-      this.numberTarget = null;
-      this.lastAnswer = null;
-      return;
-    }
-    const isBomb = question.weapon === 'bomb';
-    const weapon = question.weapon === 'bomb' ? BOMB : WEAPONS[question.weapon];
-    const scale = pilotDamageScale(inSpacesuit);
-    this.setText('math-damage', tier ? fastMathPoints(FAST_MATH_TIERS[tier].points) :
-      t(isBomb ? 'weapon.bombDamage' : 'weapon.hitDamage', { damage: numberLabel(weapon.damage * scale) }));
-    this.setText('hint', question.numberTarget ? t('fastMath.targetHint') :
-      isBomb ? t('math.bombHint', { points: numberLabel(BOMB.backblast * scale) }) :
-        question.lesson?.example && question.lesson.skill !== 'two-numbers' ? wireLabel(question.hint) : '');
-    // Keep an open answer and its focus through mid-question ejection.
-    if (this.questionId === question.id) return;
-    this.questionId = question.id;
-    this.answerPending = false;
-    box.style.setProperty('--rank', weapon.color);
-    box.dataset.bomb = String(isBomb);
-    const title = tier ? fastMathTierName(tier) :
-      isBomb ? t('math.bombArmed') : t('weapon.rankName', { rank: question.weapon, name: t(weapon.nameKey) });
-    this.get('math-weapon').innerHTML = `${tier ? '' : pickupIconMarkup(question.weapon)}<span>${title}</span>`;
-    this.get('math-skill').textContent = question.numberTarget ? t('fastMath.makeTarget') :
-      question.lesson ? wireLabel(question.lesson.label) : '';
-    this.get('math-skill').hidden = !question.lesson && !question.numberTarget;
-    const example = question.lesson?.example;
-    this.get('math-example').hidden = !example;
-    this.get('example-expression').textContent = example ?? '';
-    const next = question.lesson?.next;
-    this.get('math-next').hidden = !next;
-    this.get('math-next').textContent = next ? t(singular(next.correctNeeded) ? 'math.nextLesson.one' :
-      'math.nextLesson.other', { count: next.correctNeeded, lesson: wireLabel(next.label) }) : '';
-    this.setText('math-submit-label', isBomb ? t('math.detonate') : t('controls.fire'));
-    const equations = this.get('equations');
-    this.numberTarget = question.numberTarget ?
-      new NumberTargetInput(question.numberTarget, tile => { this.chooseNumberTile(tile); }) : null;
-    if (this.numberTarget) equations.replaceChildren(this.numberTarget.element);
-    else equations.innerHTML = question.expressions.map((expression, index) => {
-      const label = isBomb ? t('math.numberedAnswer', { number: index + 1 }) : t('math.answer');
-      return `<label class="equation"><span id="expression-${index}" class="expression">${escapeHtml(expression)}</span>
-        <span class="equals" aria-hidden="true">=</span><input aria-label="${label}" aria-describedby="expression-${index} hint" type="text" inputmode="numeric" maxlength="10" autocomplete="off" spellcheck="false" required placeholder="?"></label>`;
-    }).join('');
-    this.lastAnswer = equations.querySelector('input');
-    this.updateMathSubmit();
-    this.keepAnswerFocus();
-  }
-
-  private keepAnswerFocus(): void {
-    if (this.gameMenuVisible || this.controlsVisible || this.state?.paused) return;
-    if (this.numberTarget && !this.get('math-form').contains(document.activeElement)) this.numberTarget.focus();
-    if (this.questionId !== null && this.lastAnswer?.isConnected && document.activeElement !== this.lastAnswer) {
-      this.lastAnswer.focus({ preventScroll: true });
-    }
+  private flightFocusBlocked(): boolean {
+    return this.gameMenuVisible || this.controlsVisible || Boolean(this.state?.paused);
   }
 
   private restoreFlightFocus(): void {
-    if (this.gameMenuVisible || this.controlsVisible || this.state?.paused) return;
+    if (this.flightFocusBlocked()) return;
     if (this.mathReviewVisible) this.get('math-review-title').focus({ preventScroll: true });
-    else this.keepAnswerFocus();
+    else this.math.restoreFocus();
   }
 
   private renderMathReview(state: Snapshot | null): void {

@@ -2,8 +2,8 @@ import { GameSession } from '../game/session.ts';
 import { SESSION_STEP_MS, SessionLoop } from '../game/session-loop.ts';
 import { keyForWireText } from '../shared/i18n/wire-text.ts';
 import type { Snapshot } from '../shared/model.ts';
-import { CODE_PATTERN, ROOM_LEAVE_CODE, SEAT_REPLACED_CODE, SEAT_TOKEN_PATTERN } from '../shared/protocol.ts';
-import type { GameInput, RoomRequest, ServerMessage } from '../shared/protocol.ts';
+import { CODE_PATTERN, parseServerMessage, ROOM_LEAVE_CODE, SEAT_REPLACED_CODE, SEAT_TOKEN_PATTERN } from '../shared/protocol.ts';
+import type { GameInput, RoomRequest } from '../shared/protocol.ts';
 import { APP_VERSION, PROTOCOL_VERSION } from '../shared/version.ts';
 import { t } from './locale.ts';
 
@@ -98,7 +98,8 @@ export function onlineConnection(request: RoomRequest, callbacks: ConnectionCall
     });
     current.addEventListener('message', event => {
       if (closed || current !== socket) return;
-      const message = JSON.parse(String(event.data)) as ServerMessage;
+      const message = parseServerMessage(String(event.data));
+      if (!message) return;
       if (message.type === 'joined') {
         // Check the room protocol before taking its seat. Every pilot needs
         // the same controls and obstacle shapes on the shared course.
@@ -117,7 +118,7 @@ export function onlineConnection(request: RoomRequest, callbacks: ConnectionCall
         callbacks.joined?.();
         callbacks.status('');
       } else if (message.type === 'state') {
-        callbacks.state(message.state);
+        if (!joining) callbacks.state(message.state);
       } else {
         if (joining && identity) {
           identity = null;

@@ -166,7 +166,8 @@ To add UI copy, put the same message key in the English and French catalogs. Cal
 
 For a local production server, run `npm run build` and `npm start`. To preview the static Pages build at its project path, run `npm run build:pages -- --base /math-grunts/` followed by `npx vite preview --outDir dist-pages --base /math-grunts/`. Open `/math-grunts/` at the printed address. The Pages workflow publishes the solo build from `main`. [Pages workflow](.github/workflows/pages.yml)
 
-- Architecture, portrait conversion, and the release process are in the contributor guide. [Agent guide](AGENTS.md)
+- Find the modules that own gameplay, networking, controls, and assets. [Architecture](docs/ARCHITECTURE.md) · [Contributor guide](AGENTS.md)
+- Use the seeded CLI to jump to a fight, inspect a worked answer, or check a local WebSocket room. [Playtest guide](docs/PLAYTEST.md)
 - Pilot backstories, speech, and recurring story beats are in the crew bible. [Crew bible](CREW.md)
 - Changes by release and the results of past playtests live in the changelog and experiment log. [Changelog](CHANGELOG.md) · [Experiment log](EXPERIMENTS.md)
 
@@ -174,4 +175,4 @@ If you had a good run, a GitHub star helps other pilots find the game. [Star Mat
 
 ## License
 
-The project code uses GPL-3.0-only. The browser build emits `third-party-licenses.txt` for bundled dependencies. The generated WebP close-ups and full-body art live in `public/portraits/` and `public/dossiers/`. Check asset rights separately when adding art or audio. [GPLv3 license](LICENSE) · [Artwork workflow](AGENTS.md#portrait-assets)
+The project code uses GPL-3.0-only. The browser build emits `third-party-licenses.txt` for bundled dependencies. The generated WebP close-ups and full-body art live in `public/portraits/` and `public/dossiers/`. Check asset rights separately when adding art or audio. [GPLv3 license](LICENSE) · [Artwork workflow](docs/ARCHITECTURE.md#art-and-audio)

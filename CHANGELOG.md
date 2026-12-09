@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 18.0.1
+
+- Give crew reservations, course surveys, rail contacts, and math input separate owners.
+- Ignore malformed room frames and wait for the seat acknowledgement before showing room state.
+- Add a seeded playtest CLI with interactive cockpit commands, compact JSON, and a loopback WebSocket check.
+
 ## 18.0.0
 
 - Fly through longer, seeded navigation rooms with curves, short constrictions, and more closely spaced obstacles. The intake has scrap and the junctions reach the forks sooner.

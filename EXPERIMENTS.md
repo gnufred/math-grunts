@@ -2,6 +2,16 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Runtime boundaries and playtesting in 18.0.1
+
+The session delegates seat lifecycle to the crew roster, track survey to the course route, and swept contacts to rail flight. One reset path clears run state before launch and after debrief. The math console keeps answer focus and acknowledgement state across the UI's menu and flight updates. The room client checks frame envelopes and waits for the seat acknowledgement before passing a snapshot to the cockpit.
+
+The seeded CLI advances the real session loop and uses ordinary inputs for steering, comms, and shots. It can stop at a checkpoint and continue interactively, including a deliberate miss or a timeout. The loopback check starts the actual room listener and verifies a seat can resume with its score. Both checks use the existing Node dependencies and can return compact JSON. [Playtest guide](docs/PLAYTEST.md)
+
+The first parity run used an invalid Fast Math tier in the scratch driver. Using the protocol's expert tier let the same scripted run finish on both versions. Comparing against 18.0.0 matched 2,993 snapshots across six runs after normalizing the per-run UUID, including a pressure route, a wrong answer, shared pause, reconnects, and relaunch.
+
+Chromium verified desktop answer focus, steering while typing, pause and resume, and Space for a worked answer. It also checked the French 320-pixel tile puzzle and a live two-client reconnect with an interrupted shot. The loopback CLI, strict lint, 127 tests on Node 24, both production builds, and the package archive check passed.
+
 ## Navigation rooms in 18.0.0
 
 The old 8.475-second branches used one shape and stretched a sparse set of placements over it. The new 11.4-second branches carry four to twelve hazards, depending on grade. Six seeded recipes shape staggered debris lanes, bends, and short constrictions. The intake starts obstacle practice, and the shorter fork approach and exit cut waiting around the branches. Grade 1 contact now costs 7 shield after full-strength scrap hits left centered pilots short of shields for the last fight.

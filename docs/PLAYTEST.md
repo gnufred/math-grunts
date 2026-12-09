@@ -1,0 +1,33 @@
+# Playing a seeded test run
+
+From a checkout with dependencies installed, use the playtest CLI to reach a game state with the same fixed-step clock, controls, and snapshots used in the browser. It runs faster than real time. `--json` gives one compact record per response, and `npm run --silent` keeps those records free of the npm banner.
+
+```sh
+npm run --silent qa -- normal --until sprint --json
+npm run --silent qa -- math --route pressure --until stage:maintenance-junction-pressure --json
+npm run --silent qa -- race --grade 5 --pilots 2 --until result --json
+npm run --silent qa -- fast-math --until tiles --json
+```
+
+The default seed is 517. Use `--seed` and share the seed, mode, pilot count, and checkpoint when recording a repro. `--pilots` selects scripted human seats, with autopilots flying the rest of the crew. `--grade` sets the starting grade for standalone Gallery and Race. Use `--route pressure` to progress through the harder branches in Normal or Math Challenges. Run `npm run --silent qa -- --help` for marker names and options.
+
+## Inspect a specific interaction
+
+Start `npm run --silent qa -- math --interactive` to see the lobby and enter commands. Add `--until shot` to start at a question. The same commands work through stdin for an agent or script.
+
+```sh
+printf '%s\n' 'go shot' 'answer -999' 'events' 'go shot' 'answer correct' 'quit' |
+  npm run --silent qa -- math --interactive --json
+```
+
+- `go NAME` advances the clock and scripts steering, comms, and correct answers up to that marker. Use `stage:ID` for an exact route or combat stage.
+- `step 0.5` advances the clock with the current controls and the normal in-game autopilots. To reproduce a timeout, launch with `--pilots 4`, enter `go shot`, then use `step 17.1` on the first Math Tunnel prompt. The four human seats stay idle during the step.
+- `answer 9` submits a value through the normal answer command. Separate multiple answers or tile choices with spaces. `answer correct` solves the displayed prompt.
+- `send {"type":"set-paused","paused":true}` or `send {"type":"drive","x":0.5,"y":0}` sends a validated game command for the first seat. `status` shows the current cockpit, and `events` lists the last six events.
+- For a WebSocket check, use `npm run --silent qa -- room --json`. It starts the real room listener on an ephemeral loopback port, joins two clients, verifies private prompts and shared points, then drops and resumes a seat. The process closes the room and its sockets on exit.
+
+## Check the browser and release builds
+
+Use `npm run dev` for rendered geometry, focus, and controls. Exercise the affected interaction solo and in an actual room when it depends on co-op. Verify narrow layouts in the affected language. The CLI covers simulation and transport, and the browser covers the canvas, layout, and physical input.
+
+Run `npm run lint` and `npm test` for the maintained checks. Use `npm run build:package` and `npm pack ./dist-package --dry-run` for the installable game. Build Pages with `npm run build:pages -- --base /math-grunts/`. [Agent guide](../AGENTS.md) · [Test history](../EXPERIMENTS.md)

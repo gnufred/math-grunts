@@ -46,6 +46,39 @@ export const SEAT_TOKEN_PATTERN = /^[a-f0-9]{48}$/;
 export const ROOM_LEAVE_CODE = 4000;
 export const SEAT_REPLACED_CODE = 4001;
 
+function envelope(json: string): Record<string, unknown> | null {
+  let value: unknown;
+  try { value = JSON.parse(json); } catch { return null; }
+  return value !== null && typeof value === 'object' && 'type' in value ? value : null;
+}
+
+export function parseServerMessage(json: string): ServerMessage | null {
+  const message = envelope(json);
+  if (!message) return null;
+  switch (message.type) {
+    case 'joined': {
+      const { code, token, playerId } = message;
+      const protocol = typeof message.protocol === 'number' ? message.protocol : 0;
+      if (typeof code === 'string' && CODE_PATTERN.test(code) && typeof token === 'string' && SEAT_TOKEN_PATTERN.test(token) &&
+          typeof playerId === 'string') return { type: 'joined', code, token, playerId, protocol };
+      return null;
+    }
+    case 'state': {
+      const { state } = message;
+      // The room protocol owns the snapshot schema. Check the envelope and
+      // identity before passing state from the versioned server to the cockpit.
+      if (!state || typeof state !== 'object' || !('revision' in state) || typeof state.revision !== 'number' ||
+          !('selfId' in state) || typeof state.selfId !== 'string' || !('players' in state) || !Array.isArray(state.players)) return null;
+      return { type: 'state', state: state as Snapshot };
+    }
+    case 'error':
+      return typeof message.message === 'string' ?
+        { type: 'error', message: message.message, requiredVersion: typeof message.requiredVersion === 'string' ? message.requiredVersion : undefined } : null;
+    default:
+      return null;
+  }
+}
+
 function axis(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 1;
 }
@@ -62,10 +95,8 @@ function isAnswerList(value: unknown): value is string[] {
 // Keep transport validation at the boundary. The session can then reject stale or
 // out-of-phase commands without handling arbitrary JSON or trusting browser timers.
 export function parseClientMessage(json: string): ClientMessage | null {
-  let value: unknown;
-  try { value = JSON.parse(json); } catch { return null; }
-  if (typeof value !== 'object' || value === null || !('type' in value)) return null;
-  const message = value as Record<string, unknown>;
+  const message = envelope(json);
+  if (!message) return null;
   const protocol = typeof message.protocol === 'number' ? message.protocol : 0;
   switch (message.type) {
     case 'create':

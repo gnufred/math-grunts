@@ -372,7 +372,7 @@ function confirm(): void {
   else if (ui.mathReviewVisible) ui.continueMathReview();
   else if (state?.phase === 'dialogue') action('advance');
   else if (state?.phase === 'won' || state?.phase === 'lost') action('repeat');
-  else if (state?.question) ui.get('math-form', HTMLFormElement).requestSubmit();
+  else if (state?.question) ui.submitAnswer();
 }
 
 bindKeyboard(ui, held, {
