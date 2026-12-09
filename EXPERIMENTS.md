@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Live mode handoffs in 17.0.0
+
+The section recap used to hold the outgoing stage for two seconds. That hold picked the radio corridor in WebGL and blocked the incoming mode's controls. The session now records the finished section and starts the next mode at the same time and rail station. A bottom HUD shows those frozen totals for two seconds of flight. The Sprint uses its regroup glide for standings, and finished contracts go straight to the debrief.
+
+The first bottom layout pushed the active panels too high on a narrow phone. Putting all four pilots across one table lets each metric use a single label. The dock measures its height to clear the live panels and touch buttons in both languages.
+
+Chromium verified the three mixed-mode handoffs and direct debriefs for a mixed run and Fast Math. A French check at 320 pixels verified the dock's position in the Gallery and Sprint. A four-seat WebSocket room on one machine finished the full mixed route and saw the same recaps. The browser seat fired and boosted with the previous section's recap visible. Strict lint, 125 tests on Node 22 and 24, the installable package build and archive check, and the Pages build passed.
+
 ## Doubled boss HP in 16.0.2
 
 The Math Tunnel and Seizure Gallery use one starting shield calculation. Applying the boss multiplier after rounding doubles the exact previous pool at every grade and crew size. The armor phases and shield drops use the resulting pool as before.

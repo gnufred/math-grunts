@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 17.0.0
+
+- Show section results at the bottom of the cockpit while flight, controls, and the clock continue through mode changes.
+- Open the full results as soon as Fast Math and standalone contracts finish. The Magnetic Sprint presents standings through its regroup glide.
+- Rooms use protocol 25. Update the browser and room server together.
+
 ## 16.0.2
 
 - Double starting HP for the Write-Off Warden, Compounding Error, Divorced Moon, and Foreclosure Tug at every difficulty and crew size.

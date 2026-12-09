@@ -276,7 +276,7 @@ function action(name: string, value?: string): void {
       if (state?.dialogue) send({ type: 'advance', dialogue: state.dialogue.id });
       break;
     case 'arm':
-      if (steeringActive() && state?.flightMode === 'math-tunnel' && !state.modeRecap) send({ type: 'arm' });
+      if (steeringActive() && state?.flightMode === 'math-tunnel') send({ type: 'arm' });
       break;
     case 'repeat':
       if (!ui.resultVisible || state?.hostId !== state?.selfId) return;
@@ -352,7 +352,7 @@ function updateDirection(now = performance.now()): void {
 }
 
 function updateBlaster(now = performance.now()): void {
-  if (state?.phase !== 'flying' || state.flightMode !== 'side-shooter' || state.paused || state.modeRecap) {
+  if (state?.phase !== 'flying' || state.flightMode !== 'side-shooter' || state.paused) {
     sentFire = false;
     return;
   }
@@ -365,7 +365,7 @@ function updateBlaster(now = performance.now()): void {
 }
 
 function confirm(): void {
-  if (ui.gameMenuVisible || ui.controlsVisible || ui.crewDossierVisible || state?.paused || state?.modeRecap) return;
+  if (ui.gameMenuVisible || ui.controlsVisible || ui.crewDossierVisible || state?.paused) return;
   if (state?.phase === 'flying' && state.flightMode === 'side-shooter') return;
   if (ui.bayVisible) ui.chooseLane();
   else if (state?.phase === 'lobby') ui.get('lobby-action', HTMLButtonElement).click();

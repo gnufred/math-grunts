@@ -48,10 +48,10 @@ export class Autopilot {
   inputs(state: Snapshot): GameInput[] {
     const pilot = state.players.find(member => member.id === state.selfId);
     if (!pilot || !pilotCanFly(pilot) || state.paused) return [];
-    if (state.dialogue || (state.modeRecap && state.flightMode !== 'fast-math')) {
+    if (state.dialogue) {
       return [{ type: 'drive', ...tunnelAutopilot(state, pilot, this.profile) }];
     }
-    if (state.phase !== 'flying' || bossIntroHoldsRail(state.bossIntro?.kind) || state.modeRecap) return [];
+    if (state.phase !== 'flying' || bossIntroHoldsRail(state.bossIntro?.kind)) return [];
     if (state.flightMode === 'magnetic-sprint') {
       return [{ type: 'race-drive', ...sprintAutopilot(state, pilot, this.profile, this.sprintLane(state)) }];
     }

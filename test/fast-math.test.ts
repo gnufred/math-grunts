@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import { GameSession } from '../src/game/session.ts';
 import { FAST_MATH_MISS_DAMAGE, FAST_MATH_SECONDS, FAST_MATH_TARGETS } from '../src/shared/fast-math.ts';
 import type { FastMathTier } from '../src/shared/fast-math.ts';
-import { MODE_RECAP_SECONDS } from '../src/shared/mode-recap.ts';
 import type { NumberTarget } from '../src/shared/number-target.ts';
 import { parseClientMessage } from '../src/shared/protocol.ts';
 import { expectPresent } from './expect-present.ts';
@@ -101,21 +100,14 @@ void test('advanced points can beat an earlier clear and an idle pilot cannot pr
   }
   assert.deepEqual([...skills], ['parentheses', 'distribution', 'difference-of-squares']);
   game.tick(48.00001);
-  const recap = game.snapshot(ids[0]);
-  assert.equal(recap.phase, 'flying');
-  assert.equal(recap.question, null);
-  assert.equal(recap.modeRecap?.mode, 'fast-math');
-  assert.ok(Math.abs(recap.modeRecap.remaining - MODE_RECAP_SECONDS) < 0.00002);
-  assert.deepEqual(game.snapshot(ids[1]).modeRecap, recap.modeRecap);
-  game.tick(MODE_RECAP_SECONDS / 2);
-  assert.equal(game.snapshot(ids[0]).time, recap.time);
-  assert.equal(game.snapshot(ids[0]).phase, 'flying');
-  game.tick(MODE_RECAP_SECONDS / 2);
   const result = game.snapshot(ids[0]);
   assert.equal(result.phase, 'won');
+  assert.equal(result.question, null);
   assert.ok(Math.abs(result.time - 51) < 1e-8);
   assert.equal(result.modeRecap, undefined);
-  assert.deepEqual(result.fastMath?.scores, recap.fastMath?.scores);
+  assert.deepEqual(result.fastMath?.scores, game.snapshot(ids[1]).fastMath?.scores);
+  game.tick(1);
+  assert.deepEqual(game.snapshot(ids[0]), result);
   assert.deepEqual(expectPresent(result.fastMath).scores.map(pilot => [pilot.id, pilot.points, pilot.place]),
     [[ids[1], 21, 1], [ids[0], 18, 2], [ids[2], 0, null], [ids[3], 0, null]]);
 });
@@ -190,7 +182,7 @@ void test('wave finishers keep tile solutions private and grade distinct tiles i
   clear(game, partner, 12);
   clear(game, ids[2], FAST_MATH_TARGETS);
   clear(game, ids[3], FAST_MATH_TARGETS);
-  game.tick(MODE_RECAP_SECONDS);
+  assert.equal(game.snapshot(pilot).phase, 'won');
   const review = expectPresent(game.snapshot(pilot).mathReview);
   assert.equal(review.numberTarget, true);
   assert.equal(review.problems[0].submitted, miss.tileTotal);

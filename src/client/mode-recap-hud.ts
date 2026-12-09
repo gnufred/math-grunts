@@ -3,19 +3,17 @@ import { MODE_RECAP_SECONDS } from '../shared/mode-recap.ts';
 import { PILOTS, pilotCanFly } from '../shared/model.ts';
 import type { PlayerView, Snapshot, SteeringMode } from '../shared/model.ts';
 import { escapeHtml } from './dom.ts';
-import { fastMathPoints } from './fast-math-hud.ts';
 import { numberLabel, percentLabel, t, timecode } from './locale.ts';
-import { pilotLabel, pilotStatsTable } from './pilot-stats.ts';
+import { sectionStatsTable } from './pilot-stats.ts';
 
 const titles = {
   'math-tunnel': 'mode.mathTunnel',
   'side-shooter': 'mode.sideShooter',
   'magnetic-sprint': 'mode.magneticSprint',
-  'fast-math': 'mode.fastMath',
 } as const;
 
 interface RecapContent {
-  mode: SteeringMode | 'fast-math';
+  mode: SteeringMode;
   seconds: number;
   remaining: number;
   body: string;
@@ -28,25 +26,21 @@ export const modeRecapMarkup = `
   </aside>`;
 
 function scoreLine(pilot: Pick<PlayerView, 'id' | 'pilot'>, state: Snapshot, place: number | null, score: string): string {
-  return `<li data-self="${String(pilot.id === state.selfId)}" style="--pilot:${PILOTS[pilot.pilot].color}">
+  const { name, color } = PILOTS[pilot.pilot];
+  return `<li data-self="${String(pilot.id === state.selfId)}" style="--pilot:${color}">
     <b>${place === null ? '—' : numberLabel(place)}</b>
-    <strong>${escapeHtml(pilotLabel(pilot, state))}</strong><span>${score}</span>
+    <strong>${escapeHtml(name)}</strong><span>${score}</span>
   </li>`;
 }
 
 function contentFor(state: Snapshot): RecapContent | null {
   if (state.phase !== 'flying') return null;
   const recap = state.modeRecap;
-  if (recap?.mode === 'fast-math' && state.fastMath) {
-    const rows = state.fastMath.scores.map(score =>
-      scoreLine(score, state, score.place, fastMathPoints(score.points)));
-    return { mode: recap.mode, seconds: state.time, remaining: recap.remaining, body: `<ol class="mode-recap-scores">${rows.join('')}</ol>` };
-  }
-  if (recap && recap.mode !== 'fast-math') {
+  if (recap) {
     const stats = recap.stats;
-    const body = pilotStatsTable(stats.pilots, state,
+    const body = sectionStatsTable(stats.pilots, state.selfId,
       recap.mode === 'math-tunnel' ? ['math', 'kills', 'shieldRestored'] : ['kills', 'shieldRestored', 'shipsLost']);
-    return { mode: recap.mode, seconds: stats.seconds, remaining: recap.remaining, body };
+    return { mode: recap.mode, seconds: stats.seconds, remaining: recap.endedAt + MODE_RECAP_SECONDS - state.time, body };
   }
 
   const race = state.magneticRace;
@@ -75,9 +69,14 @@ export class ModeRecapHud {
   private readonly content: HTMLElement;
   private lastMarkup = '';
 
-  constructor(root: HTMLElement, content: HTMLElement) {
+  constructor(root: HTMLElement, content: HTMLElement, cockpit: HTMLElement) {
     this.root = root;
     this.content = content;
+    // Reserve room in the HUD for translated rows without moving the canvas or touch buttons.
+    new ResizeObserver(() => {
+      const height = root.offsetHeight;
+      cockpit.style.setProperty('--mode-recap-space', height ? `${height + 7}px` : '0px');
+    }).observe(root, { box: 'border-box' });
   }
 
   render(state: Snapshot | null): void {

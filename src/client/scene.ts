@@ -102,7 +102,7 @@ function releaseShip(ship: Ship): void {
 }
 
 function holdsCourseRail(state: Snapshot | null): boolean {
-  return state?.phase === 'dialogue' || Boolean(state?.modeRecap);
+  return state?.phase === 'dialogue';
 }
 
 export class TunnelScene {
@@ -288,8 +288,7 @@ export class TunnelScene {
     const distance = sprinting ? sprinting.station + sprinting.follow.distance :
       atBay ? 2.2 : trackDistance(flightTime, state.track);
     const speed = state?.phase === 'flying' ? (follow?.speed ?? trackSpeed(flightTime, state.track)) : FORWARD_SPEED;
-    const coastSpeed = state?.modeRecap ? FORWARD_SPEED : COMMS_SPEED;
-    const scenerySpeed = held ? coastSpeed * (this.reduceMotion.matches ? 0.5 : 1) : heldIntro ? 2 : speed;
+    const scenerySpeed = held ? COMMS_SPEED * (this.reduceMotion.matches ? 0.5 : 1) : heldIntro ? 2 : speed;
     const boost = follow ? clamp((speed - MAGNETIC_SPEED.cruise) / (MAGNETIC_SPEED.boost - MAGNETIC_SPEED.cruise), 0, 1) :
       clamp((speed / FORWARD_SPEED - 1) / 2.8, 0, 1);
     const magneticRace = state?.phase === 'flying' ? state.magneticRace : null;
@@ -349,7 +348,7 @@ export class TunnelScene {
   private flightTime(now: number, dt: number): number {
     if (!this.state) return 0;
     if (this.state.paused) return this.renderedTime;
-    if (bossIntroHoldsRail(this.state.bossIntro?.kind) || this.state.modeRecap) {
+    if (bossIntroHoldsRail(this.state.bossIntro?.kind)) {
       this.renderedTime = this.state.time;
       return this.renderedTime;
     }

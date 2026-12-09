@@ -41,3 +41,21 @@ export function pilotStatsTable(pilots: readonly PilotStats[], state: CrewState,
       </tr>`).join('')}</tbody>
   </table>`;
 }
+
+export function sectionStatsTable(pilots: readonly PilotStats[], selfId: string, metrics: readonly PilotMetric[]): string {
+  const headings = pilots.map(pilot => {
+    const { name, color } = PILOTS[pilot.pilot];
+    const own = pilot.id === selfId;
+    return `<th scope="col" data-self="${String(own)}" style="--pilot:${color}">${escapeHtml(name)}${own ?
+      `<span class="visually-hidden">${t('roster.youSuffix')}</span>` : ''}</th>`;
+  }).join('');
+  const rows = metrics.map(metric => {
+    const column = METRICS[metric];
+    return `<tr><th scope="row">${t(column.label)}</th>${pilots.map(pilot =>
+      `<td data-self="${String(pilot.id === selfId)}">${column.value(pilot)}</td>`).join('')}</tr>`;
+  }).join('');
+  return `<table class="recap-stats">
+    <thead><tr><td></td>${headings}</tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}

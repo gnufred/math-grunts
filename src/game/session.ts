@@ -235,7 +235,6 @@ export class GameSession {
 
   private get flightMode(): FlightMode {
     if (this.fastMath) return 'fast-math';
-    // The stage still owns its controls during the recap after its combat simulation stops.
     return this.stage ? courseMode(this.stage.kind) : 'math-tunnel';
   }
 
@@ -248,7 +247,7 @@ export class GameSession {
   private applyInput(player: Player, input: GameInput): RoomErrorKey | undefined {
     const { id } = player;
     if (input.type === 'set-paused') return this.setPaused(player, input.paused);
-    if (this.paused || (this.modeRecap && input.type !== 'drive')) return;
+    if (this.paused) return;
     this.revision++;
     switch (input.type) {
       case 'drive': {
@@ -389,14 +388,6 @@ export class GameSession {
 
   private advanceFlight(end: number): void {
     while (this.phase === 'flying' && this.time < end) {
-      if (this.modeRecap) {
-        // A recap holds the active clock and hazards, like a crew radio call.
-        // Consume its wall time before advancing the next combat stage.
-        const spent = Math.min(end - this.time, this.modeRecap.remaining);
-        end -= spent;
-        this.coastThroughRecap(spent);
-        continue;
-      }
       if (this.fastMath) {
         this.time = this.fastMath.advance(end);
         this.finishFastMath();
@@ -585,6 +576,8 @@ export class GameSession {
     const player = this.players.get(id);
     const weaponCycle = player?.weaponCycle;
     const fastMath = this.fastMath?.view(id) ?? null;
+    const recap = this.modeRecap;
+    const modeRecap = recap && this.time < recap.endedAt + MODE_RECAP_SECONDS ? recap : undefined;
     const orbsCollected = player?.collectedOrbs.size ?? 0;
     const targets = this.pilotedShips().map(member => member.id);
     const roster = this.runId ? this.flightCrew : [...this.players.values()];
@@ -606,7 +599,7 @@ export class GameSession {
       revision: this.revision, runId: this.runId, phase: this.phase, paused: this.paused, code: this.code,
       selfId: id, hostId: this.hostId, leaderId: this.leaderId,
       players, time: this.time, route: this.route, stage, track: { ...this.track }, debris: this.debris.slice(),
-      flightMode: this.flightMode, modeRecap: this.modeRecap,
+      flightMode: this.flightMode, modeRecap,
       matchMode: this.matchMode, contract: this.contract,
       fastMathTier: player?.fastMathTier ?? 'basic', fastMath,
       magneticRace: this.magneticRace?.view(player && pilotCanFly(player) ? id : undefined) ?? null,
@@ -701,9 +694,7 @@ export class GameSession {
   }
 
   private finishFastMath(): void {
-    if (this.phase === 'flying' && this.fastMath?.finished && !this.modeRecap) {
-      this.modeRecap = { mode: 'fast-math', remaining: MODE_RECAP_SECONDS };
-    }
+    if (this.fastMath?.finished) this.phase = 'won';
   }
 
   private returnToBay(): void {
@@ -743,35 +734,6 @@ export class GameSession {
   }
 
   private nextStep(): void {
-    const next = this.remaining.at(0);
-    const mode = this.journal.mode;
-    // The Sprint reports its standings during its existing regroup glide.
-    const leavingMode = !next || next.kind === 'finish' || (next.kind !== 'dialogue' && courseMode(next.kind) !== mode);
-    if ((mode === 'math-tunnel' || mode === 'side-shooter') && leavingMode) {
-      this.modeRecap = {
-        mode,
-        remaining: MODE_RECAP_SECONDS,
-        stats: this.journal.sectionStats(this.time),
-      };
-      return;
-    }
-    this.enterNextStep();
-  }
-
-  private coastThroughRecap(delta: number): void {
-    const recap = this.modeRecap;
-    if (!recap) return;
-    if (recap.mode !== 'fast-math') this.movePilots(delta);
-    if (delta < recap.remaining) {
-      this.modeRecap = { ...recap, remaining: recap.remaining - delta };
-      return;
-    }
-    this.modeRecap = undefined;
-    if (recap.mode === 'fast-math') this.phase = 'won';
-    else this.enterNextStep();
-  }
-
-  private enterNextStep(): void {
     if (this.stage?.kind === 'recovery') this.shieldOrbs = [];
     const next = this.remaining.shift();
     if (!next || next.kind === 'finish') {
@@ -784,10 +746,17 @@ export class GameSession {
       this.beginDialogue(lines);
       return;
     }
+    const mode = courseMode(next.kind);
+    const previousMode = this.journal.mode;
+    // Capture the completed section before the journal starts counting the next one.
+    // Flight reaches the next mode at this same station and time.
+    if (previousMode !== mode && (previousMode === 'math-tunnel' || previousMode === 'side-shooter')) {
+      this.modeRecap = { mode: previousMode, endedAt: this.time, stats: this.journal.sectionStats(this.time) };
+    }
     this.stage = next.kind === 'fork' ? { ...next, seconds: JUNCTION_SECONDS } : next;
     this.stageStarted = this.time;
     this.phase = 'flying';
-    this.journal.enterMode(courseMode(next.kind), this.time, this.difficulty);
+    this.journal.enterMode(mode, this.time, this.difficulty);
     if (next.kind === 'fork') {
       this.openJunction(next);
     } else if (next.kind === 'side') {

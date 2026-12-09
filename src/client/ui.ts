@@ -309,7 +309,7 @@ export class CockpitUI {
     this.mathReview = new MathReviewPanel(this.get('math-review'), actions.continueMathReview);
     this.flightGuide = new FlightGuide(this.get('stage-guide'));
     this.fastMathHud = new FastMathHud(this.get('fast-math-live'), this.get('fast-math-result'));
-    this.modeRecapHud = new ModeRecapHud(this.get('mode-recap'), this.get('mode-recap-content'));
+    this.modeRecapHud = new ModeRecapHud(this.get('mode-recap'), this.get('mode-recap-content'), this.root);
     this.crewBay = new CrewBay(this.get('lobby'), actions.action);
     this.crewShields = new CrewShields(this.get('crew-shields'));
     this.crewReactions = new CrewReactions(this.get('crew-reaction'));
@@ -530,9 +530,8 @@ export class CockpitUI {
     const previous = this.state;
     const wasPaused = previous?.paused;
     const enteringCrewBay = state?.phase === 'lobby' && (previous?.phase !== 'lobby' || previous.code !== state.code);
-    const coasting = Boolean(state?.modeRecap);
     const clockChanged = previous?.runId !== state?.runId || previous?.phase !== state?.phase ||
-      wasPaused !== state?.paused || Boolean(previous?.modeRecap) !== coasting;
+      wasPaused !== state?.paused;
     if (clockChanged || previous?.time !== state?.time) this.updatedAt = performance.now();
     if (clockChanged) this.shownTime = state?.time ?? 0;
     if (previous?.runId !== state?.runId || !state?.mathReview) this.resultReviewOpen = false;
@@ -549,7 +548,6 @@ export class CockpitUI {
     this.root.dataset.stage = state?.stage?.id ?? '';
     this.root.dataset.stageKind = state?.stage?.kind ?? '';
     this.root.dataset.flightMode = state?.flightMode ?? '';
-    this.root.dataset.modeRecap = String(coasting);
     this.root.dataset.run = state?.runId ?? '';
     this.root.dataset.time = String(state?.time ?? 0);
     this.renderGameMenu(state);
@@ -583,11 +581,11 @@ export class CockpitUI {
     this.magneticHud.render(view === 'flight' ? state : null);
     this.sideHud.render(view === 'flight' ? state : null);
     this.renderEvents(state);
-    const question = view === 'flight' && phase === 'flying' && !coasting &&
+    const question = view === 'flight' && phase === 'flying' &&
       (state?.flightMode === 'math-tunnel' || state?.fastMath) ? state.question : null;
     this.renderMath(question, self?.inSpacesuit ?? false, state?.fastMath ? state.fastMathTier : undefined);
     this.renderDialogue(view === 'flight' ? state : null);
-    this.renderMathReview(showingBreakup || state?.bossIntro || coasting ? null : state);
+    this.renderMathReview(showingBreakup || state?.bossIntro ? null : state);
     this.renderBossIntro(view === 'flight' ? state : null);
     const resultPanel = this.get('result');
     const showResults = view === 'result' && !this.mathReviewVisible;
@@ -595,7 +593,7 @@ export class CockpitUI {
     const revealResult = resultPanel.hidden && showSalvageResult;
     resultPanel.hidden = !showSalvageResult;
     if (state && showSalvageResult) this.renderResult(state);
-    this.fastMathHud.render(state, view === 'flight' && !coasting, showResults);
+    this.fastMathHud.render(state, view === 'flight', showResults);
     this.modeRecapHud.render(view === 'flight' ? state : null);
     if (revealResult) resultPanel.focus({ preventScroll: true });
     if (wasPaused && !state?.paused && view === 'flight') this.restoreFlightFocus();
@@ -654,7 +652,7 @@ export class CockpitUI {
       this.crewBay.draw(now);
       return;
     }
-    const advancing = state.phase === 'flying' && !state.paused && !bossIntroHoldsRail(state.bossIntro?.kind) && !state.modeRecap;
+    const advancing = state.phase === 'flying' && !state.paused && !bossIntroHoldsRail(state.bossIntro?.kind);
     const estimate = state.time + clamp((now - this.updatedAt) / 1000, 0, 0.1);
     // Steering and answer acknowledgements can repeat a simulation timestamp.
     // Interpolate between ticks without stepping the visible clock backward.
@@ -689,7 +687,7 @@ export class CockpitUI {
     this.setText('stage-label', stage);
     const contractTimer = includesMathTunnel(state.contract.format);
     this.get('race-clock').hidden = !contractTimer && state.flightMode !== 'math-tunnel';
-    let routeInfo = contractTimer && state.time >= RUN_LIMIT - 15 && !state.modeRecap ?
+    let routeInfo = contractTimer && state.time >= RUN_LIMIT - 15 ?
       t('flight.cutoffSoon', { seconds: Math.max(0, Math.ceil(RUN_LIMIT - state.time)) }) : '';
     if (!canFly) routeInfo = t('flight.spectating');
     else if (state.phase === 'dialogue') routeInfo = t('flight.commsClockHeld');
@@ -703,7 +701,7 @@ export class CockpitUI {
     this.get('race-route').dataset.spacesuit = String(self.inSpacesuit);
     this.root.dataset.shield = String(self.shield);
     const fire = this.get('touch-fire', HTMLButtonElement);
-    fire.hidden = !side || Boolean(state.modeRecap);
+    fire.hidden = !side;
     this.get('touch-control').hidden = !canFly || !self.connected;
     fire.disabled = state.paused;
     const weapon = WEAPONS[self.weapon];
@@ -730,7 +728,7 @@ export class CockpitUI {
     }
     this.crewShields.render(state);
     this.renderTarget(state, self);
-    if (state.flightMode !== 'math-tunnel' || !canFly || state.modeRecap) this.flightGuide.hide();
+    if (state.flightMode !== 'math-tunnel' || !canFly) this.flightGuide.hide();
     else this.flightGuide.render(state, self);
   }
 

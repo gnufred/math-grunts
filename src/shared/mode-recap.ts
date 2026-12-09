@@ -7,7 +7,8 @@ export interface SectionStats extends Readonly<ModeTotals> {
   readonly pilots: readonly PilotStats[];
 }
 
-export type ModeRecapView = { readonly remaining: number } & (
-  | { readonly mode: 'math-tunnel' | 'side-shooter'; readonly stats: SectionStats }
-  | { readonly mode: 'fast-math' }
-);
+export interface ModeRecapView {
+  readonly mode: 'math-tunnel' | 'side-shooter';
+  readonly endedAt: number;
+  readonly stats: SectionStats;
+}

@@ -2,10 +2,10 @@
   --recap-accent: var(--lime);
   position: absolute;
   z-index: 3;
-  bottom: var(--flight-bottom);
+  bottom: var(--flight-base-bottom);
   left: 50%;
-  width: min(390px, calc(100% - 28px));
-  padding: 9px 11px;
+  width: min(460px, calc(100% - var(--edge) * 2));
+  padding: 6px 9px;
   transform: translateX(-50%);
   border-top: 2px solid var(--recap-accent);
   background: #222c33f5;
@@ -15,13 +15,20 @@
   pointer-events: none;
 }
 
-.mode-recap[data-mode="magnetic-sprint"] { --recap-accent: #76ecdc; bottom: 14px; }
-.mode-recap[data-mode="fast-math"] { bottom: 14px; }
+.mode-recap[data-mode="magnetic-sprint"] { --recap-accent: #76ecdc; }
 .mode-recap-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; }
 .mode-recap-head h2 { margin: 0; color: var(--recap-accent); font: 720 0.88rem/1.2 var(--mono); }
 .mode-recap-head span, .mode-recap small { color: var(--muted); }
 
-.mode-recap .pilot-stats { margin-top: 5px; font-size: .71rem; }
+.recap-stats {
+  width: 100%; margin-top: 4px; border-collapse: collapse; table-layout: fixed;
+  font: 0.73rem/1.18 system-ui, sans-serif;
+}
+.recap-stats :is(th, td) { text-align: center; padding: 2px; border-bottom: 1px solid var(--line); }
+.recap-stats tr > :first-child { width: 27%; text-align: left; }
+.recap-stats thead th { box-shadow: inset 0 2px var(--pilot); padding-top: 4px; }
+.recap-stats tbody th { color: var(--muted); font-weight: 580; }
+.recap-stats [data-self="true"] { background: #dbff8020; }
 
 .mode-recap-scores { display: grid; gap: 2px; margin: 6px 0 0; padding: 0; list-style: none; }
 .mode-recap-scores li {
@@ -43,6 +50,3 @@
   transform: scaleX(var(--mode-recap-remaining));
   transform-origin: left center;
 }
-
-.cockpit[data-mode-recap="true"] :is(.race-panel, .left-stack, .target-card, .flight-keys, #touch-fire),
-.cockpit[data-magnetic="regroup"] :is(.race-panel, .left-stack) { display: none; }

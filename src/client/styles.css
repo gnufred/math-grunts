@@ -29,7 +29,8 @@ p, h1, h2 { margin: 0; }
 }
 
 .cockpit {
-  --flight-bottom: clamp(16px, 3.2dvh, 30px);
+  --flight-base-bottom: clamp(16px, 3.2dvh, 30px);
+  --flight-bottom: calc(var(--flight-base-bottom) + var(--mode-recap-space, 0px));
   position: relative; isolation: isolate; overflow: hidden;
   min-height: 100vh; min-height: 100dvh;
   background: radial-gradient(ellipse at 68% 32%, #725054, #211824 68%);
@@ -693,7 +694,7 @@ kbd {
 }
 
 @media (pointer: coarse) {
-  .cockpit { --flight-bottom: 68px; }
+  .cockpit { --flight-base-bottom: 68px; }
   :is(#math-submit, .mode-card, .debrief-navigation, .talk-content) kbd { display: none; }
   .touch-control { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; position: absolute; left: 13px; right: 13px; bottom: 13px; }
   .touch-control button {
