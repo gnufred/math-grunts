@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 15.0.0
+
+- The soundtrack release brings seven original MIDI cues and the Music Garage into the game. Audition and download the tracks from the launch bay.
+- This release also includes Wrench and the refreshed crew dossiers, the pulsing Magnetic Sprint field, and shared comms that remember a pilot’s Continue across a reconnect. Rooms use protocol 23.
+
 ## 14.5.0
 
 - Add seven original MIDI cues for the launch bay, four flight modes, boss fights, and the debrief. The score crossfades at a bar boundary as the run changes modes.
