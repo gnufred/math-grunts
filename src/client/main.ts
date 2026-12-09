@@ -27,6 +27,7 @@ const touches = new Map<number, Steering>();
 const still: Steering = { x: 0, y: 0 };
 let gamepadDirection = still;
 let direction = still;
+let lastControlMode: 'flight' | 'magnetic' | 'idle' = 'idle';
 let lastTransmission = 0;
 let buttonHeld = false;
 let armHeld = false;
@@ -56,6 +57,10 @@ function update(snapshot: Snapshot): void {
   if (!samePilot) {
     lastCueEvent = 0;
     damage.clear();
+  }
+  const magneticPhase = snapshot.phase === 'flying' ? snapshot.magneticRace?.phase : undefined;
+  if (magneticPhase !== state?.magneticRace?.phase) {
+    if (magneticPhase === 'racing' || magneticPhase === 'regroup') audio.sprint(magneticPhase);
   }
   state = snapshot;
   ui.render(snapshot);
@@ -164,11 +169,13 @@ function action(name: string, value?: string): void {
   }
 }
 
-function controlDirection(): Steering {
-  if (held.size) {
+function controlDirection(magnetic: boolean): Steering {
+  const up = magnetic ? 'w' : 'ArrowUp';
+  const down = magnetic ? 's' : 'ArrowDown';
+  if (held.has('ArrowLeft') || held.has('ArrowRight') || held.has(up) || held.has(down)) {
     return {
       x: Number(held.has('ArrowRight')) - Number(held.has('ArrowLeft')),
-      y: Number(held.has('ArrowUp')) - Number(held.has('ArrowDown')),
+      y: Number(held.has(up)) - Number(held.has(down)),
     };
   }
   if (touches.size) {
@@ -183,14 +190,18 @@ function steeringActive(): boolean {
 }
 
 function updateDirection(now = performance.now()): void {
-  const desired = steeringActive() ? controlDirection() : still;
+  const magnetic = state?.phase === 'flying' ? state.magneticRace : null;
+  const mode = !steeringActive() || magnetic?.phase === 'regroup' ? 'idle' : magnetic ? 'magnetic' : 'flight';
+  const desired = mode === 'idle' ? still : controlDirection(mode === 'magnetic');
   // Repeat only a held input. This also repairs a lost first steering message
   // after a tab reconnects, while key release is sent immediately.
-  if (desired.x !== direction.x || desired.y !== direction.y ||
+  if (mode !== lastControlMode || desired.x !== direction.x || desired.y !== direction.y ||
       ((desired.x !== 0 || desired.y !== 0) && now - lastTransmission > 350)) {
+    lastControlMode = mode;
     direction = desired;
     lastTransmission = now;
-    send({ type: 'drive', ...direction });
+    if (mode === 'magnetic') send({ type: 'race-drive', turn: direction.x, throttle: direction.y });
+    else if (mode === 'flight') send({ type: 'drive', ...direction });
   }
 }
 
@@ -216,13 +227,14 @@ window.addEventListener('keydown', event => {
   }
   // Steering belongs to the active ship, including when a portrait or answer
   // field has focus. Consume the keys here to keep them from moving the caret.
-  if (steeringActive() && steeringKeys.includes(key)) {
+  const magnetic = state?.phase === 'flying' && state.magneticRace;
+  if (steeringActive() && (steeringKeys.includes(key) || (magnetic && (key === 'w' || key === 's')))) {
     held.add(key);
     event.preventDefault();
     updateDirection();
     return;
   }
-  if (key === 'b' && state?.phase === 'flying' && !event.repeat) {
+  if (key === 'b' && state?.phase === 'flying' && !magnetic && !event.repeat) {
     event.preventDefault();
     action('arm');
     return;
@@ -249,7 +261,7 @@ window.addEventListener('keydown', event => {
   }
 });
 window.addEventListener('keyup', event => {
-  held.delete(event.key);
+  held.delete(event.key.length === 1 ? event.key.toLowerCase() : event.key);
   updateDirection();
 });
 window.addEventListener('blur', () => {

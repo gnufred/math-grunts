@@ -6,6 +6,8 @@ import {
 import { enemyFlightOffset } from '../shared/enemy-flight.ts';
 import { clamp, PILOTS } from '../shared/model.ts';
 import type { DebrisImpact, EnemyKind, GameEvent, PickupResult, PickupView, PilotId, ShieldPickup, Snapshot } from '../shared/model.ts';
+import { angleBetween, MAGNETIC_SHIP_RADIUS, MAGNETIC_SPEED, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
+import type { MagneticRacerView } from '../shared/magnetic-track.ts';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { constrainToTunnel } from '../game/collision.ts';
 import { FlightEffects } from './effects.ts';
@@ -22,6 +24,8 @@ import { WingmateLayer } from './wingmate-layer.ts';
 import { PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
 import { pickupIconTexture } from './pickup-icons.ts';
 import { placeShieldOrb, ShieldOrbLayer } from './shield-orb-layer.ts';
+import { MagneticMotion } from './magnetic-motion.ts';
+import { MagneticField, MagneticScenery } from './magnetic-scenery.ts';
 
 const PREVIEW_X = 3.8;
 const DUST_COUNT = 34;
@@ -45,6 +49,7 @@ interface Ship {
   heading: number;
   escortSlot?: number;
   lastShot?: number;
+  field?: MagneticField;
 }
 
 interface Hostile {
@@ -70,6 +75,8 @@ export class TunnelScene {
   private readonly camera = new PerspectiveCamera(65, 1, 0.12, 170);
   private readonly track = new TunnelTrack();
   private readonly commsTrack = new TunnelTrack();
+  private readonly magneticScenery = new MagneticScenery();
+  private readonly magneticMotion = new MagneticMotion();
   private readonly courseObjects = new Group();
   private readonly ships = new Map<string, Ship>();
   private readonly enemies = new Map<number, Hostile>();
@@ -116,7 +123,7 @@ export class TunnelScene {
     this.wingmates = new WingmateLayer(this.scene.fog, lights);
     this.hangar.add(shipMesh('vesper'));
     this.courseObjects.add(this.shieldOrbs.group);
-    this.scene.add(this.hangar, this.track.group, this.commsTrack.group, this.courseObjects, this.effects.group);
+    this.scene.add(this.hangar, this.track.group, this.commsTrack.group, this.courseObjects, this.magneticScenery.group, this.effects.group);
     this.makeDust();
     this.resize(canvas);
     new ResizeObserver(() => this.resize(canvas)).observe(canvas);
@@ -136,6 +143,8 @@ export class TunnelScene {
       this.renderedTime = state?.time ?? 0;
       this.sceneryOffset = 0;
       this.track.setSceneryOffset(0);
+      this.magneticScenery.sync(undefined);
+      this.magneticMotion.sync(null, now);
       this.effects.clear();
       this.clearPickups();
     }
@@ -147,6 +156,9 @@ export class TunnelScene {
       this.marks = trackLandmarks(state?.track);
       this.track.setTrack(this.marks);
     }
+    this.track.setMagneticSection(state?.track.magnetic?.station);
+    this.magneticScenery.sync(state?.track.magnetic);
+    this.magneticMotion.sync(state?.magneticRace ?? null, now);
     const wasComms = this.state?.phase === 'dialogue';
     if (state?.phase === 'dialogue' && (!wasComms || newRun)) {
       const station = trackDistance(state.time, state.track);
@@ -192,29 +204,40 @@ export class TunnelScene {
     const atBay = !state || state.phase === 'lobby';
     const comms = state?.phase === 'dialogue';
     const flightTime = this.flightTime(now, dt);
-    const distance = atBay ? 2.2 : trackDistance(flightTime, state?.track);
-    const speed = state?.phase === 'flying' ? trackSpeed(flightTime, state.track) : FORWARD_SPEED;
+    const racers = this.magneticMotion.sample(now);
+    const follow = racers.find(racer => racer.id === state?.selfId && state.players.some(player => player.id === racer.id && player.connected)) ??
+      racers.find(racer => racer.id === state?.leaderId) ?? racers[0];
+    const section = state?.track.magnetic;
+    const sprinting = follow && section ? { follow, station: section.station, contact: magneticRoundness(follow.distance) } : null;
+    const distance = sprinting ? sprinting.station + sprinting.follow.distance :
+      atBay ? 2.2 : trackDistance(flightTime, state?.track);
+    const speed = state?.phase === 'flying' ? (follow?.speed ?? trackSpeed(flightTime, state.track)) : FORWARD_SPEED;
     const scenerySpeed = comms ? COMMS_SPEED * (this.reduceMotion.matches ? 0.5 : 1) : speed;
-    const boost = clamp((speed / FORWARD_SPEED - 1) / 2.8, 0, 1);
+    const boost = follow ? clamp((speed - MAGNETIC_SPEED.cruise) / (MAGNETIC_SPEED.boost - MAGNETIC_SPEED.cruise), 0, 1) :
+      clamp((speed / FORWARD_SPEED - 1) / 2.8, 0, 1);
     const center = railX(distance, this.marks);
 
     const ahead = comms ? center : railX(distance + 16, this.marks);
-    this.aimCamera(atBay, comms, now, dt, center, ahead, boost);
-    this.setFog(distance, state, dt);
+    this.aimCamera(atBay, comms, now, dt, center, ahead, boost, follow?.angle ?? 0, sprinting?.contact ?? 0);
+    this.setFog(distance, state, dt, sprinting?.contact ?? 0);
     this.track.group.visible = !comms;
     this.commsTrack.group.visible = comms;
-    this.courseObjects.visible = !atBay && !comms;
+    this.courseObjects.visible = !atBay && !comms && !sprinting;
+    this.magneticScenery.group.visible = !atBay && !comms;
     if (comms) {
       this.sceneryOffset += scenerySpeed * dt;
       this.commsTrack.draw(distance + this.sceneryOffset);
     } else {
       this.track.draw(distance);
+      this.magneticScenery.draw(distance);
     }
     this.dustDistance += scenerySpeed * dt;
     this.drawDust(center, atBay ? 0.035 : comms ? 0.25 : 0.32, boost);
     this.hangar.visible = atBay;
     if (atBay) this.drawHangar(now, dt);
-    else if (state) {
+    else if (state && sprinting) {
+      this.drawMagneticShips(state, racers, sprinting.follow, sprinting.station, now, shake);
+    } else if (state) {
       this.drawShips(state, distance, center, speed, now, dt, shake);
       if (!comms) {
         this.drawEnemies(state, distance, flightTime);
@@ -239,16 +262,27 @@ export class TunnelScene {
     // slightly behind the race clock lets the scene advance through their
     // timing jitter without moving the tunnel backward on packet arrival.
     const lock = this.state.track.junctions.findLast(junction => junction.route === null)?.lockAt ?? Infinity;
+    // The local rail can move independently through the sprint. On the way
+    // out, anchor the regular camera to the exact shared turnout station.
+    const exit = this.state.track.magnetic?.exitAt;
+    if (!this.state.magneticRace && exit != null) this.renderedTime = Math.max(exit, this.renderedTime);
     const estimate = Math.min(lock, this.state.time + clamp(now - this.receivedAt, 0, 0.085) - FEED_DELAY);
     const gap = Math.max(0, estimate - this.renderedTime);
     this.renderedTime += Math.min(gap, dt * clamp(1 + (gap - dt) * 8, 0.65, 2.2));
     return this.renderedTime;
   }
 
-  private aimCamera(atBay: boolean, comms: boolean, now: number, dt: number, center: number, ahead: number, boost: number): void {
+  private aimCamera(atBay: boolean, comms: boolean, now: number, dt: number, center: number, ahead: number,
+    boost: number, angle: number, contact: number): void {
     const y = 3.52 + Math.sin(now * 1.45) * (comms ? 0.085 : 0.032);
-    this.camera.position.set(center, y, 11.6);
-    this.gaze.lerp(new Vector3(atBay ? 0 : center + (ahead - center) * 0.69, 0.68, -24), 1 - Math.exp(-7 * dt));
+    const orbit = magneticPoint(angle, 2.45);
+    // Frame the wall contact below the hull, with room for the sprint HUD.
+    const aim = magneticPoint(angle, 3.8);
+    this.camera.position.set(center + orbit.x * contact, y + (orbit.y - y) * contact, 11.6);
+    this.gaze.lerp(new Vector3(atBay ? 0 : center + (ahead - center) * 0.69 + aim.x * contact,
+      0.68 + (aim.y - 0.68) * contact, -24), 1 - Math.exp(-7 * dt));
+    const roll = this.reduceMotion.matches ? 0 : angleBetween(0, angle) * contact;
+    this.camera.up.set(-Math.sin(roll), Math.cos(roll), 0);
     this.camera.lookAt(this.gaze);
     const fov = this.baseFov + (this.reduceMotion.matches ? 0 : 6 * boost);
     if (Math.abs(this.camera.fov - fov) > 0.005) {
@@ -257,11 +291,12 @@ export class TunnelScene {
     }
   }
 
-  private setFog(distance: number, state: Snapshot | null, dt: number): void {
+  private setFog(distance: number, state: Snapshot | null, dt: number, contact: number): void {
     const { channel } = flightSection(distance, this.marks);
     let accent = '#392930';
     if (channel === 'bypass') accent = '#293c43';
     if (channel === 'pressure') accent = '#4c302c';
+    if (contact > 0.5) accent = '#23333e';
     if (state?.stage?.id === 'joint-property' || state?.stage?.id === 'recovery-joint-property') accent = '#3b2b4a';
     this.fogColor.lerp(this.desiredFog.set(accent), 1 - Math.exp(-2.2 * dt));
     this.fog.color.copy(this.fogColor);
@@ -328,6 +363,7 @@ export class TunnelScene {
   }
 
   private drawShips(state: Snapshot, distance: number, center: number, speed: number, now: number, dt: number, shake: number): void {
+    for (const ship of this.ships.values()) if (ship.field) ship.field.group.visible = false;
     const ease = 1 - Math.exp(-13 * dt);
     const soloDrift = state.phase === 'dialogue' ? 0.21 : 0.078;
     const drift = state.online ? 0 : soloDrift;
@@ -361,6 +397,45 @@ export class TunnelScene {
       this.positionShip(ship, railX(station, this.marks), position.x, position.y + FLIGHT_CENTER_Y, z, dt, ease);
     }
     this.canvas.dataset.escortsDodging = String(dodging);
+  }
+
+  private drawMagneticShips(state: Snapshot, racers: readonly MagneticRacerView[], follow: MagneticRacerView,
+    entry: number, now: number, shake: number): void {
+    for (const player of state.players) {
+      const ship = this.ships.get(player.id);
+      const racer = racers.find(candidate => candidate.id === player.id);
+      if (!ship || !racer) continue;
+      this.positionMagneticShip(ship, entry, follow.distance, racer.distance, racer.angle,
+        player.x, FLIGHT_CENTER_Y + player.y, now);
+      if (player.id === state.selfId) {
+        ship.hull.position.set(shake * 0.34, Math.abs(shake) * 0.10, 0);
+        ship.hull.rotation.z = shake * -0.13;
+      }
+    }
+    for (const ship of this.ships.values()) {
+      if (ship.escortSlot === undefined) continue;
+      const slot = FORMATION[ship.escortSlot];
+      const angle = follow.angle + (ship.escortSlot - 1) * 1.23 + 0.55 + Math.sin(now * 1.32 + ship.escortSlot) * 0.22;
+      this.positionMagneticShip(ship, entry, follow.distance, follow.distance - slot.z, angle, slot.x, slot.y, now);
+    }
+    this.canvas.dataset.escortsDodging = '0';
+  }
+
+  private positionMagneticShip(ship: Ship, entry: number, observer: number, distance: number, angle: number,
+    freeX: number, freeY: number, now: number): void {
+    const contact = magneticRoundness(distance);
+    const rail = railX(entry + distance, this.marks);
+    const point = magneticPoint(angle, MAGNETIC_SHIP_RADIUS);
+    ship.localX = freeX + (point.x - freeX) * contact;
+    const model = ship.group;
+    model.position.set(rail + ship.localX, freeY + (point.y - freeY) * contact, observer - distance);
+    model.rotation.set(0, 0, angleBetween(0, angle) * contact);
+    ship.heading = model.position.x;
+    if (!ship.field && contact > 0.025) {
+      ship.field = new MagneticField(model.parent === this.wingmates.ships);
+      model.add(ship.field.group);
+    }
+    ship.field?.draw(contact, now, this.reduceMotion.matches);
   }
 
   private positionShip(ship: Ship, rail: number, x: number, y: number, z: number, dt: number, ease: number): void {
@@ -516,6 +591,9 @@ export class TunnelScene {
     if (event.pickup) this.playPickup(event.pickup, ship, time, event.id);
     if (event.shieldPickup) this.playShieldPickup(event.shieldPickup, ship, time, event.id);
     if (event.debrisImpact) this.playDebrisImpact(event.debrisImpact, time, event.id);
+    if (event.type === 'race-bump' && ship && this.state?.magneticRace?.phase === 'racing') {
+      this.effects.burst(ship, 0.78, ['#fff0c8', '#ffbc73', '#b87854'], time, event.id);
+    }
     if (event.type === 'shot' && ship && enemy) {
       this.effects.beam(ship, enemy, '#dbf38f', time);
       this.effects.burst(enemy, 0.64, 'fire', time, event.id);

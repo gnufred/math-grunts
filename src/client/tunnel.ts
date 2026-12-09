@@ -3,11 +3,13 @@ import {
   Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, Shape, ShapeGeometry, Vector3,
 } from 'three';
 import { seededRandom } from '../game/random.ts';
+import { MAGNETIC_LENGTH, MAGNETIC_RADIUS, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
 import {
   CELL_LENGTH, cellSpans, passageProfile, profileX, trunkProfile,
   TUNNEL_POINTS,
 } from '../shared/track-layout.ts';
 import type { Channel, ChannelProfile, ChannelSpan, JunctionLandmark, Landmarks } from '../shared/track-layout.ts';
+import { ROUND_FACETS, roundedFrame } from './magnetic-scenery.ts';
 
 const AHEAD = 148;
 const BEHIND = 27;
@@ -23,6 +25,9 @@ const drainMaterial = new MeshStandardMaterial({ color: '#655961', roughness: 0.
 const trimBox = new BoxGeometry(1, 1, 1);
 const tinyLamp = new MeshBasicMaterial({ color: '#f5bc8d' });
 const gateColors = { bypass: new MeshBasicMaterial({ color: '#bdd776' }), pressure: new MeshBasicMaterial({ color: '#f4a078' }) };
+const MAGNETIC_PANELS = ['#263d47', '#2d4852', '#34505a', '#2b414d'].map(tint => new Color(tint));
+const MAGNETIC_RIB = new Color('#537e82');
+const MAGNETIC_RAIL = new Color('#72bfb8');
 
 type Frame = [number, number, number];
 
@@ -66,30 +71,49 @@ function framePoint(facet: number, fitted: ChannelProfile, z: number, inset: num
   return [profileX(fitted, x * inset), y * inset, z];
 }
 
+function magneticRail(profile: ChannelProfile, side: number, z: number, edge: number, blend: number): Frame {
+  const flatX = profileX(profile, side * 5.85) + edge * 0.026;
+  if (blend === 0) return [flatX, -2.927, z];
+  const round = magneticPoint(side * 0.76 + edge * 0.012, MAGNETIC_RADIUS - 0.15);
+  return [flatX + (round.x + profile.x - flatX) * blend, -2.927 + (round.y + 2.927) * blend, z];
+}
+
+function overlapsMagnetic(start: number, end: number, station: number | undefined): station is number {
+  return station !== undefined && start < station + MAGNETIC_LENGTH && end > station;
+}
+
 function skin(span: Pick<ChannelSpan, 'channel' | 'start' | 'end'>, origin: number,
-  profileAt: (station: number) => ChannelProfile, scenery: SceneryCell[]): Mesh {
+  profileAt: (station: number) => ChannelProfile, scenery: SceneryCell[], magnetic: number | undefined): Mesh {
   const positions: number[] = [];
   const colors: number[] = [];
   const tones = COLORS[span.channel].map(value => new Color(value));
   const trim = new Color(TRIM[span.channel]);
   const rail = new Color(RAIL[span.channel]);
+  const facets = magnetic === undefined ? TUNNEL_POINTS.length : ROUND_FACETS;
+  const tint = new Color();
   function sweep(start: number, end: number, inset: number, trimPass: boolean): void {
     const front = profileAt(start);
     const back = profileAt(end);
     const za = origin - start;
     const zb = origin - end;
-    for (let side = 0; side < TUNNEL_POINTS.length; side++) {
-      const next = (side + 1) % TUNNEL_POINTS.length;
-      quad(positions, colors, trimPass ? trim : tones[side],
-        framePoint(side, front, za, inset), framePoint(next, front, za, inset),
-        framePoint(next, back, zb, inset), framePoint(side, back, zb, inset));
+    const from = magnetic === undefined ? 0 : magneticRoundness(start - magnetic);
+    const to = magnetic === undefined ? 0 : magneticRoundness(end - magnetic);
+    const blend = (from + to) / 2;
+    const frame = magnetic === undefined ? framePoint : roundedFrame;
+    for (let side = 0; side < facets; side++) {
+      const next = (side + 1) % facets;
+      const tone = tones[Math.floor(side * tones.length / facets)];
+      tint.copy(trimPass ? trim : tone);
+      if (blend > 0) tint.lerp(trimPass ? MAGNETIC_RIB : MAGNETIC_PANELS[Math.floor(side / 3) % 4], blend);
+      quad(positions, colors, tint,
+        frame(side, front, za, inset, from), frame(next, front, za, inset, from),
+        frame(next, back, zb, inset, to), frame(side, back, zb, inset, to));
     }
     if (trimPass) return;
     for (const side of [-1, 1]) {
-      const ax = profileX(front, side * 5.85);
-      const bx = profileX(back, side * 5.85);
-      quad(positions, colors, rail, [ax - 0.026, -2.927, za], [ax + 0.026, -2.927, za],
-        [bx + 0.026, -2.927, zb], [bx - 0.026, -2.927, zb]);
+      tint.copy(rail).lerp(MAGNETIC_RAIL, blend);
+      quad(positions, colors, tint, magneticRail(front, side, za, -1, from), magneticRail(front, side, za, 1, from),
+        magneticRail(back, side, zb, 1, to), magneticRail(back, side, zb, -1, to));
     }
   }
   for (let station = span.start; station < span.end; station += 4) sweep(station, Math.min(station + 4, span.end), 1, false);
@@ -108,7 +132,7 @@ function skin(span: Pick<ChannelSpan, 'channel' | 'start' | 'end'>, origin: numb
   return new Mesh(geometry, bodyMaterial);
 }
 
-function createCell(index: number, marks: Landmarks, offset: number, corridor?: Corridor): Cell {
+function createCell(index: number, marks: Landmarks, offset: number, corridor?: Corridor, magnetic?: number): Cell {
   const station = index * CELL_LENGTH;
   const group = new Group();
   const spans = corridor ? [{ channel: corridor.channel, start: station, end: station + CELL_LENGTH }] : cellSpans(index, marks);
@@ -116,12 +140,14 @@ function createCell(index: number, marks: Landmarks, offset: number, corridor?: 
     const profileAt = (at: number) => corridor?.profile ?? ('junction' in span ?
       passageProfile(span.channel, at, span.junction) : trunkProfile(at, marks));
     const scenery = sceneryCells(span, offset);
-    group.add(skin(span, station, profileAt, scenery));
+    const round = span.channel === 'trunk' && overlapsMagnetic(span.start, span.end, magnetic) ? magnetic : undefined;
+    group.add(skin(span, station, profileAt, scenery, round));
     const channelId = span.channel === 'trunk' ? 71 : span.channel === 'bypass' ? 31 : 87;
     for (const cell of scenery) {
       const random = seededRandom(Math.imul(cell.index, 4567) + channelId);
       const at = cell.start + 2.2 + random() * 11;
       if (at < span.start || at >= span.end) continue;
+      if (round !== undefined && magneticRoundness(at - round) > 0) continue;
       const profile = profileAt(at);
       for (const sign of [-1, 1]) {
         const lamp = new Mesh(trimBox, tinyLamp);
@@ -184,6 +210,7 @@ export class TunnelTrack {
   private geometryKeys: string[] = [];
   private corridor?: Corridor;
   private sceneryOffset = 0;
+  private magneticStation?: number;
 
   setCorridor(channel: Channel, profile: ChannelProfile): void {
     this.clearCells();
@@ -199,6 +226,17 @@ export class TunnelTrack {
   clearCells(): void {
     for (const cell of this.cells.values()) freeCell(cell);
     this.cells.clear();
+  }
+
+  setMagneticSection(station: number | undefined): void {
+    if (station === this.magneticStation) return;
+    for (const [index, cell] of this.cells) {
+      const end = cell.station + CELL_LENGTH;
+      if (!overlapsMagnetic(cell.station, end, station) && !overlapsMagnetic(cell.station, end, this.magneticStation)) continue;
+      freeCell(cell);
+      this.cells.delete(index);
+    }
+    this.magneticStation = station;
   }
 
   setTrack(next: Landmarks): void {
@@ -237,7 +275,7 @@ export class TunnelTrack {
     }
     for (let index = first; index <= last; index++) {
       if (!this.cells.has(index)) {
-        const cell = createCell(index, this.marks, this.sceneryOffset, this.corridor);
+        const cell = createCell(index, this.marks, this.sceneryOffset, this.corridor, this.magneticStation);
         this.cells.set(index, cell);
         this.group.add(cell.group);
       }

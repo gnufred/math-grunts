@@ -1,5 +1,6 @@
 import { clamp } from './model.ts';
 import type { TrackView } from './model.ts';
+import { MAGNETIC_LENGTH } from './magnetic-track.ts';
 
 export const FORWARD_SPEED = 11;
 export const JUNCTION_SECONDS = 3.25;
@@ -34,6 +35,12 @@ export function trackDistance(time: number, track?: TrackView): number {
   let distance = time * FORWARD_SPEED;
   for (const junction of track?.junctions ?? []) {
     distance += gainedDistance(time, junction.splitAt, JUNCTION) + gainedDistance(time, junction.mergeAt, MERGE);
+  }
+  const magnetic = track?.magnetic;
+  if (magnetic?.exitAt != null && time >= magnetic.exitAt) {
+    // Inside the sprint each ship has its own station. After the turnout,
+    // replace the ordinary rail distance with the length they actually flew.
+    distance += MAGNETIC_LENGTH - (magnetic.exitAt - magnetic.startAt) * FORWARD_SPEED;
   }
   return distance;
 }

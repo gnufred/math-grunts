@@ -272,6 +272,48 @@ kbd {
 .recovery-guide span { color: var(--paper); }
 .recovery-guide [role="timer"] { text-align: right; font-variant-numeric: tabular-nums; }
 .touch-control { display: none; }
+.touch-race { display: none; }
+.cockpit[data-magnetic]:not([data-magnetic=""]) .loadout,
+.cockpit[data-magnetic]:not([data-magnetic=""]) .flight-keys,
+.cockpit[data-magnetic]:not([data-magnetic=""]) .touch-flight,
+.cockpit[data-magnetic="regroup"] .touch-control { display: none; }
+.cockpit[data-magnetic]:not([data-magnetic=""]) .touch-race { display: inline; }
+.magnetic-hud {
+  --magnetic-accent: #76ecdc;
+  position: absolute; bottom: var(--flight-bottom); left: 50%; transform: translateX(-50%);
+  width: min(390px, calc(100% - 28px)); padding: 8px 11px 9px;
+  border-top: 2px solid var(--magnetic-accent); background: #182b36ed;
+  color: var(--paper); font: 0.75rem/1.35 var(--mono);
+}
+.magnetic-hud[data-impact="true"] { border-top-color: var(--amber); }
+.magnetic-hud[data-impact="true"] #magnetic-status { color: var(--amber); }
+.magnetic-head, .magnetic-controls, .magnetic-rejoin {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px;
+}
+.magnetic-head strong { color: var(--magnetic-accent); font-size: 0.85rem; }
+.magnetic-head span, .magnetic-rejoin span { font-variant-numeric: tabular-nums; }
+.magnetic-progress { height: 4px; background: #72bbc638; margin: 7px 0; }
+.magnetic-progress i {
+  display: block; height: 100%; background: var(--magnetic-accent);
+  transform: scaleX(var(--magnetic-progress, 0)); transform-origin: left center;
+}
+.magnetic-controls { font-size: 0.68rem; }
+.magnetic-controls kbd { margin-inline-end: 2px; }
+.magnetic-controls b { color: var(--magnetic-accent); }
+#magnetic-ranks { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 2px; }
+#magnetic-ranks li {
+  display: grid; grid-template-columns: 2ch 1fr auto; gap: 7px;
+  padding: 3px 6px; border-left: 2px solid var(--pilot); background: #ffffff0f;
+}
+#magnetic-ranks li[data-self="true"] { background: #76ecdc26; }
+#magnetic-ranks b { color: var(--pilot); }
+.magnetic-rejoin { color: var(--muted); font-size: 0.69rem; }
+
+@media (min-width: 800px) {
+  .cockpit[data-magnetic="regroup"] .magnetic-hud {
+    left: auto; right: var(--edge); transform: none; width: min(335px, 36vw);
+  }
+}
 
 .math {
   position: absolute; left: 50%; bottom: var(--flight-bottom); transform: translateX(-50%); width: min(550px, 64vw);
@@ -485,6 +527,8 @@ kbd {
   #math-submit kbd { display: none; }
   .touch-control { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; position: absolute; left: 13px; right: 13px; bottom: 13px; }
   .touch-control button { border: 1px solid var(--line); background: #302734e8; padding: 10px 18px; pointer-events: auto; touch-action: none; }
+  .magnetic-controls { justify-content: flex-end; }
+  .magnetic-controls > span { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

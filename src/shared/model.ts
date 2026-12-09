@@ -1,3 +1,5 @@
+import type { MagneticRaceView, MagneticSection } from './magnetic-track.ts';
+
 export const MAX_PILOTS = 4;
 export const MAX_SHIELD = 100;
 export const RUN_LIMIT = 300;
@@ -53,6 +55,7 @@ export interface JunctionView {
 
 export interface TrackView {
   readonly junctions: readonly JunctionView[];
+  readonly magnetic?: MagneticSection;
 }
 
 export interface EnemyView {
@@ -191,11 +194,11 @@ export type StageView = {
   age: number;
   duration: number;
   pickups: PickupView[];
-} & ({ kind: 'travel' | 'fork' | 'combat' } | { kind: 'recovery'; orbsCollected: number });
+} & ({ kind: 'travel' | 'fork' | 'combat' | 'magnetic' } | { kind: 'recovery'; orbsCollected: number });
 
 export interface GameEvent {
   id: number;
-  type: 'shot' | 'impact' | 'destroy' | 'bomb' | 'misfire' | 'pickup' | 'shield-pickup' | 'route' | 'timeout' | 'down';
+  type: 'shot' | 'impact' | 'destroy' | 'bomb' | 'misfire' | 'pickup' | 'shield-pickup' | 'route' | 'timeout' | 'down' | 'race-bump';
   actorId?: string;
   targetId?: string;
   enemyId?: number;
@@ -234,6 +237,7 @@ export interface Snapshot {
   route: Route | null;
   stage: StageView | null;
   track: TrackView;
+  magneticRace: MagneticRaceView | null;
   debris: DebrisView[];
   enemies: EnemyView[];
   shieldOrbs: ShieldOrb[];

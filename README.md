@@ -33,7 +33,8 @@ For the production build, run `npm run build` and `npm start`. The built client 
 
 | Input | Action |
 |---|---|
-| Arrow keys | Steer left, right, up, and down, including during crew dialogue and while typing an answer. Left and right also select an option in the launch bay. |
+| Arrow keys | Steer left, right, up, and down in regular flight, including during crew dialogue and while typing an answer. Left and right orbit the wall in the sprint and select an option in the launch bay. |
+| W / S | Boost or brake in the Magnetic Sprint. Brake to turn more tightly. |
 | Space | Continue crew dialogue. In a room each pilot readies the current line. |
 | Number keys / Enter | Enter an answer and fire. Tab and Shift+Tab move between Math Bomb fields. |
 | B | Arm the Math Bomb. A wrong answer or timeout costs each active pilot up to 25 shield. |
@@ -45,6 +46,8 @@ The contract has four live junctions before the boss. At each one, the Flood Byp
 
 Each choice carries forward to the next junction. Keep taking the easier route and you can stay centered and focus on math through the entire run. Harder choices tighten the entrance, add debris, pillars, and barriers to fly around, and toughen the next fight. Look at the mouth and the cockpit's hazard preview before committing.
 
+After the final junction, the ships latch onto a round tunnel for the **Magnetic Sprint**. Orbit with **← / →**, boost with **W**, and brake with **S**. The chosen route determines how many obstacle plates jut out from the wall and how much space they leave. Hitting a plate slows your ship. The first pilot across closes the sprint and ranks the others by distance. The standings stay up for three seconds as the squad flies out together toward the boss.
+
 The cockpit confirms the locked route and warns if your ship needs more room at the mouth. The weapon guide appears shortly before the next gate row, counts down the crossing, and highlights the lane your ship is lined up with. New gear bursts out of the gate and snaps into your ship. The loadout confirms the change or tells you that the gear is already equipped.
 
 Defeated ships explode and scatter cyan shield orbs. Once the wave is clear, fly near the orbs as the squad passes them. Each gives up to 10 shield, with a limit of three per pilot each fight. In co-op, two pilots can each gather the same orb by flying close to it. The cockpit shows the recovery countdown and the shield restored. Flight continues automatically when the 3.25-second stretch ends.
@@ -53,7 +56,7 @@ Wall scrapes cost 8 shield and obstacle hits cost 14. Loose scrap and canisters 
 
 When you take damage, your ship jolts and a muted red tint fades around the edges of the cockpit. The tint can play once every 1.2 seconds. Enable your system's reduced-motion preference to use the shield readout and damage message without the jolt or tint.
 
-In co-op, all pilots appear at their steering positions on the same depth plane. Your ship is fully opaque. Other players and solo wingmates appear at 50% opacity.
+In co-op, all pilots fly on one depth plane during regular flight. In the sprint each pilot can pull ahead or fall behind. Your ship is fully opaque. Other players and solo wingmates appear at 50% opacity.
 
 Enemies keep attacking while the equation is open and the active answer stays focused even after clicking the cockpit. The console sits along the bottom so you can keep the ship and tunnel in view. Correct answers fire at an automatically assigned target. Clearing the wave sooner gives enemies fewer chances to hit you. The first shot asks for basic addition. Each new skill shows a worked example, and correct shots take you from two numbers to three, then multiplication, mixed operations, and parentheses as your weapon allows. Gates show the damage and skills for each weapon. [Math progression](MATH-PROGRESSION.md)
 
@@ -76,6 +79,7 @@ Agents can open a reproducible view directly, such as `/shipyard/?pilot=molt&vie
 | Room entry, reconnects, and authoritative snapshots | `server/rooms.ts`, `src/shared/protocol.ts` |
 | Shared flight, combat, and run clock | `src/game/session.ts` |
 | Contract beats, route difficulty, generated hazards, and pickup gates | `src/game/course.ts`, `src/game/difficulty.ts`, `src/game/pickups.ts` |
+| Magnetic Sprint, obstacle plates, and standings | `src/game/magnetic-race.ts`, `src/shared/magnetic-track.ts`, `src/client/magnetic-scenery.ts`, `src/client/magnetic-hud.ts` |
 | Shield-orb scatter, collection, and rendering | `src/game/shield-recovery.ts`, `src/shared/shield-orbs.ts`, `src/client/shield-orb-layer.ts` |
 | Forward speed and distance along the course | `src/shared/flight-path.ts` |
 | Physical track profile, obstacle bounds, and collision rules | `src/shared/track-layout.ts`, `src/shared/obstacles.ts`, `src/game/collision.ts` |

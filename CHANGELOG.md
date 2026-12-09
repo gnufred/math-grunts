@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 1.1.0
+
+- Added the Magnetic Sprint before the boss. Orbit the circular wall with the left and right arrows, boost with W, and brake with S. The active route grade controls the obstacle plates, and collisions cost speed.
+- In multiplayer the first finisher locks the standings. The rankings stay up for three seconds while the squad flies out together and returns to regular controls.
+- The updated course has its own best times. Multiplayer rooms use protocol revision 10.
+
 ## 1.0.0
 
 - First stable release of the complete solo and co-op contract, with generated tunnel routes, math weapons, worked answers, and the Shipyard.

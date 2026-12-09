@@ -1,11 +1,13 @@
 import { isPilot } from './model.ts';
 import type { PilotId, Snapshot, Steering } from './model.ts';
+import type { MagneticControls } from './magnetic-track.ts';
 
 export type GameInput =
   | { type: 'pilot'; pilot: PilotId }
   | { type: 'ready' }
   | { type: 'start' }
   | ({ type: 'drive' } & Steering)
+  | ({ type: 'race-drive' } & MagneticControls)
   | { type: 'advance'; dialogue: number }
   | { type: 'answer'; question: number; values: string[] }
   | { type: 'continue-math-review'; question: number }
@@ -63,6 +65,9 @@ export function parseClientMessage(json: string): ClientMessage | null {
       break;
     case 'drive':
       if (axis(message.x) && axis(message.y)) return { type: 'drive', x: message.x, y: message.y };
+      break;
+    case 'race-drive':
+      if (axis(message.turn) && axis(message.throttle)) return { type: 'race-drive', turn: message.turn, throttle: message.throttle };
       break;
     case 'advance':
       if (typeof message.dialogue === 'number' && Number.isSafeInteger(message.dialogue)) {

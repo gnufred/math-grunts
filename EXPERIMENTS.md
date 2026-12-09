@@ -1,5 +1,13 @@
 # MATH GRUNTS experiment log
 
+## Magnetic Sprint
+
+The final route choice supplies the sprint grade, so all five layouts are reachable in the contract. The easiest layout leaves the starting arc clear. Tougher layouts add plates and widen the existing ones. Impacts briefly limit speed while leaving the shield budget for combat. Co-op ranks the pilots at the first finish crossing. An automatic turnout then covers each pilot's remaining distance during the three-second standings.
+
+The tunnel is surveyed during the final branch and rounds out on the same rail. The camera rolls with the ship while it's attached, and the reduced-motion camera stays upright. The first Chromium pass showed the lower HUD covering part of the magnetic contact. A lower camera aim exposed the contact ring and the wide layout moved the standings to the right.
+
+A solo Chromium run hit an obstacle, took a speed penalty, and finished the sprint in 10.29 seconds before clearing the boss. The camera advanced 0.75 and 0.63 world units across the entry and exit seams in the recorded 50 ms frames. Two Chromium clients on one machine saw the same standings after a 5.50-second winning sprint, then both returned to the boss. The touch boost button and contact-ring clearance also passed in a reduced-motion mobile viewport. Regression tests cover the route layouts, wrapping collision angles, close finishes, and the return to a shared station.
+
 ## Packaging 1.0.0
 
 Node's TypeScript support excludes installed dependencies, so the package ships a compiled JavaScript server alongside the Vite build. The `math-grunts` command serves both the game and room endpoint from a clean installation with `ws` as its sole runtime dependency.

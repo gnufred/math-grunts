@@ -1,0 +1,158 @@
+import {
+  AdditiveBlending, BoxGeometry, BufferGeometry, DoubleSide, Float32BufferAttribute, Group,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry,
+} from 'three';
+import {
+  MAGNETIC_ACCENT, MAGNETIC_CENTER_Y, MAGNETIC_FINISH, MAGNETIC_RADIUS, MAGNETIC_SHIP_RADIUS, MAGNETIC_START, magneticPoint,
+} from '../shared/magnetic-track.ts';
+import type { MagneticObstacle, MagneticSection } from '../shared/magnetic-track.ts';
+import { profileX, TUNNEL_POINTS } from '../shared/track-layout.ts';
+import type { ChannelProfile } from '../shared/track-layout.ts';
+
+const SUBDIVISIONS = 8;
+const RAILS = TUNNEL_POINTS.flatMap(([x, y], facet) => {
+  const [nextX, nextY] = TUNNEL_POINTS[(facet + 1) % TUNNEL_POINTS.length];
+  return Array.from({ length: SUBDIVISIONS }, (_, index) => {
+    const along = index / SUBDIVISIONS;
+    const angle = Math.atan2(x + (nextX - x) * along, MAGNETIC_CENTER_Y - (y + (nextY - y) * along));
+    return { x, nextX, y: y + (nextY - y) * along, along, angle };
+  });
+});
+export const ROUND_FACETS = RAILS.length;
+
+export function roundedFrame(facet: number, profile: ChannelProfile, z: number, inset: number, blend: number): [number, number, number] {
+  const rail = RAILS[facet];
+  const flatX = profileX(profile, rail.x * inset) * (1 - rail.along) + profileX(profile, rail.nextX * inset) * rail.along;
+  const flatY = rail.y * inset;
+  const round = magneticPoint(rail.angle, MAGNETIC_RADIUS * inset);
+  return [flatX + (round.x + profile.x - flatX) * blend, flatY + (round.y - flatY) * blend, z];
+}
+
+const PLATE = new MeshStandardMaterial({
+  color: '#b04e29', emissive: '#511b10', emissiveIntensity: 0.62, roughness: 0.72, side: DoubleSide,
+});
+const STRIPE = new MeshBasicMaterial({ color: '#ffb060', side: DoubleSide });
+const PITCH = new MeshBasicMaterial({ color: '#582b26', side: DoubleSide });
+const START_GATE = new MeshBasicMaterial({ color: MAGNETIC_ACCENT, side: DoubleSide });
+const FINISH_GATE = new MeshBasicMaterial({ color: '#f5efb9', side: DoubleSide });
+const CHECKER = new MeshBasicMaterial({ color: '#24464b', side: DoubleSide });
+
+function sector(angle: number, halfArc: number, inner: number, outer: number, depth: number): BufferGeometry {
+  const vertices: number[] = [];
+  type Point = [number, number, number];
+  const point = (at: number, radius: number, z: number): Point => {
+    const { x, y } = magneticPoint(at, radius);
+    return [x, y, z];
+  };
+  const face = (a: Point, b: Point, c: Point, d: Point) => vertices.push(...a, ...b, ...c, ...a, ...c, ...d);
+  const pieces = Math.max(1, Math.ceil(halfArc * 15));
+  const start = angle - halfArc;
+  const end = angle + halfArc;
+  const front = depth / 2;
+  const back = -front;
+  for (let index = 0; index < pieces; index++) {
+    const from = start + 2 * halfArc * index / pieces;
+    const to = start + 2 * halfArc * (index + 1) / pieces;
+    face(point(from, inner, front), point(from, outer, front), point(to, outer, front), point(to, inner, front));
+    face(point(from, inner, back), point(from, inner, front), point(to, inner, front), point(to, inner, back));
+    face(point(to, inner, back), point(to, outer, back), point(from, outer, back), point(from, inner, back));
+  }
+  for (const at of [start, end]) face(point(at, inner, front), point(at, inner, back), point(at, outer, back), point(at, outer, front));
+  const geometry = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(vertices, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function hazardPlate({ angle, halfArc }: MagneticObstacle): Group {
+  const group = new Group();
+  const inner = MAGNETIC_RADIUS - 2.45;
+  group.add(new Mesh(sector(angle, halfArc, inner, MAGNETIC_RADIUS, 2.5), PLATE));
+  const lip = new Mesh(sector(angle, halfArc, inner, inner + 0.17, 0.05), STRIPE);
+  lip.position.z = 1.28;
+  group.add(lip);
+  const bands = Math.ceil(halfArc * 5);
+  for (let index = 0; index < bands; index++) {
+    const at = angle - halfArc + (index + 0.5) * 2 * halfArc / bands;
+    const marker = new Mesh(sector(at, halfArc * 0.36 / bands, inner + 0.34, MAGNETIC_RADIUS - 0.16, 0.05),
+      index % 2 === 0 ? STRIPE : PITCH);
+    marker.position.z = 1.29;
+    group.add(marker);
+  }
+  return group;
+}
+
+function gate(finish: boolean): Group {
+  const group = new Group();
+  const panels = 24;
+  for (let panel = 0; panel < panels; panel++) {
+    const angle = panel * 2 * Math.PI / panels;
+    const material = finish ? (panel % 2 === 0 ? FINISH_GATE : CHECKER) : START_GATE;
+    group.add(new Mesh(sector(angle, Math.PI / panels - 0.015, MAGNETIC_RADIUS - 0.39, MAGNETIC_RADIUS, 0.47), material));
+  }
+  return group;
+}
+
+export class MagneticScenery {
+  readonly group = new Group();
+  private station: number | undefined;
+  private fixtures: { group: Group; distance: number }[] = [];
+
+  sync(section: MagneticSection | undefined): void {
+    if (section?.station === this.station) return;
+    this.station = section?.station;
+    for (const fixture of this.fixtures) {
+      fixture.group.traverse(model => { if (model instanceof Mesh) model.geometry.dispose(); });
+    }
+    this.group.clear();
+    this.fixtures = section ? [
+      { group: gate(false), distance: MAGNETIC_START },
+      ...section.obstacles.map(obstacle => ({ group: hazardPlate(obstacle), distance: obstacle.distance })),
+      { group: gate(true), distance: MAGNETIC_FINISH },
+    ] : [];
+    for (const fixture of this.fixtures) this.group.add(fixture.group);
+  }
+
+  draw(distance: number): void {
+    if (this.station === undefined) return;
+    const local = distance - this.station;
+    for (const fixture of this.fixtures) {
+      const z = local - fixture.distance;
+      fixture.group.position.z = z;
+      fixture.group.visible = z < 24 && z > -145;
+    }
+  }
+}
+
+const FIELD_RING = new RingGeometry(0.61, 0.69, 24);
+const FIELD_STRAND = new BoxGeometry(0.07, 1, 0.11);
+
+export class MagneticField {
+  readonly group = new Group();
+  private readonly light = new MeshBasicMaterial({
+    color: MAGNETIC_ACCENT, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
+  });
+
+  constructor(composited: boolean) {
+    // The wingmate compositor reads depth before blending the completed hull.
+    this.light.depthWrite = composited;
+    const contact = new Mesh(FIELD_RING, this.light);
+    contact.rotation.x = -Math.PI / 2;
+    contact.scale.set(1.63, 2.08, 1);
+    contact.position.y = MAGNETIC_SHIP_RADIUS - MAGNETIC_RADIUS + 0.24;
+    this.group.add(contact);
+    for (const side of [-1, 1]) {
+      for (const offset of [-0.44, 0.44]) {
+        const strand = new Mesh(FIELD_STRAND, this.light);
+        strand.position.set(side * 0.66, -0.68, offset);
+        strand.rotation.z = side * 0.58;
+        strand.scale.y = 0.88;
+        this.group.add(strand);
+      }
+    }
+  }
+
+  draw(contact: number, time: number, reduced: boolean): void {
+    this.group.visible = contact > 0.025;
+    this.light.opacity = contact * (reduced ? 0.58 : 0.62 + Math.sin(time * 10) * 0.11);
+  }
+}

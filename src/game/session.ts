@@ -4,6 +4,7 @@ import type {
   ShieldOrb, Snapshot, StageView, Steering, StoryLine, TrackView,
 } from '../shared/model.ts';
 import type { GameInput } from '../shared/protocol.ts';
+import type { MagneticControls } from '../shared/magnetic-track.ts';
 import { BRANCH_SECONDS, JUNCTION_SECONDS, PORTAL_AFTER_DECISION, trackDistance } from '../shared/flight-path.ts';
 import { routeFromSteering, trackLandmarks } from '../shared/track-layout.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
@@ -18,6 +19,7 @@ import { DIFFICULTIES, STARTING_DIFFICULTY } from './difficulty.ts';
 import type { Difficulty } from './difficulty.ts';
 import { ENEMIES, hitEnemy, makeWave, tickEnemies, viewEnemy } from './encounter.ts';
 import type { Enemy } from './encounter.ts';
+import { MagneticRace, magneticObstacles } from './magnetic-race.ts';
 import { BOMB, createMathReview, gradeShot, makeQuestion, WEAPONS } from './math.ts';
 import type { FailedAnswer, Question } from './math.ts';
 import type { MathPractice } from './math-curriculum.ts';
@@ -33,6 +35,7 @@ const VERTICAL_SPEED = 6.3;
 const DIALOGUE_AUTO_ADVANCE = 18;
 const MAX_EVENTS = 32;
 const NEUTRAL: Steering = { x: 0, y: 0 };
+const NEUTRAL_RACE: MagneticControls = { turn: 0, throttle: 0 };
 const REARM_AFTER_HIT = 0.85;
 const REARM_AFTER_MISS = 1.05;
 
@@ -43,6 +46,7 @@ type WeaponCycle =
 
 interface Player extends PlayerView {
   steering: Steering;
+  raceControls: MagneticControls;
   weaponCycle: WeaponCycle;
   practice: MathPractice;
   touchingWall: boolean;
@@ -84,6 +88,7 @@ export class GameSession {
   private time = 0;
   private stageStarted = 0;
   private stage: ActiveStage | null = null;
+  private magneticRace: MagneticRace | null = null;
   private remaining: CourseStep[] = [];
   private dialogue: Dialogue | null = null;
   private enemies: Enemy[] = [];
@@ -111,7 +116,8 @@ export class GameSession {
     if (!pilot) return false;
     this.players.set(id, {
       id, pilot, x: 0, y: 0, shield: MAX_SHIELD, weapon: 1, bomb: false, armed: false,
-      connected: true, ready: this.players.size === 0, steering: NEUTRAL, weaponCycle: { mode: 'rearming', readyAt: 0 },
+      connected: true, ready: this.players.size === 0, steering: NEUTRAL, raceControls: NEUTRAL_RACE,
+      weaponCycle: { mode: 'rearming', readyAt: 0 },
       practice: {}, touchingWall: false, wallReadyAt: 0, debrisHits: new Set(), collectedOrbs: new Set(),
     });
     this.revision++;
@@ -123,6 +129,7 @@ export class GameSession {
     if (!player) return false;
     player.connected = connected;
     player.steering = NEUTRAL;
+    player.raceControls = NEUTRAL_RACE;
     if (!connected) {
       player.ready = false;
       this.dialogue?.ready.delete(id);
@@ -157,12 +164,16 @@ export class GameSession {
     this.revision++;
     switch (input.type) {
       case 'drive': {
+        if (this.magneticRace) break;
         const x = clamp(input.x, -1, 1);
         const y = clamp(input.y, -1, 1);
         const length = Math.max(1, Math.hypot(x, y));
         player.steering = { x: x / length, y: y / length };
         break;
       }
+      case 'race-drive':
+        if (this.magneticRace) player.raceControls = { turn: clamp(input.turn, -1, 1), throttle: clamp(input.throttle, -1, 1) };
+        break;
       case 'pilot':
         if (this.phase !== 'lobby') break;
         if ([...this.players.values()].some(other => other !== player && other.pilot === input.pilot)) return 'That pilot is already in the crew.';
@@ -214,13 +225,17 @@ export class GameSession {
       // Split ticks at timed decisions so steering in the following stretch
       // can't change a collection or route choice that just ended.
       const { kind } = this.stage;
+      if (kind === 'magnetic') {
+        this.flyMagneticTo(end);
+        continue;
+      }
       const boundary = kind === 'combat' ? end : this.stageStarted + this.stage.seconds;
       this.flyTo(Math.min(end, boundary));
     }
   }
 
   private flyTo(end: number): void {
-    if (!this.stage) return;
+    if (!this.stage || this.stage.kind === 'magnetic') return;
     const previousTime = this.time;
     const before = previousTime - this.stageStarted;
     this.time = end;
@@ -251,6 +266,31 @@ export class GameSession {
     }
   }
 
+  private flyMagneticTo(end: number): void {
+    const race = this.magneticRace!;
+    if (this.finishIfWiped()) return;
+    const drivers = new Map(this.livingPlayers().map(player => [player.id, player.raceControls]));
+    const phase = race.phase;
+    const spent = race.advance(end - this.time, drivers, id => this.emit({ type: 'race-bump', actorId: id }));
+    this.time = race.done ? this.time + spent : end;
+    if (this.time >= RUN_LIMIT) {
+      this.finish('limit');
+      return;
+    }
+    if (phase !== 'regroup' && race.phase === 'regroup') {
+      // These offsets only take effect once the ships leave the curved wall.
+      for (const { id, x } of race.formation()) {
+        const player = this.players.get(id)!;
+        Object.assign(player, { x, y: 0, touchingWall: false, wallReadyAt: this.time });
+      }
+    }
+    if (race.done) {
+      this.track = { ...this.track, magnetic: { ...this.track.magnetic!, exitAt: this.time } };
+      this.magneticRace = null;
+      this.nextStep();
+    }
+  }
+
   snapshot(id: string): Snapshot {
     const player = this.players.get(id);
     const weaponCycle = player?.weaponCycle;
@@ -258,7 +298,7 @@ export class GameSession {
     const living = this.livingPlayers().map(member => member.id);
     const players = [...this.players.values()].map(member => {
       const {
-        steering: _steering, weaponCycle: _weaponCycle, touchingWall: _touchingWall, practice: _practice,
+        steering: _steering, raceControls: _raceControls, weaponCycle: _weaponCycle, touchingWall: _touchingWall, practice: _practice,
         wallReadyAt: _wallReadyAt, debrisHits: _debrisHits, collectedOrbs: _collectedOrbs, ...view
       } = member;
       return view;
@@ -266,7 +306,7 @@ export class GameSession {
     const stage: StageView | null = this.stage && {
       id: this.stage.id, label: this.stage.label,
       age: this.time - this.stageStarted,
-      duration: this.stage.kind === 'combat' ? 0 : this.stage.seconds,
+      duration: 'seconds' in this.stage ? this.stage.seconds : 0,
       pickups: 'pickups' in this.stage ? this.stage.pickups : [],
       ...(this.stage.kind === 'recovery' ? { kind: this.stage.kind, orbsCollected } : { kind: this.stage.kind }),
     };
@@ -274,6 +314,7 @@ export class GameSession {
       revision: this.revision, runId: this.runId, phase: this.phase, code: this.code,
       online: Boolean(this.code), selfId: id, hostId: this.hostId, leaderId: this.leaderId,
       players, time: this.time, route: this.route, stage, track: { ...this.track }, debris: this.debris.slice(),
+      magneticRace: this.magneticRace?.view() ?? null,
       enemies: this.enemies.filter(enemy => enemy.shield > 0).map(enemy => viewEnemy(enemy, living, this.time)),
       shieldOrbs: orbsCollected >= ORBS_PER_PILOT ? [] : this.shieldOrbs.filter(orb => !player?.collectedOrbs.has(orb.id)),
       question: weaponCycle?.mode === 'answering' ? weaponCycle.question.prompt : null,
@@ -306,6 +347,7 @@ export class GameSession {
     this.runId = crypto.randomUUID();
     this.time = 0;
     this.stage = null;
+    this.magneticRace = null;
     this.stageStarted = 0;
     this.result = null;
     this.route = null;
@@ -324,7 +366,7 @@ export class GameSession {
       member.collectedOrbs.clear();
       Object.assign(member, {
         x: [0, -0.75, 0.75, 1.5][index], y: 0, shield: member.connected ? MAX_SHIELD : 0,
-        weapon: 1, bomb: false, armed: false, steering: NEUTRAL,
+        weapon: 1, bomb: false, armed: false, steering: NEUTRAL, raceControls: NEUTRAL_RACE,
         practice: {}, touchingWall: false, wallReadyAt: 0, debrisHits: new Set(),
       });
     }
@@ -336,6 +378,7 @@ export class GameSession {
     this.runId = null;
     this.result = null;
     this.stage = null;
+    this.magneticRace = null;
     this.time = 0;
     this.enemies = [];
     this.shieldOrbs = [];
@@ -349,7 +392,7 @@ export class GameSession {
       player.weaponCycle = { mode: 'rearming', readyAt: 0 };
       player.collectedOrbs.clear();
       Object.assign(player, {
-        ready: player.id === this.hostId, steering: NEUTRAL, shield: MAX_SHIELD, weapon: 1,
+        ready: player.id === this.hostId, steering: NEUTRAL, raceControls: NEUTRAL_RACE, shield: MAX_SHIELD, weapon: 1,
         bomb: false, armed: false, practice: {},
       });
     }
@@ -371,6 +414,16 @@ export class GameSession {
     this.phase = 'flying';
     if (next.kind === 'fork') {
       this.openJunction(next);
+    } else if (next.kind === 'magnetic') {
+      if (!this.track.magnetic) this.surveyMagneticSection(this.time);
+      this.retireUnfiredShots();
+      this.debris = [];
+      const pilots = [...this.players.values()].filter(player => player.shield > 0);
+      this.magneticRace = new MagneticRace(pilots.map(player => player.id), this.track.magnetic!.obstacles);
+      for (const pilot of pilots) {
+        pilot.steering = NEUTRAL;
+        pilot.raceControls = NEUTRAL_RACE;
+      }
     } else if (next.kind === 'combat') {
       const pilots = this.livingPlayers();
       this.wavePilots = Math.max(1, pilots.length);
@@ -382,11 +435,21 @@ export class GameSession {
         if (player.weaponCycle.mode !== 'reviewing') player.weaponCycle = { mode: 'rearming', readyAt: this.time + 0.45 };
       }
     } else {
+      // Survey the entrance while it is still ahead of the squad, so the
+      // cylinder is already part of the track when the ships reach it.
+      if (this.remaining[0]?.kind === 'magnetic') this.surveyMagneticSection(this.time + next.seconds);
       for (const obstacle of next.debris ?? []) {
         const at = this.time + obstacle.at;
         this.debris.push({ ...obstacle, id: ++this.serial, at, station: trackDistance(at, this.track) });
       }
     }
+  }
+
+  private surveyMagneticSection(startAt: number): void {
+    const station = trackDistance(startAt, this.track);
+    this.track = { ...this.track, magnetic: {
+      startAt, station, exitAt: null, obstacles: magneticObstacles(this.difficulty, this.courseRandom),
+    } };
   }
 
   private openJunction(fork: ForkStep): void {
@@ -395,7 +458,7 @@ export class GameSession {
     this.upcomingPassages = { bypass, pressure };
     const lockAt = this.time + JUNCTION_SECONDS;
     const splitAt = lockAt + PORTAL_AFTER_DECISION;
-    this.track = { junctions: [...this.track.junctions, {
+    this.track = { ...this.track, junctions: [...this.track.junctions, {
       id: fork.id, lockAt, splitAt, mergeAt: splitAt + BRANCH_SECONDS, route: null,
       passages: { bypass: bypass.view, pressure: pressure.view },
     }] };
@@ -494,7 +557,7 @@ export class GameSession {
     const chosen = this.upcomingPassages[route];
     this.difficulty = chosen.difficulty;
     this.route = route;
-    this.track = { junctions: [...this.track.junctions.slice(0, -1), { ...junction, route }] };
+    this.track = { ...this.track, junctions: [...this.track.junctions.slice(0, -1), { ...junction, route }] };
     this.upcomingPassages = null;
     this.remaining.unshift(chosen.travel);
     this.emit({ type: 'route', text: `${ROUTE_NAMES[route]} locked` });
@@ -584,7 +647,7 @@ export class GameSession {
   }
 
   private armBomb(player: Player): void {
-    if (this.phase !== 'flying' || !player.bomb || player.shield <= 0 || player.weaponCycle.mode === 'reviewing') return;
+    if (this.phase !== 'flying' || this.magneticRace || !player.bomb || player.shield <= 0 || player.weaponCycle.mode === 'reviewing') return;
     player.armed = !player.armed;
     // Choosing B in combat replaces the current shot once. Consuming the item
     // when the bomb prompt opens prevents using the action to reroll bad math.

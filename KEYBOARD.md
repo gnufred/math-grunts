@@ -4,7 +4,7 @@
 
 | Key | Action |
 | --- | --- |
-| **↑ ↓ ← →** | Steer a living ship up, down, left, and right, including through shield orbs after fights. The arrows work during crew dialogue, while typing an answer, and while reviewing a miss. Hold two directions to steer diagonally. |
+| **↑ ↓ ← →** | Steer a living ship up, down, left, and right in regular flight, including through shield orbs after fights. The arrows work during crew dialogue, while typing an answer, and while reviewing a miss. Hold two directions to steer diagonally. |
 | **Space** | Continue from a worked answer or the current crew portrait. In co-op a portrait waits for the crew, and a worked answer waits for its pilot. |
 | **Enter** | Fire the current weapon or detonate an armed Math Bomb when the required fields are filled. Enter also works as a secondary shortcut for Continue. |
 | **Number keys** | Type an integer answer in the focused field. Standard text editing keys work inside the field. |
@@ -14,6 +14,16 @@
 Steering moves your ship within the tunnel cross-section. During crew dialogue the rail, race clock, attacks, damage checks, and pickups hold. The ship still respects the walls. The race clock and combat continue during math review. Use Tab to reach the individual problems in a Math Bomb review and Enter to open one.
 
 At a junction, Vesper steers **←** for an easier passage or **→** for a harder one. The highlighted passage locks for the whole squad when the countdown ends. A centered Vesper takes the easier passage.
+
+## Magnetic Sprint
+
+| Key | Action |
+| --- | --- |
+| **← →** | Orbit the wall in either direction. Your ship stays attached to the circular tunnel. |
+| **W** | Hold to boost. |
+| **S** | Hold to brake for tighter turns. Release to return to cruise speed. |
+
+With a controller, move the stick or D-pad horizontally to orbit and vertically to boost or brake. On touch screens, use the orbit arrows and the Boost and Brake buttons. The squad automatically returns to regular steering after the standings.
 
 ## Menus and Shipyard
 

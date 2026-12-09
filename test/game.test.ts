@@ -7,6 +7,7 @@ import { ENEMIES } from '../src/game/encounter.ts';
 import type { ShieldOrb, Snapshot, Steering } from '../src/shared/model.ts';
 import { DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
 import { FORWARD_SPEED, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
+import { MAGNETIC_FINISH, MAGNETIC_LENGTH, MAGNETIC_RESULTS_SECONDS } from '../src/shared/magnetic-track.ts';
 import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../src/shared/shield-orbs.ts';
 import { bombBackblastFor } from '../src/client/weapon-feedback.ts';
 import { solve } from './solve.ts';
@@ -572,6 +573,52 @@ test('a solo and four-pilot crew can finish a full course and reset run gear', (
     assert.equal(reset.time, 0);
     assert.ok(reset.players.every(player => player.weapon === 1 && !player.bomb));
   }
+});
+
+test('the crew sprints independently, locks the same standings, and rolls out at one station', () => {
+  const game = start(2);
+  const approach = until(game, snap => snap.stage?.id === 'property-junction-bypass', { size: 2 });
+  const section = approach.track.magnetic!;
+  assert.ok(section.station > trackDistance(approach.time, approach.track));
+  assert.equal(section.obstacles.length, 2);
+  game.command(crew[0], { type: 'race-drive', turn: 0, throttle: -1 });
+  const entry = until(game, snap => snap.magneticRace?.phase === 'entry', { size: 2 });
+  assert.equal(entry.track.magnetic, section);
+  assert.ok(Math.abs(trackDistance(section.startAt, entry.track) - section.station) < 1e-9);
+  assert.equal(entry.question, null);
+  const launched = until(game, snap => snap.magneticRace?.phase === 'racing', { size: 2 });
+  game.command(crew[0], { type: 'race-drive', turn: 0, throttle: -1 });
+  game.command(crew[1], { type: 'race-drive', turn: 1, throttle: 1 });
+  game.tick(0.26);
+  const [leader, guest] = game.snapshot(crew[0]).magneticRace!.racers;
+  assert.ok(guest.distance > leader.distance && guest.speed > leader.speed);
+  assert.ok(guest.angle > launched.magneticRace!.racers[1].angle);
+  game.setConnected(crew[1], false);
+  game.tick(0.1);
+  assert.equal(game.snapshot(crew[0]).magneticRace!.racers[1].distance, guest.distance);
+  game.setConnected(crew[1], true);
+  game.command(crew[1], { type: 'race-drive', turn: 0, throttle: 1 });
+  const result = until(game, snap => snap.magneticRace?.phase === 'regroup', { size: 2 });
+  const race = result.magneticRace!;
+  assert.ok(race.phaseAge < 0.05);
+  assert.deepEqual(race.standings.map(row => row.id), [crew[1], crew[0]]);
+  assert.ok(Math.abs(race.standings[0].distance - MAGNETIC_FINISH) < 1e-8);
+  assert.ok(race.standings[1].distance < MAGNETIC_FINISH);
+  assert.deepEqual(game.snapshot(crew[1]).magneticRace, race);
+  assert.deepEqual(result.players.map(player => player.shield), entry.players.map(player => player.shield));
+  game.tick(MAGNETIC_RESULTS_SECONDS / 2);
+  const reforming = game.snapshot(crew[0]).magneticRace!;
+  assert.deepEqual(reforming.standings, race.standings);
+  assert.ok(reforming.racers[1].distance > MAGNETIC_FINISH);
+  const fight = until(game, snap => snap.stage?.id === 'joint-property', { size: 2 });
+  assert.equal(fight.magneticRace, null);
+  const exit = fight.track.magnetic!.exitAt!;
+  assert.ok(Math.abs(trackDistance(exit, fight.track) - (section.station + MAGNETIC_LENGTH)) < 1e-8);
+  assert.equal(trackSpeed(exit, fight.track), FORWARD_SPEED);
+  const ready = until(game, snap => snap.question !== null, { size: 2, answer: false });
+  game.command(crew[0], { type: 'drive', x: 0, y: 1 });
+  game.tick(0.1);
+  assert.ok(game.snapshot(crew[0]).players[0].y > ready.players[0].y);
 });
 
 test('a centered pilot can clear every easier passage by answering math alone', () => {

@@ -11,6 +11,7 @@ export type ForkStep = { kind: 'fork'; id: string; label: string; bomb?: boolean
 export type CourseStep = TravelStep | ForkStep
   | { kind: 'dialogue'; beat: StoryBeat }
   | { kind: 'combat'; id: string; label: string; enemy: EnemyKind; escort?: EnemyKind }
+  | { kind: 'magnetic'; id: string; label: string }
   | { kind: 'finish' };
 
 // The contract keeps its story beats and enemies. Junctions build the actual
@@ -30,6 +31,7 @@ export const CONTRACT: CourseStep[] = [
   { kind: 'combat', id: 'arbitration', label: 'Arbitration Detail', enemy: 'auditor', escort: 'goose' },
   { kind: 'dialogue', beat: 'boss' },
   { kind: 'fork', id: 'property-junction', label: 'Joint Property Junction' },
+  { kind: 'magnetic', id: 'magnetic-sprint', label: 'Magnetic Sprint' },
   { kind: 'combat', id: 'joint-property', label: 'Joint Property', enemy: 'moon' },
   { kind: 'dialogue', beat: 'exit' },
   { kind: 'travel', id: 'egress', label: 'Salvage Exit', seconds: 4, pickups: [] },
