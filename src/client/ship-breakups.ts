@@ -1,6 +1,7 @@
-import { Group, Mesh, Vector3 } from 'three';
+import { Group, Vector3 } from 'three';
+import type { Mesh } from 'three';
 import { seededRandom } from '../game/random.ts';
-import { releaseModel } from './release-model.ts';
+import { isMesh, releaseModel } from './release-model.ts';
 import { shipBreakupSeconds } from './ship-loss.ts';
 
 interface Fragment {
@@ -31,11 +32,13 @@ export class ShipBreakups {
     this.group.add(group);
     const pieces: Mesh[] = [];
     const fragments: Fragment[] = [];
-    hull.traverse(piece => { if (piece instanceof Mesh) pieces.push(piece); });
+    hull.traverse(piece => { if (isMesh(piece)) pieces.push(piece); });
     const strength = reducedMotion ? 0.46 : 1;
     for (const piece of pieces) {
       if (!piece.geometry.boundingBox) piece.geometry.computeBoundingBox();
-      const start = piece.geometry.boundingBox!.getCenter(new Vector3()).applyMatrix4(piece.matrixWorld).sub(origin);
+      const start = new Vector3();
+      piece.geometry.boundingBox?.getCenter(start);
+      start.applyMatrix4(piece.matrixWorld).sub(origin);
       const pivot = new Group();
       pivot.position.copy(start);
       group.add(pivot);

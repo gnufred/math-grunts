@@ -40,7 +40,7 @@ function sendState(game: GameSession, seat: Seat): void {
   const revision = game.stateRevision;
   // Leave the revision pending when the socket is backed up. The next tick
   // can send the latest snapshot once the queue drains.
-  if (!socket || socket.readyState !== WebSocket.OPEN || socket.bufferedAmount >= STATE_LIMIT || seat.sentRevision === revision) return;
+  if (socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount >= STATE_LIMIT || seat.sentRevision === revision) return;
   send(socket, { type: 'state', state: game.snapshot(seat.id) });
   seat.sentRevision = revision;
 }
@@ -96,24 +96,23 @@ export function attachRooms(http: Server): () => void {
       return;
     }
     if (message.type === 'create') return join(socket, makeRoom());
-    if (message.type === 'join' || message.type === 'resume') {
-      const room = rooms.get(message.code);
-      if (!room) {
-        send(socket, { type: 'error', message: 'Crew code expired or was entered incorrectly.' });
-        return;
-      }
-      if (message.type === 'join') return join(socket, room);
-      const seat = room.seats.get(message.token);
-      if (seat) return attach(socket, room, seat);
-      send(socket, { type: 'error', message: 'Your previous seat expired. Join the crew again from the bay.' });
+    const room = rooms.get(message.code);
+    if (!room) {
+      send(socket, { type: 'error', message: 'Crew code expired or was entered incorrectly.' });
+      return;
     }
+    if (message.type === 'join') return join(socket, room);
+    const seat = room.seats.get(message.token);
+    if (seat) return attach(socket, room, seat);
+    send(socket, { type: 'error', message: 'Your previous seat expired. Join the crew again from the bay.' });
   }
 
   listener.on('connection', socket => {
     let connection: Connection | undefined;
-    socket.on('error', () => socket.close());
+    socket.on('error', () => { socket.close(); });
     socket.on('message', raw => {
-      const message = parseClientMessage(raw.toString());
+      const payload = Array.isArray(raw) ? Buffer.concat(raw) : Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+      const message = parseClientMessage(payload.toString('utf8'));
       if (!message) return;
       if (!connection) {
         connection = enter(socket, message);
@@ -125,7 +124,7 @@ export function attachRooms(http: Server): () => void {
       if (error) send(socket, { type: 'error', message: error });
     });
     socket.on('close', code => {
-      if (!connection || connection.seat.socket !== socket) return;
+      if (connection?.seat.socket !== socket) return;
       connection.seat.socket = null;
       if (code === ROOM_LEAVE_CODE) {
         connection.room.seats.delete(connection.seat.token);

@@ -7,7 +7,7 @@ import { explainArithmetic, operation } from '../src/game/math-solution.ts';
 import { seededRandom } from '../src/game/random.ts';
 import { solve } from './solve.ts';
 
-test('every lesson produces valid whole-number work and a separate worked example', () => {
+void test('every lesson produces valid whole-number work and a separate worked example', () => {
   const random = seededRandom(726);
   for (const lesson of LESSONS) {
     for (let trial = 0; trial < 80; trial++) {
@@ -33,7 +33,7 @@ test('every lesson produces valid whole-number work and a separate worked exampl
   }
 });
 
-test('worked solutions choose parentheses, multiplication, and then addition or subtraction from the left', () => {
+void test('worked solutions choose parentheses, multiplication, and then addition or subtraction from the left', () => {
   const expression = operation(operation(4, '+', 1), '−', operation(2, '×', operation(7, '−', 5)));
   const solution = explainArithmetic(expression);
   assert.equal(solution.expression, '4 + 1 − 2 × (7 − 5)');
@@ -46,7 +46,7 @@ test('worked solutions choose parentheses, multiplication, and then addition or 
   ]);
 });
 
-test('an advanced weapon starts at the first unpracticed skill, within its tier', () => {
+void test('an advanced weapon starts at the first unpracticed skill, within its tier', () => {
   const practice: MathPractice = {};
   const random = seededRandom(517);
   for (const [index, lesson] of LESSONS.entries()) {
@@ -54,7 +54,7 @@ test('an advanced weapon starts at the first unpracticed skill, within its tier'
       const question = makeQuestion(index, 1, 3, 10, random, practice);
       const { prompt } = question;
       assert.equal(prompt.lesson?.skill, lesson.skill);
-      assert.ok(prompt.lesson?.example);
+      assert.ok(prompt.lesson.example);
       assert.equal(prompt.deadline - prompt.openedAt, lesson.practiceSeconds + 5);
       assert.equal(prompt.lesson.next?.label, LESSONS[index + 1]?.label);
       assert.equal(gradeShot(question, prompt.expressions.map(solve)).reason, 'correct');
@@ -65,13 +65,13 @@ test('an advanced weapon starts at the first unpracticed skill, within its tier'
   }
   const regular = makeQuestion(9, 1, 3, 10, random, practice).prompt;
   assert.equal(regular.lesson?.skill, 'parentheses');
-  assert.equal(regular.lesson?.example, undefined);
+  assert.equal(regular.lesson.example, undefined);
   assert.equal(regular.deadline - regular.openedAt, LESSONS[4].practiceSeconds);
   assert.equal(makeQuestion(10, 1, 1, 10, random, practice).prompt.lesson?.skill, 'two-numbers');
   assert.equal(makeQuestion(11, 1, 2, 10, random, practice).prompt.lesson?.skill, 'multiply');
 });
 
-test('the Math Bomb reviews three familiar problems', () => {
+void test('the Math Bomb reviews three familiar problems', () => {
   const random = seededRandom(517);
   const starter = makeQuestion(1, 1, 3, 0, random, {}, true).prompt;
   assert.equal(starter.lesson, null);
@@ -87,7 +87,7 @@ test('the Math Bomb reviews three familiar problems', () => {
   assert.match(review.prompt.expressions[2], /^\d+ [+−] \d+ × \d+$/u);
   assert.equal(gradeShot(review, review.prompt.expressions.map(solve)).reason, 'correct');
 });
-test('a repeated draw retries within the same lesson and keeps the worked answer', () => {
+void test('a repeated draw retries within the same lesson and keeps the worked answer', () => {
   const previous = makeQuestion(1, 1, 1, 0, () => 0.1, {});
   const rolls = [0.1, 0.1, 0.7, 0.6];
   const next = makeQuestion(2, 1, 1, 1, () => rolls.shift() ?? 0.9, {}, false, previous.prompt.expressions);

@@ -135,7 +135,7 @@ export class TunnelScene {
     this.scene.add(this.hangar, this.track.group, this.commsTrack.group, this.courseObjects, this.magneticScenery.group, this.effects.group);
     this.makeDust();
     this.resize(canvas);
-    new ResizeObserver(() => this.resize(canvas)).observe(canvas);
+    new ResizeObserver(() => { this.resize(canvas); }).observe(canvas);
     canvas.addEventListener('webglcontextrestored', () => { this.needsDraw = true; });
     this.reduceMotion.addEventListener('change', () => { this.needsDraw = true; });
   }
@@ -219,7 +219,7 @@ export class TunnelScene {
     const state = this.state;
     // The preview canvas owns the motion in the crew bay. During a team pause
     // the same world frame can stay on screen until state or size changes.
-    const still = state?.paused || state?.phase === 'lobby' || (!state && this.reduceMotion.matches);
+    const still = state ? state.paused || state.phase === 'lobby' : this.reduceMotion.matches;
     if (still && !this.needsDraw) return;
     this.needsDraw = false;
     const now = milliseconds / 1000;
@@ -230,11 +230,11 @@ export class TunnelScene {
     const flightTime = this.flightTime(now, dt);
     const racers = this.magneticMotion.sample(now);
     const follow = racers.find(racer => racer.id === state?.selfId && state.players.some(player => player.id === racer.id && player.connected)) ??
-      racers.find(racer => racer.id === state?.leaderId) ?? racers[0];
+      racers.find(racer => racer.id === state?.leaderId) ?? racers.at(0);
     const section = state?.track.magnetic;
     const sprinting = follow && section ? { follow, station: section.station, contact: magneticRoundness(follow.distance) } : null;
     const distance = sprinting ? sprinting.station + sprinting.follow.distance :
-      atBay ? 2.2 : trackDistance(flightTime, state?.track);
+      atBay ? 2.2 : trackDistance(flightTime, state.track);
     const speed = state?.phase === 'flying' ? (follow?.speed ?? trackSpeed(flightTime, state.track)) : FORWARD_SPEED;
     const scenerySpeed = comms ? COMMS_SPEED * (this.reduceMotion.matches ? 0.5 : 1) : speed;
     const boost = follow ? clamp((speed - MAGNETIC_SPEED.cruise) / (MAGNETIC_SPEED.boost - MAGNETIC_SPEED.cruise), 0, 1) :
@@ -262,9 +262,9 @@ export class TunnelScene {
     this.drawDust(center, (atBay ? 0.035 : comms ? 0.25 : 0.32) * (1 - 0.7 * sideMix), boost);
     this.hangar.visible = atBay;
     if (atBay) this.drawHangar(now, dt);
-    else if (state && sprinting) {
+    else if (sprinting) {
       this.drawMagneticShips(state, racers, sprinting.follow, sprinting.station, now, shake);
-    } else if (state) {
+    } else {
       this.drawShips(state, distance, speed, now, dt, shake, sideMix);
       if (!comms) {
         this.drawEnemies(state, distance, flightTime);
@@ -693,8 +693,8 @@ export class TunnelScene {
         const railAt = trackDistance(this.renderedTime, this.state.track);
         const destroyAt = placeShieldOrb(new Vector3(), wreck, railAt, this.marks);
         this.explodeEnemy(destroyAt, undefined, time, event.id, railAt);
-      } else if (enemy) {
-        this.explodeEnemy(enemy, hostile?.kind, time, event.id);
+      } else if (hostile) {
+        this.explodeEnemy(hostile.group.position, hostile.kind, time, event.id);
       }
     }
     if (event.type === 'bomb' && ship) {

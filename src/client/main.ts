@@ -42,7 +42,7 @@ let sentFire = false;
 let lastFireTransmission = 0;
 let buttonHeld = false;
 let armHeld = false;
-let controllersAvailable = Boolean(navigator.getGamepads);
+let controllersAvailable = true;
 
 const ui = new CockpitUI(root, {
   action,
@@ -52,10 +52,10 @@ const ui = new CockpitUI(root, {
 });
 const damageTint = ui.get('damage-tint');
 let lastTint = 0;
-reduceMotion.addEventListener('change', () => damage.clear());
+reduceMotion.addEventListener('change', () => { damage.clear(); });
 
 try {
-  scene = new TunnelScene(ui.get<HTMLCanvasElement>('world'));
+  scene = new TunnelScene(ui.get('world', HTMLCanvasElement));
 } catch (error) {
   console.warn('WebGL 2 could not start', error);
   root.dataset.renderer = 'unavailable';
@@ -69,7 +69,7 @@ function update(snapshot: Snapshot): void {
   const losses = newShipLosses(state, snapshot);
   const localLoss = losses.find(loss => loss.id === snapshot.selfId);
   const focus = localLoss ?? (snapshot.result?.reason === 'wipe' ? losses[0] : undefined);
-  const samePilot = state?.runId === snapshot.runId && state?.selfId === snapshot.selfId;
+  const samePilot = state?.runId === snapshot.runId && state.selfId === snapshot.selfId;
   if (state?.phase !== snapshot.phase && snapshot.phase === 'flying') lastTransmission = 0;
   if (state?.flightMode !== snapshot.flightMode) {
     sentFire = false;
@@ -116,9 +116,9 @@ function update(snapshot: Snapshot): void {
 
 const callbacks = {
   state: update,
-  status: (text: string) => ui.status(text),
-  error: (text: string) => ui.status(text, true),
-  joined: () => ui.allowAnswerRetry(),
+  status: (text: string) => { ui.status(text); },
+  error: (text: string) => { ui.status(text, true); },
+  joined: () => { ui.allowAnswerRetry(); },
 };
 
 function send(input: GameInput): boolean {
@@ -145,6 +145,17 @@ function leave(): void {
   scene?.update(null, [], undefined, flightClock.time(now));
 }
 
+async function copyInvite(code: string): Promise<void> {
+  const invite = new URL(location.pathname, location.href);
+  invite.searchParams.set('crew', code);
+  try {
+    await navigator.clipboard.writeText(invite.href);
+    ui.status('Invite link copied.');
+  } catch {
+    ui.status(`Share room code ${code}.`);
+  }
+}
+
 function action(name: string, value?: string): void {
   audio.unlock();
   switch (name) {
@@ -166,16 +177,7 @@ function action(name: string, value?: string): void {
       else ui.status('Enter the six-character room code.', true);
       break;
     case 'copy':
-      if (state?.code) {
-        const invite = new URL(location.pathname, location.href);
-        invite.searchParams.set('crew', state.code);
-        if (navigator.clipboard) {
-          void navigator.clipboard.writeText(invite.href).then(() => ui.status('Invite link copied.'))
-            .catch(() => ui.status(`Share room code ${state?.code}.`));
-        } else {
-          ui.status(`Share room code ${state.code}.`);
-        }
-      }
+      if (state?.code) void copyInvite(state.code);
       break;
     case 'pilot':
       if (isPilot(value)) send({ type: 'pilot', pilot: value });
@@ -297,11 +299,11 @@ function confirm(): void {
   if (ui.gameMenuVisible || ui.crewDossierVisible || state?.paused) return;
   if (state?.phase === 'flying' && state.flightMode === 'side-shooter') return;
   if (ui.bayVisible) ui.chooseLane();
-  else if (state?.phase === 'lobby') ui.get<HTMLButtonElement>('lobby-action').click();
+  else if (state?.phase === 'lobby') ui.get('lobby-action', HTMLButtonElement).click();
   else if (ui.mathReviewVisible) ui.continueMathReview();
   else if (state?.phase === 'dialogue') action('advance');
   else if (state?.phase === 'won' || state?.phase === 'lost') action('repeat');
-  else if (state?.question) ui.get<HTMLFormElement>('math-form').requestSubmit();
+  else if (state?.question) ui.get('math-form', HTMLFormElement).requestSubmit();
 }
 
 const steeringKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
@@ -381,7 +383,7 @@ window.addEventListener('blur', () => {
   updateDirection();
   updateBlaster();
 });
-window.addEventListener('pointerdown', () => audio.unlock());
+window.addEventListener('pointerdown', () => { audio.unlock(); });
 
 function bindFlightPointer(button: HTMLButtonElement, press: (id: number) => void, release: (id: number) => void): void {
   button.addEventListener('pointerdown', event => {
@@ -390,7 +392,7 @@ function bindFlightPointer(button: HTMLButtonElement, press: (id: number) => voi
     button.setPointerCapture(event.pointerId);
     press(event.pointerId);
   });
-  const end = (event: PointerEvent) => release(event.pointerId);
+  const end = (event: PointerEvent) => { release(event.pointerId); };
   button.addEventListener('pointerup', end);
   button.addEventListener('pointercancel', end);
   button.addEventListener('lostpointercapture', end);
@@ -418,7 +420,7 @@ for (const button of root.querySelectorAll<HTMLButtonElement>('[data-roll]')) {
   });
 }
 
-bindFlightPointer(ui.get<HTMLButtonElement>('touch-fire'), id => {
+bindFlightPointer(ui.get('touch-fire', HTMLButtonElement), id => {
   firingPointers.add(id);
   updateBlaster();
 }, id => {
@@ -447,19 +449,19 @@ function sampleController(): void {
     armHeld = false;
     return;
   }
-  const x = pad.axes[0] ?? 0;
-  const y = pad.axes[1] ?? 0;
+  const x = pad.axes.at(0) ?? 0;
+  const y = pad.axes.at(1) ?? 0;
   const next = {
-    x: pad.buttons[14]?.pressed || x < -0.33 ? -1 : pad.buttons[15]?.pressed || x > 0.33 ? 1 : 0,
-    y: pad.buttons[13]?.pressed || y > 0.33 ? -1 : pad.buttons[12]?.pressed || y < -0.33 ? 1 : 0,
+    x: pad.buttons.at(14)?.pressed || x < -0.33 ? -1 : pad.buttons.at(15)?.pressed || x > 0.33 ? 1 : 0,
+    y: pad.buttons.at(13)?.pressed || y > 0.33 ? -1 : pad.buttons.at(12)?.pressed || y < -0.33 ? 1 : 0,
   };
   if (ui.bayVisible && next.x && next.x !== gamepadDirection.x) ui.shiftLane(next.x);
   gamepadDirection = next;
-  const rollLeft = Boolean(pad.buttons[4]?.pressed);
-  const rollRight = Boolean(pad.buttons[5]?.pressed);
+  const rollLeft = pad.buttons.at(4)?.pressed ?? false;
+  const rollRight = pad.buttons.at(5)?.pressed ?? false;
   gamepadRoll = rollLeft === rollRight ? 0 : rollLeft ? -1 : 1;
-  const pressed = Boolean(pad.buttons[0]?.pressed);
-  const armed = Boolean(pad.buttons[2]?.pressed);
+  const pressed = pad.buttons.at(0)?.pressed ?? false;
+  const armed = pad.buttons.at(2)?.pressed ?? false;
   if (pressed && !buttonHeld) confirm();
   if (armed && !armHeld) action('arm');
   buttonHeld = pressed;

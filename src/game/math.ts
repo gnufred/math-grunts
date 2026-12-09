@@ -17,7 +17,7 @@ export interface Question {
   solutions: WorkedSolution[];
 }
 
-type WrongAnswer = { reason: 'wrong-answer'; submitted: (number | null)[] };
+interface WrongAnswer { reason: 'wrong-answer'; submitted: (number | null)[] }
 export type FailedAnswer = WrongAnswer | { reason: 'timeout' };
 
 export function makeQuestion(

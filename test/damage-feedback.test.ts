@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DamageFeedback } from '../src/client/damage-feedback.ts';
 
-test('a burst of damage keeps the same dim pulse and leaves at least 1.2 seconds between pulses', () => {
+void test('a burst of damage keeps the same dim pulse and leaves at least 1.2 seconds between pulses', () => {
   const damage = new DamageFeedback();
   assert.deepEqual(damage.sample(0), { tint: 0, shake: 0 });
   damage.hit(1000);
@@ -20,7 +20,7 @@ test('a burst of damage keeps the same dim pulse and leaves at least 1.2 seconds
   assert.ok(damage.sample(2240).tint > 0);
 });
 
-test('rapid hits let the hull settle, and clearing removes motion without resetting the tint interval', () => {
+void test('rapid hits let the hull settle, and clearing removes motion without resetting the tint interval', () => {
   const damage = new DamageFeedback();
   damage.hit(500);
   assert.equal(damage.sample(500).shake, -1);

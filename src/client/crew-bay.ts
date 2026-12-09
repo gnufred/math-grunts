@@ -2,6 +2,7 @@ import './crew-dossier.css';
 import { PILOTS } from '../shared/model.ts';
 import type { PilotId, Snapshot } from '../shared/model.ts';
 import { CrewDossier, crewDossierMarkup } from './crew-dossier.ts';
+import { requireElement } from './dom.ts';
 import { SHIP_DESIGNS } from './ships/designs.ts';
 import { ShipPreviews } from './ships/ship-previews.ts';
 import type { ShipPreviewSlot } from './ships/ship-previews.ts';
@@ -64,18 +65,19 @@ export class CrewBay {
 
   constructor(root: HTMLElement) {
     this.root = root;
-    this.picker = root.querySelector('.pilot-picker')!;
-    this.previewCanvas = root.querySelector<HTMLCanvasElement>('.pilot-previews')!;
+    this.picker = requireElement(root, '.pilot-picker');
+    this.previewCanvas = requireElement(root, '.pilot-previews', HTMLCanvasElement);
     this.cards = PILOT_IDS.map(pilot => {
-      const button = root.querySelector<HTMLButtonElement>(`[data-value="${pilot}"]`)!;
+      const button = requireElement(root, `[data-value="${pilot}"]`, HTMLButtonElement);
       return {
-        pilot, button, status: button.querySelector<HTMLElement>('.pilot-state')!,
-        element: button.querySelector<HTMLElement>('.pilot-ship-view')!,
+        pilot, button, status: requireElement(button, '.pilot-state'),
+        element: requireElement(button, '.pilot-ship-view'),
       };
     });
     this.slots = this.cards;
-    this.dossier = new CrewDossier(this.get<HTMLDialogElement>('crew-dossier'), slot => this.setPreviewTarget(slot));
-    this.get('dossier-open').addEventListener('click', () => this.dossier.show(this.selected ?? 'vesper'));
+    const dialog = requireElement(root, '#crew-dossier', HTMLDialogElement);
+    this.dossier = new CrewDossier(dialog, slot => { this.setPreviewTarget(slot); });
+    this.get('dossier-open').addEventListener('click', () => { this.dossier.show(this.selected ?? 'vesper'); });
   }
 
   render(state: Snapshot): void {
@@ -100,7 +102,7 @@ export class CrewBay {
     const active = state.players.filter(player => player.connected);
     const waiting = active.some(player => player.id !== state.hostId && !player.ready);
     const needsLeader = active.length > 1 && !active.some(player => player.pilot === 'vesper');
-    const launch = this.get<HTMLButtonElement>('lobby-action');
+    const launch = requireElement(this.root, '#lobby-action', HTMLButtonElement);
     launch.dataset.action = host ? 'start' : 'ready';
     launch.textContent = state.online ? (host ? 'Launch crew' : self?.ready ? 'Ready ✓' : 'Ready up') : 'Launch solo';
     launch.disabled = host && (waiting || needsLeader);
@@ -142,7 +144,7 @@ export class CrewBay {
     this.previews?.setSlots(this.slots);
   }
 
-  private get<T extends HTMLElement = HTMLElement>(id: string): T {
-    return this.root.querySelector<T>(`#${id}`)!;
+  private get(id: string): HTMLElement {
+    return requireElement(this.root, `#${id}`);
   }
 }

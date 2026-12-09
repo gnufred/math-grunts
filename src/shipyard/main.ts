@@ -1,4 +1,5 @@
 import './shipyard.css';
+import { requireElement } from '../client/dom.ts';
 import { SHIP_DESIGNS } from '../client/ships/designs.ts';
 import { portraitUrl, SITE_BASE } from '../client/site.ts';
 import { PILOTS, isPilot } from '../shared/model.ts';
@@ -8,8 +9,7 @@ import { draftParams, isView, MAX_PROPORTION, MIN_PROPORTION, newDraft, PROPORTI
 import type { Proportion } from './draft.ts';
 import { ShipStudio } from './studio.ts';
 
-const root = document.querySelector<HTMLElement>('#shipyard');
-if (!root) throw new Error('Missing shipyard entry point.');
+const root = requireElement(document, '#shipyard');
 
 const labels: Record<Proportion, string> = { span: 'Wingspan', height: 'Height', length: 'Length' };
 const pilots = Object.keys(PILOTS) as PilotId[];
@@ -81,20 +81,24 @@ root.innerHTML = `
     </div>
   </main>`;
 
-function get<T extends HTMLElement = HTMLElement>(id: string): T {
-  const element = document.getElementById(id);
-  if (!element) throw new Error(`Missing shipyard control ${id}`);
-  return element as T;
+function get(id: string): HTMLElement {
+  return requireElement(root, `#${id}`);
 }
 
+const captureButton = requireElement(root, '#capture', HTMLButtonElement);
+const paint = requireElement(root, '#paint', HTMLInputElement);
+const ranges = PROPORTIONS.map(axis => ({ axis, input: requireElement(root, `#${axis}`, HTMLInputElement) }));
+const toggles = (['grid', 'wire', 'spin'] as const).map(option => ({
+  option, input: requireElement(root, `#${option}`, HTMLInputElement),
+}));
 let draft = readDraft(new URLSearchParams(location.search));
 let studio: ShipStudio | undefined;
 try {
-  studio = new ShipStudio(get<HTMLCanvasElement>('studio-canvas'));
+  studio = new ShipStudio(requireElement(root, '#studio-canvas', HTMLCanvasElement));
 } catch (error) {
   console.warn('Shipyard WebGL 2 could not start', error);
   get('yard-status').textContent = 'This preview needs WebGL 2.';
-  get<HTMLButtonElement>('capture').disabled = true;
+  captureButton.disabled = true;
 }
 
 function previewURL(): URL {
@@ -105,17 +109,17 @@ function previewURL(): URL {
 
 function render(reset = false, writeURL = true): void {
   const design = SHIP_DESIGNS[draft.pilot];
-  root?.style.setProperty('--yard-accent', draft.paint);
+  root.style.setProperty('--yard-accent', draft.paint);
   get('ship-name').textContent = design.name;
   get('ship-class').textContent = design.className;
   get('design-brief').textContent = design.brief;
-  get<HTMLInputElement>('paint').value = draft.paint;
+  paint.value = draft.paint;
   get('paint-readout').textContent = draft.paint.toUpperCase();
-  for (const axis of PROPORTIONS) {
-    get<HTMLInputElement>(axis).value = String(draft.proportions[axis]);
+  for (const { axis, input } of ranges) {
+    input.value = String(draft.proportions[axis]);
     get(`${axis}-readout`).textContent = `${draft.proportions[axis]}%`;
   }
-  for (const option of ['grid', 'wire', 'spin'] as const) get<HTMLInputElement>(option).checked = draft[option];
+  for (const { option, input } of toggles) input.checked = draft[option];
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-pilot]')) {
     button.setAttribute('aria-pressed', String(button.dataset.pilot === draft.pilot));
   }
@@ -127,9 +131,10 @@ function render(reset = false, writeURL = true): void {
 }
 
 root.addEventListener('click', event => {
-  const target = (event.target as Element).closest<HTMLButtonElement>('button[data-pilot], button[data-view]');
-  const pilot = target?.dataset.pilot;
-  const view = target?.dataset.view ?? null;
+  const target = event.target instanceof Element ? event.target.closest('button[data-pilot], button[data-view]') : null;
+  if (!(target instanceof HTMLButtonElement)) return;
+  const pilot = target.dataset.pilot;
+  const view = target.dataset.view ?? null;
   if (isPilot(pilot) && pilot !== draft.pilot) {
     const { grid, wire, spin, view: currentView } = draft;
     draft = { ...newDraft(pilot), grid, wire, spin, view: currentView };
@@ -140,21 +145,21 @@ root.addEventListener('click', event => {
   }
 });
 
-get<HTMLInputElement>('paint').addEventListener('input', event => {
-  draft.paint = (event.currentTarget as HTMLInputElement).value;
+paint.addEventListener('input', () => {
+  draft.paint = paint.value;
   render(false, false);
 });
-get<HTMLInputElement>('paint').addEventListener('change', () => render());
-for (const axis of PROPORTIONS) {
-  get<HTMLInputElement>(axis).addEventListener('input', event => {
-    draft.proportions[axis] = Number((event.currentTarget as HTMLInputElement).value);
+paint.addEventListener('change', () => { render(); });
+for (const { axis, input } of ranges) {
+  input.addEventListener('input', () => {
+    draft.proportions[axis] = Number(input.value);
     render(false, false);
   });
-  get<HTMLInputElement>(axis).addEventListener('change', () => render());
+  input.addEventListener('change', () => { render(); });
 }
-for (const option of ['grid', 'wire', 'spin'] as const) {
-  get<HTMLInputElement>(option).addEventListener('change', event => {
-    draft[option] = (event.currentTarget as HTMLInputElement).checked;
+for (const { option, input } of toggles) {
+  input.addEventListener('change', () => {
+    draft[option] = input.checked;
     render();
   });
 }
@@ -163,38 +168,42 @@ get('reset-draft').addEventListener('click', () => {
   render(true);
   get('yard-status').textContent = 'Draft reset.';
 });
-get('copy-preset').addEventListener('click', async () => {
+
+async function copyPreset(): Promise<void> {
   const link = previewURL().href;
   try {
-    if (!navigator.clipboard) throw new Error('Clipboard unavailable');
     await navigator.clipboard.writeText(link);
     get('yard-status').textContent = 'Preset link copied.';
   } catch {
-    const field = get<HTMLInputElement>('preset-link');
+    const field = requireElement(root, '#preset-link', HTMLInputElement);
     field.value = link;
     field.hidden = false;
     field.select();
     get('yard-status').textContent = 'Copy the selected link.';
   }
-});
+}
+get('copy-preset').addEventListener('click', () => { void copyPreset(); });
 
-get('capture').addEventListener('click', async () => {
-  if (!studio) return;
+async function downloadPreview(studio: ShipStudio): Promise<void> {
   const filename = `math-grunts-${draft.pilot}-${draft.view}.png`;
-  const blob = await studio.capture();
-  if (!blob) {
+  try {
+    const blob = await studio.capture();
+    if (!blob) throw new Error('The preview is empty.');
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => { URL.revokeObjectURL(url); }, 1000);
+    get('yard-status').textContent = 'PNG downloaded.';
+  } catch {
     get('yard-status').textContent = 'The preview could not be captured.';
-    return;
   }
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  get('yard-status').textContent = 'PNG downloaded.';
+}
+captureButton.addEventListener('click', () => {
+  if (studio) void downloadPreview(studio);
 });
 
 render(true, false);

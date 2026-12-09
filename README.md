@@ -56,19 +56,22 @@ Open **Shipyard** from the launch bay to inspect the four playable hulls. Drag t
 
 ## Develop and verify
 
-Use Node.js 22.18 or newer.
+Use Node.js 24 or Node.js 22.18 and newer in the 22.x line.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-In another terminal, run the shared-rule suite and type check.
+In another terminal, run the linter, type checker, and shared-rule suite.
 
 ```sh
-npm test
+npm run lint
 npm run check
+npm test
 ```
+
+GitHub Actions runs these checks and verifies the npm and Pages builds on pull requests and pushes to `main`. It also checks the workflows and Bash scripts with actionlint and ShellCheck. [CI workflow](.github/workflows/ci.yml)
 
 For a local production server, run `npm run build` and `npm start`. To preview the static Pages build at its project path, run `npm run build:pages -- --base /math-grunts/` followed by `npx vite preview --outDir dist-pages --base /math-grunts/`. Open `/math-grunts/` at the printed address. The Pages workflow publishes the solo build from `main`. [Pages workflow](.github/workflows/pages.yml)
 

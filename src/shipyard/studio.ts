@@ -4,7 +4,7 @@ import {
   Vector3, WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { releaseModel } from '../client/release-model.ts';
+import { isMesh, releaseModel } from '../client/release-model.ts';
 import { shipMesh } from '../client/ships/models.ts';
 import { VIEWS } from './draft.ts';
 import type { Draft, ViewId } from './draft.ts';
@@ -67,11 +67,11 @@ export class ShipStudio {
     this.controls.minZoom = 0.58;
     this.controls.maxZoom = 2.8;
     this.resize(canvas);
-    new ResizeObserver(() => this.resize(canvas)).observe(canvas);
+    new ResizeObserver(() => { this.resize(canvas); }).observe(canvas);
   }
 
   update(draft: Draft, reset = false): void {
-    const key = `${draft.pilot}:${draft.paint}:${draft.wire}`;
+    const key = `${draft.pilot}:${draft.paint}:${String(draft.wire)}`;
     if (key !== this.hullKey) {
       if (this.ship) releaseModel(this.ship);
       this.ship = shipMesh(draft.pilot, draft.paint);
@@ -80,7 +80,9 @@ export class ShipStudio {
       this.halfShipHeight = (bounds.max.y - bounds.min.y) * 0.5;
       this.rig.add(this.ship);
       this.ship.traverse(object => {
-        if (object instanceof Mesh && 'wireframe' in object.material) object.material.wireframe = draft.wire;
+        if (!isMesh(object)) return;
+        const material = object.material;
+        if ('wireframe' in material && typeof material.wireframe === 'boolean') material.wireframe = draft.wire;
       });
       this.hullKey = key;
     }
@@ -111,7 +113,7 @@ export class ShipStudio {
 
   capture(): Promise<Blob | null> {
     this.render();
-    return new Promise(resolve => this.renderer.domElement.toBlob(resolve, 'image/png'));
+    return new Promise(resolve => { this.renderer.domElement.toBlob(resolve, 'image/png'); });
   }
 
   private render(): void {

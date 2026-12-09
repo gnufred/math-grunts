@@ -1,5 +1,6 @@
 import type { Snapshot } from '../shared/model.ts';
 import { SIDE_SECONDS, SIDE_TURN_SECONDS } from '../shared/side-shooter.ts';
+import { requireElement } from './dom.ts';
 
 export const sideShooterHudMarkup = `
   <section id="side-hud" class="side-hud heavy-panel" aria-label="Side-view blaster" hidden>
@@ -25,10 +26,10 @@ export class SideShooterHud {
 
   constructor(root: HTMLElement) {
     this.root = root;
-    this.status = root.querySelector('#side-status')!;
-    this.kills = root.querySelector('#side-kills')!;
-    this.time = root.querySelector('#side-time')!;
-    this.progress = root.querySelector('#side-progress')!;
+    this.status = requireElement(root, '#side-status');
+    this.kills = requireElement(root, '#side-kills');
+    this.time = requireElement(root, '#side-time');
+    this.progress = requireElement(root, '#side-progress', HTMLProgressElement);
   }
 
   render(state: Snapshot | null): void {

@@ -82,7 +82,8 @@ export class SideShooterScene {
     // delayed clock as the camera so snapshots don't drag them backward.
     const offset = clamp(frameTime - snapshotTime, -0.075, 0.07);
     for (const enemy of side.enemies) {
-      const patrol = this.patrols.get(enemy.id)!;
+      const patrol = this.patrols.get(enemy.id);
+      if (!patrol) continue;
       patrol.model.position.set(center, enemy.y + FLIGHT_CENTER_Y, distance - enemy.station - offset * SIDE_PATROL_SPEED);
       patrol.hull.rotation.x = 0.16 * Math.sin(frameTime * 2.6 + enemy.id);
       const full = enemy.shield / enemy.maxShield;
@@ -92,7 +93,8 @@ export class SideShooterScene {
     }
     for (const bolt of side.bolts) {
       const speed = bolt.hostile ? HOSTILE_BOLT_SPEED : BLASTER_SPEED;
-      const model = this.bolts.get(bolt.id)!;
+      const model = this.bolts.get(bolt.id);
+      if (!model) continue;
       model.position.set(center, bolt.y + FLIGHT_CENTER_Y, distance - bolt.station - Math.max(offset, -bolt.age) * speed);
     }
   }

@@ -12,7 +12,7 @@ import { trackLandmarks } from '../src/shared/track-layout.ts';
 const marks = trackLandmarks();
 const obstacle = { id: 21, at: 5, station: 180, x: -3.45, y: -0.38, radius: 0.83, kind: 'scrap' } satisfies DebrisView;
 
-test('wall bevel and floor contacts project the craft back onto the drawn section', () => {
+void test('wall bevel and floor contacts project the craft back onto the drawn section', () => {
   const section = constrainToTunnel({ x: 20, y: -10 }, 20, marks);
   assert.ok(section.hit);
   assert.ok(section.position.x < 8.3);
@@ -23,7 +23,7 @@ test('wall bevel and floor contacts project the craft back onto the drawn sectio
   assert.ok(Math.abs(ceiling.position.y - 5.95) < 1e-8);
 });
 
-test('a fast crossing can scrape the visible narrow mouth before the passage widens', () => {
+void test('a fast crossing can scrape the visible narrow mouth before the passage widens', () => {
   const junction = { id: 'test', route: 'pressure' as const, approach: 40, split: 90, merge: 210,
     passages: { bypass: DIFFICULTIES[3], pressure: DIFFICULTIES[5] } };
   const wideOffset = { x: 3.6, y: 0 };
@@ -35,7 +35,7 @@ test('a fast crossing can scrape the visible narrow mouth before the passage wid
   assert.equal(constrainFlight(centered, centered, 88, 112, [junction]).hit, false);
 });
 
-test('a fast hit on a pillar puts the chips on its forward face', () => {
+void test('a fast hit on a pillar puts the chips on its forward face', () => {
   const pillar = { id: 22, at: 5, station: 180, x: 0, y: 1.85, kind: 'pillar',
     halfSize: { x: 0.9, y: 4.55, z: 0.68 } } satisfies DebrisView;
   const approach = flightPoint({ x: 0, y: 4 }, 176, marks);
@@ -44,7 +44,7 @@ test('a fast hit on a pillar puts the chips on its forward face', () => {
   assert.equal(debrisContact({ ...approach, x: 3 }, { ...through, x: 3 }, pillar, marks), null);
 });
 
-test('the two high-grade roll gates sweep both panels and leave a path over the top', () => {
+void test('the two high-grade roll gates sweep both panels and leave a path over the top', () => {
   for (const current of [2, 3, 4] as const) {
     const fork = { kind: 'fork', id: 'test', label: 'Test Junction' } as const;
     const passage = planPassage(fork, current, 'pressure', () => 0.5);
@@ -72,7 +72,7 @@ test('the two high-grade roll gates sweep both panels and leave a path over the 
   }
 });
 
-test('a swept debris hit survives a tick that starts and ends past the surface', () => {
+void test('a swept debris hit survives a tick that starts and ends past the surface', () => {
   const start = obstacle.station - 0.35 * FORWARD_SPEED;
   const end = obstacle.station + 0.35 * FORWARD_SPEED;
   const contact = debrisContact(
@@ -87,7 +87,7 @@ test('a swept debris hit survives a tick that starts and ends past the surface',
   assert.equal(debrisContact(flightPoint(above, start, marks), flightPoint(above, end, marks), obstacle, marks), null);
 });
 
-test('a fast pass can gather an orb between samples and a parallel pass below it misses', () => {
+void test('a fast pass can gather an orb between samples and a parallel pass below it misses', () => {
   const landing = { x: 0, y: 1.65, depth: 22 };
   const orb: ShieldOrb = { id: 8, enemyId: 7, releasedAt: 0, origin: landing, landing };
   const track = { junctions: [] };
@@ -97,7 +97,7 @@ test('a fast pass can gather an orb between samples and a parallel pass below it
   assert.equal(shieldOrbContact(orb, { ...from, y: 0 }, { ...to, y: 0 }, 1.65, 2.35, 0, track, marks), null);
 });
 
-test('a wingmate climbs for an upcoming object in its lane and comes back afterwards', () => {
+void test('a wingmate climbs for an upcoming object in its lane and comes back afterwards', () => {
   const pose = { x: obstacle.x, y: obstacle.y };
   const at = obstacle.station;
   const speed = 29;

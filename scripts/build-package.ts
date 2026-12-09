@@ -1,11 +1,10 @@
-import { chmod, copyFile, cp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, cp, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
+import source from '../package.json' with { type: 'json' };
 
-const root = fileURLToPath(new URL('../', import.meta.url));
+const root = resolve(import.meta.dirname, '..');
 const output = resolve(root, 'dist-package');
-const source = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'));
 const repository = 'https://github.com/gnufred/math-grunts';
 const entry = 'server/index.mjs';
 

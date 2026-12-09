@@ -6,6 +6,7 @@ import type { Snapshot } from '../src/shared/model.ts';
 import type { GameInput } from '../src/shared/protocol.ts';
 import { ROOM_LEAVE_CODE } from '../src/shared/protocol.ts';
 import { PROTOCOL_VERSION } from '../src/shared/version.ts';
+import { expectPresent } from './expect-present.ts';
 
 function replaceGlobal(t: TestContext, name: string, value: unknown): void {
   const original = Object.getOwnPropertyDescriptor(globalThis, name);
@@ -16,12 +17,14 @@ function replaceGlobal(t: TestContext, name: string, value: unknown): void {
   });
 }
 
-test('solo stays in the crew bay until the selected pilot launches', t => {
+void test('solo stays in the crew bay until the selected pilot launches', t => {
   replaceGlobal(t, 'window', { setInterval, clearInterval });
   const updates: Snapshot[] = [];
-  const latest = () => updates.at(-1)!;
+  const latest = () => expectPresent(updates.at(-1), 'Expected the solo connection to send a snapshot');
   const connection = soloConnection({
-    state: state => updates.push(state), status() {}, error: assert.fail,
+    state: state => updates.push(state),
+    status: () => undefined,
+    error: message => { assert.fail(message); },
   });
   try {
     assert.equal(latest().phase, 'lobby');
@@ -39,7 +42,7 @@ test('solo stays in the crew bay until the selected pilot launches', t => {
   }
 });
 
-test('an interrupted shot can be retried after the room acknowledges the resumed seat', t => {
+void test('an interrupted shot can be retried after the room acknowledges the resumed seat', t => {
   const sockets: RoomSocket[] = [];
   const pending: (() => void)[] = [];
   class RoomSocket extends EventTarget {
@@ -90,7 +93,9 @@ test('an interrupted shot can be retried after the room acknowledges the resumed
   const shot = { type: 'answer', question: 17, values: ['5'] } satisfies GameInput;
   let acknowledgments = 0;
   const connection = onlineConnection({ type: 'create' }, {
-    state() {}, status() {}, error: assert.fail,
+    state: () => undefined,
+    status: () => undefined,
+    error: message => { assert.fail(message); },
     joined: () => { acknowledgments++; },
   });
   try {

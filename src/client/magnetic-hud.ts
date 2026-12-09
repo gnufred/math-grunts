@@ -2,6 +2,7 @@ import {
   angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_PLATE_HALF_DEPTH, MAGNETIC_RESULTS_SECONDS, MAGNETIC_SPEED,
   magneticProgress, magneticSlotHullArc,
 } from '../shared/magnetic-track.ts';
+import type { MagneticRaceView } from '../shared/magnetic-track.ts';
 import { ROLL_GATE_HULL } from '../shared/ship-roll.ts';
 import { PILOTS } from '../shared/model.ts';
 import type { Snapshot } from '../shared/model.ts';
@@ -53,11 +54,11 @@ export class MagneticHud {
     }
 
     const closing = race.phase === 'regroup';
-    this.elements.get('magnetic-live')!.hidden = closing;
-    this.elements.get('magnetic-results')!.hidden = !closing;
+    this.get('magnetic-live').hidden = closing;
+    this.get('magnetic-results').hidden = !closing;
     if (closing) {
       this.root.dataset.impact = 'false';
-      if (!this.resultsShown) this.showStandings(state, race.elapsed);
+      if (!this.resultsShown) this.showStandings(state, race);
       this.resultsShown = true;
       this.text('magnetic-rejoin-time', `${Math.max(0, MAGNETIC_RESULTS_SECONDS - race.phaseAge).toFixed(1)}s`);
       return;
@@ -76,7 +77,7 @@ export class MagneticHud {
     this.text('magnetic-pace', me && !entry ?
       `${me.speed > MAGNETIC_SPEED.cruise + 2 ? 'Boost' : me.speed < MAGNETIC_SPEED.cruise - 2 ? 'Slow' : 'Cruise'} ${Math.round(me.speed)}` : '');
     this.showSlot(state, entry ? undefined : me);
-    const meter = this.elements.get('magnetic-progress')!;
+    const meter = this.get('magnetic-progress');
     meter.style.setProperty('--magnetic-progress', String(progress));
     meter.setAttribute('aria-valuenow', String(Math.floor(progress * 100)));
   }
@@ -94,7 +95,7 @@ export class MagneticHud {
     const slot = racer && state.track.magnetic?.obstacles.find(obstacle =>
       obstacle.slotHalfArc !== undefined && obstacle.distance >= racer.distance - clearDepth);
     const visible = Boolean(racer && slot && slot.distance - racer.distance < 78);
-    const label = this.elements.get('magnetic-slot')!;
+    const label = this.get('magnetic-slot');
     label.hidden = !visible;
     if (!racer || !slot?.slotHalfArc || !visible) return;
 
@@ -105,16 +106,17 @@ export class MagneticHud {
       aimed ? 'Cyan gap · Hold roll' : `Cyan gap · Orbit ${offset < 0 ? 'left' : 'right'} and roll`);
   }
 
-  private showStandings(state: Snapshot, elapsed: number): void {
-    const standings = state.magneticRace!.standings;
+  private showStandings(state: Snapshot, { standings, elapsed }: MagneticRaceView): void {
     const winners = standings.filter(row => row.place === 1);
-    const winner = state.players.find(player => player.id === winners[0]?.id);
+    const winner = state.players.find(player => player.id === winners.at(0)?.id);
     this.text('magnetic-winner', !state.online ? 'Sprint clear' : winners.length > 1 ? 'Dead heat' :
       winner ? `${PILOTS[winner.pilot].name} wins` : 'Sprint results');
     this.text('magnetic-finish-time', `${elapsed.toFixed(2)}s`);
-    const ranking = this.elements.get('magnetic-ranks')!;
-    ranking.replaceChildren(...standings.map(row => {
-      const pilot = PILOTS[state.players.find(player => player.id === row.id)!.pilot];
+    const entries: HTMLLIElement[] = [];
+    for (const row of standings) {
+      const player = state.players.find(member => member.id === row.id);
+      if (!player) continue;
+      const pilot = PILOTS[player.pilot];
       const item = document.createElement('li');
       item.style.setProperty('--pilot', pilot.color);
       if (row.id === state.selfId) item.dataset.self = 'true';
@@ -126,12 +128,19 @@ export class MagneticHud {
       progress.textContent = row.place === null ? 'Offline' :
         row.place === 1 ? 'Finished' : `${Math.floor(magneticProgress(row.distance) * 100)}%`;
       item.append(place, name, progress);
-      return item;
-    }));
+      entries.push(item);
+    }
+    this.get('magnetic-ranks').replaceChildren(...entries);
   }
 
   private text(id: string, value: string): void {
-    const element = this.elements.get(id)!;
+    const element = this.get(id);
     if (element.textContent !== value) element.textContent = value;
+  }
+
+  private get(id: string): HTMLElement {
+    const element = this.elements.get(id);
+    if (!element) throw new Error(`Missing sprint HUD element ${id}`);
+    return element;
   }
 }

@@ -28,7 +28,7 @@ function nearbyLights(track: TunnelTrack): number[][] {
   return lights.sort(([xA, , zA], [xB, , zB]) => zA - zB || xA - xB);
 }
 
-test('comms lights scroll while the race holds and keep their positions on resuming flight', () => {
+void test('comms lights scroll while the race holds and keep their positions on resuming flight', () => {
   const heldStation = 102.3;
   const sceneryTravel = 21.7;
   const course = new TunnelTrack();

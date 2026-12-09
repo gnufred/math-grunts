@@ -9,7 +9,7 @@ import { APP_VERSION, PROTOCOL_VERSION } from '../src/shared/version.ts';
 
 const passages = { bypass: DIFFICULTIES[1], pressure: DIFFICULTIES[3] };
 
-test('cells contain two complete physical runs between each split and merge', () => {
+void test('cells contain two complete physical runs between each split and merge', () => {
   const split = 110;
   const merge = 231;
   const junction = { id: 'first', route: 'pressure' as const, approach: 57.5, split, merge, passages };
@@ -46,7 +46,7 @@ function junctionAt(id: string, start: number, route: Route | null) {
   return { id, lockAt, splitAt, mergeAt: splitAt + BRANCH_SECONDS, route, passages };
 }
 
-test('locking a previously surveyed fork replaces the old centered rail', () => {
+void test('locking a previously surveyed fork replaces the old centered rail', () => {
   const fork = junctionAt('first', 10, null);
   const preview: TrackView = { junctions: [fork] };
   const split = trackDistance(fork.splitAt, preview);
@@ -56,7 +56,7 @@ test('locking a previously surveyed fork replaces the old centered rail', () => 
   assert.equal(railX(split, trackLandmarks(preview)), 0);
 });
 
-test('repeated approaches accelerate smoothly and later junctions never move earlier track stations', () => {
+void test('repeated approaches accelerate smoothly and later junctions never move earlier track stations', () => {
   const start = 10;
   const first = junctionAt('first', start, 'pressure');
   const second = junctionAt('second', 34, 'bypass');
@@ -80,7 +80,7 @@ test('repeated approaches accelerate smoothly and later junctions never move ear
   }
 });
 
-test('the wire version identifies joins and flight controls validate steering and roll', () => {
+void test('the wire version identifies joins and flight controls validate steering and roll', () => {
   assert.match(APP_VERSION, /^\d+\.\d+\.\d+$/);
   assert.deepEqual(parseClientMessage(JSON.stringify({ type: 'join', code: 'ABC234', protocol: PROTOCOL_VERSION })),
     { type: 'join', code: 'ABC234', protocol: PROTOCOL_VERSION });
@@ -102,7 +102,7 @@ test('the wire version identifies joins and flight controls validate steering an
   assert.equal(parseClientMessage('{"type":"set-paused","paused":"true"}'), null);
 });
 
-test('continue sends the ID of the reviewed shot', () => {
+void test('continue sends the ID of the reviewed shot', () => {
   assert.deepEqual(parseClientMessage('{"type":"continue-math-review","question":14}'), { type: 'continue-math-review', question: 14 });
   assert.equal(parseClientMessage('{"type":"continue-math-review","question":"14"}'), null);
   assert.equal(parseClientMessage('{"type":"continue-math-review"}'), null);

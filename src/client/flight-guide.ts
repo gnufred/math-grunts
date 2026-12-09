@@ -8,6 +8,7 @@ import type { JunctionView, PickupView, PlayerView, Route, Snapshot, StageView }
 import { ORBS_PER_PILOT, SHIELD_ORB_COLOR, SHIELD_PER_ORB } from '../shared/shield-orbs.ts';
 import { routeFromSteering, trackLandmarks } from '../shared/track-layout.ts';
 import { pickupIconMarkup } from './pickup-icons.ts';
+import { requireElement } from './dom.ts';
 
 const GATE_NOTICE_SECONDS = 2.6;
 const ROUTES: Route[] = ['bypass', 'pressure'];
@@ -38,16 +39,18 @@ export class FlightGuide {
 
   render(state: Snapshot, self: PlayerView): void {
     const stage = state.stage;
-    if (state.phase !== 'flying' || !stage) return this.hide();
-    if (stage.kind === 'recovery') return this.recovery(stage, self);
+    if (state.phase !== 'flying' || !stage) { this.hide(); return; }
+    if (stage.kind === 'recovery') { this.recovery(stage, self); return; }
 
     const junction = state.track.junctions.at(-1);
     if (stage.kind === 'fork' && junction?.id === stage.id) {
       const leader = state.players.find(player => player.id === state.leaderId) ?? self;
-      return this.fork(stage, junction, leader, leader.id === self.id);
+      this.fork(stage, junction, leader, leader.id === self.id);
+      return;
     }
     if (stage.kind === 'travel' && junction?.route && state.time < junction.splitAt) {
-      return this.entry(state, junction, junction.route, self);
+      this.entry(state, junction, junction.route, self);
+      return;
     }
 
     const gates = approachingGates(stage);
@@ -64,12 +67,12 @@ export class FlightGuide {
   }
 
   private countdown(seconds: number): void {
-    const timer = this.root.querySelector('[data-countdown]')!;
+    const timer = requireElement(this.root, '[data-countdown]');
     setLabel(timer, `${Math.max(0, seconds).toFixed(1)}s`);
   }
 
   private fork(stage: StageView, junction: JunctionView, leader: PlayerView, local: boolean): void {
-    this.show('fork', `fork:${stage.id}:${leader.id}:${local}`, () => `<div class="route-guide-heading">
+    this.show('fork', `fork:${stage.id}:${leader.id}:${String(local)}`, () => `<div class="route-guide-heading">
         <span class="guide-caption">${local ? 'Steer left or right' : `${PILOTS[leader.pilot].name} chooses the route`}</span>
         <span class="route-deadline" role="timer">Locks in <strong data-route-time data-countdown></strong></span>
       </div>
@@ -91,7 +94,7 @@ export class FlightGuide {
       <span data-entry-hint></span>`);
     const entrance = trackDistance(junction.splitAt, state.track);
     const needsRoom = constrainToTunnel(self, entrance, trackLandmarks(state.track), self.roll).hit;
-    const hint = this.root.querySelector<HTMLElement>('[data-entry-hint]')!;
+    const hint = requireElement(this.root, '[data-entry-hint]');
     setLabel(hint, needsRoom ? 'Center your ship' : 'Approaching the mouth');
     hint.classList.toggle('entry-warning', needsRoom);
   }
@@ -116,7 +119,7 @@ export class FlightGuide {
     const alignedGate = gates.find(gate => isInPickupLane(gate.x, self.x));
     const hint = obstaclesAhead ? 'Gates after the obstacles' :
       alignedGate ? `Lined up for ${PICKUP_DETAILS[alignedGate.item].name}` : 'Line up with a gate';
-    setLabel(this.root.querySelector('[data-gate-hint]')!, hint);
+    setLabel(requireElement(this.root, '[data-gate-hint]'), hint);
     for (const card of this.root.querySelectorAll<HTMLElement>('[data-gate-x]')) {
       const aligned = String(isInPickupLane(Number(card.dataset.gateX), self.x));
       if (card.dataset.aligned !== aligned) card.dataset.aligned = aligned;

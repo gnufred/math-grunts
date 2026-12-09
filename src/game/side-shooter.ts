@@ -180,7 +180,8 @@ export class SideShooter {
   }
 
   move(id: string, position: Steering, axes: Steering, delta: number, age: number) {
-    const pilot = this.pilots.get(id)!;
+    const pilot = this.pilots.get(id);
+    if (!pilot) throw new Error(`Missing gallery pilot ${id}`);
     const activeSeconds = Math.max(0, Math.min(age, FIRING_END) - Math.max(age - delta, SIDE_TURN_SECONDS));
     const turn = sideTurnBlend(age);
     const previousLead = pilot.lead;
@@ -201,15 +202,15 @@ export class SideShooter {
       this.bolts = [];
       return;
     }
-    while (this.schedule[0] && this.schedule[0].at <= age) {
-      const plan = this.schedule.shift()!;
+    for (let plan = this.schedule.at(0); plan && plan.at <= age; plan = this.schedule.at(0)) {
+      this.schedule.shift();
       const health = Math.round(ENEMIES[plan.kind].shield * (1 + (this.difficulty - 1) * 0.08));
       this.enemies.push({ ...plan, id: this.nextId(), entryStation: this.station + plan.at * FORWARD_SPEED + 17 + (plan.spacing ?? 0),
         shield: health, maxShield: health, attackAt: plan.at + 0.86, fired: false });
     }
     for (const [id, sweep] of pilots) {
-      const pilot = this.pilots.get(id)!;
-      if ((!pilot.held && !pilot.queued) || age < pilot.fireAt) continue;
+      const pilot = this.pilots.get(id);
+      if (!pilot || (!pilot.held && !pilot.queued) || age < pilot.fireAt) continue;
       pilot.queued = false;
       pilot.fireAt = age + FIRE_INTERVAL;
       this.bolts.push({ id: this.nextId(), owner: id, bornAt: age, speed: BLASTER_SPEED, origin: { station: sweep.to.distance + 0.98, y: sweep.to.y } });

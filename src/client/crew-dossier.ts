@@ -3,6 +3,7 @@ import { CREW_DOSSIERS } from '../game/story/crew-dossiers.ts';
 import { PILOTS } from '../shared/model.ts';
 import type { PilotId } from '../shared/model.ts';
 import { CrewTalkDeck } from './crew-talk-deck.ts';
+import { requireElement } from './dom.ts';
 import { SHIP_DESIGNS } from './ships/designs.ts';
 import type { ShipPreviewSlot } from './ships/ship-previews.ts';
 import { dossierArtUrl, portraitUrl } from './site.ts';
@@ -72,16 +73,16 @@ export class CrewDossier {
     this.art = this.get('dossier-art');
     this.previewMount = this.get('dossier-ship-preview');
     this.tabs = new Map(PILOT_IDS.map(id => {
-      const tab = dialog.querySelector<HTMLButtonElement>(`[data-dossier-pilot="${id}"]`)!;
-      tab.addEventListener('click', () => this.present(id));
+      const tab = requireElement(dialog, `[data-dossier-pilot="${id}"]`, HTMLButtonElement);
+      tab.addEventListener('click', () => { this.present(id); });
       return [id, tab];
     }));
     this.speakers = new Map(PILOT_IDS.map(id => {
-      const button = dialog.querySelector<HTMLButtonElement>(`[data-dossier-speaker="${id}"]`)!;
-      button.addEventListener('click', () => this.quote(id));
+      const button = requireElement(dialog, `[data-dossier-speaker="${id}"]`, HTMLButtonElement);
+      button.addEventListener('click', () => { this.quote(id); });
       return [id, button];
     }));
-    this.get('dossier-close').addEventListener('click', () => this.close());
+    this.get('dossier-close').addEventListener('click', () => { this.close(); });
     dialog.addEventListener('cancel', event => {
       event.preventDefault();
       this.close();
@@ -148,6 +149,6 @@ export class CrewDossier {
   }
 
   private get(id: string): HTMLElement {
-    return this.dialog.querySelector<HTMLElement>(`#${id}`)!;
+    return requireElement(this.dialog, `#${id}`);
   }
 }

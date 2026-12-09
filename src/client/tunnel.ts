@@ -13,6 +13,7 @@ import {
 } from '../shared/track-layout.ts';
 import type { Channel, ChannelProfile, ChannelSpan, JunctionLandmark, Landmarks } from '../shared/track-layout.ts';
 import { ROUND_FACETS, roundedFrame } from './magnetic-scenery.ts';
+import { isMesh } from './release-model.ts';
 
 const AHEAD = 148;
 const BEHIND = 27;
@@ -234,9 +235,9 @@ function makePortal(junction: JunctionLandmark, station: number): Portal {
 }
 
 function freeCell(cell: Cell): void {
-  for (const mesh of cell.group.children) {
-    if (mesh instanceof InstancedMesh) mesh.dispose();
-    else if (mesh instanceof Mesh && mesh.geometry !== trimBox) mesh.geometry.dispose();
+  for (const object of cell.group.children) {
+    if (object instanceof InstancedMesh) object.dispose();
+    else if (isMesh(object) && object.geometry !== trimBox) object.geometry.dispose();
   }
   cell.group.removeFromParent();
 }
@@ -306,7 +307,7 @@ export class TunnelTrack {
     this.marks = next;
     this.geometryKeys = keys;
     for (const portal of this.portals) {
-      portal.group.traverse(object => { if (object instanceof Mesh && object.geometry !== trimBox) object.geometry.dispose(); });
+      portal.group.traverse(object => { if (isMesh(object) && object.geometry !== trimBox) object.geometry.dispose(); });
       portal.group.removeFromParent();
     }
     this.portals = next.flatMap(junction => [makePortal(junction, junction.split), makePortal(junction, junction.merge)]);
@@ -325,12 +326,12 @@ export class TunnelTrack {
       }
     }
     for (let index = first; index <= last; index++) {
-      if (!this.cells.has(index)) {
-        const cell = createCell(index, this.marks, this.sceneryOffset, this.corridor, this.magneticStation, this.galleryStation);
+      let cell = this.cells.get(index);
+      if (!cell) {
+        cell = createCell(index, this.marks, this.sceneryOffset, this.corridor, this.magneticStation, this.galleryStation);
         this.cells.set(index, cell);
         this.group.add(cell.group);
       }
-      const cell = this.cells.get(index)!;
       cell.group.position.z = distance - cell.station;
     }
     for (const portal of this.portals) {

@@ -9,6 +9,7 @@ import {
 import type { MagneticObstacle, MagneticSection } from '../shared/magnetic-track.ts';
 import { profileX, TUNNEL_POINTS } from '../shared/track-layout.ts';
 import type { ChannelProfile } from '../shared/track-layout.ts';
+import { isMesh } from './release-model.ts';
 
 const SUBDIVISIONS = 8;
 const RAILS = TUNNEL_POINTS.flatMap(([x, y], facet) => {
@@ -117,7 +118,7 @@ export class MagneticScenery {
     if (section?.station === this.station) return;
     this.station = section?.station;
     for (const fixture of this.fixtures) {
-      fixture.group.traverse(model => { if (model instanceof Mesh) model.geometry.dispose(); });
+      fixture.group.traverse(model => { if (isMesh(model)) model.geometry.dispose(); });
     }
     this.group.clear();
     this.fixtures = section ? [

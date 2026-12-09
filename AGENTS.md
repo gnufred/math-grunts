@@ -54,7 +54,9 @@ MATH GRUNTS is a browser speedrun roguelike for one to four salvage pilots. The 
 
 ## How we iterate
 
-- Use Node.js 22.18 or newer. Run `npm ci` to install dependencies and `npm run dev` to play locally. Run `npm test` for the shared rules and `npm run build` for the type check and production bundle.
+- Develop on Node.js 24 or the 22.x line from 22.18 onwards. Run `npm ci` to install dependencies and `npm run dev` to play locally. Run `npm run lint`, `npm run check`, and `npm test` before committing.
+- ESLint uses TypeScript's project information and treats every warning as a failure. Narrow optional data and validate values at input boundaries. Use `void test(...)` for top-level Node test registrations the runner owns, and await any asynchronous work or subtests inside them.
+- GitHub Actions checks Node.js 22.18 and 24, audits npm dependencies, builds the npm package and Pages site, and runs actionlint and ShellCheck. For workflow changes, run `actionlint .github/workflows/*.yml` with ShellCheck on the path. For shell script changes, run `shellcheck scripts/*.sh`. [CI workflow](.github/workflows/ci.yml)
 - Keep the automated suite small and focused. Add tests for hard-to-reproduce behavior and for bugs we fixed that could return. Cover routine behavior with existing tests or a short playthrough, and exercise regressions through the same entry points players use.
 - The GitHub Pages build uses Vite's `pages` mode for solo play and Shipyard. Use the configured base path for browser assets and links. Keep WebSocket testing on the Node build. [Pages workflow](.github/workflows/pages.yml)
 - Verify the changed behavior in the browser when the cockpit or controls change. Check solo and a WebSocket room when a change touches shared gameplay or networking. Record whether multiplayer testing used one machine or separate networks.

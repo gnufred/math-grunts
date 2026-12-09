@@ -252,7 +252,7 @@ export class CockpitUI {
     this.crewShields = new CrewShields(this.get('crew-shields'));
     this.magneticHud = new MagneticHud(this.get('magnetic-hud'));
     this.sideHud = new SideShooterHud(this.get('side-hud'));
-    this.get<HTMLDialogElement>('game-menu').addEventListener('cancel', event => {
+    this.get('game-menu', HTMLDialogElement).addEventListener('cancel', event => {
       event.preventDefault();
       this.actions.action('close-game-menu');
     });
@@ -267,24 +267,26 @@ export class CockpitUI {
       }
     });
     root.addEventListener('click', event => {
-      const target = (event.target as Element).closest<HTMLElement>('[data-action]');
-      if (target?.dataset.action) this.actions.action(target.dataset.action, target.dataset.value);
+      const target = event.target instanceof Element ? event.target.closest('[data-action]') : null;
+      if (target instanceof HTMLElement && target.dataset.action) {
+        this.actions.action(target.dataset.action, target.dataset.value);
+      }
       this.keepAnswerFocus();
     });
     root.querySelectorAll<HTMLElement>('[data-mode]').forEach(element => {
-      element.addEventListener('pointerenter', () => this.setLane(Number(element.dataset.mode)));
+      element.addEventListener('pointerenter', () => { this.setLane(Number(element.dataset.mode)); });
     });
-    const code = this.get<HTMLInputElement>('crew-code');
+    const code = this.get('crew-code', HTMLInputElement);
     code.addEventListener('input', () => { code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
-    this.get<HTMLFormElement>('join-form').addEventListener('submit', event => {
+    this.get('join-form', HTMLFormElement).addEventListener('submit', event => {
       event.preventDefault();
       this.actions.action('submit-join', code.value);
     });
-    this.get<HTMLFormElement>('math-form').addEventListener('submit', event => {
+    this.get('math-form', HTMLFormElement).addEventListener('submit', event => {
       event.preventDefault();
       if (this.gameMenuVisible || this.state?.paused) return;
       const question = this.questionId;
-      const fire = this.get<HTMLButtonElement>('math-submit');
+      const fire = this.get('math-submit', HTMLButtonElement);
       if (question === null || fire.disabled) return;
       const values = [...this.get('equations').querySelectorAll('input')].map(input => input.value);
       // Solo can already have rendered the next state before sending returns.
@@ -304,22 +306,26 @@ export class CockpitUI {
     // Clicks on the scene can blur an input without focusing another element.
     // Restore after the click, and recover focus from other controls or a tab
     // switch. Bomb fields keep their selection until the player tabs or clicks one.
-    document.addEventListener('focusin', () => queueMicrotask(() => this.keepAnswerFocus()));
-    window.addEventListener('focus', () => this.keepAnswerFocus());
+    document.addEventListener('focusin', () => {
+      queueMicrotask(() => { this.keepAnswerFocus(); });
+    });
+    window.addEventListener('focus', () => { this.keepAnswerFocus(); });
     this.setLane(0);
     this.render(null);
   }
 
-  get<T extends HTMLElement = HTMLElement>(id: string): T {
+  get(id: string): HTMLElement;
+  get<T extends HTMLElement>(id: string, type: new () => T): T;
+  get(id: string, type: new () => HTMLElement = HTMLElement): HTMLElement {
     const element = this.elements.get(id);
-    if (!element) throw new Error(`Missing cockpit element ${id}`);
-    return element as T;
+    if (!(element instanceof type)) throw new Error(`Expected ${type.name} at cockpit element #${id}`);
+    return element;
   }
 
   get bayVisible(): boolean { return !this.get('bay').hidden && this.get('join-box').hidden; }
   get joinVisible(): boolean { return !this.get('join-box').hidden; }
   get canOpenGameMenu(): boolean { return this.state?.phase === 'flying' || this.state?.phase === 'dialogue'; }
-  get gameMenuVisible(): boolean { return this.get<HTMLDialogElement>('game-menu').open; }
+  get gameMenuVisible(): boolean { return this.get('game-menu', HTMLDialogElement).open; }
   get crewDossierVisible(): boolean { return this.crewBay.dossierOpen; }
   get mathReviewVisible(): boolean { return this.mathReview.visible; }
   get resultVisible(): boolean { return !this.get('result').hidden; }
@@ -328,7 +334,7 @@ export class CockpitUI {
 
   showGameMenu(): void {
     if (!this.canOpenGameMenu || this.gameMenuVisible) return;
-    this.get<HTMLDialogElement>('game-menu').showModal();
+    this.get('game-menu', HTMLDialogElement).showModal();
     this.get('pause-indicator').hidden = true;
     const pause = this.get('game-menu-pause');
     if (this.state?.paused && !pause.hidden) pause.focus();
@@ -336,14 +342,14 @@ export class CockpitUI {
 
   hideGameMenu(): void {
     if (!this.gameMenuVisible) return;
-    this.get<HTMLDialogElement>('game-menu').close();
+    this.get('game-menu', HTMLDialogElement).close();
     this.get('pause-indicator').hidden = !this.state?.paused;
     this.restoreFlightFocus();
   }
 
   allowAnswerRetry(): void {
     // A resumed socket can bring back the same question with the same input.
-    if (this.questionId !== null) this.get<HTMLButtonElement>('math-submit').disabled = false;
+    if (this.questionId !== null) this.get('math-submit', HTMLButtonElement).disabled = false;
   }
 
   private setText(id: string, value: string): void {
@@ -365,7 +371,7 @@ export class CockpitUI {
   showJoin(code = ''): void {
     this.get('join-box').hidden = false;
     this.get('bay').inert = true;
-    if (code) this.get<HTMLInputElement>('crew-code').value = code;
+    if (code) this.get('crew-code', HTMLInputElement).value = code;
     this.get('crew-code').focus();
   }
 
@@ -429,7 +435,8 @@ export class CockpitUI {
     }
     const channel = this.get('channel').lastElementChild;
     const soloRun = view === 'lobby' || view === 'flight' || view === 'wreck';
-    if (channel) channel.textContent = state?.online ? `CREW ${state.code}` : (soloRun ? 'SOLO RUN' : 'LAUNCH BAY');
+    if (channel) channel.textContent = state?.online ? (state.code ? `CREW ${state.code}` : 'CREW') :
+      (soloRun ? 'SOLO RUN' : 'LAUNCH BAY');
 
     if (view === 'bay') {
       const best = previousBest(1);
@@ -457,7 +464,7 @@ export class CockpitUI {
     const active = this.canOpenGameMenu;
     const paused = active && Boolean(state?.paused);
     this.get('game-menu-trigger').hidden = !active;
-    if (!active && this.gameMenuVisible) this.get<HTMLDialogElement>('game-menu').close();
+    if (!active && this.gameMenuVisible) this.get('game-menu', HTMLDialogElement).close();
     for (const id of ['flight', 'math', 'math-review', 'dialogue']) this.get(id).inert = paused;
 
     const leader = state?.players.find(player => player.id === state.leaderId && player.shield > 0 && player.connected);
@@ -515,7 +522,7 @@ export class CockpitUI {
       route && route !== stage ? `${route} · 5:00 cutoff` : '5:00 cutoff');
     this.root.dataset.shield = String(self.shield);
     const side = state.flightMode === 'side-shooter';
-    const fire = this.get<HTMLButtonElement>('touch-fire');
+    const fire = this.get('touch-fire', HTMLButtonElement);
     fire.hidden = !side;
     this.get('touch-control').hidden = self.shield <= 0 || !self.connected;
     fire.disabled = state.paused;
@@ -527,7 +534,7 @@ export class CockpitUI {
       weaponLabel.style.setProperty('--rank', weapon.color);
       this.get('weapon-stats').textContent = `${weapon.damage} damage per hit · ${weapon.skill}`;
     }
-    const bomb = this.get<HTMLButtonElement>('bomb-control');
+    const bomb = this.get('bomb-control', HTMLButtonElement);
     bomb.hidden = !self.bomb;
     bomb.disabled = self.shield <= 0 || state.phase !== 'flying' || Boolean(state.mathReview);
     this.get('bomb-risk').hidden = !self.bomb;
@@ -544,7 +551,7 @@ export class CockpitUI {
 
   private renderTarget(state: Snapshot, self: PlayerView): void {
     const enemy = state.enemies.find(target => target.id === state.question?.targetId) ??
-      state.enemies.find(target => target.targetIds.includes(self.id)) ?? state.enemies[0];
+      state.enemies.find(target => target.targetIds.includes(self.id)) ?? state.enemies.at(0);
     const root = this.get('target-card');
     root.hidden = !enemy || state.phase !== 'flying';
     if (enemy) {
@@ -608,7 +615,7 @@ export class CockpitUI {
     this.get('math-next').hidden = !next;
     this.get('math-next').textContent = next ?
       `Next in ${next.correctNeeded} correct ${next.correctNeeded === 1 ? 'shot' : 'shots'} · ${next.label}` : '';
-    const submit = this.get<HTMLButtonElement>('math-submit');
+    const submit = this.get('math-submit', HTMLButtonElement);
     submit.innerHTML = `${isBomb ? 'Detonate' : 'Fire'} <kbd>Enter</kbd>`;
     submit.disabled = false;
     this.get('equations').innerHTML = question.expressions.map((expression, index) => {
@@ -651,7 +658,7 @@ export class CockpitUI {
     const dialogue = state?.dialogue;
     const box = this.get('dialogue');
     box.hidden = !dialogue;
-    if (!dialogue) {
+    if (!state || !dialogue) {
       this.dialogueId = null;
       return;
     }
@@ -659,12 +666,12 @@ export class CockpitUI {
       this.dialogueId = dialogue.id;
       const pilot = PILOTS[dialogue.speaker];
       box.style.setProperty('--speaker', pilot.color);
-      this.get<HTMLImageElement>('talk-portrait').src = portraitUrl(dialogue.speaker);
+      this.get('talk-portrait', HTMLImageElement).src = portraitUrl(dialogue.speaker);
       this.get('talk-speaker').textContent = pilot.name;
       this.get('talk-line').textContent = dialogue.text;
     }
-    const button = this.get<HTMLButtonElement>('talk-advance');
-    const alive = state?.players.some(player => player.id === state.selfId && player.shield > 0);
+    const button = this.get('talk-advance', HTMLButtonElement);
+    const alive = state.players.some(player => player.id === state.selfId && player.shield > 0);
     button.disabled = dialogue.advanced || !alive;
     const text = dialogue.advanced || !alive ? `Ready ${dialogue.ready}/${dialogue.total}` : 'Continue <kbd>Space</kbd>';
     if (button.innerHTML !== text) button.innerHTML = text;
@@ -692,7 +699,7 @@ export class CockpitUI {
         <span>Local best · ${result.crewSize} pilot${result.crewSize === 1 ? '' : 's'} <b>${best === null ? '—' : timecode(best)}</b></span>
         <span>Correct shots <b>${result.correct} / ${result.attempted}</b></span><span>Contacts cleared <b>${result.kills}</b></span>`;
     }
-    const primary = this.get<HTMLButtonElement>('result-action');
+    const primary = this.get('result-action', HTMLButtonElement);
     this.get('result-review').hidden = result.reason !== 'wipe' || !state.mathReview;
     primary.disabled = state.online && state.hostId !== state.selfId;
     const text = primary.disabled ? 'Waiting for the host' : state.online ? 'Return crew to bay <kbd>Enter</kbd>' : 'Run again <kbd>Enter</kbd>';
@@ -781,13 +788,13 @@ export class CockpitUI {
     let text = '';
     let bad = false;
     if (event.type === 'shot' && event.actorId === self) {
-      text = `HIT ${event.amount}`;
+      text = event.amount === undefined ? 'HIT' : `HIT ${event.amount}`;
     } else if (event.type === 'destroy' && event.actorId === self) {
       text = event.text ?? '';
     } else if (event.type === 'impact' && event.targetId === self) {
       const cause = event.source === 'wall' ? 'Wall scrape · ' : event.source === 'debris' ? 'Debris impact · ' :
         event.source === 'bomb' ? 'Bomb backblast · ' : 'Enemy hit · ';
-      text = `${cause}−${event.amount} shield`;
+      text = `${cause}${event.amount === undefined ? 'Shield hit' : `−${event.amount} shield`}`;
       bad = true;
     } else if ((event.type === 'bomb' && !event.failure) || event.type === 'down' || event.type === 'route') {
       text = event.text ?? '';

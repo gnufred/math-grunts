@@ -5,7 +5,7 @@ import { crewTalkAbout } from '../src/game/story/crew-talk.ts';
 import { PILOTS } from '../src/shared/model.ts';
 import type { PilotId } from '../src/shared/model.ts';
 
-test('each dossier speaker draws ten unique lines about each crewmate before reshuffling', () => {
+void test('each dossier speaker draws ten unique lines about each crewmate before reshuffling', () => {
   const pilots = Object.keys(PILOTS) as PilotId[];
   const pairs = pilots.flatMap(speaker => pilots.filter(subject => subject !== speaker).map(subject => ({ speaker, subject })));
   const deck = new CrewTalkDeck(() => 0);
@@ -18,7 +18,8 @@ test('each dossier speaker draws ten unique lines about each crewmate before res
       const { speaker, subject } = pair;
       const line = deck.draw(speaker, subject);
       assert.ok(line && crewTalkAbout(speaker, subject).includes(line));
-      const seen = draws.get(pair)!;
+      const seen = draws.get(pair);
+      assert.ok(seen);
       assert.ok(!seen.has(line) && !corpus.has(line));
       seen.add(line);
       corpus.add(line);

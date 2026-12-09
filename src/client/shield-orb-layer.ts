@@ -38,7 +38,8 @@ export class ShieldOrbLayer {
     if (!state.shieldOrbs.length) return;
     const recoveryAt = state.stage?.kind === 'recovery' ? state.time - state.stage.age : null;
     for (const orb of state.shieldOrbs) {
-      const model = this.models.get(orb.id)!;
+      const model = this.models.get(orb.id);
+      if (!model) continue;
       const age = time - orb.releasedAt;
       const position = shieldOrbPosition(orb, time, state.track, recoveryAt);
       const behind = distance - position.station;

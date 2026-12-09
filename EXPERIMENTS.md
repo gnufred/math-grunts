@@ -2,6 +2,16 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Strict lint and CI in 3.0.2
+
+The first typed ESLint run reported 355 errors. The recurring problems were unchecked element lookups, loosely typed Three.js geometry access, and assumptions that the compiler could only verify once the code carried the narrowed value forward. The tests now assert that expected objects exist before reading them, and the room sends an explicit public projection of each pilot. ShellCheck caught the package workflow's nested shell and JavaScript interpolation. The workflow now reads the package version in Node and compares the tag in Bash.
+
+A clean install reported a high-severity advisory in `ws` 8.21.0. Updating to `ws` 8.23.1 cleared the audit. The build had also been reporting a roughly 589 kB shared JavaScript chunk. Separating Three.js core from the renderer brought the largest chunk down to about 368 kB under Vite's existing size limit.
+
+Clean installs on Node.js 22.18.0 and 24.23.0 passed ESLint, TypeScript, all 82 tests, the package build and archive check, and the Pages build at `/math-grunts/`. actionlint and ShellCheck passed for all workflows and the artwork converter. The package installed from its archive with `ws` 8.23.1.
+
+Chromium used both production builds. It loaded the Pages version under `/math-grunts/` and landed a solo shot. The installed package passed the Shipyard preset and PNG checks, crew dossier selection, and a two-pilot reconnect that preserved a typed answer. Four WebSocket pilots on one machine cleared the full contract in 110.59 seconds and all saw the same sprint standings and boss result. The crew then replaced a departed pilot and relaunched.
+
 ## Room exits and reconnects in 3.0.1
 
 On the installed 3.0.0 build, leaving a full crew in Chromium cleared the local seat token. The room still reserved the seat for a reconnect, so a replacement was rejected. The patched client uses a dedicated WebSocket close code for a menu exit. The room revokes that seat and releases it in the lobby. A pilot who leaves mid-run remains in the current run's records through the debrief.

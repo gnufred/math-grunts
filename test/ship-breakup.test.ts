@@ -1,18 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Group, Mesh, Vector3 } from 'three';
+import { Group, Vector3 } from 'three';
+import { isMesh } from '../src/client/release-model.ts';
 import { ShipBreakups } from '../src/client/ship-breakups.ts';
 import { shipBreakupSeconds } from '../src/client/ship-loss.ts';
 import { shipMesh } from '../src/client/ships/models.ts';
 
-test('a breakup preserves the hull pose on handoff and disposes its own geometry after the effect', () => {
+void test('a breakup preserves the hull pose on handoff and disposes its own geometry after the effect', () => {
   const carrier = new Group();
   carrier.position.set(3.2, 1, -2.4);
   carrier.rotation.z = 0.43;
   const hull = shipMesh('vesper');
   carrier.add(hull);
   const fuselage = hull.getObjectByName('Fuselage');
-  assert.ok(fuselage instanceof Mesh);
+  assert.ok(fuselage && isMesh(fuselage));
   const initialPosition = fuselage.getWorldPosition(new Vector3());
   const initialRotation = fuselage.getWorldQuaternion(fuselage.quaternion.clone());
   let disposed = 0;

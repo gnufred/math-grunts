@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 3.0.2
+
+- Update the self-hosted multiplayer server to `ws` 8.23.1 to fix a memory exhaustion vulnerability.
+- Split the shared Three.js code into smaller browser bundles for the game and Shipyard.
+- Run strict lint, dependency, test, and build checks for changes on GitHub.
+
 ## 3.0.1
 
 - Returning to the launch bay frees your pilot slot as soon as the crew is in its lobby. A refresh or dropped connection still lets you reclaim the same seat.

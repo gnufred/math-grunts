@@ -46,6 +46,11 @@ function rollDirection(value: unknown): value is RollDirection | undefined {
   return value === undefined || value === -1 || value === 0 || value === 1;
 }
 
+function isAnswerList(value: unknown): value is string[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 3) return false;
+  return value.every((answer: unknown) => typeof answer === 'string' && answer.length <= 16);
+}
+
 // Keep transport validation at the boundary. The session can then reject stale or
 // out-of-phase commands without handling arbitrary JSON or trusting browser timers.
 export function parseClientMessage(json: string): ClientMessage | null {
@@ -98,9 +103,7 @@ export function parseClientMessage(json: string): ClientMessage | null {
       }
       break;
     case 'answer':
-      if (typeof message.question === 'number' && Number.isSafeInteger(message.question) &&
-          Array.isArray(message.values) && message.values.length >= 1 && message.values.length <= 3 &&
-          message.values.every(value => typeof value === 'string' && value.length <= 16)) {
+      if (typeof message.question === 'number' && Number.isSafeInteger(message.question) && isAnswerList(message.values)) {
         return { type: 'answer', question: message.question, values: message.values };
       }
       break;

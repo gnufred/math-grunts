@@ -2,6 +2,7 @@ import { MAX_SHIELD, PILOTS } from '../shared/model.ts';
 import type { PilotId, Snapshot } from '../shared/model.ts';
 import { crewSlots } from './crew-roster.ts';
 import type { CrewSlot } from './crew-roster.ts';
+import { requireElement } from './dom.ts';
 import { portraitUrl } from './site.ts';
 
 const STATUS_TEXT = { active: '', down: 'Down', offline: 'Offline', wingmate: 'NPC', empty: 'Empty' } satisfies Record<CrewSlot['status'], string>;
@@ -27,7 +28,7 @@ export class CrewShields {
       const row = this.rows.get(slot.pilot) ?? this.addRow(slot.pilot);
       const prior = row.previous;
       if (slot.status !== prior?.status) row.root.dataset.status = slot.status;
-      if (slot.own !== prior?.own || slot.lead !== prior?.lead) {
+      if (slot.own !== prior?.own || slot.lead !== prior.lead) {
         row.root.dataset.self = String(slot.own);
         if (slot.own) row.value.id = 'self-shield';
         else row.value.removeAttribute('id');
@@ -46,7 +47,7 @@ export class CrewShields {
           row.meter.setAttribute('aria-valuenow', String(slot.shield));
         }
       }
-      if (slot.shield !== prior?.shield || slot.status !== prior?.status) {
+      if (slot.shield !== prior?.shield || slot.status !== prior.status) {
         row.value.textContent = slot.status === 'active' ? String(slot.shield) : STATUS_TEXT[slot.status];
       }
       row.previous = slot;
@@ -66,9 +67,9 @@ export class CrewShields {
       <div class="crew-track" role="meter" aria-label="${pilot.name} shield" aria-valuemin="0" aria-valuemax="${MAX_SHIELD}"><i></i></div>`;
     const row = {
       root,
-      role: root.querySelector('small')!,
-      value: root.querySelector<HTMLElement>('.crew-value')!,
-      meter: root.querySelector<HTMLElement>('.crew-track')!,
+      role: requireElement(root, 'small'),
+      value: requireElement(root, '.crew-value'),
+      meter: requireElement(root, '.crew-track'),
     };
     this.rows.set(id, row);
     this.root.append(root);

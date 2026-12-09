@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Box3, FrontSide, Mesh, Raycaster, Vector3 } from 'three';
-import type { MeshStandardMaterial } from 'three';
+import { Box3, FrontSide, MeshStandardMaterial, Raycaster, Vector3 } from 'three';
 import { crewSlots } from '../src/client/crew-roster.ts';
+import { isMesh } from '../src/client/release-model.ts';
 import { SHIP_DESIGNS } from '../src/client/ships/designs.ts';
 import { shipMesh } from '../src/client/ships/models.ts';
 import { PILOTS } from '../src/shared/model.ts';
@@ -18,7 +18,7 @@ function player(pilot: PilotId, facts: Partial<PlayerView> = {}): PlayerView {
   };
 }
 
-test('the solo roster includes all pilots and gives cosmetic wingmates no shield count', () => {
+void test('the solo roster includes all pilots and gives cosmetic wingmates no shield count', () => {
   const slots = crewSlots({ players: [player('vesper')], online: false, selfId: 'vesper', leaderId: 'vesper' });
   assert.deepEqual(slots.map(slot => slot.pilot), pilots);
   assert.deepEqual(slots.map(slot => [slot.status, slot.shield]), [
@@ -28,7 +28,7 @@ test('the solo roster includes all pilots and gives cosmetic wingmates no shield
   assert.equal(slots[0].lead, true);
 });
 
-test('an online roster distinguishes empty, disconnected and destroyed ships', () => {
+void test('an online roster distinguishes empty, disconnected and destroyed ships', () => {
   const players = [player('vesper', { shield: 65 }), player('molt', { connected: false }), player('general', { shield: 0 })];
   const slots = crewSlots({ players, online: true, selfId: 'general', leaderId: 'vesper' });
   assert.deepEqual(slots.map(slot => [slot.status, slot.shield]), [
@@ -37,7 +37,7 @@ test('an online roster distinguishes empty, disconnected and destroyed ships', (
   assert.equal(slots[3].own, true);
 });
 
-test('the shipyard and the game can construct four different named hulls with distinct colors', () => {
+void test('the shipyard and the game can construct four different named hulls with distinct colors', () => {
   const sizes = new Set<string>();
   const paints = new Set<string>();
   for (const pilot of pilots) {
@@ -52,40 +52,42 @@ test('the shipyard and the game can construct four different named hulls with di
   assert.equal(paints.size, 4);
 });
 
-test('fuselage caps and roof face out of the ship', () => {
+void test('fuselage caps and roof face out of the ship', () => {
   const views = [new Vector3(0, 0, -1), new Vector3(0, 0, 1), new Vector3(0, 1, 0), new Vector3(0, -1, 0)];
   for (const pilot of pilots) {
     const body = shipMesh(pilot).getObjectByName('Fuselage');
-    assert.ok(body instanceof Mesh);
-    assert.equal((body.material as MeshStandardMaterial).side, FrontSide);
+    assert.ok(body && isMesh(body));
+    assert.ok(body.material instanceof MeshStandardMaterial);
+    assert.equal(body.material.side, FrontSide);
     for (const outward of views) {
       const ray = new Raycaster(outward.clone().multiplyScalar(5), outward.clone().negate());
-      const [hit] = ray.intersectObject(body);
+      const hit = ray.intersectObject(body).at(0);
       assert.ok(hit && outward.dot(hit.point) > 0, `${pilot} from ${outward.toArray().join(',')}`);
     }
   }
 });
 
-test('paint stripes conform to the fuselage through every roof bend', () => {
+void test('paint stripes conform to the fuselage through every roof bend', () => {
   for (const pilot of ['vesper', 'tali'] as const) {
     const ship = shipMesh(pilot);
     const body = ship.getObjectByName('Fuselage');
     const stripe = ship.getObjectByName('Fuselage stripe');
-    assert.ok(body instanceof Mesh && stripe instanceof Mesh);
-    assert.ok((stripe.material as MeshStandardMaterial).polygonOffset);
+    assert.ok(body && isMesh(body));
+    assert.ok(stripe && isMesh(stripe));
+    assert.ok(stripe.material instanceof MeshStandardMaterial && stripe.material.polygonOffset);
     const vertices = stripe.geometry.getAttribute('position');
     for (let index = 0; index < vertices.count; index += 3) {
       const center = new Vector3().fromBufferAttribute(vertices, index)
         .add(new Vector3().fromBufferAttribute(vertices, index + 1))
         .add(new Vector3().fromBufferAttribute(vertices, index + 2)).multiplyScalar(1 / 3);
       const origin = center.clone().add(new Vector3(0, 1, 0));
-      const [hit] = new Raycaster(origin, new Vector3(0, -1, 0)).intersectObject(body);
+      const hit = new Raycaster(origin, new Vector3(0, -1, 0)).intersectObject(body).at(0);
       assert.ok(hit && Math.abs(center.y - hit.point.y) < 1e-6, `${pilot}, stripe triangle ${index / 3}`);
     }
   }
 });
 
-test('armor leaves the engine mouths clear across their rear faces', () => {
+void test('armor leaves the engine mouths clear across their rear faces', () => {
   for (const pilot of pilots) {
     const ship = shipMesh(pilot);
     ship.updateMatrixWorld(true);
@@ -94,14 +96,14 @@ test('armor leaves the engine mouths clear across their rear faces', () => {
     for (const aperture of apertures) {
       for (const fraction of [-0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75]) {
         const origin = aperture.position.clone().add(new Vector3(aperture.scale.x * fraction, 0, 2));
-        const [hit] = new Raycaster(origin, new Vector3(0, 0, -1)).intersectObject(ship);
+        const hit = new Raycaster(origin, new Vector3(0, 0, -1)).intersectObject(ship).at(0);
         assert.ok(hit?.object === aperture, `${pilot}, ${fraction} of the aperture radius`);
       }
     }
   }
 });
 
-test('Fine Print has solid wing roots through the aft taper', () => {
+void test('Fine Print has solid wing roots through the aft taper', () => {
   const ship = shipMesh('vesper');
   ship.updateMatrixWorld(true);
   const straightDown = new Vector3(0, -1, 0);
@@ -116,7 +118,7 @@ test('Fine Print has solid wing roots through the aft taper', () => {
   }
 });
 
-test('Fine Print wing armor clears the rims and apertures from aft', () => {
+void test('Fine Print wing armor clears the rims and apertures from aft', () => {
   const ship = shipMesh('vesper');
   ship.updateMatrixWorld(true);
   const apertures = ship.children.filter(child => child.name === 'Engine aperture');
@@ -125,7 +127,7 @@ test('Fine Print wing armor clears the rims and apertures from aft', () => {
   for (const aperture of apertures) {
     const engine = ship.children.filter(child =>
       child.position.x === aperture.position.x && child.position.y === aperture.position.y);
-    const rim = engine.find(child => child instanceof Mesh && child.geometry.type === 'TorusGeometry');
+    const rim = engine.find(child => isMesh(child) && child.geometry.type === 'TorusGeometry');
     assert.ok(rim);
     for (const [horizontal, vertical] of [[0, 0], [0, 0.26], [0, -0.5], [0.35, 0.5]]) {
       const outward = new Vector3(Math.sign(aperture.position.x) * horizontal, vertical, 1).normalize();
@@ -134,10 +136,10 @@ test('Fine Print wing armor clears the rims and apertures from aft', () => {
         for (let y = -10; y <= 10; y++) {
           const sample = rim.position.clone().add(new Vector3(x, y, 0).multiplyScalar(aperture.scale.x / 8));
           ray.set(sample.addScaledVector(outward, 4), inward);
-          const [engineHit] = ray.intersectObjects(engine);
-          if (engineHit?.object !== rim && engineHit?.object !== aperture) continue;
-          const [shipHit] = ray.intersectObject(ship);
-          assert.ok(shipHit?.object === engineHit.object,
+          const surface = ray.intersectObjects(engine).at(0)?.object;
+          if (surface !== rim && surface !== aperture) continue;
+          const shipHit = ray.intersectObject(ship).at(0);
+          assert.ok(shipHit?.object === surface,
             `clipped exhaust at x=${aperture.position.x}, view=${horizontal}/${vertical}, sample=${x}/${y}`);
         }
       }
@@ -145,7 +147,7 @@ test('Fine Print wing armor clears the rims and apertures from aft', () => {
   }
 });
 
-test('shipyard preset links round-trip and bound unsupported adjustments', () => {
+void test('shipyard preset links round-trip and bound unsupported adjustments', () => {
   assert.deepEqual(readDraft(new URLSearchParams()), newDraft('vesper'));
   const draft = readDraft(new URLSearchParams('pilot=molt&view=top&paint=FF8800&span=114&height=102&length=80&grid=0&wire=1'));
   assert.equal(draft.pilot, 'molt');

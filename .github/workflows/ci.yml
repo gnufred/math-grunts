@@ -1,0 +1,73 @@
+name: Continuous integration
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  game:
+    name: Game checks (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.18.0', '24']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --no-audit
+      - run: npm audit
+      - run: npm run lint
+      - run: npm test
+      - name: Type-check and build the installable game
+        run: npm run build:package
+      - name: Verify the npm package contents
+        run: npm pack ./dist-package --dry-run
+      - name: Build the static game at its public path
+        env:
+          VITE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/tree/${{ github.sha }}
+        run: npm run build:pages -- --base /math-grunts/
+
+  workflows:
+    name: Workflow and shell checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install verified linter releases
+        run: |
+          cd "$RUNNER_TEMP"
+          mkdir linters
+          curl --fail --silent --show-error --location --retry 3 --remote-name \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          curl --fail --silent --show-error --location --retry 3 --remote-name \
+            https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz
+          sha256sum --check --strict <<'CHECKSUMS'
+          8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint_1.7.12_linux_amd64.tar.gz
+          8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198  shellcheck-v0.11.0.linux.x86_64.tar.xz
+          CHECKSUMS
+          tar -xzf actionlint_1.7.12_linux_amd64.tar.gz -C linters actionlint
+          tar -xJf shellcheck-v0.11.0.linux.x86_64.tar.xz -C linters --strip-components=1 shellcheck-v0.11.0/shellcheck
+          printf '%s\n' "$RUNNER_TEMP/linters" >> "$GITHUB_PATH"
+      - run: actionlint .github/workflows/*.yml
+      - run: shellcheck scripts/*.sh

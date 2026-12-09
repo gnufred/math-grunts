@@ -5,7 +5,7 @@ export class CueAudio {
   muted = false;
 
   unlock(): void {
-    if (this.muted || !window.AudioContext) return;
+    if (this.muted || typeof AudioContext !== 'function') return;
     this.context ??= new AudioContext();
     if (this.context.state === 'suspended') void this.context.resume().catch(() => undefined);
   }
@@ -40,7 +40,7 @@ export class CueAudio {
 
   private tone(from: number, to: number, length: number, type: OscillatorType, amount: number): void {
     const context = this.context;
-    if (this.muted || !context || context.state !== 'running') return;
+    if (this.muted || context?.state !== 'running') return;
     const now = context.currentTime;
     const oscillator = context.createOscillator();
     const volume = context.createGain();

@@ -168,7 +168,7 @@ export class GameSession {
 
   private get leaderId(): string {
     const candidates = this.phase === 'lobby' ? this.connectedPlayers() : this.livingPlayers();
-    return candidates.find(player => player.pilot === 'vesper')?.id ?? candidates[0]?.id ?? this.hostId;
+    return candidates.find(player => player.pilot === 'vesper')?.id ?? candidates.at(0)?.id ?? this.hostId;
   }
 
   private get flightMode(): FlightMode {
@@ -262,7 +262,10 @@ export class GameSession {
     if (this.phase !== 'flying' || !this.stage) return;
 
     this.revision++;
-    const end = Math.min(this.time + delta, RUN_LIMIT);
+    this.advanceFlight(Math.min(this.time + delta, RUN_LIMIT));
+  }
+
+  private advanceFlight(end: number): void {
     while (this.phase === 'flying' && this.stage && this.time < end) {
       // Split ticks at timed decisions so steering in the following stretch
       // can't change a collection or route choice that just ended.
@@ -317,11 +320,13 @@ export class GameSession {
   }
 
   private flyMagneticTo(end: number): void {
-    const race = this.magneticRace!;
+    const race = this.magneticRace;
+    const section = this.track.magnetic;
+    if (!race || !section) throw new Error('Magnetic stage is missing its race or track section.');
     if (this.finishIfWiped()) return;
     const drivers = new Map(this.livingPlayers().map(player => [player.id, player.raceControls]));
     const phase = race.phase;
-    const spent = race.advance(end - this.time, drivers, (actorId, targetId) => this.emit({ type: 'race-bump', actorId, targetId }));
+    const spent = race.advance(end - this.time, drivers, (actorId, targetId) => { this.emit({ type: 'race-bump', actorId, targetId }); });
     this.time = race.done ? this.time + spent : end;
     if (this.time >= RUN_LIMIT) {
       this.finish('limit');
@@ -330,19 +335,20 @@ export class GameSession {
     if (phase !== 'regroup' && race.phase === 'regroup') {
       // These offsets only take effect once the ships leave the curved wall.
       for (const { id, x } of race.formation()) {
-        const player = this.players.get(id)!;
-        Object.assign(player, { x, y: 0, roll: 0, touchingWall: false, wallReadyAt: this.time });
+        const player = this.players.get(id);
+        if (player) Object.assign(player, { x, y: 0, roll: 0, touchingWall: false, wallReadyAt: this.time });
       }
     }
     if (race.done) {
-      this.track = { ...this.track, magnetic: { ...this.track.magnetic!, exitAt: this.time } };
+      this.track = { ...this.track, magnetic: { ...section, exitAt: this.time } };
       this.magneticRace = null;
       this.nextStep();
     }
   }
 
   private flySideTo(end: number): void {
-    const side = this.sideShooter!;
+    const side = this.sideShooter;
+    if (!side) throw new Error('Gallery stage is missing its patrol simulation.');
     const previous = this.time;
     this.time = end;
     if (this.time >= RUN_LIMIT) {
@@ -354,10 +360,11 @@ export class GameSession {
     this.movePilots(end - previous, previous, sweeps);
     if (this.finishIfWiped()) return;
     side.advance(end - this.stageStarted, sweeps, {
-      fire: actorId => this.emit({ type: 'blaster', actorId }),
-      hit: (enemyId, actorId, point) => this.emit({ type: 'blaster-hit', enemyId, actorId, hitPosition: { ...point, x: 0 } }),
+      fire: actorId => { this.emit({ type: 'blaster', actorId }); },
+      hit: (enemyId, actorId, point) => { this.emit({ type: 'blaster-hit', enemyId, actorId, hitPosition: { ...point, x: 0 } }); },
       impact: (pilotId, enemyId, damage) => {
-        const pilot = this.players.get(pilotId)!;
+        const pilot = this.players.get(pilotId);
+        if (!pilot) return;
         this.damagePilot(pilot, damage, 'enemy', { enemyId });
         if (pilot.shield <= 0) sweeps.delete(pilotId);
       },
@@ -381,13 +388,9 @@ export class GameSession {
     const weaponCycle = player?.weaponCycle;
     const orbsCollected = player?.collectedOrbs.size ?? 0;
     const living = this.livingPlayers().map(member => member.id);
-    const players = [...this.players.values()].map(member => {
-      const {
-        steering: _steering, raceControls: _raceControls, weaponCycle: _weaponCycle, touchingWall: _touchingWall, practice: _practice,
-        questions: _questions, wallReadyAt: _wallReadyAt, debrisHits: _debrisHits, collectedOrbs: _collectedOrbs, ...view
-      } = member;
-      return view;
-    });
+    const players = Array.from(this.players.values(), (
+      { id, pilot, x, y, roll, shield, weapon, bomb, armed, connected, ready },
+    ): PlayerView => ({ id, pilot, x, y, roll, shield, weapon, bomb, armed, connected, ready }));
     const stage: StageView | null = this.stage && {
       id: this.stage.id, label: this.stage.label,
       age: this.time - this.stageStarted,
@@ -511,11 +514,11 @@ export class GameSession {
       this.dropRandom = randomFor(this.courseSeed, `drops:${next.id}`);
       this.beginSideShooter();
     } else if (next.kind === 'magnetic') {
-      if (!this.track.magnetic) this.surveyMagneticSection(this.time);
+      const section = this.track.magnetic ?? this.surveyMagneticSection(this.time);
       this.retireUnfiredShots();
       this.debris = [];
       const pilots = [...this.players.values()].filter(player => player.shield > 0);
-      this.magneticRace = new MagneticRace(pilots, this.track.magnetic!.obstacles);
+      this.magneticRace = new MagneticRace(pilots, section.obstacles);
       for (const pilot of pilots) {
         pilot.steering = NEUTRAL;
         pilot.raceControls = NEUTRAL_RACE;
@@ -544,10 +547,10 @@ export class GameSession {
     this.retireUnfiredShots();
     this.debris = [];
     this.shieldOrbs = [];
-    if (!this.track.sideGallery) this.surveySideGallery(this.time);
+    const gallery = this.track.sideGallery ?? this.surveySideGallery(this.time);
     const pilots = [...this.players.values()].filter(player => player.shield > 0);
     const layout = planGallery(this.difficulty, pilots.length, randomFor(this.courseSeed, 'seizure-gallery'));
-    this.sideShooter = new SideShooter(this.track.sideGallery!.station, pilots, this.difficulty, layout, () => ++this.serial);
+    this.sideShooter = new SideShooter(gallery.station, pilots, this.difficulty, layout, () => ++this.serial);
     for (const pilot of pilots) {
       pilot.steering = NEUTRAL;
       pilot.collectedOrbs.clear();
@@ -562,15 +565,19 @@ export class GameSession {
     }
   }
 
-  private surveySideGallery(startAt: number): void {
-    this.track = { ...this.track, sideGallery: { station: trackDistance(startAt, this.track) } };
+  private surveySideGallery(startAt: number) {
+    const sideGallery = { station: trackDistance(startAt, this.track) };
+    this.track = { ...this.track, sideGallery };
+    return sideGallery;
   }
 
-  private surveyMagneticSection(startAt: number): void {
+  private surveyMagneticSection(startAt: number) {
     const station = trackDistance(startAt, this.track);
-    this.track = { ...this.track, magnetic: {
+    const magnetic = {
       startAt, station, exitAt: null, obstacles: magneticObstacles(this.difficulty, randomFor(this.courseSeed, 'magnetic-sprint')),
-    } };
+    };
+    this.track = { ...this.track, magnetic };
+    return magnetic;
   }
 
   private openJunction(fork: ForkStep): void {

@@ -347,7 +347,8 @@ export class MagneticRace {
     const t = this.phaseAge / MAGNETIC_RESULTS_SECONDS;
     const turn = t * t * (3 - 2 * t);
     for (const racer of this.racers) {
-      const start = racer.turnout!;
+      const start = racer.turnout;
+      if (!start) throw new Error(`Missing turnout for sprint pilot ${racer.id}`);
       Object.assign(racer, glide(start, { distance: MAGNETIC_LENGTH, speed: FORWARD_SPEED }, this.phaseAge, MAGNETIC_RESULTS_SECONDS));
       racer.angle = start.angle + start.turn * turn;
       racer.roll = advanceRoll(start.roll, 0, this.phaseAge);

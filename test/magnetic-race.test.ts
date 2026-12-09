@@ -8,7 +8,7 @@ import { clamp } from '../src/shared/model.ts';
 
 const lineUp = (...ids: string[]) => ids.map(id => ({ id, roll: 0 }));
 
-test('the route grades keep earlier magnetic plates and make later layouts tighter', () => {
+void test('the route grades keep earlier magnetic plates and make later layouts tighter', () => {
   const grades: Difficulty[] = [1, 2, 3, 4, 5];
   const startingLines = new Set<number>();
   for (const roll of [0.15, 0.52, 0.75]) {
@@ -28,7 +28,7 @@ test('the route grades keep earlier magnetic plates and make later layouts tight
   assert.equal(startingLines.size, 3);
 });
 
-test('a swept magnetic impact catches the wrapped angle once and slows only that ship', () => {
+void test('a swept magnetic impact catches the wrapped angle once and slows only that ship', () => {
   const race = new MagneticRace(lineUp('pilot', 'wing'), [
     { distance: MAGNETIC_START + 72, angle: -Math.PI + 0.06, halfArc: 0.2 },
   ]);
@@ -49,11 +49,12 @@ test('a swept magnetic impact catches the wrapped angle once and slows only that
   assert.equal(race.view().racers[0].penalty, 0);
 });
 
-test('mirrored sprint slots pass both rolls at full boost and catch a ship leveling inside the gap', () => {
+void test('mirrored sprint slots pass both rolls at full boost and catch a ship leveling inside the gap', () => {
   for (const [grade, mirror] of [[4, 0.25], [5, 0.75]] as const) {
-    const slot = magneticObstacles(grade, () => mirror).findLast(plate => plate.slotHalfArc !== undefined)!;
+    const slot = magneticObstacles(grade, () => mirror).findLast(plate => plate.slotHalfArc !== undefined);
+    assert.ok(slot);
     for (const mode of ['left', 'right', 'flat', 'early-release'] as const) {
-      const race = new MagneticRace(lineUp('pilot'), [slot]);
+      const race: MagneticRace = new MagneticRace(lineUp('pilot'), [slot]);
       const controls: MagneticControls = { turn: 0, throttle: 1 };
       const drivers = new Map([['pilot', controls]]);
       const hits: string[] = [];
@@ -74,7 +75,7 @@ test('mirrored sprint slots pass both rolls at full boost and catch a ship level
   }
 });
 
-test('a sideswipe slows both pilots once while touching and rearms when they separate', () => {
+void test('a sideswipe slows both pilots once while touching and rearms when they separate', () => {
   const race = new MagneticRace(lineUp('leader', 'rammer', 'outside'), []);
   const leader = { turn: 0, throttle: 1 };
   const rammer = { turn: 0, throttle: 1 };
@@ -106,7 +107,7 @@ test('a sideswipe slows both pilots once while touching and rearms when they sep
   assert.equal(a.penalty, 0);
   assert.equal(b.penalty, 0);
   assert.ok(clear.distance > a.distance && clear.distance > b.distance);
-  assert.equal(hits.length, 1);
+  assert.deepEqual(hits, [['leader', 'rammer']]);
 
   leader.turn = 0;
   rammer.turn = -1;
@@ -116,7 +117,7 @@ test('a sideswipe slows both pilots once while touching and rearms when they sep
   assert.deepEqual(hits, [['leader', 'rammer'], ['leader', 'rammer']]);
 });
 
-test('a swept crew impact works across the orbit seam and holds the finish until both ships reach it', () => {
+void test('a swept crew impact works across the orbit seam and holds the finish until both ships reach it', () => {
   const race = new MagneticRace(lineUp('one', 'two'), []);
   const left = { turn: 1, throttle: -1 };
   const right = { turn: -1, throttle: -1 };
@@ -150,7 +151,7 @@ test('a swept crew impact works across the orbit seam and holds the finish until
   assert.equal(hits.length, 1);
 });
 
-test('crossing the finish in the same tick ranks by the first crossing and preserves a dead heat', () => {
+void test('crossing the finish in the same tick ranks by the first crossing and preserves a dead heat', () => {
   for (const throttle of [0.998, 1]) {
     const race = new MagneticRace(lineUp('first-seat', 'second-seat'), []);
     const drivers = new Map([['first-seat', { turn: 0, throttle }], ['second-seat', { turn: 0, throttle: 1 }]]);

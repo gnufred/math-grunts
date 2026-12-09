@@ -1,4 +1,5 @@
 import type { MathReview, MathStep } from '../shared/model.ts';
+import { requireElement } from './dom.ts';
 import { MATH_FAILURE_LABELS } from './weapon-feedback.ts';
 
 const STEP_TITLES = { parentheses: 'Do the parentheses first', 'multiply-first': 'Multiply first', 'left-to-right': 'Work from left to right' };
@@ -96,18 +97,18 @@ export class MathReviewPanel {
         <p class="review-status"></p>
         <button id="math-review-continue" class="primary" type="button" aria-keyshortcuts="Space Enter"><span>Continue</span> <kbd>Space</kbd></button>
       </footer>`;
-    this.title = element.querySelector<HTMLElement>('#math-review-title')!;
-    this.outcome = element.querySelector<HTMLElement>('#math-review-outcome')!;
-    this.content = element.querySelector<HTMLElement>('.review-content')!;
-    this.problems = element.querySelector<HTMLElement>('.review-problems')!;
-    this.equation = element.querySelector<HTMLElement>('.review-equation span')!;
-    this.answer = element.querySelector<HTMLElement>('.review-equation b')!;
-    this.submission = element.querySelector<HTMLElement>('.review-submission')!;
-    this.steps = element.querySelector<HTMLElement>('.review-steps')!;
-    this.status = element.querySelector<HTMLElement>('.review-status')!;
-    const continueButton = element.querySelector<HTMLButtonElement>('#math-review-continue')!;
-    this.continueLabel = continueButton.querySelector<HTMLElement>('span')!;
-    continueButton.addEventListener('click', () => this.continue());
+    this.title = requireElement(element, '#math-review-title');
+    this.outcome = requireElement(element, '#math-review-outcome');
+    this.content = requireElement(element, '.review-content');
+    this.problems = requireElement(element, '.review-problems');
+    this.equation = requireElement(element, '.review-equation span');
+    this.answer = requireElement(element, '.review-equation b');
+    this.submission = requireElement(element, '.review-submission');
+    this.steps = requireElement(element, '.review-steps');
+    this.status = requireElement(element, '.review-status');
+    const continueButton = requireElement(element, '#math-review-continue', HTMLButtonElement);
+    this.continueLabel = requireElement(continueButton, 'span');
+    continueButton.addEventListener('click', () => { this.continue(); });
   }
 
   get visible(): boolean { return !this.element.hidden; }
@@ -143,7 +144,7 @@ export class MathReviewPanel {
       const correct = submitted === solution.answer;
       button.textContent = `Problem ${index + 1}${correct ? ' ✓' : ''}`;
       if (correct) button.setAttribute('aria-label', `Problem ${index + 1}, answered correctly`);
-      button.addEventListener('click', () => this.showProblem(review, index));
+      button.addEventListener('click', () => { this.showProblem(review, index); });
       return button;
     });
     this.problems.replaceChildren(...buttons);
@@ -158,7 +159,7 @@ export class MathReviewPanel {
     this.submission.hidden = review.reason === 'timeout';
     this.submission.textContent = submitted === null ? 'No whole number submitted.' :
       submitted === solution.answer ? 'You got this one right.' : `You entered ${submitted}.`;
-    [...this.problems.children].forEach((button, position) => button.setAttribute('aria-pressed', String(position === index)));
+    [...this.problems.children].forEach((button, position) => { button.setAttribute('aria-pressed', String(position === index)); });
     this.steps.replaceChildren(...solution.steps.map(step => renderStep(step, solution.steps.length > 1)));
     this.content.scrollTop = 0;
   }

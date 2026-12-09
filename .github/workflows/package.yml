@@ -23,8 +23,15 @@ jobs:
           scope: '@gnufred'
           registry-url: https://npm.pkg.github.com
       - name: Check the release version
-        run: node -e 'if (`v${require("./package.json").version}` !== process.env.GITHUB_REF_NAME) throw new Error("Tag and package version must match")'
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if [[ "v$version" != "$GITHUB_REF_NAME" ]]; then
+            echo 'Tag and package version must match' >&2
+            exit 1
+          fi
+        shell: bash
       - run: npm ci
+      - run: npm run lint
       - run: npm test
       - run: npm run build:package
       - name: Publish and verify the npm package

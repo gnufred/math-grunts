@@ -100,12 +100,15 @@ function icon(item: PickupIcon): { url: string; texture: CanvasTexture } {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Pickup icon canvas unavailable.');
   const color = item === 'shield' ? SHIELD_ORB_COLOR : PICKUP_DETAILS[item].color;
-  SHAPES[item].forEach((row, y) => [...row].forEach((pixel, x) => {
-    if (pixel === '.') return;
-    context.globalAlpha = pixel === '+' ? 0.63 : 1;
-    context.fillStyle = color;
-    context.fillRect(x, y + 1, 1, 1);
-  }));
+  for (const [y, row] of SHAPES[item].entries()) {
+    for (let x = 0; x < row.length; x++) {
+      const pixel = row.charAt(x);
+      if (pixel === '.') continue;
+      context.globalAlpha = pixel === '+' ? 0.63 : 1;
+      context.fillStyle = color;
+      context.fillRect(x, y + 1, 1, 1);
+    }
+  }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.magFilter = texture.minFilter = NearestFilter;

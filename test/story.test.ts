@@ -9,7 +9,7 @@ const routesAtBeat: Record<StoryBeat, readonly (Route | null)[]> = {
   launch: [null], salvage: ['bypass', 'pressure'], boss: ['bypass', 'pressure'], exit: ['bypass', 'pressure'],
 };
 
-test('shuffled story batches keep the chosen contract and its payoff through both routes', () => {
+void test('shuffled story batches keep the chosen contract and its payoff through both routes', () => {
   for (const beat of Object.keys(routesAtBeat) as StoryBeat[]) {
     const options = EXCHANGES[beat];
     for (const route of routesAtBeat[beat]) {
@@ -17,7 +17,7 @@ test('shuffled story batches keep the chosen contract and its payoff through bot
         const distinctExchanges = new Set<string>();
         for (const index of options.keys()) {
           const scene = getExchange(beat, job, route, () => (index + 0.5) / options.length);
-          const cue = `${job.label}, ${beat}, ${route}, exchange ${index + 1}`;
+          const cue = `${job.label}, ${beat}, ${route ?? 'no route'}, exchange ${index + 1}`;
           const text = scene.map(card => card.text).join('\n');
 
           assert.ok(scene.length >= 2 && scene.length <= 4, cue);
@@ -29,7 +29,7 @@ test('shuffled story batches keep the chosen contract and its payoff through bot
           }
           distinctExchanges.add(text);
         }
-        assert.equal(distinctExchanges.size, options.length, `${beat} for ${job.label} on ${route}`);
+        assert.equal(distinctExchanges.size, options.length, `${beat} for ${job.label} on ${route ?? 'no route'}`);
       }
     }
   }

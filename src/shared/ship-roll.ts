@@ -1,4 +1,3 @@
-import { clamp } from './model.ts';
 import type { ObstacleHalfSize, Steering } from './model.ts';
 
 export type RollDirection = -1 | 0 | 1;

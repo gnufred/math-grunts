@@ -186,9 +186,9 @@ export class FlightEffects {
     this.shipBreakups.clear();
     this.sparks.length = 0;
     this.points.setDrawRange(0, 0);
-    this.pulses.forEach(pulse => this.disposePulse(pulse));
+    this.pulses.forEach(pulse => { this.disposePulse(pulse); });
     this.pulses.length = 0;
-    this.transfers.forEach(transfer => this.disposeTransfer(transfer));
+    this.transfers.forEach(transfer => { this.disposeTransfer(transfer); });
     this.transfers.length = 0;
   }
 

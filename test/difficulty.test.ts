@@ -4,7 +4,7 @@ import { planJunction, planPassage } from '../src/game/course.ts';
 import { DIFFICULTIES, difficultyAfterChoice } from '../src/game/difficulty.ts';
 import { seededRandom } from '../src/game/random.ts';
 
-test('each route choice changes the rating one step and stops at the endpoints', () => {
+void test('each route choice changes the rating one step and stops at the endpoints', () => {
   const ratings = [1, 2, 3, 4, 5] as const;
   assert.deepEqual(ratings.map(rating => difficultyAfterChoice(rating, 'pressure')), [2, 3, 4, 5, 5]);
   assert.deepEqual(ratings.map(rating => difficultyAfterChoice(rating, 'bypass')), [1, 1, 2, 3, 4]);
@@ -19,7 +19,7 @@ test('each route choice changes the rating one step and stops at the endpoints',
   }
 });
 
-test('hazard placement can change between runs without changing the route grade', () => {
+void test('hazard placement can change between runs without changing the route grade', () => {
   const fork = { kind: 'fork', id: 'test', label: 'Test Junction' } as const;
   const first = planPassage(fork, 4, 'pressure', seededRandom(15));
   const next = planPassage(fork, 4, 'pressure', seededRandom(517));
@@ -29,7 +29,7 @@ test('hazard placement can change between runs without changing the route grade'
   assert.notDeepEqual(first.travel.debris, next.travel.debris);
 });
 
-test('junctions offer distinct layouts and avoid repeating the previous passage', () => {
+void test('junctions offer distinct layouts and avoid repeating the previous passage', () => {
   const fork = { kind: 'fork', id: 'test', label: 'Test Junction' } as const;
   const placements = new Set<string>();
   const gearRows = new Set<string>();
@@ -42,7 +42,9 @@ test('junctions offer distinct layouts and avoid repeating the previous passage'
     assert.ok(Object.values(next).every(plan => plan.layout !== opening.pressure.layout));
     assert.deepEqual(opening.bypass.travel.debris, []);
     gearRows.add(JSON.stringify(opening.bypass.travel.pickups));
-    placements.add(next.pressure.travel.debris!.map(item => item.kind).join(','));
+    const debris = next.pressure.travel.debris;
+    assert.ok(debris);
+    placements.add(debris.map(item => item.kind).join(','));
   }
   assert.equal(gearRows.size, 3);
   assert.equal(placements.size, 3);

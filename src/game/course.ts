@@ -8,8 +8,8 @@ import { pick } from './random.ts';
 import type { Random } from './random.ts';
 import type { StoryBeat } from './story.ts';
 
-export type TravelStep = { kind: 'travel'; id: string; label: string; seconds: number; pickups: PickupView[]; debris?: DebrisPlacement[] };
-export type ForkStep = { kind: 'fork'; id: string; label: string; bomb?: boolean };
+export interface TravelStep { kind: 'travel'; id: string; label: string; seconds: number; pickups: PickupView[]; debris?: DebrisPlacement[] }
+export interface ForkStep { kind: 'fork'; id: string; label: string; bomb?: boolean }
 export type CourseStep = TravelStep | ForkStep
   | { kind: 'dialogue'; beat: StoryBeat }
   | { kind: 'combat'; id: string; label: string; enemy: EnemyKind; escort?: EnemyKind }

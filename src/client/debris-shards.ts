@@ -87,7 +87,7 @@ export class DebrisShards {
     this.mesh.visible = active > 0;
     if (active) {
       this.mesh.instanceMatrix.needsUpdate = true;
-      this.mesh.instanceColor!.needsUpdate = true;
+      if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
     }
   }
 
