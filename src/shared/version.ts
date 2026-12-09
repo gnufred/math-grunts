@@ -2,4 +2,4 @@ import manifest from '../../package.json' with { type: 'json' };
 
 export const APP_VERSION = manifest.version;
 
-export const PROTOCOL_VERSION = 19;
+export const PROTOCOL_VERSION = 20;

@@ -1,10 +1,10 @@
 import {
-  BoxGeometry, BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial,
-  Sprite, SpriteMaterial, SRGBColorSpace,
+  BoxGeometry, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Sprite, SpriteMaterial,
 } from 'three';
 import { MAGNETIC_CENTER_Y, MAGNETIC_RADIUS, MAGNETIC_SHIP_RADIUS, magneticPoint } from '../shared/magnetic-track.ts';
 import { SPRINT_MATH_ACCENT, SPRINT_MATH_LANE_HALF_ARC, sprintMathLane } from '../shared/sprint-math.ts';
 import type { SprintMathCue, SprintMathGate, SprintMathLane } from '../shared/sprint-math.ts';
+import { trackLabelTexture } from './track-label.ts';
 
 const HALF_WIDTH = MAGNETIC_SHIP_RADIUS * Math.sin(SPRINT_MATH_LANE_HALF_ARC);
 const PAD = new BoxGeometry(HALF_WIDTH * 2, 0.11, 5.2);
@@ -20,34 +20,10 @@ const MARKER_COLOR = new MeshBasicMaterial({ color: SPRINT_MATH_ACCENT, side: Do
 const ALIGNED_COLOR = new MeshBasicMaterial({ color: '#fff2c9', side: DoubleSide });
 const NUMERALS = new Map<number, SpriteMaterial>();
 
-function labelTexture(text: string, width: number): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  const height = 192;
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('The sprint signs require a 2D canvas texture.');
-  context.beginPath();
-  context.roundRect(6, 6, width - 12, height - 12, 16);
-  context.fillStyle = '#231e1a';
-  context.fill();
-  context.lineWidth = 8;
-  context.strokeStyle = SPRINT_MATH_ACCENT;
-  context.stroke();
-  context.fillStyle = '#fff2d6';
-  context.font = 'bold 120px monospace';
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  context.fillText(text, width / 2, height / 2 + 1, width - 34);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
-}
-
 function numeral(value: number): Sprite {
   let material = NUMERALS.get(value);
   if (!material) {
-    material = new SpriteMaterial({ map: labelTexture(String(value), 208), transparent: true,
+    material = new SpriteMaterial({ map: trackLabelTexture(String(value), 208, SPRINT_MATH_ACCENT), transparent: true,
       alphaTest: 0.1, depthWrite: false, fog: false, toneMapped: false });
     NUMERALS.set(value, material);
   }
@@ -108,7 +84,7 @@ export class SprintMathScenery {
       if (cue.expression !== this.expression) {
         this.expression = cue.expression;
         this.sign.material.map?.dispose();
-        this.sign.material.map = labelTexture(cue.expression, 576);
+        this.sign.material.map = trackLabelTexture(cue.expression, 576, SPRINT_MATH_ACCENT);
         this.sign.material.needsUpdate = true;
       }
       this.sign.position.set(0, MAGNETIC_CENTER_Y + 0.28, distance - read.gate.previewUntil);

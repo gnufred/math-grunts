@@ -30,6 +30,8 @@ Defeat the Divorced Moon and reach the salvage exit with at least one piloted sh
 | **Seizure Gallery** | After the final junction, the camera swings to the side for 18 seconds. Steer and hold fire to clear the patrol. Dodge orange shots and collect cyan shield orbs from wrecks. |
 | **Magnetic Sprint** | The rail curves into the sprint after the Gallery. Orbit the circular wall, boost on the straights, and brake or roll past obstacles. Bumping another pilot slows both ships. The first finisher locks the standings, then the squad reforms for the boss. |
 
+The Seizure Gallery has two optional pairs of equation cells. Each pair shows one small sum with two possible results. Fly into the true equality to gain one blaster level, fly into the false one to lose a level, or slip between the cells. Power starts at level 3 and ranges from 1 to 5. Each pilot makes their own choices, and Gallery power expires at the exit.
+
 The Magnetic Sprint has two optional math boosts. Read the passing equation and remember its result after it disappears. Fly through the numbered lane that matches to go faster than normal boost for 1.2 seconds. Brake to line up or fly between lanes to skip a checkpoint. Only your own ship earns the burst, and the recap counts your boosts.
 
 Open **Controls** from the launch bay or in-flight menu to see the shortcuts and set **Invert vertical controls** separately for the Math Tunnel and Seizure Gallery. The in-flight menu can return you to the launch bay. The current squad leader can pause or resume for everyone. In co-op, a pilot can leave while the others keep flying. [Keyboard, controller, and touch behavior](KEYBOARD.md)

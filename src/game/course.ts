@@ -21,7 +21,7 @@ export type CourseStep = TravelStep | ForkStep
   | { kind: 'finish' };
 
 // Solo and crew records can move independently when their times stop being comparable.
-export const COURSE_RECORD_VERSION = { solo: 10, crew: 12 } as const;
+export const COURSE_RECORD_VERSION = { solo: 11, crew: 13 } as const;
 
 // The two named mid-bosses flank Impound Patrol. The seed swaps the patrol
 // lead with the enforcer guarding Compounding Error on higher grades.

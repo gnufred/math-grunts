@@ -1,13 +1,16 @@
-import { pilotCanFly } from '../shared/model.ts';
+import { pilotCanFly, pilotDamageScale } from '../shared/model.ts';
 import type { Snapshot } from '../shared/model.ts';
+import { trackDistance } from '../shared/flight-path.ts';
+import { GALLERY_MATH_COLOR, GALLERY_MAX_POWER, GALLERY_POWER_DAMAGE, GALLERY_POWER_DOWN_COLOR, GALLERY_POWER_UP_COLOR } from '../shared/gallery-math.ts';
 import { SIDE_SECONDS, SIDE_TURN_SECONDS } from '../shared/side-shooter.ts';
 import { requireElement } from './dom.ts';
-import { secondsLabel, t } from './locale.ts';
+import { numberLabel, secondsLabel, t } from './locale.ts';
 import { flightKeyHints } from './control-guide.ts';
 import { BOSS_NAME_KEYS } from '../shared/boss-encounters.ts';
 
 export const sideShooterHudMarkup = `
-  <section id="side-hud" class="side-hud heavy-panel" aria-label="${t('gallery.blaster')}" hidden>
+  <section id="side-hud" class="side-hud heavy-panel" aria-label="${t('gallery.blaster')}"
+    style="--equation:${GALLERY_MATH_COLOR};--power-up:${GALLERY_POWER_UP_COLOR};--power-down:${GALLERY_POWER_DOWN_COLOR}" hidden>
     <div class="side-head">
       <strong id="side-status" role="status"></strong>
       <span id="side-kills"></span>
@@ -21,8 +24,24 @@ export const sideShooterHudMarkup = `
     <div class="side-controls">
       ${flightKeyHints('side-shooter')}
       <span id="side-repair">${t('gallery.shieldOrbs')}</span>
+      <strong id="side-power"></strong>
     </div>
+    <div id="side-math" class="side-math" hidden>
+      <p>${t('gallery.mathChoose')}</p>
+      <div class="side-math-choices" role="group" aria-label="${t('gallery.mathChoices')}">
+        <span><i aria-hidden="true">▲</i> <b id="side-math-upper"></b></span>
+        <span><i aria-hidden="true">▼</i> <b id="side-math-lower"></b></span>
+      </div>
+    </div>
+    <p id="side-math-result" class="side-math-result" role="status" hidden></p>
   </section>`;
+
+const MATH_LOOK_AHEAD = 29;
+const MATH_FEEDBACK_SECONDS = 1.65;
+
+function setText(element: HTMLElement, value: string): void {
+  if (element.textContent !== value) element.textContent = value;
+}
 
 export class SideShooterHud {
   private readonly root: HTMLElement;
@@ -33,6 +52,11 @@ export class SideShooterHud {
   private readonly repair: HTMLElement;
   private readonly boss: HTMLElement;
   private readonly bossShield: HTMLProgressElement;
+  private readonly power: HTMLElement;
+  private readonly math: HTMLElement;
+  private readonly upper: HTMLElement;
+  private readonly lower: HTMLElement;
+  private readonly mathResult: HTMLElement;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -43,6 +67,11 @@ export class SideShooterHud {
     this.repair = requireElement(root, '#side-repair');
     this.boss = requireElement(root, '#side-boss');
     this.bossShield = requireElement(root, '#side-boss-shield', HTMLProgressElement);
+    this.power = requireElement(root, '#side-power');
+    this.math = requireElement(root, '#side-math');
+    this.upper = requireElement(root, '#side-math-upper');
+    this.lower = requireElement(root, '#side-math-lower');
+    this.mathResult = requireElement(root, '#side-math-result');
   }
 
   render(state: Snapshot | null): void {
@@ -58,12 +87,31 @@ export class SideShooterHud {
       age < SIDE_TURN_SECONDS ? t('gallery.entering') : t('gallery.live');
     const kills = t('gallery.clearedCount', { count: side.kills });
     const time = secondsLabel(Math.ceil(SIDE_SECONDS - age));
-    if (this.status.textContent !== status) this.status.textContent = status;
-    if (this.kills.textContent !== kills) this.kills.textContent = kills;
-    if (this.time.textContent !== time) this.time.textContent = time;
+    setText(this.status, status);
+    setText(this.kills, kills);
+    setText(this.time, time);
     this.progress.value = age;
     const tug = side.enemies.find(enemy => enemy.kind === 'repo-tug');
     this.boss.hidden = !tug;
     if (tug) this.bossShield.value = tug.shield / tug.maxShield;
+    const pilot = side.pilots.find(pilot => pilot.id === state.selfId);
+    this.power.hidden = !alive || !pilot;
+    if (pilot && self && alive) {
+      setText(this.power, t('gallery.mathPower', { level: pilot.power, max: GALLERY_MAX_POWER,
+        damage: numberLabel(GALLERY_POWER_DAMAGE[pilot.power] * pilotDamageScale(self.inSpacesuit)) }));
+    }
+    const station = trackDistance(state.time, state.track) + (pilot?.lead ?? 0);
+    const row = alive && !closing ? side.mathRows.find(row => row.station - station < MATH_LOOK_AHEAD) : undefined;
+    this.math.hidden = !row;
+    if (row) {
+      setText(this.upper, row.cells[0].text);
+      setText(this.lower, row.cells[1].text);
+    }
+    const result = state.events.findLast(event => event.galleryPickup && event.actorId === state.selfId)?.galleryPickup;
+    this.mathResult.hidden = !alive || !result || state.time - result.at >= MATH_FEEDBACK_SECONDS;
+    if (result && !this.mathResult.hidden) {
+      this.mathResult.dataset.upgrade = String(result.upgrade);
+      setText(this.mathResult, t(result.upgrade ? 'gallery.mathUp' : 'gallery.mathDown', { equality: result.equality }));
+    }
   }
 }

@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Seizure Gallery equation pickups in 11.0.0
+
+Each pair uses one small expression with two results so a pilot can make one calculation while aiming and dodging. The rows appear before the tug, between the authored hazards, and leave the middle open for a flyby. The blaster starts at level three so either choice changes its damage immediately. Each projectile carries the power and the body that fired it through impact.
+
+A patrol could cover a world sign as the cells drifted across the screen. The cockpit now repeats the upper and lower equations during the approach, including at 320 pixels. Chromium solo runs used keyboard and touch steering to take a true equation, fire a stronger pulse, take a false equation, and return to the tunnel. A four-seat WebSocket room verified that two pilots could collect the same correct cell, a pilot who missed twice dropped to level one, and a pilot who skipped both stayed at level three. All 105 tests passed on Node 22.18 and 24, as did strict lint, the package and archive check, and the Pages build.
+
 ## Magnetic Sprint math boosts in 10.0.0
 
 Each sprint gives pilots two chances to remember a result and fly through its number. The first equation appears during magnetic lock, and the second appears near the last spider claws. Both disappear before the answer lanes light up. The private read window gives the sprint the delayed recall of Devilish Calculations while leaving time to steer and brake. The course and the server use the same lane angles. [Nintendo’s description](https://www.nintendo.com/en-gb/News/2013/January/Hone-your-powers-of-concentration-with-Dr-Kawashima-s-Devilish-Brain-Training-Can-you-stay-focused-717543.html)

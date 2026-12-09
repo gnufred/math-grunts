@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 11.0.0
+
+- Fly through true equations in the Seizure Gallery to raise your blaster power. False equations lower it, and the space between the two cells lets you skip the choice. Each pilot gets two independent choices per pass.
+- Shots keep their power from launch through impact. Gallery power expires at the exit, and rooms use protocol 20 so all pilots share the same pickups and damage rules. The updated course has fresh solo and crew record slots.
+
 ## 10.0.0
 
 - Pick up two optional math boosts in the Magnetic Sprint. Remember the result from a passing sign and steer through its numbered lane to accelerate for 1.2 seconds. Missing a lane or picking the wrong number costs no shield or speed.

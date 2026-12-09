@@ -20,6 +20,10 @@ export class CueAudio {
     if (event.type === 'spacesuit-down' && event.targetId === self) this.tone(185, 51, 0.25, 'triangle', 0.11);
     if (event.pickup?.equipped && event.actorId === self) this.tone(300, 640, 0.28, 'sine', 0.14);
     if (event.shieldPickup && event.actorId === self) this.tone(440, 780, 0.21, 'sine', 0.13);
+    if (event.galleryPickup && event.actorId === self) {
+      if (event.galleryPickup.upgrade) this.tone(400, 900, 0.22, 'triangle', 0.14);
+      else this.tone(390, 175, 0.22, 'triangle', 0.13);
+    }
     if (event.type === 'destroy' && event.actorId === self) this.tone(132, 43, 0.27, 'sawtooth', 0.06);
     if (event.type === 'bomb') this.tone(event.failure ? 108 : 195, 40, 0.42, 'sawtooth', 0.1);
     if (event.type === 'misfire' && event.actorId === self) this.tone(170, 95, 0.14, 'square', 0.065);

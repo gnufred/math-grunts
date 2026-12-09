@@ -5,11 +5,14 @@ import { BOMB, WEAPONS } from '../src/game/math.ts';
 import { DIFFICULTIES } from '../src/game/difficulty.ts';
 import { ENEMIES } from '../src/game/encounter.ts';
 import { planGallery, SideShooter } from '../src/game/side-shooter.ts';
+import { planGalleryMath } from '../src/game/gallery-math.ts';
 import { randomFor } from '../src/game/random.ts';
 import { SPACESUIT_DAMAGE_SCALE, clamp } from '../src/shared/model.ts';
 import type { ShieldOrb, Snapshot, Steering } from '../src/shared/model.ts';
 import { DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
 import { FORWARD_SPEED, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
+import { GALLERY_MATH_REACH, GALLERY_POWER_DAMAGE } from '../src/shared/gallery-math.ts';
+import type { GalleryMathRow } from '../src/shared/gallery-math.ts';
 import { angleBetween, MAGNETIC_FINISH, MAGNETIC_LENGTH, MAGNETIC_RESULTS_SECONDS } from '../src/shared/magnetic-track.ts';
 import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../src/shared/shield-orbs.ts';
 import { SIDE_SECONDS } from '../src/shared/side-shooter.ts';
@@ -1009,12 +1012,58 @@ void test('a short blaster tap shared over the gallery clears a patrol and both 
   assert.deepEqual(next.shieldOrbs, []);
 });
 
-void test('Gallery shots keep the strength of the body that fired them across ejection', () => {
+void test('Gallery pilots can make independent choices in the same equation rows', () => {
+  const game = start(2);
+  const [host, guest] = crew;
+  const entry = until(game, state => state.flightMode === 'side-shooter', { size: 2, x: 0 });
+  const rows = expectPresent(entry.sideShooter).mathRows;
+  assert.equal(rows.length, 2);
+  assert.deepEqual(game.snapshot(guest).sideShooter?.mathRows, rows);
+  const weapons = entry.players.map(player => player.weapon);
+  const pickup = (id: string, station: number) => game.snapshot(id).events.find(event => event.galleryPickup?.station === station);
+
+  const flyThrough = (row: GalleryMathRow) => {
+    const correct = expectPresent(row.cells.find(cell => {
+      const [expression, result] = cell.text.split(' = ');
+      return solve(expression) === result;
+    }));
+    const wrong = expectPresent(row.cells.find(cell => cell !== correct));
+    for (let frame = 0; frame < 250 && !pickup(host, row.station); frame++) {
+      steer(game, host, 0, correct.y);
+      steer(game, guest, 0, wrong.y);
+      game.tick(0.03);
+    }
+    assert.equal(pickup(host, row.station)?.actorId, host);
+    assert.equal(pickup(host, row.station)?.galleryPickup?.equality, correct.text);
+    assert.ok(game.snapshot(host).sideShooter?.mathRows.every(other => other.station !== row.station));
+    assert.ok(game.snapshot(guest).sideShooter?.mathRows.some(other => other.station === row.station));
+    for (let frame = 0; frame < 30 && !pickup(guest, row.station); frame++) game.tick(0.03);
+    assert.equal(pickup(guest, row.station)?.actorId, guest);
+    assert.equal(pickup(guest, row.station)?.galleryPickup?.upgrade, false);
+    assert.equal(pickup(guest, row.station)?.galleryPickup?.equality, correct.text);
+    assert.ok(game.snapshot(guest).sideShooter?.mathRows.every(other => other.station !== row.station));
+  };
+
+  flyThrough(rows[0]);
+  assert.deepEqual(game.snapshot(host).sideShooter?.pilots.map(pilot => pilot.power), [4, 2]);
+  assert.ok(game.setConnected(guest, false));
+  assert.ok(game.setConnected(guest, true));
+  assert.deepEqual(game.snapshot(guest).sideShooter?.pilots.map(pilot => pilot.power), [4, 2]);
+  flyThrough(rows[1]);
+  assert.deepEqual(game.snapshot(host).sideShooter?.pilots.map(pilot => pilot.power), [5, 1]);
+  const sprint = until(game, state => state.flightMode === 'magnetic-sprint', { size: 2, x: 0 });
+  assert.equal(sprint.sideShooter, null);
+  assert.deepEqual(sprint.players.map(player => player.weapon), weapons);
+});
+
+void test('Gallery shots keep the power and body scale they had at launch', () => {
   let serial = 0;
   const [pilot] = crew;
+  const correct = { id: ++serial, y: 0.22, text: '4 + 1 = 5' };
+  const decoy = { id: ++serial, y: -1.3, text: '4 + 1 = 6' };
   const gallery = new SideShooter(0, [{ id: pilot, x: 0 }], 1, {
     patrols: [{ at: 1.65, kind: 'printer', y: 0 }], debris: [],
-  }, () => ++serial);
+  }, () => ++serial, [{ row: { station: 22.1, cells: [correct, decoy] }, correct }]);
   const callbacks = {
     fire: () => undefined,
     patrolFire: () => undefined,
@@ -1041,15 +1090,18 @@ void test('Gallery shots keep the strength of the body that fired them across ej
   tap();
   flyTo(1.74, false);
   assert.equal(gallery.view().bolts.find(bolt => bolt.platform !== 'enemy')?.platform, 'ship');
-  flyTo(1.83, true);
+  flyTo(1.93, true);
+  assert.equal(gallery.view().pilots[0].power, 4);
   assert.equal(gallery.view().bolts.find(bolt => bolt.platform !== 'enemy')?.platform, 'ship');
+  assert.equal(gallery.view().bolts.find(bolt => bolt.platform !== 'enemy')?.power, 3);
   flyTo(2.4, true);
-  assert.equal(gallery.view().enemies[0].shield, ENEMIES.printer.shield - 18);
+  assert.equal(gallery.view().enemies[0].shield, ENEMIES.printer.shield - GALLERY_POWER_DAMAGE[3]);
   tap();
   flyTo(2.48, true);
   assert.equal(gallery.view().bolts.find(bolt => bolt.platform !== 'enemy')?.platform, 'spacesuit');
+  assert.equal(gallery.view().bolts.find(bolt => bolt.platform !== 'enemy')?.power, 4);
   flyTo(3.35, true);
-  assert.equal(gallery.view().enemies[0].shield, ENEMIES.printer.shield - 18 - 18 * SPACESUIT_DAMAGE_SCALE);
+  assert.equal(gallery.view().enemies[0].shield, ENEMIES.printer.shield - GALLERY_POWER_DAMAGE[3] - GALLERY_POWER_DAMAGE[4] * SPACESUIT_DAMAGE_SCALE);
 });
 
 void test('gallery bolts damage a pilot in their lane and higher-grade debris uses the shared shatter', () => {
@@ -1083,6 +1135,8 @@ void test('gallery bolts damage a pilot in their lane and higher-grade debris us
 void test('all three gallery layouts can be drawn and keep their patrol and obstacle budgets', () => {
   const openingKinds = new Set<string>();
   for (const seed of [517, 3, 1]) {
+    let serial = 0;
+    const math = planGalleryMath(0, randomFor(seed, 'gallery-math'), () => ++serial);
     const plan = (grade: 1 | 3, crewSize: number) => planGallery(grade, crewSize, randomFor(seed, 'seizure-gallery'));
     const harder = plan(3, 4);
     assert.deepEqual(harder, plan(3, 4));
@@ -1096,8 +1150,13 @@ void test('all three gallery layouts can be drawn and keep their patrol and obst
     assert.equal(easier.patrols.filter(row => row.kind === 'repo-tug').length, 1);
     openingKinds.add(easier.patrols.map(row => row.kind).join(','));
     for (const grade of [1, 2, 3, 4, 5] as const) {
-      const mines = planGallery(grade, 1, randomFor(seed, 'seizure-gallery')).debris.filter(item => item.kind === 'mine');
+      const { debris } = planGallery(grade, 1, randomFor(seed, 'seizure-gallery'));
+      const mines = debris.filter(item => item.kind === 'mine');
       assert.equal(mines.length, grade === 5 ? 3 : 0);
+      for (const { row } of math) {
+        assert.ok(row.cells.every(cell => Math.abs(cell.y) > GALLERY_MATH_REACH.y));
+        assert.ok(debris.every(obstacle => Math.abs(row.station - obstacle.at * FORWARD_SPEED) > 3.8));
+      }
     }
   }
   assert.equal(openingKinds.size, 3);

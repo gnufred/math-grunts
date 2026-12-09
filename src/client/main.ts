@@ -121,7 +121,7 @@ function update(snapshot: Snapshot): void {
   for (const event of snapshot.events) {
     if (event.id > lastCueEvent) {
       lastCueEvent = event.id;
-      const pickupAt = event.pickup?.at ?? event.shieldPickup?.at;
+      const pickupAt = event.pickup?.at ?? event.shieldPickup?.at ?? event.galleryPickup?.at;
       if (pickupAt !== undefined && (snapshot.phase !== 'flying' || snapshot.time - pickupAt > PICKUP_CUE_MAX_AGE)) continue;
       if (samePilot && !localLoss && !reduceMotion.matches && event.type === 'impact' && event.targetId === snapshot.selfId && (event.amount ?? 0) > 0) {
         damage.hit(now);

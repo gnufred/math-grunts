@@ -1,4 +1,6 @@
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
+import { GALLERY_MATH_REACH, GALLERY_MAX_POWER, GALLERY_POWER_DAMAGE, GALLERY_START_POWER } from '../shared/gallery-math.ts';
+import type { GalleryMathPickup, GalleryPower } from '../shared/gallery-math.ts';
 import { clamp, pilotDamageScale } from '../shared/model.ts';
 import type { DebrisPlacement, EnemyKind, Steering, WeaponPlatform } from '../shared/model.ts';
 import type { MathBossKind } from '../shared/boss-encounters.ts';
@@ -10,11 +12,12 @@ import { closestContact } from './collision.ts';
 import type { FlightPoint } from './collision.ts';
 import type { Difficulty } from './difficulty.ts';
 import { ENEMIES, hitEnemy } from './encounter.ts';
+import { sweepGalleryMath } from './gallery-math.ts';
+import type { GalleryMathPlan } from './gallery-math.ts';
 import { pick } from './random.ts';
 import type { Random } from './random.ts';
 
 const FIRE_INTERVAL = 0.21;
-const BLASTER_DAMAGE = 18;
 const PILOT_REACH = { x: 1.36, y: 0.5, distance: 0.98 };
 const SUIT_REACH = { x: SPACESUIT_HULL.x, y: SPACESUIT_HULL.y, distance: SPACESUIT_HULL.z };
 const FIRING_END = SIDE_SECONDS - SIDE_TURN_SECONDS;
@@ -80,6 +83,8 @@ interface SidePilot {
   held: boolean;
   queued: boolean;
   fireAt: number;
+  power: GalleryPower;
+  readonly mathTaken: Set<number>;
 }
 
 interface Patrol extends PatrolPlan {
@@ -99,18 +104,19 @@ interface BoltMotion {
   damage: number;
 }
 
-type FriendlyBolt = BoltMotion & { owner: string; platform: 'ship' | 'spacesuit' };
+type FriendlyBolt = BoltMotion & { owner: string; platform: 'ship' | 'spacesuit'; power: GalleryPower };
 type HostileBolt = BoltMotion & { owner: number; platform: 'enemy' };
 type Bolt = FriendlyBolt | HostileBolt;
 
 interface SideEvents {
-  fire(pilotId: string, platform: FriendlyBolt['platform'], origin: SidePoint): void;
+  fire(pilotId: string, platform: FriendlyBolt['platform'], origin: SidePoint, power: GalleryPower): void;
   patrolFire(boltId: number, enemyId: number, origin: SidePoint): void;
   impact(pilotId: string, enemyId: number, damage: number, point: SidePoint): void;
-  hit(enemyId: number, actorId: string, platform: WeaponPlatform, point: SidePoint): void;
+  hit(enemyId: number, actorId: string, platform: WeaponPlatform, point: SidePoint, power: GalleryPower): void;
   destroy(enemy: Pick<Patrol, 'id' | 'kind'>, actorId: string, point: SidePoint): void;
   bossArrival?(id: number): void;
   bossVent?(id: number, point: SidePoint): void;
+  mathPickup?(pilotId: string, pickup: Omit<GalleryMathPickup, 'at'>): void;
 }
 
 export function planGallery(difficulty: Difficulty, crewSize: number, random: Random): GalleryPlan {
@@ -176,18 +182,21 @@ export class SideShooter {
   private readonly station: number;
   private readonly difficulty: Difficulty;
   private readonly nextId: () => number;
+  private readonly math: readonly GalleryMathPlan[];
   private enemies: Patrol[] = [];
   private bolts: Bolt[] = [];
   private age = 0;
   private kills = 0;
 
-  constructor(station: number, pilots: { id: string; x: number }[], difficulty: Difficulty, plan: GalleryPlan, nextId: () => number) {
+  constructor(station: number, pilots: { id: string; x: number }[], difficulty: Difficulty, plan: GalleryPlan,
+    nextId: () => number, math: readonly GalleryMathPlan[] = []) {
     this.station = station;
     this.difficulty = difficulty;
     this.nextId = nextId;
+    this.math = math;
     for (const [index, pilot] of pilots.entries()) {
       this.pilots.set(pilot.id, { id: pilot.id, entryX: pilot.x, offset: [0, -2.0, 1.7, -3.8][index],
-        lead: 0, held: false, queued: false, fireAt: SIDE_TURN_SECONDS });
+        lead: 0, held: false, queued: false, fireAt: SIDE_TURN_SECONDS, power: GALLERY_START_POWER, mathTaken: new Set() });
     }
     this.schedule = plan.patrols.slice();
   }
@@ -240,17 +249,20 @@ export class SideShooter {
     }
     for (const [id, sweep] of pilots) {
       const pilot = this.pilots.get(id);
-      if (!pilot || (!pilot.held && !pilot.queued) || age < pilot.fireAt) continue;
+      if (!pilot) continue;
+      this.collectMath(pilot, sweep, events);
+      if ((!pilot.held && !pilot.queued) || age < pilot.fireAt) continue;
       pilot.queued = false;
       pilot.fireAt = age + FIRE_INTERVAL;
       const muzzle = sweep.inSpacesuit ? SPACESUIT_HULL.z : PILOT_REACH.distance;
       const bolt: FriendlyBolt = {
         id: this.nextId(), owner: id, bornAt: age, speed: BLASTER_SPEED,
-        platform: sweep.inSpacesuit ? 'spacesuit' : 'ship',
-        damage: BLASTER_DAMAGE * pilotDamageScale(sweep.inSpacesuit), origin: { station: sweep.to.distance + muzzle, y: sweep.to.y },
+        platform: sweep.inSpacesuit ? 'spacesuit' : 'ship', power: pilot.power,
+        damage: GALLERY_POWER_DAMAGE[pilot.power] * pilotDamageScale(sweep.inSpacesuit),
+        origin: { station: sweep.to.distance + muzzle, y: sweep.to.y },
       };
       this.bolts.push(bolt);
-      events.fire(id, bolt.platform, bolt.origin);
+      events.fire(id, bolt.platform, bolt.origin, bolt.power);
     }
 
     // The swept test is shared with debris and shield drops. A bolt can cross
@@ -284,9 +296,11 @@ export class SideShooter {
     }
   }
 
-  view(): SideShooterView {
+  view(observer?: string): SideShooterView {
+    const self = observer === undefined ? undefined : this.pilots.get(observer);
+    const station = this.station + this.age * FORWARD_SPEED + (self?.lead ?? 0);
     return {
-      pilots: [...this.pilots.values()].map(({ id, lead }) => ({ id, lead })),
+      pilots: [...this.pilots.values()].map(({ id, lead, power }) => ({ id, lead, power })),
       enemies: this.enemies.map<SideEnemyView>(enemy => ({
         ...patrolPoint(enemy, this.age), id: enemy.id, kind: enemy.kind, shield: enemy.shield, maxShield: enemy.maxShield,
         charge: enemy.fired && enemy.kind !== 'repo-tug' ? 0 :
@@ -294,9 +308,24 @@ export class SideShooter {
       })),
       bolts: this.bolts.map<SideBoltView>(bolt => ({
         ...boltPoint(bolt, this.age), id: bolt.id, platform: bolt.platform, age: this.age - bolt.bornAt,
+        ...('power' in bolt ? { power: bolt.power } : {}),
       })),
+      mathRows: this.age >= FIRING_END ? [] : this.math.flatMap(({ row }) => row.station + GALLERY_MATH_REACH.distance >= station &&
+        !self?.mathTaken.has(row.station) ? [row] : []),
       kills: this.kills,
     };
+  }
+
+  private collectMath(pilot: SidePilot, sweep: PilotSweep, events: SideEvents): void {
+    for (const { row, correct } of this.math) {
+      if (pilot.mathTaken.has(row.station)) continue;
+      const chosen = sweepGalleryMath(row, sweep.from, sweep.to);
+      if (!chosen) continue;
+      pilot.mathTaken.add(row.station);
+      const upgrade = chosen === correct;
+      pilot.power = clamp(pilot.power + (upgrade ? 1 : -1), 1, GALLERY_MAX_POWER) as GalleryPower;
+      events.mathPickup?.(pilot.id, { upgrade, power: pilot.power, equality: correct.text, station: row.station, y: chosen.y });
+    }
   }
 
   private hitPatrol(bolt: FriendlyBolt, from: FlightPoint, to: FlightPoint, previousAge: number, events: SideEvents): boolean {
@@ -324,7 +353,7 @@ export class SideShooter {
       if (first.kind === 'repo-tug' && armor > first.maxShield / 2 && first.shield <= first.maxShield / 2) {
         events.bossVent?.(first.id, patrolPoint(first, this.age));
       }
-      events.hit(first.id, bolt.owner, bolt.platform, { station: from.distance + (to.distance - from.distance) * firstContact, y: to.y });
+      events.hit(first.id, bolt.owner, bolt.platform, { station: from.distance + (to.distance - from.distance) * firstContact, y: to.y }, bolt.power);
     }
     return true;
   }

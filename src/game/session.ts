@@ -39,6 +39,7 @@ import { isInPickupLane } from './pickups.ts';
 import { scatterShieldOrbs, scatterSideShieldOrb, shieldOrbContact, ventBossShield } from './shield-recovery.ts';
 import { planGallery, SideShooter } from './side-shooter.ts';
 import type { PilotSweep } from './side-shooter.ts';
+import { planGalleryMath } from './gallery-math.ts';
 import { pick, randomFor, seededRandom } from './random.ts';
 import type { Random } from './random.ts';
 import { getExchange, JOBS } from './story.ts';
@@ -454,15 +455,15 @@ export class GameSession {
     this.movePilots(end - previous, previous, sweeps);
     if (this.finishIfWiped()) return;
     side.advance(end - this.stageStarted, sweeps, {
-      fire: (actorId, platform, point) => {
-        this.emit({ type: 'blaster', actorId, fire: { platform, at: end, origin: { ...point, x: 0 } } });
+      fire: (actorId, platform, point, galleryPower) => {
+        this.emit({ type: 'blaster', actorId, fire: { platform, galleryPower, at: end, origin: { ...point, x: 0 } } });
       },
       patrolFire: (boltId, enemyId, point) => {
         // The launch notification uses the ID already assigned to its projectile.
         this.emit({ type: 'patrol-fire', enemyId, fire: { platform: 'enemy', at: end, origin: { ...point, x: 0 } } }, boltId);
       },
-      hit: (enemyId, actorId, platform, point) => {
-        this.emit({ type: 'blaster-hit', enemyId, actorId, fire: { platform, at: end }, hitPosition: { ...point, x: 0 } });
+      hit: (enemyId, actorId, platform, point, galleryPower) => {
+        this.emit({ type: 'blaster-hit', enemyId, actorId, fire: { platform, galleryPower, at: end }, hitPosition: { ...point, x: 0 } });
       },
       impact: (pilotId, enemyId, damage, point) => {
         const pilot = this.players.get(pilotId);
@@ -485,6 +486,9 @@ export class GameSession {
         const position = { ...point, x: 0 };
         this.shieldOrbs.push(scatterSideShieldOrb({ id, kind: 'repo-tug' }, position, end, ++this.serial, this.dropRandom));
         this.announceBoss('repo-tug', end, id, 2, position);
+      },
+      mathPickup: (actorId, pickup) => {
+        this.emit({ type: 'gallery-power', actorId, galleryPickup: { ...pickup, at: end } });
       },
     });
     if (this.finishIfWiped()) return;
@@ -523,14 +527,14 @@ export class GameSession {
       flightMode: this.flightMode, modeRecap: this.modeRecap,
       matchMode: this.matchMode, fastMathTier: player?.fastMathTier ?? 'basic', fastMath,
       magneticRace: this.magneticRace?.view(player?.connected && pilotCanFly(player) ? id : undefined) ?? null,
-      sideShooter: this.sideShooter?.view() ?? null,
+      sideShooter: this.sideShooter?.view(id) ?? null,
       enemies: this.fastMath ? this.fastMath.targets(id) :
         this.enemies.filter(enemy => enemy.shield > 0).map(enemy => viewEnemy(enemy, targets, this.time)),
       shieldOrbs: player?.inSpacesuit || orbsCollected >= ORBS_PER_PILOT ? [] : this.shieldOrbs.filter(orb => !player?.collectedOrbs.has(orb.id)),
       question: this.fastMath ? this.fastMath.prompt(id) : weaponCycle?.mode === 'answering' ? weaponCycle.question.prompt : null,
       mathReview: this.fastMath ? this.fastMath.review(id) : weaponCycle?.mode === 'reviewing' ? weaponCycle.review : null,
       dialogue: this.dialogueFor(id), bossIntro: this.bossIntro, result: this.result,
-      events: this.fastMath ? this.events.filter(event => event.actorId === id) : this.events.slice(),
+      events: this.events.filter(event => (!this.fastMath && !event.galleryPickup) || event.actorId === id),
     };
   }
 
@@ -758,7 +762,9 @@ export class GameSession {
     const pilots = [...this.players.values()].filter(pilotCanFly);
     const layout = planGallery(this.difficulty, pilots.filter(pilot => pilot.shield > 0).length,
       randomFor(this.courseSeed, 'seizure-gallery'));
-    this.sideShooter = new SideShooter(gallery.station, pilots, this.difficulty, layout, () => ++this.serial);
+    const nextId = () => ++this.serial;
+    const math = planGalleryMath(gallery.station, randomFor(this.courseSeed, 'gallery-math'), nextId);
+    this.sideShooter = new SideShooter(gallery.station, pilots, this.difficulty, layout, nextId, math);
     for (const pilot of pilots) {
       pilot.steering = NEUTRAL;
       pilot.collectedOrbs.clear();

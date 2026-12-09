@@ -9,6 +9,7 @@ import type { DebrisImpact, EnemyKind, GameEvent, PickupResult, PickupView, Pilo
 import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_SHIP_RADIUS, MAGNETIC_SPEED, magneticHullRadius, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
 import type { MagneticRacerView } from '../shared/magnetic-track.ts';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
+import { GALLERY_POWER_DOWN_COLOR, GALLERY_POWER_UP_COLOR } from '../shared/gallery-math.ts';
 import { constrainToTunnel } from '../game/collision.ts';
 import { FlightEffects } from './effects.ts';
 import { debrisMesh, enemyMesh, pickupMesh } from './meshes.ts';
@@ -797,6 +798,13 @@ export class TunnelScene {
     const target = event.targetId ? this.ships.get(event.targetId)?.group.position : undefined;
     if (event.pickup) this.playPickup(event.pickup, ship, time, event.id);
     if (event.shieldPickup) this.playShieldPickup(event.shieldPickup, ship, time, event.id);
+    const galleryPickup = event.galleryPickup;
+    if (galleryPickup && state?.sideShooter && state.time - galleryPickup.at < PICKUP_CUE_MAX_AGE) {
+      const rail = trackDistance(this.renderedTime, state.track);
+      const contact = placeShieldOrb(new Vector3(), { ...galleryPickup, x: 0 }, rail, this.marks);
+      const color = galleryPickup.upgrade ? GALLERY_POWER_UP_COLOR : GALLERY_POWER_DOWN_COLOR;
+      this.effects.burst(contact, 1.1, ['#fff0d6', color, color, '#a79183'], time, event.id, rail);
+    }
     if (event.debrisImpact) this.playDebrisImpact(event.debrisImpact, time, event.id);
     if (event.type === 'race-bump' && this.state?.magneticRace?.phase === 'racing') {
       const contact = ship && target ? ship.clone().lerp(target, 0.5) : ship ?? target;
@@ -859,7 +867,7 @@ export class TunnelScene {
       return;
     }
 
-    const style = blasterStyle(fire.platform);
+    const style = blasterStyle(fire.platform, fire.galleryPower);
     const direction = fire.platform === 'enemy' ? TOWARD_CREW : TOWARD_PATROL;
     if (fire.origin) {
       // Use the bolt's published launch pose, even if a patrol or pilot model
