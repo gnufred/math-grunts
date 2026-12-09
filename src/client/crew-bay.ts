@@ -10,7 +10,7 @@ function pilotCard(id: PilotId): string {
   const pilot = PILOTS[id];
   return `<button class="pilot-card" style="--pilot:${pilot.color}" type="button" data-action="pilot" data-value="${id}" aria-pressed="false">
     <span class="pilot-portrait">
-      <img src="${portraitUrl(id)}" alt="">
+      <img src="${portraitUrl(id)}" alt="" loading="lazy" decoding="async">
       <span class="pilot-state" hidden></span>
     </span>
     <span class="pilot-ship-view" aria-hidden="true"></span>

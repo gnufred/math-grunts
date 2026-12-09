@@ -2,6 +2,13 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 2.1.1
+
+- Defer pilot portraits until they appear. Keep a still tunnel frame during pilot selection and shared pause, and batch repeated fixtures during flight.
+- Animate shield changes on the existing meters and steady the race clock between room updates. Gallery flight cues account for each ship's position along the rail.
+- Restore keyboard activation for focused controls in the gallery and for links in the launch bay. Show a consistent spectator status across all three modes and hide touch steering after a pilot goes down.
+- Give the course with Seizure Gallery a separate local best-time slot. Room clients and hosts continue to use protocol revision 12.
+
 ## 2.1.0
 
 - Fly through the **Seizure Gallery** between Impound Patrol and Maintenance Junction. Steer against enemy fire in a side view and hold Space, the controller's south button, or the touch Fire button to shoot.

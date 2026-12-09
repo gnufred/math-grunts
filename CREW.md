@@ -65,8 +65,10 @@ General speaks through the same throat and flies with one set of hands. The two 
 
 ## Writing a run
 
+The story draws one contract and a shared set of cockpit exchanges. Keep the four pilots' backstories available in their lines through small details such as an old job, an unpaid bill, or a call they remember. [Contract drafts](src/game/story/contracts.ts) · [Story selection](src/game/story.ts)
+
 - Let the adults be vain, profane, and petty. Aim the nastiest jokes at the crew's decisions, the bank, and the things people do to get paid. Who the pilots are matters to their lives. What they do creates the jokes.
 - Give a batch one small turn. One pilot makes a claim, another punctures it, and sometimes a third has to fly through the consequence. Give the shortest lines to urgent warnings. Give the crew an occasional plain, serious response and let it sit.
-- The four comms beats are launch, salvage, boss approach, and exit. Recover the same contracted object across the run. Name the assignment at launch, expose what the bank put in the file at salvage, let both halves of the Divorced Moon claim the goods, and pay the job off at exit. Keep route directions in the HUD while the squad flies into the fork.
+- The four comms beats are launch, salvage, boss approach, and exit. Use the same contracted object throughout. Name the assignment at launch, expose what the bank put in the file at salvage, let both halves of the Divorced Moon claim the goods, and pay the job off at exit. Keep route and minigame instructions in the HUD so pilots can read them during flight.
 - The portraits cover the fictional crew in solo and co-op. Write lines that work when a seat is NPC, empty, downed, or disconnected. Use shared events the scene can actually know. A salvage line can see the Math Bomb pickup ahead without assuming it was taken or fired.
 - Keep each exchange to a few portrait cards. Put callbacks inside the batch or anchor them to the shared contract so a shuffle still reads cleanly. The rescue pager, Tali's unpaid mechanics, and the missing evacuation roster can support a longer story across future jobs.

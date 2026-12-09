@@ -1,7 +1,8 @@
 import {
-  BoxGeometry, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group,
+  BoxGeometry, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, Matrix4,
   Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, Shape, ShapeGeometry, Vector3,
 } from 'three';
+import type { Material } from 'three';
 import { seededRandom } from '../game/random.ts';
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import { MAGNETIC_LENGTH, MAGNETIC_RADIUS, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
@@ -36,6 +37,7 @@ const galleryFixture = new MeshStandardMaterial({ color: '#293940', roughness: 0
 const galleryLamp = new MeshBasicMaterial({ color: '#87aaab' });
 
 type Frame = [number, number, number];
+type FixtureBatches = Map<Material, Matrix4[]>;
 
 interface Cell {
   group: Group;
@@ -92,17 +94,18 @@ function overlapsGallery(start: number, end: number, station: number | undefined
   return station !== undefined && start < station + SIDE_SECONDS * FORWARD_SPEED + 27 && end > station - 23;
 }
 
-function addGalleryFixtures(group: Group, profile: ChannelProfile, z: number): void {
+function addFixture(batches: FixtureBatches, material: Material, position: Frame, size: Frame): void {
+  const instance = new Matrix4().makeScale(...size).setPosition(...position);
+  const batch = batches.get(material);
+  if (batch) batch.push(instance);
+  else batches.set(material, [instance]);
+}
+
+function addGalleryFixtures(batches: FixtureBatches, profile: ChannelProfile, z: number): void {
   const wallX = profileX(profile, -TUNNEL_HALF_WIDTH);
-  const inset = new Mesh(trimBox, galleryFixture);
-  inset.position.set(wallX + 0.06, 1.18, z);
-  inset.scale.set(0.13, 2.95, 4.65);
-  group.add(inset);
+  addFixture(batches, galleryFixture, [wallX + 0.06, 1.18, z], [0.13, 2.95, 4.65]);
   for (const y of [-0.08, 2.43]) {
-    const lamp = new Mesh(trimBox, galleryLamp);
-    lamp.position.set(wallX + 0.14, y, z - 0.67);
-    lamp.scale.set(0.07, 0.075, 2.85);
-    group.add(lamp);
+    addFixture(batches, galleryLamp, [wallX + 0.14, y, z - 0.67], [0.07, 0.075, 2.85]);
   }
 }
 
@@ -164,6 +167,7 @@ function skin(span: Pick<ChannelSpan, 'channel' | 'start' | 'end'>, origin: numb
 function createCell(index: number, marks: Landmarks, offset: number, corridor?: Corridor, magnetic?: number, gallery?: number): Cell {
   const station = index * CELL_LENGTH;
   const group = new Group();
+  const fixtures: FixtureBatches = new Map();
   const spans = corridor ? [{ channel: corridor.channel, start: station, end: station + CELL_LENGTH }] : cellSpans(index, marks);
   for (const span of spans) {
     const profileAt = (at: number) => corridor?.profile ?? ('junction' in span ?
@@ -178,14 +182,18 @@ function createCell(index: number, marks: Landmarks, offset: number, corridor?: 
       if (at < span.start || at >= span.end) continue;
       if (round !== undefined && magneticRoundness(at - round) > 0) continue;
       const profile = profileAt(at);
-      if (span.channel === 'trunk' && overlapsGallery(at, at, gallery)) addGalleryFixtures(group, profile, station - at);
+      if (span.channel === 'trunk' && overlapsGallery(at, at, gallery)) addGalleryFixtures(fixtures, profile, station - at);
       for (const sign of [-1, 1]) {
-        const lamp = new Mesh(trimBox, tinyLamp);
-        lamp.scale.set(0.56, 0.07, 1.28);
-        lamp.position.set(profileX(profile, sign * 6.57), 5.85, station - at);
-        group.add(lamp);
+        addFixture(fixtures, tinyLamp, [profileX(profile, sign * 6.57), 5.85, station - at], [0.56, 0.07, 1.28]);
       }
     }
+  }
+  // Batch repeated fixtures within a cell so each material needs one draw.
+  // Keeping the batches local preserves cell culling and the scenery offset.
+  for (const [material, transforms] of fixtures) {
+    const batch = new InstancedMesh(trimBox, material, transforms.length);
+    transforms.forEach((transform, index) => batch.setMatrixAt(index, transform));
+    group.add(batch);
   }
   return { group, station };
 }
@@ -227,7 +235,8 @@ function makePortal(junction: JunctionLandmark, station: number): Portal {
 
 function freeCell(cell: Cell): void {
   for (const mesh of cell.group.children) {
-    if (mesh instanceof Mesh && mesh.geometry !== trimBox) mesh.geometry.dispose();
+    if (mesh instanceof InstancedMesh) mesh.dispose();
+    else if (mesh instanceof Mesh && mesh.geometry !== trimBox) mesh.geometry.dispose();
   }
   cell.group.removeFromParent();
 }

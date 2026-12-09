@@ -39,9 +39,6 @@ export class FlightGuide {
   render(state: Snapshot, self: PlayerView): void {
     const stage = state.stage;
     if (state.phase !== 'flying' || !stage) return this.hide();
-    if (self.shield <= 0) {
-      return this.show('down', 'down', () => '<strong>Ship down</strong><span>Spectating your crew</span>');
-    }
     if (stage.kind === 'recovery') return this.recovery(stage, self);
 
     const junction = state.track.junctions.at(-1);

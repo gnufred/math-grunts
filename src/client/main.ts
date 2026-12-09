@@ -235,7 +235,9 @@ function controlDirection(magnetic: boolean): Steering {
 }
 
 function steeringActive(): boolean {
-  return ui.canOpenGameMenu && !ui.gameMenuVisible && !state?.paused;
+  if (!state || state.paused || !ui.canOpenGameMenu || ui.gameMenuVisible) return false;
+  const { selfId, players } = state;
+  return players.some(pilot => pilot.id === selfId && pilot.connected && pilot.shield > 0);
 }
 
 function clearFlightInput(): void {
@@ -270,8 +272,7 @@ function updateBlaster(now = performance.now()): void {
     sentFire = false;
     return;
   }
-  const alive = state.players.some(pilot => pilot.id === state?.selfId && pilot.shield > 0);
-  const firing = alive && steeringActive() && document.hasFocus() && (held.has(' ') || firingPointers.size > 0 || buttonHeld);
+  const firing = steeringActive() && document.hasFocus() && (held.has(' ') || firingPointers.size > 0 || buttonHeld);
   if (firing === sentFire && (!firing || now - lastFireTransmission < 450)) return;
   sentFire = firing;
   lastFireTransmission = now;
@@ -310,6 +311,7 @@ window.addEventListener('keydown', event => {
   if (ui.gameMenuVisible || state?.paused) return;
   const editing = event.target instanceof HTMLInputElement;
   const button = event.target instanceof HTMLButtonElement && event.target.offsetParent ? event.target : null;
+  const link = event.target instanceof HTMLAnchorElement && event.target.href;
   if (ui.bayVisible && (key === 'ArrowLeft' || key === 'ArrowRight')) {
     event.preventDefault();
     if (!event.repeat) ui.shiftLane(key === 'ArrowLeft' ? -1 : 1);
@@ -324,7 +326,8 @@ window.addEventListener('keydown', event => {
     updateDirection();
     return;
   }
-  if (key === ' ' && state?.phase === 'flying' && state.flightMode === 'side-shooter') {
+  const sideFire = !button || button.id === 'touch-fire' || held.has(' ');
+  if (key === ' ' && state?.phase === 'flying' && state.flightMode === 'side-shooter' && sideFire) {
     event.preventDefault();
     held.add(key);
     updateBlaster();
@@ -347,7 +350,7 @@ window.addEventListener('keydown', event => {
     if (!event.repeat) confirm();
     return;
   }
-  if (key === 'Enter' && !editing && !button && !event.repeat) {
+  if (key === 'Enter' && !editing && !button && !link && !event.repeat) {
     event.preventDefault();
     confirm();
   }
@@ -364,33 +367,37 @@ window.addEventListener('blur', () => {
 });
 window.addEventListener('pointerdown', () => audio.unlock());
 
-for (const button of root.querySelectorAll<HTMLButtonElement>('[data-steer-x], [data-steer-y]')) {
+function bindFlightPointer(button: HTMLButtonElement, press: (id: number) => void, release: (id: number) => void): void {
   button.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || !steeringActive()) return;
     event.preventDefault();
-    touches.set(event.pointerId, { x: Number(button.dataset.steerX ?? 0), y: Number(button.dataset.steerY ?? 0) });
     button.setPointerCapture(event.pointerId);
-    updateDirection();
+    press(event.pointerId);
   });
-  const release = (event: PointerEvent) => { touches.delete(event.pointerId); updateDirection(); };
-  button.addEventListener('pointerup', release);
-  button.addEventListener('pointercancel', release);
-  button.addEventListener('lostpointercapture', release);
+  const end = (event: PointerEvent) => release(event.pointerId);
+  button.addEventListener('pointerup', end);
+  button.addEventListener('pointercancel', end);
+  button.addEventListener('lostpointercapture', end);
 }
 
-const touchFire = ui.get<HTMLButtonElement>('touch-fire');
-touchFire.addEventListener('pointerdown', event => {
-  event.preventDefault();
-  firingPointers.add(event.pointerId);
-  touchFire.setPointerCapture(event.pointerId);
+for (const button of root.querySelectorAll<HTMLButtonElement>('[data-steer-x], [data-steer-y]')) {
+  const axes = { x: Number(button.dataset.steerX ?? 0), y: Number(button.dataset.steerY ?? 0) };
+  bindFlightPointer(button, id => {
+    touches.set(id, axes);
+    updateDirection();
+  }, id => {
+    touches.delete(id);
+    updateDirection();
+  });
+}
+
+bindFlightPointer(ui.get<HTMLButtonElement>('touch-fire'), id => {
+  firingPointers.add(id);
+  updateBlaster();
+}, id => {
+  firingPointers.delete(id);
   updateBlaster();
 });
-const releaseTouchFire = (event: PointerEvent) => {
-  firingPointers.delete(event.pointerId);
-  updateBlaster();
-};
-touchFire.addEventListener('pointerup', releaseTouchFire);
-touchFire.addEventListener('pointercancel', releaseTouchFire);
-touchFire.addEventListener('lostpointercapture', releaseTouchFire);
 
 function sampleController(): void {
   if (!controllersAvailable) return;

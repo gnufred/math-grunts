@@ -6,7 +6,7 @@ The Common Core starts with adding and subtracting small whole numbers, includin
 
 The What Works Clearinghouse recommends systematic practice, clear math language, and returning to familiar work as new ideas are introduced. It discusses timed activities as one tool for building fluency. The cockpit shows a separate worked example and gives extra reading time on new skills. Correct shots advance the pilot, and quicker shots give enemies less time to attack. [What Works Clearinghouse elementary math practice guide](https://ies.ed.gov/ncee/wwc/PracticeGuide/26)
 
-## The firing sequence
+## Lessons and weapon ranks
 
 | Skill | First weapon that supports it | Worked example | Time with example / practice |
 |---|---|---|---|
@@ -16,9 +16,9 @@ The What Works Clearinghouse recommends systematic practice, clear math language
 | Multiply first | Compound Interest | `2 + 3 × 4 → 2 + 12 = 14` | 19s / 14s |
 | Parentheses first | Compound Interest | `(1 + 3) × 2 → 4 × 2 = 8` | 21s / 16s |
 
-Every pilot opens the run with addition within 10, followed by subtraction. Two correct shots finish a skill for the purposes of the game. The exact numbers vary from problem to problem. The same sequence applies in each encounter, including the boss.
+Every pilot opens the run with addition within 10, followed by subtraction. Two correct shots complete each skill. The numbers vary, and practice carries through every math encounter, including the boss.
 
-The gate sets the weapon's damage immediately. Each pilot starts with the first skill and advances as far as the equipped weapon allows. If they reach its limit, that skill becomes practice. Downgrading returns to simpler arithmetic and preserves progress for a later upgrade. Each co-op pilot keeps their own progress for the run, including through a reconnect.
+Flying through a weapon gate sets the damage immediately. The rank sets how far the pilot can advance. At its limit, the pilot keeps practicing the last supported skill. Downgrading returns to simpler arithmetic and preserves progress for a later upgrade. Each co-op pilot keeps their own progress through the run and after a reconnect.
 
 | Weapon | Damage | Math it opens |
 |---|---|---|
@@ -27,13 +27,13 @@ The gate sets the weapon's damage immediately. Each pilot starts with the first 
 | Compound Interest | 54 to one enemy | Multiplication before adding or subtracting, then parentheses |
 | Math Bomb | 70 to every enemy | Three review answers in 18 seconds, with a backblast of up to 25 shield per active pilot |
 
-The bomb draws from skills already finished by the pilot and fills empty slots with basic addition and subtraction. It uses the skills available to the equipped weapon. Regular shots advance the sequence. Enemy fire stays live throughout. After clearing a fight, pilots can steer close to the shield orbs scattered by the wrecks.
+The bomb draws from completed skills available to the current weapon, with basic addition and subtraction filling any extra slots. Regular shots advance the sequence. Enemy fire stays live during questions and review. Shield repairs come from flying through orbs dropped by wrecks.
 
 ## Reviewing a missed shot
 
 A wrong answer or timeout replaces the firing form with the exact problem and its answer. A number line shows the starting point, the direction and size of the move, and the result. For multiplication, the dots show the number of groups and how many go in each group. Multi-step problems highlight the operation to do first and show what to write after replacing it with its result.
 
-Continue reopens the weapon cycle. A regular miss spends the shot and leaves skill progress where it was. A failed bomb keeps all three worked problems available to its pilot, with the first missed problem selected. The pilot can review the other problems or continue immediately. The world keeps moving during review, and teammates keep their own math consoles.
+Press **Space** or choose **Continue** to return to the weapon cycle. A regular miss spends the shot and leaves skill progress where it was. A failed bomb shows all three worked problems to its pilot, starting with the first missed one. The world keeps moving during review, and teammates keep their own math consoles. [Controls](KEYBOARD.md)
 
 ## Where to tune it
 

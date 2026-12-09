@@ -1,22 +1,21 @@
-# MATH GRUNTS keyboard controls
+# MATH GRUNTS controls
 
-## In the cockpit
+## Math Tunnel and crew comms
 
 | Key | Action |
 | --- | --- |
 | **↑ ↓ ← →** | Steer a living ship up, down, left, and right in regular flight, including through shield orbs after fights. The arrows work during crew dialogue, while typing an answer, and while reviewing a miss. Hold two directions to steer diagonally. |
 | **Space** | Continue from a worked answer or the current crew portrait. In co-op a portrait waits for the crew, and a worked answer waits for its pilot. |
-| **Enter** | Fire the current weapon or detonate an armed Math Bomb when the required fields are filled. Enter also works as a secondary shortcut for Continue. |
+| **Enter** | Submit the current shot or all three Math Bomb answers. Enter also activates a focused Continue button. |
 | **Number keys** | Type an integer answer in the focused field. Standard text editing keys work inside the field. |
 | **Tab / Shift+Tab** | Cycle forward or backward through the answer fields while a problem is open. A regular weapon has one field and the Math Bomb has three. |
 | **B** | Arm a collected Math Bomb during live flight. In combat it immediately opens the bomb prompt. During travel B toggles the armed state until the prompt opens. Finish any worked answer before arming. |
-| **Esc** | Open or close the game menu during any flight mode or crew dialogue. |
 
-Steering moves your ship within the tunnel cross-section. During crew dialogue the rail, race clock, attacks, damage checks, and pickups hold. The ship still respects the walls. The race clock and combat continue during math review. Use Tab to reach the individual problems in a Math Bomb review and Enter to open one.
+During comms, steering moves your ship within the held tunnel section. The race clock and combat continue during math review. Use Tab to reach an individual problem in the Math Bomb review and Enter to open it.
 
-At a junction, Vesper steers **←** for an easier passage or **→** for a harder one. The highlighted passage locks for the whole squad when the countdown ends. A centered Vesper takes the easier passage.
+At a junction, the route leader steers **←** for an easier passage or **→** for a harder one. A centered leader chooses the easier passage. The selection applies to the whole squad when the countdown ends.
 
-The game menu offers **Return to main menu**. The squad leader can also choose **Pause game** or **Resume game** for the room. When the run is paused, Esc closes your menu and the leader's **Resume game** button restarts play.
+On a controller, the stick or D-pad steers, the south button continues or submits, and the west button arms a bomb. Use the keyboard or your device's text input to type the answers. On touch screens, the arrow buttons steer and the equation form has its own **Fire** button.
 
 ## Seizure Gallery
 
@@ -26,7 +25,7 @@ The game menu offers **Return to main menu**. The squad leader can also choose *
 | **↑ ↓** | Climb or descend. Line up with the patrols and fly through cyan shield orbs. |
 | **Space** | Tap to fire one blaster pulse or hold for continuous fire. |
 
-With a controller, steer with the stick or D-pad and fire with the south button. On touch screens, use the arrows and hold **Fire**. The normal controls return when the squad leaves the gallery.
+Use **Space** when the cockpit has focus. A focused menu or sound button can still be activated with **Space**. With a controller, steer with the stick or D-pad and fire with the south button. On touch screens, use the arrows and hold **Fire**.
 
 ## Magnetic Sprint
 
@@ -40,11 +39,13 @@ With a controller, move the stick or D-pad horizontally to orbit and vertically 
 
 ## Menus and Shipyard
 
+Press **Esc** or select **Menu** during any flight mode or comms. The menu lets you return to the launch bay. The current squad leader can pause or resume for everyone. Only **Resume game** restarts a shared pause. A downed pilot can open the same menu while watching the crew.
+
 | Where | Key | Action |
 | --- | --- | --- |
 | Launch bay | **← →** | Select Solo run, Create crew, or Join crew. |
 | Launch bay | **Enter** | Confirm the highlighted mode from the bay. Focused controls use their normal activation. |
-| Join form | **Letters and numbers**, then **Enter** | Enter and submit the six-character room code. |
+| Join form | **Letters and numbers**, then **Enter** | Enter and submit the six-character room code in the server build. |
 | Join form | **Esc** | Close the form and return to the launch options. |
 | Crew bay | **Tab / Shift+Tab**, then **Enter** or **Space** | Move focus and select a pilot, ready up, or launch. |
 | Solo crew bay | **Esc** | Return to the main menu. |
@@ -54,4 +55,4 @@ With a controller, move the stick or D-pad horizontally to orbit and vertically 
 
 ## When changing controls
 
-The cockpit key handlers are in `src/client/main.ts`. Labels, answer focus, and the Tab cycle are in `src/client/ui.ts`. Math review controls are in `src/client/math-review.ts`. Solo and co-op apply steering in `src/game/session.ts`, so the room shares each pilot's position during dialogue as well as live flight. Update this guide and the visible key labels together.
+Update this guide and the visible labels together. Keyboard, controller, and touch bindings live in `src/client/main.ts`. The cockpit owns answer focus and the Tab cycle. The session applies steering to the local game and to crew rooms. [Cockpit](src/client/ui.ts) · [Math review](src/client/math-review.ts) · [Session](src/game/session.ts)

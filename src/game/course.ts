@@ -16,6 +16,9 @@ export type CourseStep = TravelStep | ForkStep
   | { kind: 'side'; id: string; label: string; seconds: number }
   | { kind: 'finish' };
 
+// A change to the timed course gets its own personal-best slot.
+export const COURSE_RECORD_VERSION = 5;
+
 // The contract keeps its story beats and enemies. Junctions build the actual
 // passages as the crew reaches them, using the difficulty carried from the last choice.
 export const CONTRACT: CourseStep[] = [

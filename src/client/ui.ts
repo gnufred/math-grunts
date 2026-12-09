@@ -1,14 +1,14 @@
 import { BOMB, WEAPONS } from '../game/math.ts';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { ENEMIES } from '../game/encounter.ts';
-import { ROUTE_NAMES } from '../game/course.ts';
+import { COURSE_RECORD_VERSION, ROUTE_NAMES } from '../game/course.ts';
+import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import { clamp, PILOTS, RUN_LIMIT } from '../shared/model.ts';
 import type { GameEvent, PickupResult, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
 import { obstacleHalfSize } from '../shared/obstacles.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
 import { APP_VERSION } from '../shared/version.ts';
-import { crewSlots } from './crew-roster.ts';
-import type { CrewSlot } from './crew-roster.ts';
+import { CrewShields } from './crew-shields.ts';
 import { bombBackblastFor, MATH_FAILURE_LABELS, PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
 import { pickupIconMarkup } from './pickup-icons.ts';
 import { MathReviewPanel } from './math-review.ts';
@@ -32,9 +32,6 @@ const modes = [
     { action: 'join', name: 'Join crew', detail: 'Enter a room code', icon: '⌁' },
   ] : []),
 ];
-// Course length changes when a sprint is added, so keep its times comparable.
-const COURSE_RECORD_VERSION = 4;
-
 function esc(value: string): string {
   return value.replace(/[&<>"']/g, character => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -150,7 +147,7 @@ function uiTemplate(): string {
       ${magneticHudMarkup}
       ${sideShooterHudMarkup}
       <div class="flight-keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> Steer</div>
-      <div class="touch-control" aria-label="Steering">
+      <div id="touch-control" class="touch-control" role="group" aria-label="Flight controls">
         <button type="button" data-steer-x="-1" aria-label="Steer left">◀</button>
         <button type="button" id="touch-down" data-steer-y="-1" aria-label="Steer down"><span class="touch-flight">▼</span><span class="touch-race">Brake</span></button>
         <button type="button" id="touch-up" data-steer-y="1" aria-label="Steer up"><span class="touch-flight">▲</span><span class="touch-race">Boost</span></button>
@@ -221,10 +218,12 @@ export class CockpitUI {
   private readonly mathReview: MathReviewPanel;
   private readonly flightGuide: FlightGuide;
   private readonly crewBay: CrewBay;
+  private readonly crewShields: CrewShields;
   private readonly magneticHud: MagneticHud;
   private readonly sideHud: SideShooterHud;
   private state: Snapshot | null = null;
   private updatedAt = 0;
+  private shownTime = 0;
   private selected = 0;
   private questionId: number | null = null;
   private lastAnswer: HTMLInputElement | null = null;
@@ -247,6 +246,7 @@ export class CockpitUI {
     this.mathReview = new MathReviewPanel(this.get('math-review'), actions.continueMathReview);
     this.flightGuide = new FlightGuide(this.get('stage-guide'));
     this.crewBay = new CrewBay(this.get('lobby'));
+    this.crewShields = new CrewShields(this.get('crew-shields'));
     this.magneticHud = new MagneticHud(this.get('magnetic-hud'));
     this.sideHud = new SideShooterHud(this.get('side-hud'));
     this.get<HTMLDialogElement>('game-menu').addEventListener('cancel', event => {
@@ -388,11 +388,14 @@ export class CockpitUI {
   }
 
   render(state: Snapshot | null, showingBreakup = false): void {
-    const wasPaused = this.state?.paused;
-    const enteringCrewBay = state?.phase === 'lobby' && (this.state?.phase !== 'lobby' || this.state.code !== state.code);
-    if (this.state?.runId !== state?.runId || !state?.mathReview) this.resultReviewOpen = false;
+    const previous = this.state;
+    const wasPaused = previous?.paused;
+    const enteringCrewBay = state?.phase === 'lobby' && (previous?.phase !== 'lobby' || previous.code !== state.code);
+    const clockChanged = previous?.runId !== state?.runId || previous?.phase !== state?.phase || wasPaused !== state?.paused;
+    if (clockChanged || previous?.time !== state?.time) this.updatedAt = performance.now();
+    if (clockChanged) this.shownTime = state?.time ?? 0;
+    if (previous?.runId !== state?.runId || !state?.mathReview) this.resultReviewOpen = false;
     this.state = state;
-    this.updatedAt = performance.now();
     const phase = state?.phase ?? 'bay';
     let view = phase === 'lobby' ? 'lobby' : 'bay';
     if (phase === 'flying' || phase === 'dialogue') view = 'flight';
@@ -473,7 +476,12 @@ export class CockpitUI {
       this.crewBay.draw(now);
       return;
     }
-    const time = state.time + (state.phase === 'flying' && !state.paused ? Math.min((now - this.updatedAt) / 1000, 0.1) : 0);
+    const advancing = state.phase === 'flying' && !state.paused;
+    const estimate = state.time + clamp((now - this.updatedAt) / 1000, 0, 0.1);
+    // Steering and answer acknowledgements can repeat a simulation timestamp.
+    // Interpolate between ticks without stepping the visible clock backward.
+    this.shownTime = advancing ? Math.max(this.shownTime, estimate) : state.time;
+    const time = this.shownTime;
     if (!this.get('flight').hidden) this.setText('race-time', timecode(Math.min(time, RUN_LIMIT)));
     const question = state.question;
     if (question && !this.get('math').hidden) {
@@ -498,13 +506,14 @@ export class CockpitUI {
     const stage = state.stage?.label ?? 'Sewage Intake';
     const route = state.route ? ROUTE_NAMES[state.route] : '';
     this.setText('stage-label', stage);
-    this.setText('race-route', state.phase === 'dialogue' ? 'Clock held · Crew comms' :
+    this.setText('race-route', self.shield <= 0 ? 'Spectating your crew' : state.phase === 'dialogue' ? 'Clock held · Crew comms' :
       route && route !== stage ? `${route} · 5:00 cutoff` : '5:00 cutoff');
     this.root.dataset.shield = String(self.shield);
     const side = state.flightMode === 'side-shooter';
     const fire = this.get<HTMLButtonElement>('touch-fire');
     fire.hidden = !side;
-    fire.disabled = self.shield <= 0 || state.paused;
+    this.get('touch-control').hidden = self.shield <= 0 || !self.connected;
+    fire.disabled = state.paused;
     const weapon = WEAPONS[self.weapon];
     const weaponLabel = this.get('weapon-label');
     const weaponText = `LV ${self.weapon} · ${weapon.name}`;
@@ -522,32 +531,10 @@ export class CockpitUI {
       bomb.dataset.label = bombText;
       bomb.innerHTML = `${pickupIconMarkup('bomb')}<span>${bombText}</span><kbd>B</kbd>`;
     }
-    const crew = this.get('crew-shields');
-    const slots = crewSlots(state);
-    const crewKey = JSON.stringify(slots);
-    if (crew.dataset.key !== crewKey) {
-      crew.dataset.key = crewKey;
-      crew.innerHTML = slots.map(slot => this.crewShield(slot)).join('');
-    }
+    this.crewShields.render(state);
     this.renderTarget(state, self);
-    if (state.flightMode !== 'math-tunnel') this.flightGuide.hide();
+    if (state.flightMode !== 'math-tunnel' || self.shield <= 0) this.flightGuide.hide();
     else this.flightGuide.render(state, self);
-  }
-
-  private crewShield(slot: CrewSlot): string {
-    const profile = PILOTS[slot.pilot];
-    const status = { active: '', down: 'Down', offline: 'Offline', wingmate: 'NPC', empty: 'Empty' }[slot.status];
-    const role = slot.own ? (slot.lead ? 'You · Lead' : 'You') : slot.lead ? 'Route lead' : '';
-    const value = slot.status === 'active' ? slot.shield : status;
-    const meter = slot.shield === null ? 'aria-hidden="true"' :
-      `role="meter" aria-label="${profile.name} shield" aria-valuenow="${slot.shield}" aria-valuemin="0" aria-valuemax="100"`;
-    return `<div class="crew-shield" data-pilot="${slot.pilot}" data-status="${slot.status}" data-self="${slot.own}"
-        style="--pilot:${profile.color};--shield:${(slot.shield ?? 0) / 100}">
-      <img src="${portraitUrl(slot.pilot)}" alt="">
-      <div class="crew-name"><strong>${profile.name}</strong>${role ? `<small>${role}</small>` : ''}</div>
-      <b class="crew-value"${slot.own ? ' id="self-shield"' : ''}>${value}</b>
-      <div class="crew-track" ${meter}><i></i></div>
-    </div>`;
   }
 
   private renderTarget(state: Snapshot, self: PlayerView): void {
@@ -556,7 +543,7 @@ export class CockpitUI {
     const root = this.get('target-card');
     root.hidden = !enemy || state.phase !== 'flying';
     if (enemy) {
-      this.setText('target-label', enemy.kind === 'moon' ? 'SECTOR BOSS' : 'AUTO TARGET');
+      this.setText('target-label', enemy.kind === 'moon' ? 'SECTOR BOSS' : self.shield <= 0 ? 'CREW TARGET' : 'AUTO TARGET');
       this.setText('target-name', ENEMIES[enemy.kind].name);
       this.get('target-fill').style.setProperty('--shield', String(enemy.shield / enemy.maxShield));
       const shields = `${enemy.shield} / ${enemy.maxShield} shield`;
@@ -564,10 +551,15 @@ export class CockpitUI {
       this.setText('target-status', detail ? `${shields} · ${detail}` : shields);
     }
     const warning = state.enemies.some(target => target.targetIds.includes(self.id) && target.attackingIn <= 1.4);
+    // The gallery's arrows move a pilot along the rail. Use that pilot's
+    // lead when estimating which fixed obstacle is still ahead.
+    const lead = state.sideShooter?.pilots.find(pose => pose.id === self.id)?.lead ?? 0;
+    const pilotTime = state.time + lead / FORWARD_SPEED;
     const obstacle = state.debris.find(object => {
+      const secondsAhead = object.at - pilotTime;
+      if (secondsAhead < 0 || secondsAhead > 1.7) return false;
       const size = obstacleHalfSize(object);
-      return object.at - state.time <= 1.7 && object.at >= state.time &&
-        Math.abs(object.x - self.x) <= size.x + 1.36 && Math.abs(object.y - self.y) <= size.y + 0.43;
+      return Math.abs(object.x - self.x) <= size.x + 1.36 && Math.abs(object.y - self.y) <= size.y + 0.43;
     });
     const incoming = this.get('incoming');
     let cue = '';
@@ -575,7 +567,7 @@ export class CockpitUI {
     else if (obstacle?.kind === 'beam') cue = obstacle.y > 1.5 ? 'Duck under the barrier' : 'Climb over the barrier';
     else if (obstacle?.kind === 'pillar') cue = 'Steer around the pillar';
     else if (obstacle) cue = 'Debris ahead';
-    incoming.hidden = state.phase !== 'flying' || !cue;
+    incoming.hidden = state.phase !== 'flying' || self.shield <= 0 || !cue;
     if (incoming.textContent !== cue) incoming.textContent = cue;
   }
 

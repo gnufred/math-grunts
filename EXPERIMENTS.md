@@ -1,5 +1,26 @@
 # MATH GRUNTS experiment log
 
+Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
+
+## Cockpit and rendering pass in 2.1.1
+
+The world kept redrawing while the separate ship previews were active and while shared pause held the animation clock. The renderer now retains one frame in those states and repaints on state or viewport changes. The course batches the repeated fixtures in each streaming tunnel cell. The existing comms transition test checks the position of each lamp inside the batches.
+
+The launch page fetched all four portraits before anyone chose a pilot. Deferring the images avoids that transfer until the crew cards are visible. The same cockpit measurements found the shield meter being replaced by every damage update. Stable rows now let the meter animate from its previous value and retain its accessible label.
+
+| Local Chromium measurement at 1088 × 680 | 2.1.0 | 2.1.1 |
+|---|---:|---:|
+| Cold launch resource transfer | 937 kB | 797 kB |
+| World draw calls in one second of pilot selection | 2,964 | 0 |
+| World draw calls in one second of shared pause | 2,904 | 0 |
+| Average world draw calls per frame during the intake | 132 | 120 |
+
+These are loopback measurements with software WebGL. Cold-load paint timing varied across runs, and the traced runs recorded zero layout shift. The before-and-after checks confirmed that previews still draw and that the same shield meter survives a hit.
+
+The gallery took an extra 18 seconds and initially shared a best-time slot with the previous course. Course records now use a version next to the contract definition, with a fresh slot for the gallery course. Repeated snapshots with the same race time preserve the running display between ticks. Space in the gallery respects focus on the menu and sound buttons, and Enter activates a focused launch-bay link.
+
+Chromium verified a full solo clear through both minigames and the boss, including a new gallery-course record. Two WebSocket pilots on one machine saw the same wreck, repaired separately, and paused together. A local crew-wipe check verified menu access for the downed spectator, continued steering for the survivor, and immediate results on reconnect. The touch run used the Fire button and collected a drop. The Pages preview loaded the four portraits at its project subpath, opened Shipyard with Enter, and let a pilot review a wrong answer before firing the next shot. The clock advanced monotonically over 29 readings during steering.
+
 ## Seizure Gallery
 
 The second minigame follows Impound Patrol. The fixed 18-second exit keeps the contract moving when patrols survive. The first two junctions can bring the gallery into grades 1–3. The simulation also defines cumulative hazards for grades 4 and 5 if a later course places it farther along. Grade 1 leaves the center clear of debris so a pilot can still finish by focusing on the math encounters.

@@ -1,27 +1,24 @@
 # Working on MATH GRUNTS
 
-## What we are building
+## Game rules
 
-MATH GRUNTS is a browser speedrun roguelike for one to four salvage pilots. Correct math answers fire weapons under live enemy fire. Defeated enemies scatter shield orbs that pilots can gather after clearing the wave. The crew flies original low-poly ships through an industrial wreck, with absurd adult workplace comedy delivered through cockpit portraits.
+MATH GRUNTS is a browser speedrun roguelike for one to four salvage pilots. The crew flies original low-poly ships through an industrial wreck, with adult workplace comedy delivered through cockpit portraits. The README is the player guide. [README.md](README.md)
 
-These are the current gameplay rules to preserve as the game evolves.
-
-- The squad shares forward progress during regular flight. Each human pilot steers independently on two axes, including while typing an answer. Vesper picks the physical route for the whole squad, independent of who hosts.
+- The Math Tunnel gives the squad a shared forward station and independent steering. Enemies attack while questions are open. Correct answers fire at the selected target. A miss or timeout opens a worked answer for that pilot while the room keeps flying.
 - Render co-op ships on the shared rail at their steering coordinates. The local ship is opaque, and the other crew ships blend at 50% per hull.
-- Math runs during combat. Story dialogue holds race position, enemies, attacks, and the clock. The cockpit scrolls a single visual corridor during comms. Pilots can steer within the held course section, and the whole room gets the same dialogue.
-- Shield recovery is timed flight after each fight. Each pilot can gather three orbs by steering close in both axes. Orbs are available separately to each pilot, and the race clock keeps running.
-- A wrong or expired shot puts only its pilot in math review. Space finishes the review. The pilot can still steer, and combat and the race clock continue for the whole room.
-- Each run starts at route difficulty 1. At every fork Vesper can lower it by one on the left or raise it by one on the right, within 1–5. Keep the number private to the simulation. The HUD describes the mouth and hazards, and neutral steering chooses the easier passage.
+- Story dialogue holds race position, enemies, attacks, and the clock. The cockpit scrolls a single visual corridor with upcoming routes out of view. Pilots can steer inside the held section, and the whole room gets the same dialogue.
+- Vesper leads route selection regardless of which pilot hosts. Each run starts at grade 1. The left choice lowers the grade and the right raises it by one, within 1–5. Neutral steering chooses the easier passage. Describe the mouth and hazards in the HUD and keep the grade private to the simulation.
 - The Seizure Gallery is an 18-second side-view blaster run after Impound Patrol. It uses the current route grade. Pilots steer independently in the camera plane, and their pulses collide with a shared patrol. Wrecks scatter cyan orbs immediately. Each pilot can collect a drop once by flying through it. The squad returns to the shared depth plane at the next junction.
 - The Magnetic Sprint follows the final junction and inherits its grade. Human pilots race independently on a cylindrical wall. Hits cost speed and the first finisher locks the results. The standings last three seconds while all pilots glide to a shared exit station. The contract clock runs through the sprint.
-- The game menu is local. The current living squad leader controls shared pause, which freezes simulation ticks and gameplay commands during comms and all three flight modes. Pause authority follows the leader when a seat disconnects.
+- Math encounters give the squad a timed recovery stretch after each fight. The gallery allows collection while the fight is live. Each pilot can gather up to three orbs per stretch or pass. A pickup is tracked per pilot, and the race clock keeps running.
+- The game menu is local. The current living squad leader controls shared pause, which holds the simulation and its presentation clock. Pause authority follows the leader when a seat disconnects.
 - Grade 1 leaves the center clear from the intake through the boss so a pilot can play by solving math alone. Higher grades keep earlier hazards and add new ones, narrow the walls, and make the next fight tougher. Human collision damage follows the visible walls and obstacles, with one charge per continuous wall scrape. Solo wingmates dodge and shoot as cosmetic parts of the formation.
 - Resolve loose debris against every pilot in the current simulation tick before removing it for the room. One impact starts the shared shatter. Fixed pillars and beams stay solid and shed chips at the point of contact.
-- The race starts fresh after a wipe. Best times are stored locally by crew size, and the five-minute cutoff counts active play.
+- The race starts fresh after a wipe. The five-minute cutoff counts active play. Best times are stored locally by crew size and `COURSE_RECORD_VERSION` in `src/game/course.ts`. Advance the course record version when changes alter comparable run times.
 
 ## Where changes belong
 
-- Keep gameplay rules in `src/game/` so solo and co-op use the same simulation. In multiplayer, `server/rooms.ts` runs the authoritative session and passes snapshots through `src/shared/protocol.ts`.
+- Keep gameplay rules in `src/game/` so solo and co-op use the same simulation. In multiplayer, `server/rooms.ts` runs `src/game/session.ts` and sends authoritative snapshots. Room inputs and validation are in `src/shared/protocol.ts`. Keep camera and HUD state in the client.
 - Use `src/client/crew-bay.ts` for preflight in both modes. Solo starts in the lobby and uses the same pilot and launch commands as co-op. The crew bay's `src/client/ships/ship-previews.ts` draws the flight hulls through one shared WebGL renderer.
 - Tune the five grades in `src/game/difficulty.ts`. `src/game/course.ts` defines the contract beats and builds each passage from the current grade and a seeded course stream. Keep placement variation clear of the grade 1 center line. Use `src/shared/track-layout.ts` for the wall geometry and `src/shared/obstacles.ts` for hazard bounds shared by rendering and collision.
 - Keep forward speed in `src/shared/flight-path.ts`. Convert race time to world distance there so junction geometry, hazards, and the camera follow the same motion through a boost.
@@ -32,15 +29,15 @@ These are the current gameplay rules to preserve as the game evolves.
 - Build each practice problem from an arithmetic expression. `src/game/math-solution.ts` works through it once to produce both the graded answer and the visual steps. The session sends the worked solution only to the pilot who missed the shot. The cockpit renders those steps in `src/client/math-review.ts`.
 - Keep damage feedback local to the pilot who took the hit. `src/client/damage-feedback.ts` controls the hull jolt and the single, rate-limited edge tint. Honor reduced motion for both effects and keep the damage message and shield readout available.
 - Play hull breakups on newly observed zero-shield transitions in `src/client/ship-breakups.ts`. Hold the results panel during the final explosion. Keep the simulation and the surviving pilots on their regular timelines, and make any pending worked answer available from the wipe screen.
-- Keep the hull and tunnel visible around the combat console. `src/client/flight-guide.ts` handles the next actionable flight cue. It uses the same lane reach and entrance geometry that the session checks.
-- Keep keyboard input, focus, HUD, WebGL, audio, and cosmetic motion in `src/client/`. The asset and gameplay source map is in [README.md](README.md).
+- Keep the hull and tunnel visible around the combat console. `src/client/flight-guide.ts` uses the session's lane reach and entrance geometry to show the next cue. `src/client/crew-shields.ts` updates the roster meters in place.
+- Survey the tunnel in `src/client/tunnel.ts` and composite translucent hulls in `src/client/wingmate-layer.ts`. The main scene can retain a still frame during shared pause and pilot selection. Repaint on state, viewport, or WebGL context changes.
 
 ## Keyboard controls
 
 - Use [KEYBOARD.md](KEYBOARD.md) as the current control map. Update it and the cockpit key labels together when changing a binding.
 - Space is the default Continue key in crew dialogue and math review. Keep both steering axes available in live flight and comms, including when a math field owns focus.
 - In the Magnetic Sprint, left and right orbit the wall and W and S change speed. Keep that input separate from the regular steering command at both transitions.
-- In the Seizure Gallery, arrows move in the side-view plane and Space fires the blaster. Keep individual taps and held fire responsive across room ticks. Release fire on a personal menu, pause, disconnect, or mode exit.
+- In the Seizure Gallery, arrows move in the side-view plane and Space fires the blaster. Keep individual taps and held fire responsive across room ticks. Preserve native keyboard activation on focused buttons and links. Release fire on a personal menu, pause, disconnect, or mode exit.
 - Escape opens or closes the in-game menu. Release local steering when it opens, and preserve the answer field and its contents while the menu owns focus.
 
 ## Writing the crew
@@ -64,6 +61,7 @@ These are the current gameplay rules to preserve as the game evolves.
 - Use Semantic Versioning as a guide. Choose a major bump for a compatibility break or a release milestone, a minor bump for compatible features, and a patch bump for compatible fixes. Documentation and internal maintenance can stay on the current version when they do not warrant a release.
 - For a release, update `package.json` and `package-lock.json` together and record the release and its player-facing changes in [CHANGELOG.md](CHANGELOG.md). Advance the wire revision in `src/shared/version.ts` when browser and server need to upgrade together.
 - Build the installable server and browser game with `npm run build:package`. Verify the archive from `npm pack ./dist-package` before publishing. The matching `v`-prefixed tag triggers the [GitHub Packages workflow](.github/workflows/package.yml).
+- For a GitHub release, attach the verified archive so players can download it from the release page. The archive and tag use the same version as the package manifest.
 - Commit verified work with a descriptive message. Keep each commit focused and preserve unrelated edits and staging.
 
 ## Portrait assets

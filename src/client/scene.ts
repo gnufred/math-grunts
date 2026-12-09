@@ -104,6 +104,7 @@ export class TunnelScene {
   private marks: Landmarks = [];
   private receivedAt = 0;
   private lastFrame = 0;
+  private needsDraw = true;
   private renderedTime = 0;
   private lastEvent = 0;
   private lastRun: string | null = null;
@@ -134,13 +135,17 @@ export class TunnelScene {
     this.makeDust();
     this.resize(canvas);
     new ResizeObserver(() => this.resize(canvas)).observe(canvas);
+    canvas.addEventListener('webglcontextrestored', () => { this.needsDraw = true; });
+    this.reduceMotion.addEventListener('change', () => { this.needsDraw = true; });
   }
 
   setLane(index: number): void {
+    if (this.selection !== index) this.needsDraw = true;
     this.selection = index;
   }
 
   update(state: Snapshot | null, losses: readonly ShipLoss[] = [], focusId?: string, milliseconds = performance.now()): void {
+    this.needsDraw = true;
     const now = milliseconds / 1000;
     const run = state?.runId ?? null;
     const newRun = run !== this.lastRun;
@@ -210,10 +215,15 @@ export class TunnelScene {
   }
 
   draw(milliseconds: number, shake: number): void {
+    const state = this.state;
+    // The preview canvas owns the motion in the crew bay. During a team pause
+    // the same world frame can stay on screen until state or size changes.
+    const still = state?.paused || state?.phase === 'lobby' || (!state && this.reduceMotion.matches);
+    if (still && !this.needsDraw) return;
+    this.needsDraw = false;
     const now = milliseconds / 1000;
     const dt = this.lastFrame ? clamp(now - this.lastFrame, 0, 0.075) : 1 / 60;
     this.lastFrame = now;
-    const state = this.state;
     const atBay = !state || state.phase === 'lobby';
     const comms = state?.phase === 'dialogue';
     const flightTime = this.flightTime(now, dt);
@@ -334,14 +344,19 @@ export class TunnelScene {
 
   private drawHangar(now: number, dt: number): void {
     const position = this.camera.aspect < 0.9 ? 1.35 : PREVIEW_X;
-    this.hangar.position.x += (position + (this.selection - 1) * 1.1 - this.hangar.position.x) * (1 - Math.exp(-5.4 * dt));
-    this.hangar.position.y = 1.24 + Math.sin(now * 1.08) * 0.15;
+    const targetX = position + (this.selection - 1) * 1.1;
+    const reduced = this.reduceMotion.matches;
+    const ease = reduced ? 1 : 1 - Math.exp(-5.4 * dt);
+    this.hangar.position.x += (targetX - this.hangar.position.x) * ease;
+    this.hangar.position.y = 1.24 + (reduced ? 0 : Math.sin(now * 1.08) * 0.15);
     this.hangar.position.z = 0.91;
-    this.hangar.rotation.set(-0.08, -0.59 + Math.sin(now * 0.54) * 0.11, Math.sin(now * 0.95) * 0.074);
+    this.hangar.rotation.set(-0.08, reduced ? -0.59 : -0.59 + Math.sin(now * 0.54) * 0.11,
+      reduced ? 0 : Math.sin(now * 0.95) * 0.074);
     this.hangar.scale.setScalar(this.camera.aspect < 0.9 ? 0.85 : 1.33);
   }
 
   private resize(canvas: HTMLCanvasElement): void {
+    this.needsDraw = true;
     const width = Math.max(1, canvas.clientWidth);
     const height = Math.max(1, canvas.clientHeight);
     this.renderer.setSize(width, height, false);
