@@ -1,5 +1,6 @@
 import { clamp } from '../shared/model.ts';
-import type { DebrisView, Route, Steering } from '../shared/model.ts';
+import type { DebrisView, Steering } from '../shared/model.ts';
+import { obstacleHalfSize } from '../shared/obstacles.ts';
 import { FLIGHT_CENTER_Y, flightSection, profileX, railX, TUNNEL_POINTS } from '../shared/track-layout.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
 
@@ -37,8 +38,9 @@ function nearestOnEdge(point: Steering, start: Steering, end: Steering): Steerin
 // Use the renderer's octagon, including the flared junctions. Insetting each
 // face by the hull's support radius makes contact match the bevels as well as
 // the ceiling and the side panels. Pick the closest legal point on a scrape.
-export function constrainToTunnel(point: Steering, route: Route | null, distance: number, marks: Landmarks, extraClearance = 0) {
-  const section = flightSection(route, distance, marks);
+export function constrainToTunnel(point: Steering, distance: number, marks: Landmarks) {
+  const { profile } = flightSection(distance, marks);
+  const section = { ...profile, x: profile.x - railX(distance, marks) };
   const planes = TUNNEL_POINTS.map(([fromX, fromY], index) => {
     const [toX, toY] = TUNNEL_POINTS[(index + 1) % TUNNEL_POINTS.length];
     const edgeX = profileX(section, fromX);
@@ -50,7 +52,7 @@ export function constrainToTunnel(point: Steering, route: Route | null, distance
     return {
       x: normalX, y: normalY,
       threshold: normalX * edgeX + normalY * (fromY - FLIGHT_CENTER_Y) +
-        Math.hypot(normalX * HULL.x, normalY * HULL.y) + extraClearance,
+        Math.hypot(normalX * HULL.x, normalY * HULL.y),
     };
   });
   const clearance = Math.min(...planes.map(plane => plane.x * point.x + plane.y * point.y - plane.threshold));
@@ -70,19 +72,54 @@ export function constrainToTunnel(point: Steering, route: Route | null, distance
   return { position, hit: true, clearance: 0 };
 }
 
-export function flightPoint(local: Steering, distance: number, route: Route | null, marks: Landmarks): FlightPoint {
-  return { x: local.x + railX(route, distance, marks), y: local.y, distance };
+export function constrainFlight(from: Steering, desired: Steering, before: number, after: number, marks: Landmarks) {
+  const entrance = marks.find(junction => junction.route && before < junction.split && junction.split <= after);
+  if (!entrance) return constrainToTunnel(desired, after, marks);
+
+  // Measure at the actual bulkhead. A fast tick can end in a wider stretch
+  // behind it even though the hull had to fit through the smaller aperture.
+  const fraction = (entrance.split - before) / (after - before);
+  const crossing = { x: from.x + (desired.x - from.x) * fraction, y: from.y + (desired.y - from.y) * fraction };
+  const mouth = constrainToTunnel(crossing, entrance.split, marks);
+  if (!mouth.hit) return constrainToTunnel(desired, after, marks);
+  const remaining = { x: mouth.position.x + desired.x - crossing.x, y: mouth.position.y + desired.y - crossing.y };
+  return { ...constrainToTunnel(remaining, after, marks), hit: true, clearance: 0 };
+}
+
+export function flightPoint(local: Steering, distance: number, marks: Landmarks): FlightPoint {
+  return { x: local.x + railX(distance, marks), y: local.y, distance };
 }
 
 // Test the whole tick against an inflated obstacle. An object crossed in a
 // slow update, or while steering diagonally, can still hit the pilot.
-export function crossesDebris(from: FlightPoint, to: FlightPoint, debris: DebrisView, route: Route | null, marks: Landmarks): boolean {
+export function crossesDebris(from: FlightPoint, to: FlightPoint, debris: DebrisView, marks: Landmarks): boolean {
   const { station } = debris;
-  const depth = debris.radius + HULL.z;
-  if (to.distance < station - depth || from.distance > station + depth) return false;
-  const obstacle = flightPoint(debris, station, route, marks);
-  const reach = { x: debris.radius + HULL.x, y: debris.radius + HULL.y, distance: depth };
-  return closestContact(from, to, obstacle, obstacle, reach) !== null;
+  const size = obstacleHalfSize(debris);
+  if (to.distance < station - size.z - HULL.z || from.distance > station + size.z + HULL.z) return false;
+  const obstacle = flightPoint(debris, station, marks);
+  const reach = { x: size.x + HULL.x, y: size.y + HULL.y, distance: size.z + HULL.z };
+  return 'radius' in debris ? closestContact(from, to, obstacle, obstacle, reach) !== null :
+    crossesBox(from, to, obstacle, reach);
+}
+
+function crossesBox(from: FlightPoint, to: FlightPoint, center: FlightPoint, reach: FlightPoint): boolean {
+  let enter = 0;
+  let leave = 1;
+  for (const axis of ['x', 'y', 'distance'] as const) {
+    const offset = from[axis] - center[axis];
+    const movement = to[axis] - from[axis];
+    const limit = reach[axis];
+    if (movement === 0) {
+      if (Math.abs(offset) > limit) return false;
+      continue;
+    }
+    const near = (-limit - offset) / movement;
+    const far = (limit - offset) / movement;
+    enter = Math.max(enter, Math.min(near, far));
+    leave = Math.min(leave, Math.max(near, far));
+    if (enter > leave) return false;
+  }
+  return true;
 }
 
 export function closestContact(from: FlightPoint, to: FlightPoint, targetFrom: FlightPoint, targetTo: FlightPoint, reach: FlightPoint): number | null {

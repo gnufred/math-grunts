@@ -1,24 +1,38 @@
 import { clamp } from './model.ts';
-import type { Route, TrackView } from './model.ts';
-import { SPLIT_APPROACH_DISTANCE, trackDistance } from './flight-path.ts';
+import type { JunctionView, Route, TrackView } from './model.ts';
+import { trackDistance } from './flight-path.ts';
 
 export const CELL_LENGTH = 16;
 export const MOUTH_OFFSET = 10.6;
 export const FLIGHT_CENTER_Y = -0.28;
+export const TUNNEL_HALF_WIDTH = 9.6;
 export const TUNNEL_POINTS = [
-  [-6, -2.95], [6, -2.95], [9.6, -0.9], [9.6, 4], [6.4, 6.1], [-6.4, 6.1], [-9.6, 4], [-9.6, -0.9],
+  [-6, -2.95], [6, -2.95], [TUNNEL_HALF_WIDTH, -0.9], [TUNNEL_HALF_WIDTH, 4],
+  [6.4, 6.1], [-6.4, 6.1], [-TUNNEL_HALF_WIDTH, 4], [-TUNNEL_HALF_WIDTH, -0.9],
 ] as const;
 const CRUISE_OFFSET = 18.4;
-export const MERGE_FLARE_DISTANCE = 34;
-export const MERGE_TURN_DISTANCE = 44;
+const MERGE_FLARE_DISTANCE = 34;
+const MERGE_TURN_DISTANCE = 44;
 const FORK_TURN_DISTANCE = 52;
+const MOUTH_THROAT_DISTANCE = 17;
 
+export const ROUTE_SIDES: Record<Route, number> = { bypass: -1, pressure: 1 };
 export type Channel = 'trunk' | Route;
 
-export interface Landmarks {
-  split: number | null;
-  merge: number | null;
+export function routeFromSteering(x: number): Route {
+  return x > 0.5 ? 'pressure' : 'bypass';
 }
+
+export interface JunctionLandmark {
+  id: string;
+  route: Route | null;
+  passages: JunctionView['passages'];
+  approach: number;
+  split: number;
+  merge: number;
+}
+
+export type Landmarks = readonly JunctionLandmark[];
 
 export interface ChannelProfile {
   x: number;
@@ -27,11 +41,12 @@ export interface ChannelProfile {
 }
 
 export function trackLandmarks(track?: TrackView): Landmarks {
-  const { splitAt = null, mergeAt = null } = track ?? {};
-  return {
-    split: splitAt === null ? null : trackDistance(splitAt, track),
-    merge: mergeAt === null ? null : trackDistance(mergeAt, track),
-  };
+  return (track?.junctions ?? []).map(junction => ({
+    id: junction.id, route: junction.route, passages: junction.passages,
+    approach: trackDistance(junction.lockAt, track),
+    split: trackDistance(junction.splitAt, track),
+    merge: trackDistance(junction.mergeAt, track),
+  }));
 }
 
 function ease(value: number): number {
@@ -39,72 +54,79 @@ function ease(value: number): number {
   return t * t * (3 - 2 * t);
 }
 
-export function channelProfile(channel: Channel, distance: number, marks: Landmarks): ChannelProfile {
-  if (channel === 'trunk') {
-    const opening = marks.split === null ? 0 : ease(1 + (distance - marks.split) / SPLIT_APPROACH_DISTANCE);
-    const closing = marks.merge === null ? 0 : ease(1 - (distance - marks.merge) / MERGE_FLARE_DISTANCE);
-    const flare = marks.merge !== null && distance >= marks.merge ? closing : opening;
-    // Slide the outer bevels outward as a whole so the roof, floor, and
-    // outside walls meet the two branch profiles at their mouths.
-    return { x: 0, width: 1, spread: MOUTH_OFFSET * flare };
-  }
-  const outgoing = marks.split === null ? 0 : ease((distance - marks.split) / FORK_TURN_DISTANCE);
-  const incoming = marks.merge === null ? 1 : ease((marks.merge - distance) / MERGE_TURN_DISTANCE);
-  const bend = Math.min(outgoing, incoming);
-  const side = channel === 'pressure' ? 1 : -1;
-  return { x: side * (MOUTH_OFFSET + (CRUISE_OFFSET - MOUTH_OFFSET) * bend), width: 1 + bend * (side > 0 ? -0.07 : 0.04), spread: 0 };
+function entryProgress(station: number, junction: JunctionLandmark): number {
+  return ease((station - junction.approach) / (junction.split - junction.approach));
+}
+
+function exitProgress(station: number, junction: JunctionLandmark): number {
+  return ease(1 - (station - junction.merge) / MERGE_FLARE_DISTANCE);
+}
+
+function nearbyJunction(station: number, marks: Landmarks): JunctionLandmark | undefined {
+  return marks.find(junction => junction.approach <= station && station <= junction.merge + MERGE_FLARE_DISTANCE);
+}
+
+export function trunkProfile(station: number, marks: Landmarks): ChannelProfile {
+  const junction = nearbyJunction(station, marks);
+  const flare = !junction ? 0 : station < junction.split ? entryProgress(station, junction) : exitProgress(station, junction);
+  return { x: 0, width: 1, spread: MOUTH_OFFSET * flare };
+}
+
+export function passageProfile(route: Route, station: number, junction: JunctionLandmark): ChannelProfile {
+  const bend = Math.min(ease((station - junction.split) / FORK_TURN_DISTANCE),
+    ease((junction.merge - station) / MERGE_TURN_DISTANCE));
+  const { mouthWidth, width } = junction.passages[route];
+  const throat = ease((station - junction.split) / MOUTH_THROAT_DISTANCE);
+  const untilMerge = ease((junction.merge - station) / 22);
+  return {
+    x: ROUTE_SIDES[route] * (MOUTH_OFFSET + (CRUISE_OFFSET - MOUTH_OFFSET) * bend),
+    width: 1 + (mouthWidth + (width - mouthWidth) * throat - 1) * untilMerge,
+    spread: 0,
+  };
 }
 
 export function profileX(profile: ChannelProfile, x: number): number {
   return profile.x + x * profile.width + Math.sign(x) * profile.spread;
 }
 
-// The rail matches the center of the physical branch at both mouths. It begins
-// its lateral shift after the route decision in the open approach chamber.
-export function railX(route: Route | null, distance: number, marks: Landmarks): number {
-  if (!route || marks.split === null) return 0;
-  const side = route === 'pressure' ? 1 : -1;
-  if (distance < marks.split) {
-    return side * channelProfile('trunk', distance, marks).spread;
+// A junction owns its own choice. Sampling an earlier fork uses that fork's
+// rail even after the crew has picked a different direction farther ahead.
+export function railX(station: number, marks: Landmarks): number {
+  const junction = nearbyJunction(station, marks);
+  if (!junction?.route) return 0;
+  const side = ROUTE_SIDES[junction.route];
+  if (station < junction.split) return side * MOUTH_OFFSET * entryProgress(station, junction);
+  if (station >= junction.merge) return side * MOUTH_OFFSET * exitProgress(station, junction);
+  return passageProfile(junction.route, station, junction).x;
+}
+
+export function flightSection(station: number, marks: Landmarks): { channel: Channel; profile: ChannelProfile } {
+  const junction = nearbyJunction(station, marks);
+  if (junction?.route && station >= junction.split && station < junction.merge) {
+    return { channel: junction.route, profile: passageProfile(junction.route, station, junction) };
   }
-  if (marks.merge !== null && distance > marks.merge) {
-    return side * channelProfile('trunk', distance, marks).spread;
-  }
-  return channelProfile(route, distance, marks).x;
+  return { channel: 'trunk', profile: trunkProfile(station, marks) };
 }
 
-export function flightChannel(route: Route | null, distance: number, marks: Landmarks): Channel {
-  const separated = route && marks.split !== null && distance >= marks.split &&
-    (marks.merge === null || distance < marks.merge);
-  return separated ? route : 'trunk';
-}
-
-export function flightSection(route: Route | null, distance: number, marks: Landmarks): ChannelProfile {
-  const profile = channelProfile(flightChannel(route, distance, marks), distance, marks);
-  return { ...profile, x: profile.x - railX(route, distance, marks) };
-}
-
-export interface ChannelSpan {
-  channel: Channel;
-  start: number;
-  end: number;
-}
+export type ChannelSpan = { start: number; end: number } &
+  ({ channel: 'trunk' } | { channel: Route; junction: JunctionLandmark });
 
 export function cellSpans(index: number, marks: Landmarks): ChannelSpan[] {
   const start = index * CELL_LENGTH;
   const end = start + CELL_LENGTH;
-  if (marks.split === null) return [{ channel: 'trunk', start, end }];
   const spans: ChannelSpan[] = [];
-  const outgoingEnd = Math.min(end, marks.split);
-  if (outgoingEnd > start) spans.push({ channel: 'trunk', start, end: outgoingEnd });
-  const branchStart = Math.max(start, marks.split);
-  const branchEnd = Math.min(end, marks.merge ?? end);
-  if (branchEnd > branchStart) {
+  let cursor = start;
+  for (const junction of marks) {
+    if (junction.merge <= cursor) continue;
+    if (junction.split >= end) break;
+    if (cursor < junction.split) spans.push({ channel: 'trunk', start: cursor, end: junction.split });
+    const branchStart = Math.max(cursor, junction.split);
+    const branchEnd = Math.min(end, junction.merge);
     for (const channel of ['bypass', 'pressure'] as const) {
-      spans.push({ channel, start: branchStart, end: branchEnd });
+      spans.push({ channel, start: branchStart, end: branchEnd, junction });
     }
+    cursor = branchEnd;
   }
-  const returnStart = Math.max(start, marks.merge ?? end);
-  if (end > returnStart) spans.push({ channel: 'trunk', start: returnStart, end });
+  if (cursor < end) spans.push({ channel: 'trunk', start: cursor, end });
   return spans;
 }

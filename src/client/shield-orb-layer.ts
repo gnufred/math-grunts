@@ -1,15 +1,15 @@
 import { Group, Vector3 } from 'three';
 import { clamp } from '../shared/model.ts';
-import type { Route, ShieldOrb, ShieldOrbPosition, Snapshot } from '../shared/model.ts';
+import type { ShieldOrb, ShieldOrbPosition, Snapshot } from '../shared/model.ts';
 import { shieldOrbPosition } from '../shared/shield-orbs.ts';
-import { FLIGHT_CENTER_Y, railX, trackLandmarks } from '../shared/track-layout.ts';
+import { FLIGHT_CENTER_Y, railX } from '../shared/track-layout.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
 import { shieldOrbMesh } from './meshes.ts';
 import { releaseModel } from './release-model.ts';
 
-export function placeShieldOrb(out: Vector3, position: ShieldOrbPosition, distance: number, route: Route | null, marks: Landmarks): Vector3 {
+export function placeShieldOrb(out: Vector3, position: ShieldOrbPosition, distance: number, marks: Landmarks): Vector3 {
   const { x, y, station } = position;
-  return out.set(railX(route, station, marks) + x, FLIGHT_CENTER_Y + y, distance - station);
+  return out.set(railX(station, marks) + x, FLIGHT_CENTER_Y + y, distance - station);
 }
 
 export class ShieldOrbLayer {
@@ -34,9 +34,8 @@ export class ShieldOrbLayer {
     }
   }
 
-  draw(state: Snapshot, time: number, distance: number): void {
+  draw(state: Snapshot, time: number, distance: number, marks: Landmarks): void {
     if (!state.shieldOrbs.length) return;
-    const marks = trackLandmarks(state.track);
     const recoveryAt = state.stage?.kind === 'recovery' ? state.time - state.stage.age : null;
     for (const orb of state.shieldOrbs) {
       const model = this.models.get(orb.id)!;
@@ -45,7 +44,7 @@ export class ShieldOrbLayer {
       const behind = distance - position.station;
       model.visible = age >= 0 && behind < 3.2;
       if (!model.visible) continue;
-      placeShieldOrb(model.position, position, distance, state.route, marks);
+      placeShieldOrb(model.position, position, distance, marks);
       const emerge = clamp(age / 0.23, 0.2, 1);
       const fade = 1 - clamp((behind - 1.4) / 1.8, 0, 1);
       model.scale.setScalar(emerge * fade * (0.95 + 0.07 * Math.sin(age * 5 + orb.id)));

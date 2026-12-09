@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import { TunnelTrack } from '../src/client/tunnel.ts';
-import { channelProfile } from '../src/shared/track-layout.ts';
+import { trunkProfile } from '../src/shared/track-layout.ts';
 
 function nearbyLights(track: TunnelTrack): number[][] {
   const lights: number[][] = [];
@@ -21,7 +21,7 @@ test('comms lights scroll while the race holds and keep their positions on resum
   const sceneryTravel = 21.7;
   const course = new TunnelTrack();
   const comms = new TunnelTrack();
-  comms.setCorridor('trunk', channelProfile('trunk', heldStation, { split: null, merge: null }));
+  comms.setCorridor('trunk', trunkProfile(heldStation, []));
   comms.draw(heldStation);
   const initial = nearbyLights(comms);
   assert.ok(initial.length >= 4);

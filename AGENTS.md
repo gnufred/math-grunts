@@ -11,13 +11,14 @@ These are the current gameplay rules to preserve as the game evolves.
 - Math runs during combat. Story dialogue holds race position, enemies, attacks, and the clock. The cockpit scrolls a single visual corridor during comms. Pilots can steer within the held course section, and the whole room gets the same dialogue.
 - Shield recovery is timed flight after each fight. Each pilot can gather three orbs by steering close in both axes. Orbs are available separately to each pilot, and the race clock keeps running.
 - A wrong or expired shot puts only its pilot in math review. Space finishes the review. The pilot can still steer, and combat and the race clock continue for the whole room.
-- Human collision damage follows the visible tunnel walls and authored debris. The opening is clear, and a continuous wall scrape charges once per contact. Solo wingmates dodge and shoot as cosmetic parts of the formation.
+- Each run starts at route difficulty 1. At every fork Vesper can lower it by one on the left or raise it by one on the right, within 1–5. Keep the number private to the simulation. The HUD describes the mouth and hazards, and neutral steering chooses the easier passage.
+- Grade 1 leaves the center clear from the intake through the boss so a pilot can play by solving math alone. Higher grades keep earlier hazards and add new ones, narrow the walls, and make the next fight tougher. Human collision damage follows the visible walls and obstacles, with one charge per continuous wall scrape. Solo wingmates dodge and shoot as cosmetic parts of the formation.
 - The race starts fresh after a wipe. Best times are stored locally by crew size, and the five-minute cutoff counts active play.
 
 ## Where changes belong
 
 - Keep gameplay rules in `src/game/` so solo and co-op use the same simulation. In multiplayer, `server/rooms.ts` runs the authoritative session and passes snapshots through `src/shared/protocol.ts`.
-- Use `src/shared/track-layout.ts` for the geometry that both rendering and collision depend on. Put changes to encounters, pickups, and debris in `src/game/course.ts` when they belong to the authored level.
+- Tune the five grades in `src/game/difficulty.ts`. `src/game/course.ts` defines the contract beats and builds each passage from the current grade and a seeded course stream. Keep placement variation clear of the grade 1 center line. Use `src/shared/track-layout.ts` for the wall geometry and `src/shared/obstacles.ts` for hazard bounds shared by rendering and collision.
 - Keep forward speed in `src/shared/flight-path.ts`. Convert race time to world distance there so junction geometry, hazards, and the camera follow the same motion through a boost.
 - Keep shield-orb layouts and swept collection in `src/game/shield-recovery.ts`. The renderer and simulation use the same positions from `src/shared/shield-orbs.ts`. Reserve course gates for weapons and bombs.
 - Read the math progression before adding a question family or changing weapon difficulty. Keep prerequisite order and problem generators in `src/game/math-curriculum.ts`. [MATH-PROGRESSION.md](MATH-PROGRESSION.md)
@@ -33,7 +34,7 @@ These are the current gameplay rules to preserve as the game evolves.
 
 - Read [CREW.md](CREW.md) before adding dialogue. It records each pilot's backstory, voice, and relationships, plus what each comms beat can know.
 - Keep story text in `src/game/story/`. Draw complete exchanges on the shared session's story stream so every human in the room hears the same lines.
-- Keep route selection in live flight. Use the HUD guide for directions, difficulty, and time to choose.
+- Keep route selection in live flight. Use the HUD guide for directions, visible hazards, and time to choose.
 
 ## How we iterate
 

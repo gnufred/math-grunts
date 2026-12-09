@@ -4,16 +4,18 @@ import type {
   ShieldOrb, Snapshot, StageView, Steering, StoryLine, TrackView,
 } from '../shared/model.ts';
 import type { GameInput } from '../shared/protocol.ts';
-import { MERGE_APPROACH_SECONDS, PORTAL_AFTER_DECISION, SPLIT_APPROACH_DISTANCE, trackDistance } from '../shared/flight-path.ts';
-import { trackLandmarks } from '../shared/track-layout.ts';
+import { BRANCH_SECONDS, JUNCTION_SECONDS, PORTAL_AFTER_DECISION, trackDistance } from '../shared/flight-path.ts';
+import { routeFromSteering, trackLandmarks } from '../shared/track-layout.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
 import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../shared/shield-orbs.ts';
-import { BRANCHES, EXIT, INTRO } from './course.ts';
-import type { CourseStep } from './course.ts';
+import { CONTRACT, planPassage, ROUTE_NAMES } from './course.ts';
+import type { CourseStep, ForkStep, PassagePlan } from './course.ts';
 import {
-  constrainToTunnel, crossesDebris, DEBRIS_DAMAGE, flightPoint, WALL_DAMAGE, WALL_REARM_DISTANCE, WALL_REARM_SECONDS,
+  constrainFlight, crossesDebris, DEBRIS_DAMAGE, flightPoint, WALL_DAMAGE, WALL_REARM_DISTANCE, WALL_REARM_SECONDS,
 } from './collision.ts';
 import type { FlightPoint } from './collision.ts';
+import { DIFFICULTIES, STARTING_DIFFICULTY } from './difficulty.ts';
+import type { Difficulty } from './difficulty.ts';
 import { ENEMIES, hitEnemy, makeWave, tickEnemies, viewEnemy } from './encounter.ts';
 import type { Enemy } from './encounter.ts';
 import { BOMB, createMathReview, gradeShot, makeQuestion, WEAPONS } from './math.ts';
@@ -29,7 +31,6 @@ const LATERAL_SPEED = 8.5;
 const VERTICAL_SPEED = 6.3;
 const PICKUP_RADIUS = 1.28;
 const SIDE_PICKUP_RADIUS = 1.65;
-const MOUTH_GUIDANCE_CLEARANCE = 0.18;
 const DIALOGUE_AUTO_ADVANCE = 18;
 const MAX_EVENTS = 32;
 const NEUTRAL: Steering = { x: 0, y: 0 };
@@ -51,7 +52,7 @@ interface Player extends PlayerView {
   collectedOrbs: Set<number>;
 }
 
-type ActiveStage = Exclude<CourseStep, { kind: 'dialogue' | 'branch' | 'finish' }> |
+type ActiveStage = Exclude<CourseStep, { kind: 'dialogue' | 'fork' | 'finish' }> | (ForkStep & { seconds: number }) |
   { kind: 'recovery'; id: string; label: string; seconds: number };
 
 interface Dialogue {
@@ -76,6 +77,7 @@ export class GameSession {
   private readonly newSeed: () => number;
   private mathRandom: Random = seededRandom(0);
   private storyRandom: Random = seededRandom(0);
+  private courseRandom: Random = seededRandom(0);
   private job: Job = JOBS[0];
   private runId: string | null = null;
   private revision = 0;
@@ -89,7 +91,9 @@ export class GameSession {
   private wavePilots = 1;
   private shieldOrbs: ShieldOrb[] = [];
   private route: Route | null = null;
-  private track: TrackView = { splitAt: null, mergeAt: null };
+  private track: TrackView = { junctions: [] };
+  private difficulty: Difficulty = STARTING_DIFFICULTY;
+  private upcomingPassages: Record<Route, PassagePlan> | null = null;
   private debris: DebrisView[] = [];
   private result: RunResult | null = null;
   private crewSize = 1;
@@ -206,7 +210,7 @@ export class GameSession {
       // Split ticks at timed decisions so steering in the following stretch
       // can't change a collection or route choice that just ended.
       const { kind } = this.stage;
-      const boundary = kind === 'fork' || kind === 'recovery' ? this.stageStarted + this.stage.seconds : end;
+      const boundary = kind === 'combat' ? end : this.stageStarted + this.stage.seconds;
       this.flyTo(Math.min(end, boundary));
     }
   }
@@ -293,6 +297,7 @@ export class GameSession {
     // Keep dialogue on its own stream so another math attempt can't change
     // the story we already committed to for this run.
     this.storyRandom = seededRandom(seed ^ 0x85ebca6b);
+    this.courseRandom = seededRandom(seed ^ 0x9e3779b9);
     this.job = pick(this.storyRandom, JOBS);
     this.runId = crypto.randomUUID();
     this.time = 0;
@@ -300,11 +305,13 @@ export class GameSession {
     this.stageStarted = 0;
     this.result = null;
     this.route = null;
-    this.track = { splitAt: null, mergeAt: null };
+    this.track = { junctions: [] };
+    this.difficulty = STARTING_DIFFICULTY;
+    this.upcomingPassages = null;
     this.debris = [];
     this.enemies = [];
     this.shieldOrbs = [];
-    this.remaining = INTRO.slice();
+    this.remaining = CONTRACT.slice();
     this.events = [];
     this.counters = { kills: 0, correct: 0, attempted: 0 };
     this.crewSize = crew.length;
@@ -330,7 +337,9 @@ export class GameSession {
     this.shieldOrbs = [];
     this.events = [];
     this.route = null;
-    this.track = { splitAt: null, mergeAt: null };
+    this.track = { junctions: [] };
+    this.difficulty = STARTING_DIFFICULTY;
+    this.upcomingPassages = null;
     this.debris = [];
     for (const player of this.players.values()) {
       player.weaponCycle = { mode: 'rearming', readyAt: 0 };
@@ -349,27 +358,21 @@ export class GameSession {
       this.finish('complete');
       return;
     }
-    if (next.kind === 'branch') {
-      this.remaining = [...BRANCHES[this.route ?? 'bypass'], ...EXIT, ...this.remaining];
-      this.nextStep();
-      return;
-    }
     if (next.kind === 'dialogue') {
       this.beginDialogue(next.beat);
       return;
     }
-    this.stage = next;
+    this.stage = next.kind === 'fork' ? { ...next, seconds: JUNCTION_SECONDS } : next;
     this.stageStarted = this.time;
     this.phase = 'flying';
     if (next.kind === 'fork') {
-      // The stage deadline locks the route. Publish the mouth as soon as the
-      // choice opens so the HUD and physical fork use the same timeline.
-      this.track.splitAt = this.stageStarted + next.seconds + PORTAL_AFTER_DECISION;
-    }
-    if (next.kind === 'combat') {
+      this.openJunction(next);
+    } else if (next.kind === 'combat') {
       const pilots = this.livingPlayers();
       this.wavePilots = Math.max(1, pilots.length);
-      this.enemies = makeWave(next.enemies, pilots.map(player => player.id), this.time, () => ++this.serial);
+      const tuning = DIFFICULTIES[this.difficulty].combat;
+      const enemies = tuning.escort && next.escort ? [next.enemy, next.escort] : [next.enemy];
+      this.enemies = makeWave(enemies, pilots.map(player => player.id), this.time, tuning, () => ++this.serial);
       for (const player of this.players.values()) {
         player.collectedOrbs.clear();
         if (player.weaponCycle.mode !== 'reviewing') player.weaponCycle = { mode: 'rearming', readyAt: this.time + 0.45 };
@@ -382,32 +385,36 @@ export class GameSession {
     }
   }
 
+  private openJunction(fork: ForkStep): void {
+    const bypass = planPassage(fork, this.difficulty, 'bypass', this.courseRandom);
+    const pressure = planPassage(fork, this.difficulty, 'pressure', this.courseRandom);
+    this.upcomingPassages = { bypass, pressure };
+    const lockAt = this.time + JUNCTION_SECONDS;
+    const splitAt = lockAt + PORTAL_AFTER_DECISION;
+    this.track = { junctions: [...this.track.junctions, {
+      id: fork.id, lockAt, splitAt, mergeAt: splitAt + BRANCH_SECONDS, route: null,
+      passages: { bypass: bypass.view, pressure: pressure.view },
+    }] };
+  }
+
   private movePilots(delta: number, previousTime = this.time): void {
     const advancing = this.time > previousTime;
     const before = trackDistance(previousTime, this.track);
     const after = trackDistance(this.time, this.track);
     const marks = trackLandmarks(this.track);
-    const mouth = this.route && marks.split !== null && after >= marks.split - SPLIT_APPROACH_DISTANCE && after < marks.split
-      ? marks.split : null;
     if (advancing) this.debris = this.debris.filter(obstacle => obstacle.at >= previousTime - 2);
 
     // Only human-controlled, living craft exist in the authoritative player
     // list. Keep a contact latched while the pilot holds an arrow into a wall.
     for (const player of this.livingPlayers()) {
-      const from = flightPoint(player, before, this.route, marks);
+      const from = flightPoint(player, before, marks);
       const move = {
         x: player.x + player.steering.x * delta * LATERAL_SPEED,
         y: player.y + player.steering.y * delta * VERTICAL_SPEED,
       };
-      const contact = constrainToTunnel(move, this.route, after, marks);
-      // Once the route locks, the squad's guidance fits personal steering
-      // through that mouth. Build a little clearance for the narrowing bend
-      // beyond it. Only the surrounding physical walls deal damage.
-      const guideMargin = mouth === null ? 0 : (1 - (mouth - after) / SPLIT_APPROACH_DISTANCE) * MOUTH_GUIDANCE_CLEARANCE;
-      const position = mouth === null ? contact.position :
-        constrainToTunnel(contact.position, this.route, mouth, marks, guideMargin).position;
-      player.x = position.x;
-      player.y = position.y;
+      const contact = constrainFlight(player, move, before, after, marks);
+      player.x = contact.position.x;
+      player.y = contact.position.y;
       if (contact.clearance >= WALL_REARM_DISTANCE) player.touchingWall = false;
       // Comms keeps the same wall limits. Damage contacts resume with the rail.
       if (!advancing) continue;
@@ -419,10 +426,10 @@ export class GameSession {
         player.touchingWall = true;
       }
 
-      const to = flightPoint(player, after, this.route, marks);
+      const to = flightPoint(player, after, marks);
       for (const obstacle of this.debris) {
         if (player.shield <= 0) break;
-        if (!player.debrisHits.has(obstacle.id) && crossesDebris(from, to, obstacle, this.route, marks)) {
+        if (!player.debrisHits.has(obstacle.id) && crossesDebris(from, to, obstacle, marks)) {
           player.debrisHits.add(obstacle.id);
           this.damagePilot(player, DEBRIS_DAMAGE, 'debris');
         }
@@ -432,8 +439,6 @@ export class GameSession {
   }
 
   private beginDialogue(beat: StoryBeat): void {
-    // Let clients build the merge geometry downrange before the crew leaves salvage comms.
-    if (beat === 'salvage') this.track.mergeAt = this.time + MERGE_APPROACH_SECONDS;
     this.phase = 'dialogue';
     this.retireUnfiredShots();
     this.dialogue = {
@@ -471,11 +476,17 @@ export class GameSession {
   }
 
   private commitRoute(): void {
-    // Resolve at the junction plane once. Lateral movement is personal on
-    // either side of it, but the rail and route belong to the whole crew.
+    const junction = this.track.junctions.at(-1);
+    if (!junction || !this.upcomingPassages) throw new Error('Expected two planned passages at the junction.');
     const leader = this.players.get(this.leaderId);
-    this.route = leader && leader.x > 0.5 ? 'pressure' : 'bypass';
-    this.emit({ type: 'route', text: this.route === 'pressure' ? 'Pressure Line locked' : 'Flood Bypass locked' });
+    const route = routeFromSteering(leader?.x ?? 0);
+    const chosen = this.upcomingPassages[route];
+    this.difficulty = chosen.difficulty;
+    this.route = route;
+    this.track = { junctions: [...this.track.junctions.slice(0, -1), { ...junction, route }] };
+    this.upcomingPassages = null;
+    this.remaining.unshift(chosen.travel);
+    this.emit({ type: 'route', text: `${ROUTE_NAMES[route]} locked` });
   }
 
   private collectAtGate(stageId: string, pickup: PickupView, previousX: ReadonlyMap<string, number>, progress: number): void {
@@ -507,7 +518,7 @@ export class GameSession {
     for (const orb of this.shieldOrbs) {
       if (player.collectedOrbs.size >= ORBS_PER_PILOT) return;
       if (player.collectedOrbs.has(orb.id)) continue;
-      const contact = shieldOrbContact(orb, from, to, previousTime, this.time, this.stageStarted, this.track, this.route, marks);
+      const contact = shieldOrbContact(orb, from, to, previousTime, this.time, this.stageStarted, this.track, marks);
       if (contact === null) continue;
       const at = previousTime + (this.time - previousTime) * contact;
       const position = shieldOrbPosition(orb, at, this.track, this.stageStarted);

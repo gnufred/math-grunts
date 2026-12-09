@@ -1,9 +1,12 @@
 import { BOMB, WEAPONS } from '../game/math.ts';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { ENEMIES } from '../game/encounter.ts';
+import { ROUTE_NAMES } from '../game/course.ts';
 import { clamp, PILOTS, RUN_LIMIT } from '../shared/model.ts';
 import type { GameEvent, PickupResult, PilotId, PlayerView, QuestionView, Snapshot, StageView } from '../shared/model.ts';
+import { obstacleHalfSize } from '../shared/obstacles.ts';
 import { ORBS_PER_PILOT, SHIELD_ORB_COLOR, SHIELD_PER_ORB } from '../shared/shield-orbs.ts';
+import { routeFromSteering } from '../shared/track-layout.ts';
 import { APP_VERSION } from '../shared/version.ts';
 import { crewSlots } from './crew-roster.ts';
 import type { CrewSlot } from './crew-roster.ts';
@@ -26,9 +29,8 @@ const modes = [
     { action: 'join', name: 'Join crew', detail: 'Enter a room code', icon: '⌁' },
   ] : []),
 ];
-const routeNames = { bypass: 'Flood Bypass', pressure: 'Pressure Line' } as const;
-// Recovery adds timed flight to the course, so older runs are a different record.
-const COURSE_RECORD_VERSION = 2;
+// Repeated junctions change the length of the course and its encounters.
+const COURSE_RECORD_VERSION = 3;
 
 function esc(value: string): string {
   return value.replace(/[&<>"']/g, character => ({
@@ -420,7 +422,7 @@ export class CockpitUI {
     if (!self) return;
     this.get('fire-keys').hidden = state.phase !== 'flying' || state.stage?.kind === 'recovery' || Boolean(state.mathReview);
     this.get('stage-label').textContent = state.stage?.label ?? 'Sewage Intake';
-    this.get('race-route').textContent = state.route ? `${routeNames[state.route]} · 5:00 cutoff` : '5:00 cutoff';
+    this.get('race-route').textContent = state.route ? `${ROUTE_NAMES[state.route]} · 5:00 cutoff` : '5:00 cutoff';
     this.root.dataset.shield = String(self.shield);
     const weapon = WEAPONS[self.weapon];
     const weaponLabel = this.get('weapon-label');
@@ -478,11 +480,15 @@ export class CockpitUI {
       this.get('target-status').textContent = enemy.phase === 2 ? 'Linked shields' : `${enemy.shield} / ${enemy.maxShield} shield · ${state.enemies.length} contacts`;
     }
     const warning = state.enemies.some(target => target.targetIds.includes(self.id) && target.attackingIn <= 1.4);
-    const debris = state.debris.some(object => object.at - state.time <= 1.7 && object.at >= state.time &&
-      Math.abs(object.x - self.x) <= object.radius + 1.36 && Math.abs(object.y - self.y) <= object.radius + 0.43);
+    const obstacle = state.debris.find(object => {
+      const size = obstacleHalfSize(object);
+      return object.at - state.time <= 1.7 && object.at >= state.time &&
+        Math.abs(object.x - self.x) <= size.x + 1.36 && Math.abs(object.y - self.y) <= size.y + 0.43;
+    });
     const incoming = this.get('incoming');
-    incoming.hidden = state.phase !== 'flying' || (!warning && !debris);
-    incoming.textContent = warning ? 'Incoming fire' : 'Debris ahead';
+    incoming.hidden = state.phase !== 'flying' || (!warning && !obstacle);
+    incoming.textContent = warning ? 'Incoming fire' : obstacle?.kind === 'pillar' || obstacle?.kind === 'beam' ?
+      'Obstacle ahead' : 'Debris ahead';
   }
 
   private renderGuide(state: Snapshot, self: PlayerView): void {
@@ -505,17 +511,19 @@ export class CockpitUI {
     } else if (stage?.kind === 'recovery') {
       this.renderRecoveryGuide(box, stage);
     } else if (stage?.kind === 'fork') {
+      const junction = state.track.junctions.find(candidate => candidate.id === stage.id);
+      if (!junction) return;
       const leader = state.players.find(player => player.id === state.leaderId) ?? self;
-      const selected = leader.x > 0.5 ? 'pressure' : 'bypass';
-      const key = `fork:${leader.id}:${selected}`;
+      const selected = routeFromSteering(leader.x);
+      const key = `fork:${stage.id}:${leader.id}:${selected}`;
       if (this.stageKey !== key) {
         box.innerHTML = `<div class="route-guide-heading">
             <span class="guide-caption">${leader.id === self.id ? 'Steer left or right' : `${PILOTS[leader.pilot].name} chooses the route`}</span>
             <span class="route-deadline" role="timer">Locks in <strong data-route-time></strong></span>
           </div>
           <div class="guide-grid">
-            <div class="guide-item" data-selected="${selected === 'bypass'}" aria-current="${selected === 'bypass'}"><i>LEFT</i><b>Flood Bypass</b><span>Safer · Longer</span></div>
-            <div class="guide-item" data-selected="${selected === 'pressure'}" aria-current="${selected === 'pressure'}"><i>RIGHT</i><b>Pressure Line</b><span>Harder · Shortcut</span></div>
+            <div class="guide-item" data-selected="${selected === 'bypass'}" aria-current="${selected === 'bypass'}"><i>LEFT · EASIER</i><b>${ROUTE_NAMES.bypass}</b><span>${junction.passages.bypass.hazardLabel}</span></div>
+            <div class="guide-item" data-selected="${selected === 'pressure'}" aria-current="${selected === 'pressure'}"><i>RIGHT · HARDER</i><b>${ROUTE_NAMES.pressure}</b><span>${junction.passages.pressure.hazardLabel}</span></div>
           </div>`;
         this.stageKey = key;
       }
@@ -667,7 +675,7 @@ export class CockpitUI {
       cause.textContent = result.bombFailure ? `Math Bomb backblast · ${MATH_FAILURE_LABELS[result.bombFailure]}` : '';
       this.get('result-time').textContent = timecode(result.time);
       this.get('result-stats').innerHTML = `<span>Contract <b>${esc(result.job)}</b></span>
-        <span>Route <b>${result.route ? routeNames[result.route] : 'Intake'}</b></span>
+        <span>Last route <b>${result.route ? ROUTE_NAMES[result.route] : 'Intake'}</b></span>
         <span>Local best · ${result.crewSize} pilot${result.crewSize === 1 ? '' : 's'} <b>${best === null ? '—' : timecode(best)}</b></span>
         <span>Correct shots <b>${result.correct} / ${result.attempted}</b></span><span>Contacts cleared <b>${result.kills}</b></span>`;
     }

@@ -1,6 +1,6 @@
 import { enemyFlightOffset } from '../shared/enemy-flight.ts';
 import { clamp } from '../shared/model.ts';
-import type { Route, ShieldOrb, TrackView } from '../shared/model.ts';
+import type { ShieldOrb, TrackView } from '../shared/model.ts';
 import { ORBS_PER_PILOT, shieldOrbPosition } from '../shared/shield-orbs.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
 import { closestContact, flightPoint } from './collision.ts';
@@ -33,12 +33,12 @@ export function scatterShieldOrbs(enemy: Enemy, time: number, pilots: number, ne
 }
 
 export function shieldOrbContact(orb: ShieldOrb, from: FlightPoint, to: FlightPoint, previousTime: number, time: number,
-  recoveryAt: number, track: TrackView, route: Route | null, marks: Landmarks): number | null {
+  recoveryAt: number, track: TrackView, marks: Landmarks): number | null {
   const before = shieldOrbPosition(orb, previousTime, track, recoveryAt);
   const after = shieldOrbPosition(orb, time, track, recoveryAt);
   if (to.distance < Math.min(before.station, after.station) - ORB_REACH.distance ||
       from.distance > Math.max(before.station, after.station) + ORB_REACH.distance) return null;
-  const targetFrom = flightPoint(before, before.station, route, marks);
-  const targetTo = flightPoint(after, after.station, route, marks);
+  const targetFrom = flightPoint(before, before.station, marks);
+  const targetTo = flightPoint(after, after.station, marks);
   return closestContact(from, to, targetFrom, targetTo, ORB_REACH);
 }

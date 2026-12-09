@@ -7,13 +7,15 @@ import { enemyFlightOffset } from '../shared/enemy-flight.ts';
 import { clamp, PILOTS } from '../shared/model.ts';
 import type { EnemyKind, GameEvent, PickupResult, PickupView, PilotId, ShieldPickup, Snapshot } from '../shared/model.ts';
 import { PICKUP_DETAILS } from '../game/pickups.ts';
+import { constrainToTunnel } from '../game/collision.ts';
 import { FlightEffects } from './effects.ts';
 import { debrisMesh, enemyMesh, pickupMesh } from './meshes.ts';
 import { releaseModel } from './release-model.ts';
 import { shipMesh } from './ships/models.ts';
 import { escortDodge } from './escort.ts';
-import { FORWARD_SPEED, PORTAL_AFTER_DECISION, trackDistance, trackSpeed } from '../shared/flight-path.ts';
-import { channelProfile, flightChannel, FLIGHT_CENTER_Y, railX, trackLandmarks } from '../shared/track-layout.ts';
+import { FORWARD_SPEED, trackDistance, trackSpeed } from '../shared/flight-path.ts';
+import { flightSection, FLIGHT_CENTER_Y, railX, trackLandmarks } from '../shared/track-layout.ts';
+import type { Landmarks } from '../shared/track-layout.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
 import { TunnelTrack } from './tunnel.ts';
 import { WingmateLayer } from './wingmate-layer.ts';
@@ -84,6 +86,7 @@ export class TunnelScene {
     color: '#b8aeb7', vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false,
   });
   private state: Snapshot | null = null;
+  private marks: Landmarks = [];
   private receivedAt = 0;
   private lastFrame = 0;
   private renderedTime = 0;
@@ -123,6 +126,7 @@ export class TunnelScene {
 
   update(state: Snapshot | null): void {
     const now = performance.now() / 1000;
+    this.marks = trackLandmarks(state?.track);
     const run = state?.runId ?? null;
     const newRun = run !== this.lastRun;
     if (newRun) {
@@ -137,11 +141,10 @@ export class TunnelScene {
     const wasComms = this.state?.phase === 'dialogue';
     if (state?.phase === 'dialogue' && (!wasComms || newRun)) {
       const station = trackDistance(state.time, state.track);
-      const marks = trackLandmarks(state.track);
-      const channel = flightChannel(state.route, station, marks);
+      const { channel, profile } = flightSection(station, this.marks);
       // Scroll one cross-section from the held route. The real course keeps
       // its branches and hazards ready behind this view.
-      this.commsTrack.setCorridor(channel, channelProfile(channel, station, marks));
+      this.commsTrack.setCorridor(channel, profile);
     } else if (wasComms && state?.phase !== 'dialogue') {
       // Keep every nearby rib and light at its last visual position when the
       // scan of the real track resumes at the same race station.
@@ -150,7 +153,7 @@ export class TunnelScene {
     }
     if (this.state?.time !== state?.time || this.state?.phase !== state?.phase) this.receivedAt = now;
     this.state = state;
-    this.track.setTrack(state?.track);
+    this.track.setTrack(this.marks);
     this.syncEnemies(state);
     // Keep the previous model positions until this packet's bursts have an
     // origin, even when the last enemy also advanced the stage.
@@ -185,10 +188,9 @@ export class TunnelScene {
     const speed = state?.phase === 'flying' ? trackSpeed(flightTime, state.track) : FORWARD_SPEED;
     const scenerySpeed = comms ? COMMS_SPEED * (this.reduceMotion.matches ? 0.5 : 1) : speed;
     const boost = clamp((speed / FORWARD_SPEED - 1) / 2.8, 0, 1);
-    const marks = trackLandmarks(state?.track);
-    const center = railX(state?.route ?? null, distance, marks);
+    const center = railX(distance, this.marks);
 
-    const ahead = comms ? center : railX(state?.route ?? null, distance + 16, marks);
+    const ahead = comms ? center : railX(distance + 16, this.marks);
     this.aimCamera(atBay, comms, now, dt, center, ahead, boost);
     this.setFog(distance, state, dt);
     this.track.group.visible = !comms;
@@ -209,7 +211,7 @@ export class TunnelScene {
       if (!comms) {
         this.drawEnemies(state, distance, flightTime);
         this.drawPickups(state, distance, now);
-        this.shieldOrbs.draw(state, flightTime, distance);
+        this.shieldOrbs.draw(state, flightTime, distance, this.marks);
         this.drawDebris(state, distance, flightTime);
         this.escortFire(state, flightTime, now);
       }
@@ -228,7 +230,7 @@ export class TunnelScene {
     // A held arrow, answer, and room ticks can all send snapshots. Sampling
     // slightly behind the race clock lets the scene advance through their
     // timing jitter without moving the tunnel backward on packet arrival.
-    const lock = !this.state.route && this.state.track.splitAt !== null ? this.state.track.splitAt - PORTAL_AFTER_DECISION : Infinity;
+    const lock = this.state.track.junctions.findLast(junction => junction.route === null)?.lockAt ?? Infinity;
     const estimate = Math.min(lock, this.state.time + clamp(now - this.receivedAt, 0, 0.085) - FEED_DELAY);
     const gap = Math.max(0, estimate - this.renderedTime);
     this.renderedTime += Math.min(gap, dt * clamp(1 + (gap - dt) * 8, 0.65, 2.2));
@@ -248,7 +250,7 @@ export class TunnelScene {
   }
 
   private setFog(distance: number, state: Snapshot | null, dt: number): void {
-    const channel = flightChannel(state?.route ?? null, distance, trackLandmarks(state?.track));
+    const { channel } = flightSection(distance, this.marks);
     let accent = '#392930';
     if (channel === 'bypass') accent = '#293c43';
     if (channel === 'pressure') accent = '#4c302c';
@@ -282,7 +284,7 @@ export class TunnelScene {
     const active = state?.runId ? state.players.filter(player => player.shield > 0 && player.connected) : [];
     const ids = new Set(active.map(player => player.id));
     const distance = trackDistance(state?.time ?? 0, state?.track);
-    const center = railX(state?.route ?? null, distance, trackLandmarks(state?.track));
+    const center = railX(distance, this.marks);
     for (const player of active) {
       const parent = player.id === state?.selfId ? this.scene : this.wingmates.ships;
       this.addShip(player.id, player.pilot, center, player.x, FLIGHT_CENTER_Y + player.y, parent);
@@ -318,7 +320,6 @@ export class TunnelScene {
 
   private drawShips(state: Snapshot, distance: number, center: number, speed: number, now: number, dt: number): void {
     const ease = 1 - Math.exp(-13 * dt);
-    const marks = trackLandmarks(state.track);
     const soloDrift = state.phase === 'dialogue' ? 0.21 : 0.078;
     const drift = state.online ? 0 : soloDrift;
     for (const [index, player] of state.players.entries()) {
@@ -339,10 +340,11 @@ export class TunnelScene {
         x: slot.x + Math.sin(now * 1.13 + index * 2.3) * 0.72,
         y: slot.y + Math.cos(now * 1.65 + index * 2.1) * 0.49 - FLIGHT_CENTER_Y,
       };
-      const y = escortDodge(base, distance - z, state.debris, speed);
-      if (Math.abs(y - base.y) > 0.1) dodging++;
-      const rail = railX(state.route, distance - z, marks);
-      this.positionShip(ship, rail, base.x, y + FLIGHT_CENTER_Y, z, dt, ease);
+      const station = distance - z;
+      const dodge = escortDodge(base, station, state.debris, speed);
+      if (Math.hypot(dodge.x - base.x, dodge.y - base.y) > 0.1) dodging++;
+      const { position } = constrainToTunnel(dodge, station, this.marks);
+      this.positionShip(ship, railX(station, this.marks), position.x, position.y + FLIGHT_CENTER_Y, z, dt, ease);
     }
     this.canvas.dataset.escortsDodging = String(dodging);
   }
@@ -363,13 +365,12 @@ export class TunnelScene {
 
   private syncEnemies(state: Snapshot | null): void {
     if (!state) return;
-    const marks = trackLandmarks(state.track);
     const station = trackDistance(state.time, state.track);
     for (const enemy of state.enemies) {
       if (this.enemies.has(enemy.id)) continue;
       const group = enemyMesh(enemy.kind);
       const { x, y, depth } = enemyFlightOffset(enemy, state.time);
-      group.position.set(railX(state.route, station + depth, marks) + x, FLIGHT_CENTER_Y + y, -depth);
+      group.position.set(railX(station + depth, this.marks) + x, FLIGHT_CENTER_Y + y, -depth);
       group.scale.setScalar(0.35);
       this.enemies.set(enemy.id, { group, kind: enemy.kind });
       this.courseObjects.add(group);
@@ -377,14 +378,13 @@ export class TunnelScene {
   }
 
   private drawEnemies(state: Snapshot, distance: number, time: number): void {
-    const marks = trackLandmarks(state.track);
     for (const enemy of state.enemies) {
       const model = this.enemies.get(enemy.id);
       if (!model) continue;
       const { group } = model;
       const boss = enemy.kind === 'moon';
       const { x, y, depth, arrival } = enemyFlightOffset(enemy, time);
-      group.position.set(railX(state.route, distance + depth, marks) + x, FLIGHT_CENTER_Y + y, -depth);
+      group.position.set(railX(distance + depth, this.marks) + x, FLIGHT_CENTER_Y + y, -depth);
       group.rotation.z = Math.sin(time * 2.1 + enemy.id) * (boss ? 0.035 : 0.16);
       group.rotation.y = Math.sin(time * 1.2 + enemy.id) * 0.18;
       const warn = enemy.attackingIn <= 1.25;
@@ -406,7 +406,6 @@ export class TunnelScene {
   }
 
   private drawPickups(state: Snapshot, distance: number, now: number): void {
-    const marks = trackLandmarks(state.track);
     for (const [key, pickup] of this.pickups) {
       const station = trackDistance(pickup.at, state.track);
       const offset = distance - station;
@@ -415,7 +414,7 @@ export class TunnelScene {
         this.pickups.delete(key);
         continue;
       }
-      pickup.group.position.set(pickup.x + railX(state.route, station, marks), PICKUP_HEIGHT, offset);
+      pickup.group.position.set(pickup.x + railX(station, this.marks), PICKUP_HEIGHT, offset);
       const arrival = 0.43 + clamp((now - pickup.spottedAt) * 1.8, 0, 0.57);
       const passing = 1 - clamp((offset - 1) / 3, 0, 1);
       pickup.group.scale.setScalar(arrival * passing);
@@ -445,13 +444,12 @@ export class TunnelScene {
   }
 
   private drawDebris(state: Snapshot, distance: number, time: number): void {
-    const marks = trackLandmarks(state.track);
     for (const obstacle of state.debris) {
       const group = this.obstacles.get(obstacle.id);
       if (!group) continue;
       const { station } = obstacle;
-      group.position.set(obstacle.x + railX(state.route, station, marks), FLIGHT_CENTER_Y + obstacle.y, distance - station);
-      group.rotation.set(obstacle.id + time * 0.26, obstacle.id * 0.7 + time * 0.29, obstacle.id * 0.5);
+      group.position.set(obstacle.x + railX(station, this.marks), FLIGHT_CENTER_Y + obstacle.y, distance - station);
+      if ('radius' in obstacle) group.rotation.set(obstacle.id + time * 0.26, obstacle.id * 0.7 + time * 0.29, obstacle.id * 0.5);
     }
   }
 
@@ -543,7 +541,7 @@ export class TunnelScene {
     const { color } = PICKUP_DETAILS[item];
     const station = trackDistance(pickup.at, state.track);
     const origin = new Vector3(
-      x + railX(state.route, station, trackLandmarks(state.track)), PICKUP_HEIGHT,
+      x + railX(station, this.marks), PICKUP_HEIGHT,
       trackDistance(this.renderedTime, state.track) - station,
     );
     const key = pickupKey(pickup.stageId, pickup.gate);
@@ -563,7 +561,7 @@ export class TunnelScene {
     const state = this.state;
     if (state?.phase !== 'flying' || state.time - pickup.at > PICKUP_CUE_MAX_AGE) return;
     const distance = trackDistance(this.renderedTime, state.track);
-    const origin = placeShieldOrb(new Vector3(), pickup.position, distance, state.route, trackLandmarks(state.track));
+    const origin = placeShieldOrb(new Vector3(), pickup.position, distance, this.marks);
     this.effects.burst(origin, 1.05, ['#e5ffff', SHIELD_ORB_COLOR, '#53adc5'], time, seed);
     if (ship && pickup.restored > 0) {
       this.effects.transferPickup(origin, ship, pickupIconTexture('shield'), SHIELD_ORB_COLOR, time);

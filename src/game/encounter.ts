@@ -1,4 +1,5 @@
 import type { EnemyKind, EnemyView } from '../shared/model.ts';
+import type { CombatTuning } from './difficulty.ts';
 
 export const ENEMIES = {
   auditor: { name: 'Piss Auditor', shield: 34, interval: 5.4, first: 4.3, damage: 12, color: '#b8cc86' },
@@ -19,6 +20,7 @@ export interface Enemy {
   attackAt: number;
   assignee: string | null;
   printed: boolean;
+  tuning: CombatTuning;
 }
 
 export interface EnemyAttack {
@@ -29,28 +31,29 @@ export interface EnemyAttack {
 
 const lanes = [-3.6, 3.6, -1.6, 1.6, 0, 4.7, -4.7, 0.5];
 
-function makeEnemy(id: number, kind: EnemyKind, slot: number, groupSize: number, now: number, assignee: string | null): Enemy {
+function makeEnemy(id: number, kind: EnemyKind, slot: number, groupSize: number, now: number, assignee: string | null,
+  tuning: CombatTuning): Enemy {
   const solo = groupSize === 1;
   const info = ENEMIES[kind];
-  const shield = info.shield * (kind === 'moon' ? groupSize : 1);
+  const shield = Math.round(info.shield * tuning.shield * (kind === 'moon' ? groupSize : 1));
   return {
     id, kind, shield, maxShield: shield,
     x: kind === 'moon' || solo ? 0 : lanes[slot % lanes.length],
     depth: kind === 'moon' ? 30 : 20 + (slot % 3) * 7,
     spawnedAt: now,
-    attackAt: now + info.first + (slot % 4) * 0.32,
-    assignee, printed: false,
+    attackAt: now + info.first * tuning.interval + (slot % 4) * 0.32,
+    assignee, printed: false, tuning,
   };
 }
 
 // Replicating the authored pack per pilot increases the number of targets
 // without multiplying the damage from each attack. The solo boss is a single
 // target at any size, so scale its health and threaten each living ship instead.
-export function makeWave(kinds: EnemyKind[], pilots: string[], now: number, nextId: () => number): Enemy[] {
+export function makeWave(kinds: EnemyKind[], pilots: string[], now: number, tuning: CombatTuning, nextId: () => number): Enemy[] {
   return kinds.flatMap((kind, kindIndex) => {
     const copies = kind === 'moon' ? 1 : pilots.length;
     return Array.from({ length: copies }, (_, index) => {
-      return makeEnemy(nextId(), kind, kindIndex * pilots.length + index, pilots.length, now, pilots[index] ?? null);
+      return makeEnemy(nextId(), kind, kindIndex * pilots.length + index, pilots.length, now, pilots[index] ?? null, tuning);
     });
   });
 }
@@ -89,7 +92,7 @@ export function tickEnemies(enemies: Enemy[], living: string[], now: number, nex
     }
     if (enemy.kind === 'printer' && !enemy.printed && enemy.shield < enemy.maxShield * 0.74) {
       enemy.printed = true;
-      const cutlet = makeEnemy(nextId(), 'cutlet', enemy.id, living.length, now, enemy.assignee);
+      const cutlet = makeEnemy(nextId(), 'cutlet', enemy.id, living.length, now, enemy.assignee, enemy.tuning);
       cutlet.x = enemy.x <= 0 ? enemy.x + 2.2 : enemy.x - 2.2;
       cutlet.depth = enemy.depth - 6;
       printed.push(cutlet);
@@ -97,8 +100,9 @@ export function tickEnemies(enemies: Enemy[], living: string[], now: number, nex
     if (now < enemy.attackAt) continue;
     const info = ENEMIES[enemy.kind];
     const phaseTwo = enemyPhase(enemy) === 2;
-    enemy.attackAt = now + info.interval - (phaseTwo ? 0.9 : 0);
-    attacks.push({ source: enemy, targets: enemyTargets(enemy, living), damage: info.damage + (phaseTwo ? 3 : 0) });
+    enemy.attackAt = now + (info.interval - (phaseTwo ? 0.9 : 0)) * enemy.tuning.interval;
+    const damage = Math.round((info.damage + (phaseTwo ? 3 : 0)) * enemy.tuning.damage);
+    attacks.push({ source: enemy, targets: enemyTargets(enemy, living), damage });
   }
   enemies.push(...printed);
   return attacks;

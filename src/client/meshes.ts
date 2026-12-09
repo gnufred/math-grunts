@@ -141,6 +141,25 @@ export function shieldOrbMesh(): Group {
 export function debrisMesh(obstacle: DebrisView): Group {
   const root = new Group();
   const warning = matte('#eab453');
+  if ('halfSize' in obstacle) {
+    const { x, y, z } = obstacle.halfSize;
+    const metal = matte('#625540');
+    root.add(part(box, metal, 0, 0, 0, x * 2, y * 2, z * 2));
+    if (obstacle.kind === 'pillar') {
+      for (const height of [-y * 0.78, -y * 0.52, y * 0.51, y * 0.77]) {
+        root.add(part(box, warning, 0, height, z + 0.023, x * 1.72, 0.32, 0.06));
+      }
+    } else {
+      const edge = obstacle.y > 1.5 ? -y : y;
+      root.add(part(box, warning, 0, edge * 0.95, z + 0.02, x * 2, 0.19, 0.065));
+      for (let index = -3; index <= 3; index++) {
+        const stripe = part(box, warning, index * x * 0.25, edge * 0.57, z + 0.04, 0.25, y * 0.62, 0.06);
+        stripe.rotation.z = -0.5;
+        root.add(stripe);
+      }
+    }
+    return root;
+  }
   if (obstacle.kind === 'canister') {
     root.add(part(pipe, matte('#7e696b'), 0, 0, 0, 0.61, 1.55, 0.61));
     for (const y of [-0.54, 0.54]) {

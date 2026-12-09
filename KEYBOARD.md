@@ -13,6 +13,8 @@
 
 Steering moves your ship within the tunnel cross-section. During crew dialogue the rail, race clock, attacks, damage checks, and pickups hold. The ship still respects the walls. The race clock and combat continue during math review. Use Tab to reach the individual problems in a Math Bomb review and Enter to open one.
 
+At a junction, Vesper steers **←** for an easier passage or **→** for a harder one. The highlighted passage locks for the whole squad when the countdown ends. A centered Vesper takes the easier passage.
+
 ## Menus and Shipyard
 
 | Where | Key | Action |

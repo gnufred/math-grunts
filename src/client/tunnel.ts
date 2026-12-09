@@ -3,13 +3,11 @@ import {
   Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, Shape, ShapeGeometry, Vector3,
 } from 'three';
 import { seededRandom } from '../game/random.ts';
-import { SPLIT_APPROACH_DISTANCE } from '../shared/flight-path.ts';
 import {
-  CELL_LENGTH, cellSpans, channelProfile, MERGE_TURN_DISTANCE, MOUTH_OFFSET, profileX, trackLandmarks,
+  CELL_LENGTH, cellSpans, passageProfile, profileX, trunkProfile,
   TUNNEL_POINTS,
 } from '../shared/track-layout.ts';
-import type { Channel, ChannelProfile, ChannelSpan, Landmarks } from '../shared/track-layout.ts';
-import type { TrackView } from '../shared/model.ts';
+import type { Channel, ChannelProfile, ChannelSpan, JunctionLandmark, Landmarks } from '../shared/track-layout.ts';
 
 const AHEAD = 148;
 const BEHIND = 27;
@@ -48,7 +46,7 @@ interface SceneryCell {
   start: number;
 }
 
-function sceneryCells(span: ChannelSpan, offset: number): SceneryCell[] {
+function sceneryCells(span: Pick<ChannelSpan, 'start' | 'end'>, offset: number): SceneryCell[] {
   const first = Math.floor((span.start + offset) / CELL_LENGTH);
   const last = Math.floor((span.end + offset) / CELL_LENGTH);
   const cells: SceneryCell[] = [];
@@ -68,7 +66,8 @@ function framePoint(facet: number, fitted: ChannelProfile, z: number, inset: num
   return [profileX(fitted, x * inset), y * inset, z];
 }
 
-function skin(span: ChannelSpan, origin: number, profileAt: (station: number) => ChannelProfile, scenery: SceneryCell[]): Mesh {
+function skin(span: Pick<ChannelSpan, 'channel' | 'start' | 'end'>, origin: number,
+  profileAt: (station: number) => ChannelProfile, scenery: SceneryCell[]): Mesh {
   const positions: number[] = [];
   const colors: number[] = [];
   const tones = COLORS[span.channel].map(value => new Color(value));
@@ -114,7 +113,8 @@ function createCell(index: number, marks: Landmarks, offset: number, corridor?: 
   const group = new Group();
   const spans = corridor ? [{ channel: corridor.channel, start: station, end: station + CELL_LENGTH }] : cellSpans(index, marks);
   for (const span of spans) {
-    const profileAt = (at: number) => corridor?.profile ?? channelProfile(span.channel, at, marks);
+    const profileAt = (at: number) => corridor?.profile ?? ('junction' in span ?
+      passageProfile(span.channel, at, span.junction) : trunkProfile(at, marks));
     const scenery = sceneryCells(span, offset);
     group.add(skin(span, station, profileAt, scenery));
     const channelId = span.channel === 'trunk' ? 71 : span.channel === 'bypass' ? 31 : 87;
@@ -134,7 +134,7 @@ function createCell(index: number, marks: Landmarks, offset: number, corridor?: 
   return { group, station };
 }
 
-function makePortal(station: number): Portal {
+function makePortal(junction: JunctionLandmark, station: number): Portal {
   const outline = new Shape();
   outline.moveTo(-25, -3.2);
   outline.lineTo(25, -3.2);
@@ -142,12 +142,12 @@ function makePortal(station: number): Portal {
   outline.lineTo(-25, 6.4);
   outline.closePath();
   const group = new Group();
-  for (const [channel, side] of [['bypass', -1], ['pressure', 1]] as const) {
-    const center = side * MOUTH_OFFSET;
+  for (const channel of ['bypass', 'pressure'] as const) {
+    const profile = passageProfile(channel, station, junction);
     const hole = new Path();
     for (const [index, [dx, y]] of [...TUNNEL_POINTS].reverse().entries()) {
-      if (index === 0) hole.moveTo(center + dx, y);
-      else hole.lineTo(center + dx, y);
+      if (index === 0) hole.moveTo(profileX(profile, dx), y);
+      else hole.lineTo(profileX(profile, dx), y);
     }
     hole.closePath();
     outline.holes.push(hole);
@@ -156,12 +156,12 @@ function makePortal(station: number): Portal {
     // tube. The thin colored strips are navigation cues rather than route doors.
     for (const [index, [x, y]] of TUNNEL_POINTS.entries()) {
       const [nextX, nextY] = TUNNEL_POINTS[(index + 1) % TUNNEL_POINTS.length];
-      const start = new Vector3(center + x, y, 0);
-      const end = new Vector3(center + nextX, nextY, 0);
+      const start = new Vector3(profileX(profile, x), y, 0);
+      const end = new Vector3(profileX(profile, nextX), nextY, 0);
       const strip = new Mesh(trimBox, gateColors[channel]);
       strip.position.copy(start.clone().lerp(end, 0.5));
       strip.scale.set(start.distanceTo(end), 0.085, 0.10);
-      strip.rotation.z = Math.atan2(nextY - y, nextX - x);
+      strip.rotation.z = Math.atan2(end.y - start.y, end.x - start.x);
       group.add(strip);
     }
   }
@@ -180,7 +180,8 @@ export class TunnelTrack {
   readonly group = new Group();
   private readonly cells = new Map<number, Cell>();
   private portals: Portal[] = [];
-  private marks: Landmarks = { split: null, merge: null };
+  private marks: Landmarks = [];
+  private geometryKeys: string[] = [];
   private corridor?: Corridor;
   private sceneryOffset = 0;
 
@@ -200,28 +201,26 @@ export class TunnelTrack {
     this.cells.clear();
   }
 
-  setTrack(track?: TrackView): void {
-    const next = trackLandmarks(track);
-    const splitChanged = this.marks.split !== next.split;
-    const mergeChanged = this.marks.merge !== next.merge;
-    if (!splitChanged && !mergeChanged) return;
+  setTrack(next: Landmarks): void {
+    const keys = next.map(junction => JSON.stringify([junction.approach, junction.split, junction.merge, junction.passages]));
+    let unchanged = 0;
+    while (unchanged < keys.length && keys[unchanged] === this.geometryKeys[unchanged]) unchanged++;
+    if (unchanged === keys.length && unchanged === this.geometryKeys.length) return;
 
-    const split = splitChanged
-      ? Math.min(this.marks.split ?? Infinity, next.split ?? Infinity) - SPLIT_APPROACH_DISTANCE : Infinity;
-    const merge = mergeChanged
-      ? Math.min(this.marks.merge ?? Infinity, next.merge ?? Infinity) - MERGE_TURN_DISTANCE : Infinity;
+    const affected = Math.min(this.marks[unchanged]?.approach ?? Infinity, next[unchanged]?.approach ?? Infinity);
     for (const [index, cell] of this.cells) {
-      if (cell.station + CELL_LENGTH > Math.min(split, merge)) {
+      if (cell.station + CELL_LENGTH > affected) {
         freeCell(cell);
         this.cells.delete(index);
       }
     }
     this.marks = next;
+    this.geometryKeys = keys;
     for (const portal of this.portals) {
       portal.group.traverse(object => { if (object instanceof Mesh && object.geometry !== trimBox) object.geometry.dispose(); });
       portal.group.removeFromParent();
     }
-    this.portals = [next.split, next.merge].filter((value): value is number => value !== null).map(makePortal);
+    this.portals = next.flatMap(junction => [makePortal(junction, junction.split), makePortal(junction, junction.merge)]);
     for (const portal of this.portals) this.group.add(portal.group);
   }
 

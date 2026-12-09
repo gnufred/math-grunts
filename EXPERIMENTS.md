@@ -1,5 +1,15 @@
 # MATH GRUNTS experiment log
 
+## Adaptive tunnel routes
+
+One static fork gave the crew a single chance to adjust the challenge. The contract now has four junctions so a crew that starts at 1 can reach 5 by the boss or back off mid-run. Each fork generates two adjacent difficulty options. Mouth and passage widths narrow at each step. The hazards build from loose scrap to pillars and canisters, then to barriers that require altitude changes. The seed varies the obstacle placement within those patterns. Players see the opening and the hazard names, and the next fight scales from the same internal grade.
+
+The previous approach tucked a ship inside a clearance band before the mouth. The new rail continuously guides the squad into the correct branch while leaving each pilot's steering offset intact. The swept collision check samples the actual mouth at crossing so a fast ship can scrape it even if the next tick lands in the wider passage. The renderer and collision checks share the same octagonal wall profile and obstacle dimensions.
+
+A seeded solo run with no steering and a correct shot every six seconds finished in 173.8 seconds with 21 shield. It collected no orbs and hit no flight hazards. A scripted run that chose the harder route four times met 1, 3, 4, and 5 obstacles, and cleared the boss when the pilot dodged them. Holding the center of those passages while answering quickly ended in a wipe. Two harder choices followed by two easier ones produced 1, 3, 1, and 0 obstacles, so dropping back actually removes hazards from upcoming sections.
+
+Both production builds and all 54 tests passed. The Chromium solo run took all four easier passages and finished in 83.28 seconds with 100 shield. The harness submitted answers and advanced dialogue without sending steering input. Two Chromium pilots in a WebSocket room on one machine cleared the harder route through all four junctions in 79.98 seconds. Vesper led from the guest seat. At the first bulkhead, the host crossed off-center and lost 8 shield while Vesper crossed cleanly. Both saw the same passage choices and obstacle layouts.
+
 ## 9 December 2026 · Gathering shield orbs from wrecks
 
 Each wreck scatters its orbs from the rendered enemy position. While the wave is active, the drops stay ahead of the squad. As the wave ends they settle in space so pilots have 3.25 seconds to fly past the high and low drops. Contact checks both steering axes and the full distance covered in a tick. The route guide starts after that stretch, so the leader has the full decision window. Each crew member can gather their own three orbs for up to 30 shield.

@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 0.10.0
+
+- Four live route choices raise or lower the challenge carried to the next section. The easiest course has a clear center line through the boss.
+- Harder passages have progressively narrower collision-enabled entrances, debris, pillars, and high and low barriers. Junction cards preview the hazards. Enemies in the next fight scale with the chosen passage.
+- The new course has its own local best times. Multiplayer protocol revision 9 synchronizes the generated junctions for the whole crew.
+
 ## 0.9.0 · 9 December 2026
 
 - Enemy wrecks scatter shield orbs. Fly close to them in the short recovery stretch after each fight for up to 10 shield per orb and three orbs per pilot.

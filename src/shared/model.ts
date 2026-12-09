@@ -36,11 +36,23 @@ export interface Steering {
   y: number;
 }
 
+export interface PassageView {
+  mouthWidth: number;
+  width: number;
+  hazardLabel: string;
+}
+
+export interface JunctionView {
+  id: string;
+  lockAt: number;
+  splitAt: number;
+  mergeAt: number;
+  route: Route | null;
+  passages: Record<Route, PassageView>;
+}
+
 export interface TrackView {
-  /** Active race time at the two branch mouths, after the route decision. */
-  splitAt: number | null;
-  /** Active race time at the point where both channels open to the same tunnel. */
-  mergeAt: number | null;
+  junctions: readonly JunctionView[];
 }
 
 export interface EnemyView {
@@ -120,20 +132,22 @@ export interface ShieldPickup {
   restored: number;
 }
 
-export interface DebrisPlacement {
+export interface ObstacleHalfSize extends Steering {
+  z: number;
+}
+
+export type DebrisPlacement = {
   /** Seconds into the course step, or absolute race seconds in a snapshot. */
   at: number;
   x: number;
   y: number;
-  radius: number;
-  kind: 'scrap' | 'canister';
-}
+} & ({ kind: 'scrap' | 'canister'; radius: number } | { kind: 'pillar' | 'beam'; halfSize: ObstacleHalfSize });
 
-export interface DebrisView extends DebrisPlacement {
+export type DebrisView = DebrisPlacement & {
   id: number;
   /** Fixed station used by rendering and swept collision. */
   station: number;
-}
+};
 
 export type ImpactSource = 'enemy' | 'bomb' | 'wall' | 'debris';
 export type MathFailureReason = 'wrong-answer' | 'timeout';
