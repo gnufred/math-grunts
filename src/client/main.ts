@@ -15,6 +15,9 @@ import { CockpitUI } from './ui.ts';
 import { PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
 import { CREW_ROOMS_AVAILABLE } from './site.ts';
 import { language, t } from './locale.ts';
+import { bindingHeld, bindingKeys, flightKeyboard, keyboardSteering } from './keyboard.ts';
+import type { KeyboardKey } from './keyboard.ts';
+import { bindKeyboard } from './keyboard-input.ts';
 
 const root = document.querySelector<HTMLElement>('#game');
 if (!root) throw new Error('Missing game screen.');
@@ -29,7 +32,7 @@ const audio = new CueAudio();
 const damage = new DamageFeedback();
 const flightClock = new FlightClock();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const held = new Set<string>();
+const held = new Set<KeyboardKey>();
 const touches = new Map<number, Steering>();
 const rollTouches = new Map<number, RollDirection>();
 const firingPointers = new Set<number>();
@@ -78,7 +81,7 @@ function update(snapshot: Snapshot): void {
     sentFire = false;
     lastFireTransmission = 0;
     if (snapshot.flightMode !== 'side-shooter') {
-      held.delete(' ');
+      for (const key of bindingKeys('blaster')) held.delete(key);
       firingPointers.clear();
     }
   }
@@ -198,6 +201,9 @@ function action(name: string, value?: string): void {
     case 'leave':
       leave();
       break;
+    case 'show-controls':
+      ui.showControls();
+      break;
     case 'open-game-menu':
       ui.showGameMenu();
       clearFlightInput();
@@ -231,15 +237,9 @@ function action(name: string, value?: string): void {
   }
 }
 
-function controlDirection(magnetic: boolean): Steering {
-  const up = magnetic ? 'w' : 'ArrowUp';
-  const down = magnetic ? 's' : 'ArrowDown';
-  if (held.has('ArrowLeft') || held.has('ArrowRight') || held.has(up) || held.has(down)) {
-    return {
-      x: Number(held.has('ArrowRight')) - Number(held.has('ArrowLeft')),
-      y: Number(held.has(up)) - Number(held.has(down)),
-    };
-  }
+function controlDirection(mode: FlightMode): Steering {
+  const keyboard = keyboardSteering(mode, held);
+  if (keyboard) return keyboard;
   if (touches.size) {
     const total = [...touches.values()].reduce((sum, item) => ({ x: sum.x + item.x, y: sum.y + item.y }), still);
     return { x: clamp(total.x, -1, 1), y: clamp(total.y, -1, 1) };
@@ -247,15 +247,18 @@ function controlDirection(magnetic: boolean): Steering {
   return gamepadDirection;
 }
 
-function controlRoll(): RollDirection {
+function controlRoll(mode: FlightMode): RollDirection {
+  const rollKeys = flightKeyboard[mode].roll;
+  if (!rollKeys) return 0;
+  const [leftRoll, rightRoll] = rollKeys;
   const buttons = [...rollTouches.values()];
-  const left = held.has('a') || gamepadRoll === -1 || buttons.includes(-1);
-  const right = held.has('d') || gamepadRoll === 1 || buttons.includes(1);
+  const left = bindingHeld(held, leftRoll) || gamepadRoll === -1 || buttons.includes(-1);
+  const right = bindingHeld(held, rightRoll) || gamepadRoll === 1 || buttons.includes(1);
   return left === right ? 0 : left ? -1 : 1;
 }
 
 function steeringActive(): boolean {
-  if (!state || state.paused || !ui.canOpenGameMenu || ui.gameMenuVisible) return false;
+  if (!state || state.paused || !ui.canOpenGameMenu || ui.gameMenuVisible || ui.controlsVisible) return false;
   const { selfId, players } = state;
   return players.some(pilot => pilot.id === selfId && pilot.connected && pilotCanFly(pilot));
 }
@@ -270,8 +273,8 @@ function clearFlightInput(): void {
 function updateDirection(now = performance.now()): void {
   const magnetic = state?.phase === 'flying' ? state.magneticRace : null;
   const mode = !steeringActive() || magnetic?.phase === 'regroup' ? 'idle' : state?.flightMode ?? 'math-tunnel';
-  const desired = mode === 'idle' ? still : controlDirection(mode === 'magnetic-sprint');
-  const desiredRoll = mode === 'math-tunnel' || mode === 'magnetic-sprint' ? controlRoll() : 0;
+  const desired = mode === 'idle' ? still : controlDirection(mode);
+  const desiredRoll = mode === 'idle' ? 0 : controlRoll(mode);
   // Repeat only a held input. This also repairs a lost first steering message
   // after a tab reconnects, while key release is sent immediately.
   if (mode !== lastControlMode || desired.x !== direction.x || desired.y !== direction.y || desiredRoll !== roll ||
@@ -295,7 +298,7 @@ function updateBlaster(now = performance.now()): void {
     sentFire = false;
     return;
   }
-  const firing = steeringActive() && document.hasFocus() && (held.has(' ') || firingPointers.size > 0 || buttonHeld);
+  const firing = steeringActive() && document.hasFocus() && (bindingHeld(held, 'blaster') || firingPointers.size > 0 || buttonHeld);
   if (firing === sentFire && (!firing || now - lastFireTransmission < 450)) return;
   sentFire = firing;
   lastFireTransmission = now;
@@ -303,7 +306,7 @@ function updateBlaster(now = performance.now()): void {
 }
 
 function confirm(): void {
-  if (ui.gameMenuVisible || ui.crewDossierVisible || state?.paused) return;
+  if (ui.gameMenuVisible || ui.controlsVisible || ui.crewDossierVisible || state?.paused) return;
   if (state?.phase === 'flying' && state.flightMode === 'side-shooter') return;
   if (ui.bayVisible) ui.chooseLane();
   else if (state?.phase === 'lobby') ui.get('lobby-action', HTMLButtonElement).click();
@@ -313,84 +316,14 @@ function confirm(): void {
   else if (state?.question) ui.get('math-form', HTMLFormElement).requestSubmit();
 }
 
-const steeringKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
-window.addEventListener('keydown', event => {
-  if (event.ctrlKey || event.metaKey || event.altKey || event.target instanceof HTMLSelectElement) return;
-  audio.unlock();
-  if (ui.crewDossierVisible) return;
-  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-  if (key === 'Escape') {
-    if (ui.joinVisible) {
-      event.preventDefault();
-      ui.hideJoin();
-    } else if (ui.gameMenuVisible || ui.canOpenGameMenu) {
-      event.preventDefault();
-      if (!event.repeat) action(ui.gameMenuVisible ? 'close-game-menu' : 'open-game-menu');
-    } else if (state?.phase === 'lobby' && !state.online && !event.repeat) {
-      event.preventDefault();
-      action('leave');
-    }
-    return;
-  }
-  if (ui.gameMenuVisible || state?.paused) return;
-  const input = event.target instanceof HTMLInputElement ? event.target : null;
-  const form = input?.form;
-  if (key === ' ' && form?.id === 'math-form' && !event.isComposing) {
-    // Validate the full form and consume this press before a miss can open the review.
-    event.preventDefault();
-    if (!event.repeat) form.requestSubmit();
-    return;
-  }
-  const button = event.target instanceof HTMLButtonElement && event.target.offsetParent ? event.target : null;
-  const link = event.target instanceof HTMLAnchorElement && event.target.href;
-  if (ui.bayVisible && (key === 'ArrowLeft' || key === 'ArrowRight')) {
-    event.preventDefault();
-    if (!event.repeat) ui.shiftLane(key === 'ArrowLeft' ? -1 : 1);
-    return;
-  }
-  // Steering belongs to the active ship, including when a portrait or answer
-  // field has focus. Consume the keys here to keep them from moving the caret.
-  const magnetic = state?.phase === 'flying' && state.magneticRace;
-  const rollKey = state?.flightMode !== 'side-shooter' && (key === 'a' || key === 'd');
-  if (steeringActive() && (steeringKeys.includes(key) || rollKey || (magnetic && (key === 'w' || key === 's')))) {
-    held.add(key);
-    event.preventDefault();
-    updateDirection();
-    return;
-  }
-  const sideFire = !button || button.id === 'touch-fire' || held.has(' ');
-  if (key === ' ' && state?.phase === 'flying' && state.flightMode === 'side-shooter' && sideFire) {
-    event.preventDefault();
-    held.add(key);
-    updateBlaster();
-    return;
-  }
-  if (key === 'b' && state?.phase === 'flying' && state.flightMode === 'math-tunnel' && !event.repeat) {
-    event.preventDefault();
-    action('arm');
-    return;
-  }
-  if (key === ' ' && ui.mathReviewVisible && (!button || button.id === 'math-review-continue')) {
-    event.preventDefault();
-    if (!event.repeat) ui.continueMathReview();
-    return;
-  }
-  if (key === ' ' && state?.phase === 'dialogue' && !input && (!button || button.dataset.action === 'advance')) {
-    // Handle Space once here, including on Continue itself. Prevent the native
-    // key-up click from also readying the next portrait after the card changes.
-    event.preventDefault();
-    if (!event.repeat) confirm();
-    return;
-  }
-  if (key === 'Enter' && !input && !button && !link && !event.repeat) {
-    event.preventDefault();
-    confirm();
-  }
-});
-window.addEventListener('keyup', event => {
-  held.delete(event.key.length === 1 ? event.key.toLowerCase() : event.key);
-  updateDirection();
-  updateBlaster();
+bindKeyboard(ui, held, {
+  state: () => state,
+  action,
+  canSteer: steeringActive,
+  directionChanged: updateDirection,
+  firingChanged: updateBlaster,
+  confirm,
+  unlockAudio: () => { audio.unlock(); },
 });
 window.addEventListener('blur', () => {
   clearFlightInput();
@@ -469,7 +402,7 @@ function sampleController(): void {
     x: pad.buttons.at(14)?.pressed || x < -0.33 ? -1 : pad.buttons.at(15)?.pressed || x > 0.33 ? 1 : 0,
     y: pad.buttons.at(13)?.pressed || y > 0.33 ? -1 : pad.buttons.at(12)?.pressed || y < -0.33 ? 1 : 0,
   };
-  if (ui.bayVisible && next.x && next.x !== gamepadDirection.x) ui.shiftLane(next.x);
+  if (ui.bayVisible && !ui.controlsVisible && next.x && next.x !== gamepadDirection.x) ui.shiftLane(next.x);
   gamepadDirection = next;
   const rollLeft = pad.buttons.at(4)?.pressed ?? false;
   const rollRight = pad.buttons.at(5)?.pressed ?? false;

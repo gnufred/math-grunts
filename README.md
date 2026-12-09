@@ -22,15 +22,15 @@ The server binds to `127.0.0.1:5173` by default. Set `MG_HOST` and `MG_PORT` to 
 
 ## Fly the contract
 
-Defeat the Divorced Moon and reach the salvage exit with at least one piloted ship. The stopwatch runs during flight and both minigames, with a five-minute cutoff. Story conversations hold the clock, enemies, and pickups while you can still steer. Press **Space** to continue a portrait. Each living pilot readies the line in a room, with automatic advance after 18 seconds. When a ship is lost, a crewmate reacts over the radio.
+Defeat the Divorced Moon and reach the salvage exit with at least one piloted ship. The stopwatch runs during flight and both minigames, with a five-minute cutoff. Story conversations hold the clock, enemies, and pickups while you can still steer. Each living pilot selects **Continue** to ready the line in a room, with automatic advance after 18 seconds. When a ship is lost, a crewmate reacts over the radio.
 
 | Flight mode | How to play |
 |---|---|
-| **Math Tunnel** | Steer with the arrow keys and hold **A / D** to roll left or right. Type the answer and press **Space** or **Enter** to fire at the selected enemy. At four junctions, the leader can steer left for an easier passage or right for a harder one. |
-| **Seizure Gallery** | After the final junction, the camera swings to the side for 18 seconds. Steer with the arrows and hold **Space** to fire. Dodge orange shots and collect cyan shield orbs from wrecks. |
-| **Magnetic Sprint** | The rail curves into the sprint after the Gallery. Orbit the circular wall with **← / →**, boost with **W**, brake with **S**, and roll with **A / D**. Bumping another pilot slows both ships. The first finisher locks the standings, then the squad reforms for the boss. |
+| **Math Tunnel** | Steer and roll through the tunnel. Submit a correct answer to fire at the selected enemy. At four junctions, the leader can steer left for an easier passage or right for a harder one. |
+| **Seizure Gallery** | After the final junction, the camera swings to the side for 18 seconds. Steer and hold fire to clear the patrol. Dodge orange shots and collect cyan shield orbs from wrecks. |
+| **Magnetic Sprint** | The rail curves into the sprint after the Gallery. Orbit the circular wall, boost on the straights, and brake or roll past obstacles. Bumping another pilot slows both ships. The first finisher locks the standings, then the squad reforms for the boss. |
 
-Press **Esc** or select **Menu** to return to the launch bay. The current squad leader can pause or resume for everyone. In co-op, a pilot can leave while the others keep flying. The control guide covers keyboard focus, controller buttons, and the touch layout. [Controls](KEYBOARD.md)
+Open **Controls** from the launch bay or in-flight menu to see the keyboard shortcuts for each mode. The in-flight menu can return you to the launch bay. The current squad leader can pause or resume for everyone. In co-op, a pilot can leave while the others keep flying. [Keyboard, controller, and touch behavior](KEYBOARD.md)
 
 Refreshing or reconnecting in the same tab reclaims your pilot seat while the room still has it reserved. Returning to the launch bay releases your seat when the crew is in its lobby.
 
@@ -39,7 +39,7 @@ Refreshing or reconnecting in the same tab reclaims your pilot seat while the ro
 A destroyed ship ejects its pilot while a teammate still has a ship. Fly your color-coded spacesuit with the normal controls for the current mode. You keep your gear and open math question, and your cockpit shows **Suit** beside your portrait. Shield orbs repair ships.
 
 - **Math Tunnel.** Your suit is invincible. Correct answers, Math Bombs, and bomb backblast deal 25% of normal damage. Enemies fire at the crew's remaining ships.
-- **Seizure Gallery.** Space fires the suit's laser at 25% damage. A brief grace period lets you clear the wreck, then a single damaging hit disables the suit.
+- **Seizure Gallery.** The suit's laser deals 25% damage. A brief grace period lets you clear the wreck, then a single damaging hit disables the suit.
 - **Magnetic Sprint.** Orbit, brake, boost, roll, and race for a place in the suit. Plates and pilot contact cost speed, and mines can disable the suit.
 
 The crew wipes when its last piloted ship is lost. In solo play, the ship's breakup leads straight to the debrief.
@@ -59,7 +59,7 @@ The crew wipes when its last piloted ship is lost. In solo play, the ship's brea
 
 Enemies keep attacking while you type, and their muzzles glow before a shot. Practice starts with basic addition and subtraction, then progresses through three numbers, multiplication, operation order, and parentheses as your weapon allows.
 
-A wrong answer or timeout spends the shot and opens a worked answer. Press **Space** or choose **Continue** to return to the weapon. Press **B** to arm a Math Bomb. It deals 70 damage to every enemy from a ship when all three answers are correct within 18 seconds. A wrong or late answer can cost each ship up to 25 shield. [Math progression](MATH-PROGRESSION.md)
+A wrong answer or timeout spends the shot and opens a worked answer. Select **Continue** to return to the weapon. Arm a collected Math Bomb from the cockpit. It deals 70 damage to every enemy from a ship when all three answers are correct within 18 seconds. A wrong or late answer can cost each ship up to 25 shield. [Math progression](MATH-PROGRESSION.md)
 
 **Crew wiped** gives you a fresh run and lets you open any pending worked answer. Cleared runs record a local best for their crew size and course version.
 

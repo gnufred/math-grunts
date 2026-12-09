@@ -7,6 +7,7 @@ import { pilotHull, ROLL_GATE_HULL } from '../shared/ship-roll.ts';
 import { PILOTS, pilotCanFly } from '../shared/model.ts';
 import type { Snapshot } from '../shared/model.ts';
 import { secondsLabel, t } from './locale.ts';
+import { flightKeyHints } from './control-guide.ts';
 
 export const magneticHudMarkup = `
   <section id="magnetic-hud" class="magnetic-hud heavy-panel" aria-label="${t('Magnetic Sprint')}" hidden>
@@ -18,10 +19,7 @@ export const magneticHudMarkup = `
       </div>
       <div id="magnetic-progress" class="magnetic-progress" role="progressbar" aria-label="${t('Sprint progress')}"><i></i></div>
       <div class="magnetic-controls">
-        <span><kbd>←</kbd><kbd>→</kbd> ${t('Orbit')}</span>
-        <span><kbd>W</kbd> ${t('Boost')}</span>
-        <span><kbd>S</kbd> ${t('Brake')}</span>
-        <span><kbd>A</kbd><kbd>D</kbd> ${t('Roll')}</span>
+        ${flightKeyHints('magnetic-sprint')}
         <b id="magnetic-pace"></b>
       </div>
       <p class="magnetic-slot" id="magnetic-slot" hidden></p>

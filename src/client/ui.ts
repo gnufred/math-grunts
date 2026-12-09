@@ -19,6 +19,8 @@ import { FlightGuide } from './flight-guide.ts';
 import { CrewBay, crewBayMarkup } from './crew-bay.ts';
 import { MagneticHud, magneticHudMarkup } from './magnetic-hud.ts';
 import { SideShooterHud, sideShooterHudMarkup } from './side-shooter-hud.ts';
+import { ControlGuide, controlsMarkup, flightKeyHints, keycaps, keyShortcuts, primaryKey } from './control-guide.ts';
+import { flightKeyboard, launchNavigation } from './keyboard.ts';
 import { CREW_ROOMS_AVAILABLE, portraitUrl, SITE_BASE } from './site.ts';
 import { chooseLanguage, language, languageQuery, localize, numberLabel, percentLabel, secondsLabel, t } from './locale.ts';
 
@@ -90,7 +92,7 @@ function uiTemplate(): string {
         <span id="channel" class="channel"><i></i><span>${t('LAUNCH BAY')}</span></span>
         <a class="icon-button shipyard-link" href="${SITE_BASE}shipyard/${languageQuery}">${t('Shipyard')}</a>
         <button type="button" class="icon-button" id="game-menu-trigger" data-action="open-game-menu"
-          aria-haspopup="dialog" aria-keyshortcuts="Escape" hidden>${t('Menu')} <kbd>${t('Esc')}</kbd></button>
+          aria-haspopup="dialog" aria-keyshortcuts="${keyShortcuts('back')}" hidden>${t('Menu')} ${primaryKey('back')}</button>
         <button data-action="sound" id="sound" class="icon-button" aria-pressed="false" aria-label="${t('Mute audio')}">${t('Sound')} <b>${t('on')}</b></button>
       </div>
     </header>
@@ -109,26 +111,32 @@ function uiTemplate(): string {
           </button>`).join('')}
         </div>
         <div class="dock-footer">
-          <div class="keys">${CREW_ROOMS_AVAILABLE ? `<kbd>←</kbd><kbd>→</kbd> ${t('Select')} <kbd>${t('Enter')}</kbd> ${t('Confirm')}` : `<kbd>${t('Enter')}</kbd> ${t('Choose pilot')}`}</div>
+          <div class="keys">${CREW_ROOMS_AVAILABLE ? `${keycaps(launchNavigation)} ${t('Select')} ${primaryKey('confirm')} ${t('Confirm')}` :
+            `${primaryKey('confirm')} ${t('Choose pilot')}`}</div>
           <div class="dock-best">${t('SOLO BEST')} <strong id="bay-best">—</strong>${version}</div>
         </div>
-        <label class="language-picker" for="game-language">${t('Language')}
-          <select id="game-language">
-            <option value="en" lang="en"${language === 'en' ? ' selected' : ''}>English</option>
-            <option value="fr" lang="fr"${language === 'fr' ? ' selected' : ''}>Français</option>
-          </select>
-        </label>
+        <div class="bay-options">
+          <button type="button" class="text-button" id="bay-controls-help" data-action="show-controls"
+            aria-haspopup="dialog" aria-controls="controls-dialog">${t('Controls')}</button>
+          <label class="language-picker" for="game-language">${t('Language')}
+            <select id="game-language">
+              <option value="en" lang="en"${language === 'en' ? ' selected' : ''}>English</option>
+              <option value="fr" lang="fr"${language === 'fr' ? ' selected' : ''}>Français</option>
+            </select>
+          </label>
+        </div>
       </div>
     </section>
 
     <section id="join-box" class="join-dimmer" role="dialog" aria-modal="true" aria-labelledby="join-heading" hidden>
       <form class="join-box heavy-panel" id="join-form">
-        <div class="panel-top"><span>${t('PRIVATE CREW')}</span><button type="button" class="text-button" data-action="cancel-join">${t('Back')} <kbd>${t('Esc')}</kbd></button></div>
+        <div class="panel-top"><span>${t('PRIVATE CREW')}</span><button type="button" class="text-button" data-action="cancel-join"
+          aria-keyshortcuts="${keyShortcuts('back')}">${t('Back')} ${primaryKey('back')}</button></div>
         <h2 id="join-heading">${t('Join crew')}</h2>
         ${contentWarning}
         <label for="crew-code" class="eyebrow">${t('Room code')}</label>
         <input id="crew-code" name="crew-code" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" required placeholder="${t('6 characters')}">
-        <button class="primary" type="submit">${t('Join crew')} <kbd>${t('Enter')}</kbd></button>
+        <button class="primary" type="submit">${t('Join crew')} ${primaryKey('confirm')}</button>
       </form>
     </section>
 
@@ -152,7 +160,8 @@ function uiTemplate(): string {
           <div id="weapon-label" class="weapon-label"></div>
           <p id="weapon-stats" class="weapon-stats"></p>
           <p id="pickup-feedback" class="pickup-feedback" role="status"></p>
-          <button id="bomb-control" class="bomb-control" type="button" data-action="arm" aria-describedby="bomb-risk" hidden>${t('Arm Math Bomb')} <kbd>B</kbd></button>
+          <button id="bomb-control" class="bomb-control" type="button" data-action="arm" aria-describedby="bomb-risk"
+            aria-keyshortcuts="${keyShortcuts('bomb')}" hidden>${t('Arm Math Bomb')} ${primaryKey('bomb')}</button>
           <p id="bomb-risk" class="bomb-risk" hidden></p>
         </div>
         <p id="flight-feedback" class="flight-feedback" aria-live="polite"></p>
@@ -168,15 +177,16 @@ function uiTemplate(): string {
       <div id="stage-guide" class="stage-guide" hidden></div>
       ${magneticHudMarkup}
       ${sideShooterHudMarkup}
-      <div class="flight-keys"><span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> ${t('Steer')}</span> <span><kbd>A</kbd><kbd>D</kbd> ${t('Roll')}</span></div>
+      <div class="flight-keys">${flightKeyHints('math-tunnel')}</div>
       <div id="touch-control" class="touch-control" role="group" aria-label="${t('Flight controls')}">
-        <button type="button" data-roll="left" aria-label="${t('Hold to roll left')}" aria-keyshortcuts="A">↶ ${t('Roll')}</button>
-        <button type="button" data-steer-x="-1" aria-label="${t('Steer left')}">◀</button>
+        <button type="button" data-roll="left" aria-label="${t('Hold to roll left')}" aria-keyshortcuts="${keyShortcuts('rollLeft')}">↶ ${t('Roll')}</button>
+        <button type="button" data-steer-x="-1" aria-label="${t('Steer left')}" aria-keyshortcuts="${keyShortcuts('steerLeft')}">◀</button>
         <button type="button" id="touch-down" data-steer-y="-1" aria-label="${t('Steer down')}"><span class="touch-flight">▼</span><span class="touch-race">${t('Brake')}</span></button>
         <button type="button" id="touch-up" data-steer-y="1" aria-label="${t('Steer up')}"><span class="touch-flight">▲</span><span class="touch-race">${t('Boost')}</span></button>
-        <button type="button" data-steer-x="1" aria-label="${t('Steer right')}">▶</button>
-        <button type="button" data-roll="right" aria-label="${t('Hold to roll right')}" aria-keyshortcuts="D">${t('Roll')} ↷</button>
-        <button type="button" id="touch-fire" class="touch-fire" aria-label="${t('Hold to fire blaster')}" aria-keyshortcuts="Space" hidden>${t('Fire')}</button>
+        <button type="button" data-steer-x="1" aria-label="${t('Steer right')}" aria-keyshortcuts="${keyShortcuts('steerRight')}">▶</button>
+        <button type="button" data-roll="right" aria-label="${t('Hold to roll right')}" aria-keyshortcuts="${keyShortcuts('rollRight')}">${t('Roll')} ↷</button>
+        <button type="button" id="touch-fire" class="touch-fire" aria-label="${t('Hold to fire blaster')}"
+          aria-keyshortcuts="${keyShortcuts('blaster')}" hidden>${t('Fire')}</button>
       </div>
     </div>
 
@@ -190,8 +200,8 @@ function uiTemplate(): string {
         </div>
         <form id="math-form" autocomplete="off">
           <div id="equations" class="equations"></div>
-          <button id="math-submit" class="primary" type="submit" aria-keyshortcuts="Space Enter">
-            <span id="math-submit-label">${t('Fire')}</span> <kbd>${t('Space')}</kbd>
+          <button id="math-submit" class="primary" type="submit" aria-keyshortcuts="${keyShortcuts('submitMath')}">
+            <span id="math-submit-label">${t('Fire')}</span> ${primaryKey('submitMath')}
           </button>
           <div class="math-guidance"><p id="hint"></p><p id="math-next" hidden></p></div>
         </form>
@@ -204,7 +214,8 @@ function uiTemplate(): string {
       <div class="talk-content">
         <div class="talk-header"><strong id="talk-speaker"></strong><span>${t('CREW COMMS')}</span></div>
         <p id="talk-line" aria-live="polite"></p>
-        <button id="talk-advance" data-action="advance" class="text-button" type="button" aria-keyshortcuts="Space Enter">${t('Continue')} <kbd>${t('Space')}</kbd></button>
+        <button id="talk-advance" data-action="advance" class="text-button" type="button"
+          aria-keyshortcuts="${keyShortcuts('continue')}">${t('Continue')} ${primaryKey('continue')}</button>
       </div>
     </section>
 
@@ -216,10 +227,14 @@ function uiTemplate(): string {
     <dialog id="game-menu" class="game-menu heavy-panel" aria-labelledby="game-menu-title" aria-describedby="game-menu-status">
       <h2 id="game-menu-title">${t('Game menu')}</h2>
       <p id="game-menu-status" role="status" hidden></p>
-      <button type="button" class="text-button" data-action="close-game-menu"><span id="game-menu-back">${t('Back to game')}</span> <kbd>${t('Esc')}</kbd></button>
+      <button type="button" class="text-button" data-action="close-game-menu"
+        aria-keyshortcuts="${keyShortcuts('back')}"><span id="game-menu-back">${t('Back to game')}</span> ${primaryKey('back')}</button>
       <button type="button" class="primary" id="game-menu-pause" data-action="toggle-pause" hidden>${t('Pause game')}</button>
+      <button type="button" class="text-button" id="game-controls-help" data-action="show-controls"
+        aria-haspopup="dialog" aria-controls="controls-dialog">${t('Controls')}</button>
       <button type="button" class="text-button" data-action="leave">${t('Return to main menu')}</button>
     </dialog>
+    ${controlsMarkup}
 
     <p id="breakup-status" class="visually-hidden" role="status"></p>
     <section id="result" class="result heavy-panel" aria-live="polite" hidden>
@@ -231,7 +246,7 @@ function uiTemplate(): string {
       <button type="button" class="text-button result-review" id="result-review" hidden>${t('Review last answer')}</button>
       <div class="result-actions">
         <button type="button" data-action="leave" class="text-button" id="result-leave">${t('Exit to launch bay')}</button>
-        <button type="button" id="result-action" data-action="repeat" class="primary">${t('Run again')} <kbd>${t('Enter')}</kbd></button>
+        <button type="button" id="result-action" data-action="repeat" class="primary">${t('Run again')} ${primaryKey('confirm')}</button>
       </div>
     </section>
 
@@ -249,6 +264,7 @@ export class CockpitUI {
   private readonly crewReactions: CrewReactions;
   private readonly magneticHud: MagneticHud;
   private readonly sideHud: SideShooterHud;
+  private readonly controls: ControlGuide;
   private state: Snapshot | null = null;
   private updatedAt = 0;
   private shownTime = 0;
@@ -282,6 +298,7 @@ export class CockpitUI {
     this.crewReactions = new CrewReactions(this.get('crew-reaction'));
     this.magneticHud = new MagneticHud(this.get('magnetic-hud'));
     this.sideHud = new SideShooterHud(this.get('side-hud'));
+    this.controls = new ControlGuide(this.get('controls-dialog', HTMLDialogElement));
     this.get('game-menu', HTMLDialogElement).addEventListener('cancel', event => {
       event.preventDefault();
       this.actions.action('close-game-menu');
@@ -292,7 +309,8 @@ export class CockpitUI {
       this.render(this.state);
     });
     root.addEventListener('pointerdown', event => {
-      if (this.questionId !== null && event.target instanceof Element && !event.target.closest('input, button, label')) {
+      if (this.questionId !== null && !this.gameMenuVisible && !this.controlsVisible &&
+          event.target instanceof Element && !event.target.closest('input, button, label')) {
         event.preventDefault();
       }
     });
@@ -325,14 +343,6 @@ export class CockpitUI {
     this.get('equations').addEventListener('focusin', event => {
       if (event.target instanceof HTMLInputElement) this.lastAnswer = event.target;
     });
-    root.addEventListener('keydown', event => {
-      if (event.key !== 'Tab' || this.questionId === null || this.gameMenuVisible || this.state?.paused) return;
-      const inputs = [...this.get('equations').querySelectorAll('input')];
-      if (!inputs.length) return;
-      event.preventDefault();
-      const index = inputs.indexOf(this.lastAnswer ?? inputs[0]);
-      inputs[(index + (event.shiftKey ? -1 : 1) + inputs.length) % inputs.length].focus({ preventScroll: true });
-    });
     // Clicks on the scene can blur an input without focusing another element.
     // Restore after the click, and recover focus from other controls or a tab
     // switch. Bomb fields keep their selection until the player tabs or clicks one.
@@ -356,11 +366,28 @@ export class CockpitUI {
   get joinVisible(): boolean { return !this.get('join-box').hidden; }
   get canOpenGameMenu(): boolean { return this.state?.phase === 'flying' || this.state?.phase === 'dialogue'; }
   get gameMenuVisible(): boolean { return this.get('game-menu', HTMLDialogElement).open; }
+  get controlsVisible(): boolean { return this.controls.open; }
   get crewDossierVisible(): boolean { return this.crewBay.dossierOpen; }
   get mathReviewVisible(): boolean { return this.mathReview.visible; }
   get resultVisible(): boolean { return !this.get('result').hidden; }
 
   continueMathReview(): void { this.mathReview.continue(); }
+  closeCrewDossier(): void { this.crewBay.closeDossier(); }
+
+  showControls(): void {
+    if (this.bayVisible || this.gameMenuVisible) this.controls.show(this.state?.flightMode ?? 'math-tunnel');
+  }
+
+  hideControls(): void { this.controls.close(); }
+
+  cycleAnswerFocus(step: -1 | 1): boolean {
+    if (this.questionId === null) return false;
+    const inputs = [...this.get('equations').querySelectorAll('input')];
+    if (!inputs.length) return false;
+    const index = inputs.indexOf(this.lastAnswer ?? inputs[0]);
+    inputs[(index + step + inputs.length) % inputs.length].focus({ preventScroll: true });
+    return true;
+  }
 
   showGameMenu(): void {
     if (!this.canOpenGameMenu || this.gameMenuVisible) return;
@@ -372,6 +399,7 @@ export class CockpitUI {
 
   hideGameMenu(): void {
     if (!this.gameMenuVisible) return;
+    this.hideControls();
     this.get('game-menu', HTMLDialogElement).close();
     this.get('pause-indicator').hidden = !this.state?.paused;
     this.restoreFlightFocus();
@@ -454,10 +482,16 @@ export class CockpitUI {
     const magnetic = phase === 'flying' ? state?.magneticRace?.phase ?? '' : '';
     if (this.root.dataset.magnetic !== magnetic) {
       this.root.dataset.magnetic = magnetic;
-      this.get('touch-down').setAttribute('aria-label', magnetic ? t('Brake') : t('Steer down'));
-      this.get('touch-up').setAttribute('aria-label', magnetic ? t('Boost') : t('Steer up'));
+      const [down, up] = flightKeyboard[magnetic ? 'magnetic-sprint' : 'math-tunnel'].vertical;
+      const lower = this.get('touch-down');
+      lower.setAttribute('aria-label', magnetic ? t('Brake') : t('Steer down'));
+      lower.setAttribute('aria-keyshortcuts', keyShortcuts(down));
+      const upper = this.get('touch-up');
+      upper.setAttribute('aria-label', magnetic ? t('Boost') : t('Steer up'));
+      upper.setAttribute('aria-keyshortcuts', keyShortcuts(up));
     }
     this.get('bay').hidden = view !== 'bay';
+    if (view !== 'bay' && !this.gameMenuVisible) this.hideControls();
     if (view !== 'lobby') this.crewBay.closeDossier();
     this.get('lobby').hidden = view !== 'lobby';
     this.get('flight').hidden = view !== 'flight';
@@ -496,7 +530,10 @@ export class CockpitUI {
     const active = this.canOpenGameMenu;
     const paused = active && Boolean(state?.paused);
     this.get('game-menu-trigger').hidden = !active;
-    if (!active && this.gameMenuVisible) this.get('game-menu', HTMLDialogElement).close();
+    if (!active && this.gameMenuVisible) {
+      this.hideControls();
+      this.get('game-menu', HTMLDialogElement).close();
+    }
     for (const id of ['flight', 'math', 'math-review', 'dialogue']) this.get(id).inert = paused;
 
     const leader = state?.players.find(player => player.id === state.leaderId && player.connected && pilotCanFly(player));
@@ -588,7 +625,7 @@ export class CockpitUI {
     const bombText = self.armed ? t('Math Bomb armed') : t('Arm Math Bomb');
     if (bomb.dataset.label !== bombText) {
       bomb.dataset.label = bombText;
-      bomb.innerHTML = `${pickupIconMarkup('bomb')}<span>${bombText}</span><kbd>B</kbd>`;
+      bomb.innerHTML = `${pickupIconMarkup('bomb')}<span>${bombText}</span>${primaryKey('bomb')}`;
     }
     this.crewShields.render(state);
     this.renderTarget(state, self);
@@ -694,14 +731,14 @@ export class CockpitUI {
   }
 
   private keepAnswerFocus(): void {
-    if (this.gameMenuVisible || this.state?.paused) return;
+    if (this.gameMenuVisible || this.controlsVisible || this.state?.paused) return;
     if (this.questionId !== null && this.lastAnswer?.isConnected && document.activeElement !== this.lastAnswer) {
       this.lastAnswer.focus({ preventScroll: true });
     }
   }
 
   private restoreFlightFocus(): void {
-    if (this.gameMenuVisible || this.state?.paused) return;
+    if (this.gameMenuVisible || this.controlsVisible || this.state?.paused) return;
     if (this.mathReviewVisible) this.get('math-review-title').focus({ preventScroll: true });
     else this.keepAnswerFocus();
   }
@@ -740,7 +777,7 @@ export class CockpitUI {
     const alive = state.players.some(player => player.id === state.selfId && pilotCanFly(player));
     button.disabled = dialogue.advanced || !alive;
     const text = dialogue.advanced || !alive ? t('Ready {ready}/{total}', { ready: dialogue.ready, total: dialogue.total }) :
-      `${t('Continue')} <kbd>${t('Space')}</kbd>`;
+      `${t('Continue')} ${primaryKey('continue')}`;
     if (button.innerHTML !== text) button.innerHTML = text;
   }
 
@@ -771,7 +808,7 @@ export class CockpitUI {
     const primary = this.get('result-action', HTMLButtonElement);
     this.get('result-review').hidden = result.reason !== 'wipe' || !state.mathReview;
     primary.disabled = state.online && state.hostId !== state.selfId;
-    const text = primary.disabled ? t('Waiting for the host') : state.online ? `${t('Return crew to bay')} <kbd>${t('Enter')}</kbd>` : `${t('Run again')} <kbd>${t('Enter')}</kbd>`;
+    const text = primary.disabled ? t('Waiting for the host') : `${t(state.online ? 'Return crew to bay' : 'Run again')} ${primaryKey('confirm')}`;
     if (primary.innerHTML !== text) primary.innerHTML = text;
   }
 

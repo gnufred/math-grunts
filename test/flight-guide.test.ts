@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { approachingGates } from '../src/client/flight-guide.ts';
+import { isSteeringKey, keyboardSteering, matchesBinding, readKeyboardKey } from '../src/client/keyboard.ts';
+import type { KeyboardKey } from '../src/client/keyboard.ts';
 import { isInPickupLane } from '../src/game/pickups.ts';
 import type { PickupView } from '../src/shared/model.ts';
 
@@ -20,4 +22,22 @@ void test('gate alignment uses the actual collection reach for the center and ou
   assert.equal(isInPickupLane(0, -1.29), false);
   assert.equal(isInPickupLane(3.25, 1.61), true);
   assert.equal(isInPickupLane(3.25, 1.59), false);
+});
+
+void test('held keys use the current flight axes and opposite keys keep keyboard priority', () => {
+  const held = new Set<KeyboardKey>(['up']);
+  assert.deepEqual(keyboardSteering('side-shooter', held), { x: 0, y: 1 });
+  assert.equal(keyboardSteering('magnetic-sprint', held), undefined);
+  assert.equal(isSteeringKey('side-shooter', 'a'), false);
+  assert.equal(isSteeringKey('magnetic-sprint', 'a'), true);
+
+  held.add('w');
+  assert.deepEqual(keyboardSteering('magnetic-sprint', held), { x: 0, y: 1 });
+  held.add('s');
+  assert.deepEqual(keyboardSteering('magnetic-sprint', held), { x: 0, y: 0 });
+
+  const backwards = readKeyboardKey({ key: 'Tab', shiftKey: true });
+  assert.ok(backwards);
+  assert.equal(matchesBinding(backwards, 'focusNext'), false);
+  assert.equal(matchesBinding(backwards, 'focusPrevious'), true);
 });

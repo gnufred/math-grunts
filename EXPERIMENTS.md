@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Shared keyboard guide in 6.2.0
+
+The cockpit used separate listeners for flight keys and answer focus, and each HUD spelled out its own keycaps. The keyboard catalog now supplies actions and flight axes to the event handler and the shared guide. The top dialog gets keyboard priority, so Tab navigates Controls while a draft waits in the cockpit. Closing the guide returns focus to its menu, and returning to flight restores the answer field.
+
+Chromium verified a single comms advance per press, steering while typing, both math-submit keys, both directions through a Math Bomb, and native Space activation on the Gallery sound button. The live HUD hints matched the guide in each mode. A French touch viewport kept the guide, language picker, and 18+ notice usable at 320 × 568. Two Chromium cockpits on one WebSocket server shared English and French comms while the guest opened Controls, released held steering, and returned to the same portrait. All 90 tests passed on Node 22.18 and 24, and both production builds passed. A local preview of the Pages build opened both guide entry points under `/math-grunts/`.
+
 ## Sprint throttle feedback in 6.1.0
 
 The sprint used to widen the view as speed rose, while ship engines showed the same lit aperture during boost and braking. The new plumes begin inside those apertures and use the rolling hull's own transform. The spacesuit has a shorter jet at each backpack outlet. Under braking, the plume retracts and short gusts split around the nose. The local view eases up to 3.4 degrees wider or 2.8 degrees tighter through its projection.

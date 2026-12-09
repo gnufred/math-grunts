@@ -1,0 +1,102 @@
+import type { Snapshot } from '../shared/model.ts';
+import { isSteeringKey, launchNavigation, matchesBinding, readKeyboardKey } from './keyboard.ts';
+import type { KeyboardKey } from './keyboard.ts';
+import type { CockpitUI } from './ui.ts';
+
+interface KeyboardInput {
+  state: () => Snapshot | null;
+  action: (name: string) => void;
+  canSteer: () => boolean;
+  directionChanged: () => void;
+  firingChanged: () => void;
+  confirm: () => void;
+  unlockAudio: () => void;
+}
+
+function consume(event: KeyboardEvent, press: () => void): void {
+  event.preventDefault();
+  if (!event.repeat) press();
+}
+
+export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: KeyboardInput): void {
+  window.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.target instanceof HTMLSelectElement) return;
+    input.unlockAudio();
+    const key = readKeyboardKey(event);
+    if (!key) return;
+    const state = input.state();
+    if (matchesBinding(key, 'back')) {
+      if (ui.controlsVisible) consume(event, () => { ui.hideControls(); });
+      else if (ui.crewDossierVisible) consume(event, () => { ui.closeCrewDossier(); });
+      else if (ui.joinVisible) consume(event, () => { ui.hideJoin(); });
+      else if (ui.gameMenuVisible || ui.canOpenGameMenu) {
+        consume(event, () => { input.action(ui.gameMenuVisible ? 'close-game-menu' : 'open-game-menu'); });
+      } else if (state?.phase === 'lobby' && !state.online) consume(event, () => { input.action('leave'); });
+      return;
+    }
+    if (ui.controlsVisible || ui.crewDossierVisible || ui.gameMenuVisible || state?.paused) return;
+
+    if (matchesBinding(key, 'focusNext') || matchesBinding(key, 'focusPrevious')) {
+      if (ui.cycleAnswerFocus(matchesBinding(key, 'focusPrevious') ? -1 : 1)) event.preventDefault();
+      return;
+    }
+    const field = event.target instanceof HTMLInputElement ? event.target : null;
+    const form = field?.form;
+    if (matchesBinding(key, 'submitMath') && form?.id === 'math-form' && !event.isComposing) {
+      // Both shortcuts validate the whole form before one answer can open a review.
+      consume(event, () => { form.requestSubmit(); });
+      return;
+    }
+    const control = event.target instanceof Element ?
+      event.target.closest('button, input, textarea, a[href], summary, [contenteditable="true"]') : null;
+    const [left, right] = launchNavigation;
+    if (ui.bayVisible && (matchesBinding(key, left) || matchesBinding(key, right))) {
+      consume(event, () => { ui.shiftLane(matchesBinding(key, left) ? -1 : 1); });
+      return;
+    }
+    const mode = state?.flightMode ?? 'math-tunnel';
+    // Steering still owns its keys while comms, an answer, or a worked
+    // solution has focus. Prevent the arrows from moving the answer caret.
+    if (input.canSteer() && isSteeringKey(mode, key)) {
+      event.preventDefault();
+      held.add(key);
+      input.directionChanged();
+      return;
+    }
+    const blasterFocus = !control || control.id === 'touch-fire' || held.has(key);
+    if (matchesBinding(key, 'blaster') && state?.phase === 'flying' && mode === 'side-shooter' && blasterFocus) {
+      event.preventDefault();
+      held.add(key);
+      input.firingChanged();
+      return;
+    }
+    if (matchesBinding(key, 'bomb') && state?.phase === 'flying' && mode === 'math-tunnel') {
+      consume(event, () => { input.action('arm'); });
+      return;
+    }
+    if (matchesBinding(key, 'continue')) {
+      if (ui.mathReviewVisible && (!control || control.id === 'math-review-continue')) {
+        consume(event, () => { ui.continueMathReview(); });
+        return;
+      }
+      if (state?.phase === 'dialogue' && (!control || control.id === 'talk-advance')) {
+        // Consume a focused Continue press as well as a cockpit press so
+        // the browser cannot also click the next card on key-up.
+        consume(event, input.confirm);
+        return;
+      }
+    }
+    if (control) return;
+    if (state?.question && matchesBinding(key, 'submitMath')) consume(event, input.confirm);
+    else if ((ui.bayVisible || state?.phase === 'lobby' || ui.resultVisible) && matchesBinding(key, 'confirm')) {
+      consume(event, input.confirm);
+    }
+  });
+
+  window.addEventListener('keyup', event => {
+    const key = readKeyboardKey(event);
+    if (!key || !held.delete(key)) return;
+    input.directionChanged();
+    input.firingChanged();
+  });
+}

@@ -2,6 +2,7 @@ import type { MathReview, MathStep } from '../shared/model.ts';
 import { requireElement } from './dom.ts';
 import { MATH_FAILURE_LABELS } from './weapon-feedback.ts';
 import { numberLabel, t } from './locale.ts';
+import { keyShortcuts, primaryKey } from './control-guide.ts';
 
 const STEP_TITLES = { parentheses: t('Do the parentheses first'), 'multiply-first': t('Multiply first'), 'left-to-right': t('Work from left to right') };
 const OPERATION_TITLES = { '+': t('Count forward'), '−': t('Count back'), '×': t('Make equal groups') };
@@ -97,7 +98,7 @@ export class MathReviewPanel {
       </div>
       <footer class="review-footer">
         <p class="review-status"></p>
-        <button id="math-review-continue" class="primary" type="button" aria-keyshortcuts="Space Enter"><span>${t('Continue')}</span> <kbd>${t('Space')}</kbd></button>
+        <button id="math-review-continue" class="primary" type="button" aria-keyshortcuts="${keyShortcuts('continue')}"><span>${t('Continue')}</span> ${primaryKey('continue')}</button>
       </footer>`;
     this.title = requireElement(element, '#math-review-title');
     this.outcome = requireElement(element, '#math-review-outcome');

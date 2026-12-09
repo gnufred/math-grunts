@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 6.2.0
+
+- Open **Controls** from the launch bay or in-flight menu to see the keyboard guide in English or French. In flight, the guide starts on the current mode.
+- The cockpit hints, shortcut labels, and input handling use the same keyboard bindings.
+
 ## 6.1.0
 
 - Boosting in the Magnetic Sprint fires a burst from each ship nozzle or spacesuit backpack outlet. Braking dims the exhaust and sends air streaks around the craft. The local view widens slightly under boost and tightens under braking.

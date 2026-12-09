@@ -8,6 +8,7 @@ import { SHIP_DESIGNS } from './ships/designs.ts';
 import type { ShipPreviewSlot } from './ships/ship-previews.ts';
 import { dossierArtUrl, portraitUrl } from './site.ts';
 import { language, t } from './locale.ts';
+import { keyShortcuts, primaryKey } from './control-guide.ts';
 
 const PILOT_IDS = Object.keys(PILOTS) as PilotId[];
 
@@ -18,7 +19,7 @@ export const crewDossierMarkup = `
         ${PILOT_IDS.map(id => `<button class="dossier-tab" type="button" data-dossier-pilot="${id}" aria-pressed="false"
           style="--crew-color:${PILOTS[id].color}">${PILOTS[id].name}</button>`).join('')}
       </nav>
-      <button id="dossier-close" class="text-button" type="button" aria-keyshortcuts="Escape">${t('Back to crew bay')} <kbd>${t('Esc')}</kbd></button>
+      <button id="dossier-close" class="text-button" type="button" aria-keyshortcuts="${keyShortcuts('back')}">${t('Back to crew bay')} ${primaryKey('back')}</button>
     </div>
     <div class="dossier-layout">
       <figure id="dossier-art" class="dossier-art"></figure>
