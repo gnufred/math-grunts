@@ -42,8 +42,7 @@ export function planEarthCourse(seed: number): CourseStep[] {
     { kind: 'dialogue', beat: 'earth-board' },
     { kind: 'combat', id: 'earth-board-meeting', label: wireText('orbit.stage.board'), enemy: 'elon',
       escort: 'grok-drone' },
-    { kind: 'dialogue', beat: 'earth-exit' },
-    { kind: 'travel', id: 'earth-exit', label: wireText('orbit.stage.exit'), seconds: 3.2 },
+    { kind: 'departure', id: 'earth-exit', label: wireText('orbit.stage.exit') },
     { kind: 'finish' },
   ];
 }

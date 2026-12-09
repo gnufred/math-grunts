@@ -17,9 +17,9 @@ export const EARTH_STATION = [
     'C’est l’ISS. Ils ont fait marcher ce truc avec une clé à molette et une sacrée rallonge.'),
 ];
 
-export const EARTH_EXIT = [
-  line('vesper', 'Orbit’s open. Invoice the bank before someone calls this charity.',
-    'L’orbite est dégagée. Facturez la banque avant qu’on appelle ça du bénévolat.'),
+export const EARTH_VICTORY: readonly StoryLine[] = [
+  { ...line('tali', 'Who are you guys?', 'Vous êtes qui, vous ?'), voice: 'elon' },
+  line('vesper', 'We are Star Gunks!', 'On est les Star Gunks !'),
 ];
 
 export const ELON_CHALLENGE: StoryLine = {

@@ -11,6 +11,8 @@ export const basslines = {
   march: [[0, 0, 5, 109], [6, 0, 2, 89], [8, 0, 3, 101], [12, 7, 3, 90]],
   pedal: [[0, 0, 12, 91]],
   debrief: [[0, 0, 7, 91], [8, 7, 5, 69]],
+  victory: [[0, 0, 5, 101], [6, 7, 2, 75], [8, 12, 4, 93]],
+  victoryEnd: [[0, 0, 7, 99], [8, 0, 6, 91]],
   turn: [[0, 0, 6, 98], [8, 7, 2, 85], [12, 0, 2, 91]],
 };
 
@@ -25,6 +27,8 @@ export const comping = {
   heavy: [[0, 7, 83], [10, 4, 71]],
   debrief: [[0, 13, 66]],
   release: [[0, 12, 65]],
+  victory: [[0, 7, 83], [8, 5, 78]],
+  victoryEnd: [[0, 7, 85], [8, 6, 77]],
 };
 
 const KICK = 36;
@@ -65,6 +69,10 @@ export const drums = {
   ],
   debrief: [[0, KICK, 70], [4, HAT, 40], [8, STICK, 69], [12, HAT, 34]],
   debriefEnd: [[0, KICK, 64]],
+  victory: [[0, KICK, 98], [0, CRASH, 63], [4, SNARE, 92], [8, KICK, 91], [12, SNARE, 86],
+    [2, HAT, 51], [6, HAT, 58], [10, HAT, 52], [14, HAT, 44]],
+  victoryEnd: [[0, KICK, 93], [4, SNARE, 89], [8, KICK, 95], [8, CRASH, 61],
+    [2, HAT, 50], [6, HAT, 48]],
   breath: [[0, KICK, 84], [8, STICK, 71]],
 };
 

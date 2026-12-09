@@ -3,10 +3,11 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { writeMidi } from 'midi-file';
 import { readMidiScore } from '../src/client/music/midi-score.ts';
+import { EARTH_DEPARTURE_SECONDS } from '../src/shared/earth-victory.ts';
 import { MusicPlayer } from '../src/client/music/player.ts';
 import { MUSIC_IDS, nextMusicBar, scoreCue } from '../src/client/music/score-cues.ts';
 
-void test('the seven flight cues share a downbeat grid and contain melodic and drum parts', async () => {
+void test('all flight cues share a downbeat grid and contain melodic and drum parts', async () => {
   for (const id of MUSIC_IDS) {
     const bytes = await readFile(new URL(`../music/tracks/${id}.mid`, import.meta.url));
     const cue = readMidiScore(bytes);
@@ -65,6 +66,19 @@ void test('short racing and Gallery stages get their own cue and compatible bars
   assert.equal(nextMusicBar(3.1, 1, 2), 5);
   assert.equal(nextMusicBar(3, 1, 2), 3);
   assert.equal(nextMusicBar(3.1, 1, null), 3.1);
+});
+
+void test('the orbital fanfare starts with the flyout and fits before the debrief', async () => {
+  const cue = readMidiScore(await readFile(new URL('../music/tracks/victory.mid', import.meta.url)));
+  assert.ok(cue.barSeconds);
+  assert.ok(cue.duration < EARTH_DEPARTURE_SECONDS);
+  assert.ok(Math.abs(cue.duration - cue.barSeconds * 2) < 1e-8);
+  assert.ok(cue.notes.some(note => note.percussion && note.at === 0 && note.pitch === 36));
+  const wreck = { x: 0, y: 1, station: 20, id: 8 };
+  const fight = { phase: 'dialogue' as const, flightMode: 'math-tunnel' as const, enemies: [] };
+  assert.equal(scoreCue({ ...fight, earthVictory: { age: 1, wreck } }), 'boss');
+  assert.equal(scoreCue({ ...fight, earthVictory: { age: 4, departureAt: 3.8, wreck } }), 'victory');
+  assert.equal(scoreCue({ ...fight, phase: 'won' }), 'debrief');
 });
 
 void test('a cue that fails after being deselected makes a fresh request on retry', async context => {

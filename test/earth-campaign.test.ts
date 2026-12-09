@@ -8,6 +8,7 @@ import { gradeShot, createMathReview, makeQuestion } from '../src/game/math.ts';
 import { seededRandom } from '../src/game/random.ts';
 import { SessionPlaytest, solvePrompt } from '../scripts/playtest/session.ts';
 import { GameSession } from '../src/game/session.ts';
+import { EARTH_DEPARTURE_SECONDS, EARTH_VICTORY_LINE_SECONDS } from '../src/shared/earth-victory.ts';
 import { SALVAGE_POINTS } from '../src/shared/orbit-salvage.ts';
 import { roomPoints } from '../src/shared/course-score.ts';
 import { STARTING_WEAPON } from '../src/shared/weapons.ts';
@@ -73,13 +74,47 @@ void test('Number Nerd grades only the chosen option and the finale alternates t
   }
 });
 
-void test('the pressure route runs all twelve rooms, reaches grade five, and banks both new math bosses', () => {
+void test('defeating Elon on the pressure route holds course time through the exchange and scored exit', () => {
   const orbit = new SessionPlaytest({ mode: 'earth', seed: 517, humanCount: 4, route: 'pressure' });
-  orbit.go('result');
+  orbit.go('stage:earth-exit');
+  const defeat = orbit.status();
+  const first = expectPresent(defeat.dialogue);
+  assert.equal(first.voice, 'elon');
+  assert.equal(first.text, 'Who are you guys?');
+  assert.equal(first.textFr, 'Vous êtes qui, vous ?');
+  assert.equal(first.total, 4);
+  const wreck = expectPresent(defeat.earthVictory).wreck;
+  assert.ok(wreck.station > 0);
+  assert.equal(defeat.enemies.length, 0);
+  assert.equal(defeat.question, null);
+  assert.equal(defeat.result, null);
+  orbit.send({ type: 'set-paused', paused: true });
+  orbit.step(2);
+  assert.equal(orbit.status().dialogue?.id, first.id);
+  assert.equal(orbit.status().earthVictory?.age, defeat.earthVictory?.age);
+  orbit.send({ type: 'set-paused', paused: false });
+  orbit.step(EARTH_VICTORY_LINE_SECONDS);
+  const reply = expectPresent(orbit.status().dialogue);
+  assert.equal(reply.speaker, 'vesper');
+  assert.equal(reply.text, 'We are Star Gunks!');
+  assert.equal(reply.textFr, 'On est les Star Gunks !');
+  orbit.step(EARTH_VICTORY_LINE_SECONDS);
+  const flyout = orbit.status();
+  assert.equal(flyout.dialogue, null);
+  assert.equal(flyout.time, defeat.time);
+  assert.equal(flyout.score?.completed, 11);
+  const cueAt = expectPresent(flyout.earthVictory?.departureAt);
+  assert.ok(cueAt >= EARTH_VICTORY_LINE_SECONDS * 2 - 1e-8);
+  assert.deepEqual(flyout.players, defeat.players);
+  orbit.step(EARTH_DEPARTURE_SECONDS - 0.1);
+  assert.equal(orbit.status().result, null);
+  orbit.step(0.1);
+  assert.equal(orbit.status().earthVictory, undefined);
   const result = expectPresent(orbit.status().result);
   assert.equal(result.reason, 'complete');
   const report = expectPresent(result.report);
   assert.equal(report.score.completed, 12);
+  assert.equal(result.time, defeat.time);
   assert.equal(report.score.rooms.at(-2)?.grade, 5);
   const bosses = report.waypoints.filter(entry => entry.kind === 'boss');
   assert.ok(bosses.some(entry => entry.boss === 'number-nerd' && entry.resolution?.outcome === 'defeated'));

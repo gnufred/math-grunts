@@ -175,6 +175,18 @@ export const arrangements = {
       bar('Dm', [[0, 'D5', 9, 114]], { bass: 'turn', chords: 'release' }),
     ],
   },
+  victory: {
+    title: 'Clear of Orbit',
+    instruments: [61, 48, 33, 11], levels: [105, 78, 89, 61, 83],
+    bass: 'victory', chords: 'victory', drums: 'victory',
+    voicings: { Dm: ['D2', 'F3', 'A3', 'D4'], F: ['F2', 'A3', 'C4', 'F4'] },
+    bars: [
+      bar('Dm', [[0, 'D5', 3, 108], [4, 'F5', 2, 97], [6, 'E5', 2, 85], [8, 'A5', 4, 109]],
+        { response: [[12, 'E5', 2, 81], [14, 'G5', 2, 87]] }),
+      bar('F', [[0, 'C6', 5, 112], [6, 'A5', 2, 95], [8, 'F5', 6, 108]],
+        { response: [[6, 'C5', 2, 74], [8, 'A4', 6, 82]], bass: 'victoryEnd', chords: 'victoryEnd', drums: 'victoryEnd' }),
+    ],
+  },
   debrief: {
     title: 'Off the Clock',
     instruments: [4, 89, 33, 11], levels: [101, 57, 91, 63, 59],

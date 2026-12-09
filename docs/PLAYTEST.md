@@ -7,6 +7,7 @@ npm run --silent qa -- normal --until sprint --json
 npm run --silent qa -- normal --seed 9 --until gallery --json
 npm run --silent qa -- earth --until stage:earth-nerd --json
 npm run --silent qa -- earth --route pressure --until stage:earth-board-meeting --json
+npm run --silent qa -- earth --until stage:earth-exit --interactive
 npm run --silent qa -- math --route pressure --until stage:maintenance-junction-pressure --json
 npm run --silent qa -- race --pilots 2 --until room:5 --json
 npm run --silent qa -- fast-math --until tiles --json

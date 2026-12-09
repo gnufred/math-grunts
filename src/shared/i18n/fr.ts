@@ -360,6 +360,8 @@ export const fr = {
   'music.sprint': 'À fond les aimants',
   'music.fast': 'On retient un',
   'music.boss': 'Dernier avis',
+  'music.victory': 'Hors de l’orbite',
+  'music.victoryMode': 'Victoire',
   'music.debrief': 'Fin de service',
   'music.bossMode': 'Combats de boss',
   'music.debriefMode': 'Bilan de mission',

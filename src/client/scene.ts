@@ -3,6 +3,8 @@ import {
   Float32BufferAttribute, Fog, Group, HemisphereLight, LineBasicMaterial, LineSegments,
   Mesh, MeshBasicMaterial, PerspectiveCamera, RingGeometry, Scene, Vector3, WebGLRenderer,
 } from 'three';
+import { EarthVictoryScene } from './earth/victory-scene.ts';
+import { flightHull, FLIGHT_SHIP_SCALE } from './ships/flight-hull.ts';
 import { OrbitScene } from './earth/orbit-scene.ts';
 import { OrbitMissile, ORBIT_MISSILE_HIT } from './earth/missile.ts';
 import { OrbitalPatrol } from './earth/orbit-models.ts';
@@ -40,7 +42,8 @@ import { MineMesh } from './mine-mesh.ts';
 import { RepoClampMesh, SawMesh } from './navigation-hazard-meshes.ts';
 import { hazardSweepProgress, isLooseDebris } from '../shared/obstacles.ts';
 import { SideShooterScene, turnSideCamera } from './side-shooter-scene.ts';
-import { MATH_BOOST_THRUST, observedSprintThrottle, SprintPropulsion } from './sprint-propulsion.ts';
+import { MATH_BOOST_THRUST, observedSprintThrottle } from './sprint-propulsion.ts';
+import type { SprintPropulsion } from './sprint-propulsion.ts';
 import { BOSS_INTRO_SECONDS, bossIntroHoldsRail, isMathBoss } from '../shared/boss-encounters.ts';
 import { BossHull } from './boss-meshes.ts';
 import { SPIDER_CELL_ID } from '../shared/sprint-spider.ts';
@@ -52,7 +55,6 @@ import {
 import type { Recoil, WeaponFrame, WeaponStyle } from './weapon-effects.ts';
 
 const PREVIEW_X = 3.8;
-const FLIGHT_SHIP_SCALE = 0.75;
 const DUST_COUNT = 34;
 const FEED_DELAY = 0.055;
 const PICKUP_HEIGHT = FLIGHT_CENTER_Y + 0.22;
@@ -101,22 +103,13 @@ function pickupKey(stageId: string, { x, at }: PickupView): string {
   return `${stageId}:${x}:${at}`;
 }
 
-function flightHull(pilot: PilotId, inSpacesuit: boolean, composited: boolean): Pick<Ship, 'hull' | 'propulsion'> {
-  const hull = inSpacesuit ? new Spacesuit(pilot) : shipMesh(pilot);
-  // Measure the propulsion mounts in model units before scaling both together.
-  const propulsion = new SprintPropulsion(hull, inSpacesuit, composited);
-  if (!inSpacesuit) hull.scale.setScalar(FLIGHT_SHIP_SCALE);
-  hull.add(propulsion);
-  return { hull, propulsion };
-}
-
 function releaseShip(ship: Ship): void {
   if (ship.field) releaseModel(ship.field);
   releaseModel(ship.group);
 }
 
 function holdsCourseRail(state: Snapshot | null): boolean {
-  return state?.phase === 'dialogue' && !state.dialogue?.opening;
+  return state?.phase === 'dialogue' && !state.dialogue?.opening && !state.earthVictory;
 }
 
 export class TunnelScene {
@@ -159,6 +152,9 @@ export class TunnelScene {
   private lastFrame = 0;
   private launchScene?: CrewLaunchScene;
   private orbitScene?: OrbitScene;
+  private victoryScene?: EarthVictoryScene;
+  private victoryReceivedAt = 0;
+  private victoryAge = 0;
   private launchReceivedAt = 0;
   private launchAge = 0;
   private introReceivedAt = 0;
@@ -273,6 +269,15 @@ export class TunnelScene {
     if (this.state?.dialogue?.opening?.age !== state?.dialogue?.opening?.age || this.state?.paused !== state?.paused) {
       this.launchReceivedAt = now;
     }
+    if (state?.earthVictory?.age !== this.state?.earthVictory?.age || state?.paused !== this.state?.paused) {
+      this.victoryReceivedAt = now;
+    }
+    if (!state?.earthVictory && this.state?.earthVictory) {
+      this.victoryScene?.clear();
+      this.victoryAge = 0;
+      if (this.orbitScene) this.scene.add(this.orbitScene.group);
+      delete this.canvas.dataset.victory;
+    }
     if (state?.bombChallenge && !this.state?.bombChallenge) this.effects.cancelPickupTransfer(pickupIconTexture('bomb'));
     this.state = state;
     this.fastMathTarget.visible = false;
@@ -310,6 +315,18 @@ export class TunnelScene {
     const now = milliseconds / 1000;
     const dt = this.lastFrame ? clamp(now - this.lastFrame, 0, 0.075) : 1 / 60;
     this.lastFrame = now;
+    if (state?.earthVictory) {
+      const victory = state.earthVictory;
+      this.orbitScene ??= new OrbitScene();
+      this.victoryScene ??= new EarthVictoryScene();
+      const elapsed = victory.age + (state.paused ? 0 : clamp(now - this.victoryReceivedAt, 0, 0.075));
+      this.victoryAge = state.paused ? victory.age : Math.max(this.victoryAge, elapsed);
+      const act = victory.departureAt === undefined ? 'defeat' : 'departure';
+      if (this.canvas.dataset.victory !== act) this.canvas.dataset.victory = act;
+      this.victoryScene.draw(this.renderer, state, victory, this.victoryAge, dt, this.camera.aspect,
+        this.orbitScene, this.marks, this.reduceMotion.matches);
+      return;
+    }
     const launch = state?.dialogue?.opening;
     if (launch) {
       this.launchScene ??= new CrewLaunchScene();

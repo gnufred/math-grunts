@@ -40,7 +40,7 @@ Standalone Race and Side Shooter start at grade 1 and raise the difficulty by on
 
 First & Final wants a cut of a runaway satellite fleet. Start at grade 2 with Addition at level 3. Choose **Clear Orbit** or the **Junk Belt** at three junctions. The upper grade adds denser wreckage and mines. Fly close to gold tags for 24 base points per piece. The first ship there claims the piece for the squad. Blue orbs still repair shields.
 
-Boost and brake through the air corridor using the Sprint controls. The Gallery mixes blaster shots with multiplication and division. After the ISS flyby, choose the correct number fact to shoot Number Nerd. Elon and his Grok drones bring remainders and one-variable equations into the last fight. The math timer, automatic targeting, and worked answers all use the regular cockpit.
+Boost and brake through the air corridor using the Sprint controls. The Gallery mixes blaster shots with multiplication and division. After the ISS flyby, choose the correct number fact to shoot Number Nerd. Elon and his Grok drones bring remainders and one-variable equations into the last fight. The math timer, automatic targeting, and worked answers all use the regular cockpit. The last hit stops the timer and starts a short crew flyout before the debrief.
 
 The runaway fleet and the boss fight are fictional satire. The premise draws on the plan for up to a million orbital data centers and ESA's tracking of real debris. [Starmind plan](https://spaceflightnow.com/2026/11/26/fcc-green-lights-spacexs-plan-to-launch-1-million-starmind-data-center-satellites/) · [ESA space environment report](https://www.esa.int/articles/esa-space-environment-report-2026)
 

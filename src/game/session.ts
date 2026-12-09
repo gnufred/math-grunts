@@ -10,7 +10,9 @@ import type { GameInput } from '../shared/protocol.ts';
 import { includesMathTunnel } from '../shared/contract-format.ts';
 import type { ContractSelection } from '../shared/contract-format.ts';
 import { isEarthContract, LEVEL_ONE, LEVEL_ONE_OPENING_SECONDS } from '../shared/campaign.ts';
-import { EARTH_BRIEFING, EARTH_EXIT, EARTH_STATION, ELON_CHALLENGE } from './story/earth.ts';
+import { EARTH_DEPARTURE_SECONDS, EARTH_VICTORY_LINE_SECONDS } from '../shared/earth-victory.ts';
+import type { EarthVictoryView } from '../shared/earth-victory.ts';
+import { EARTH_BRIEFING, EARTH_STATION, EARTH_VICTORY, ELON_CHALLENGE } from './story/earth.ts';
 import { OrbitalField } from './earth/debris.ts';
 import { SALVAGE_POINTS } from '../shared/orbit-salvage.ts';
 import { LEVEL_ONE_BRIEFING } from './story/launch.ts';
@@ -28,7 +30,7 @@ import { BOMB, bombDropPosition, supportsMathBomb } from '../shared/math-bomb.ts
 import type { BombDrop, BombHit } from '../shared/math-bomb.ts';
 import { enemyFlightOffset, firesOrbitMissiles } from '../shared/enemy-flight.ts';
 import { countRooms, planContract } from './course.ts';
-import type { CourseStep, ForkStep, GalleryStep, SprintStep } from './course.ts';
+import type { CourseStep, DepartureStep, ForkStep, GalleryStep, SprintStep } from './course.ts';
 import { ROUTE_NAME_KEYS } from './navigation-rooms.ts';
 import { CourseRoute } from './course-route.ts';
 import type { FlightPoint } from './collision.ts';
@@ -72,7 +74,7 @@ const NEUTRAL: Steering = { x: 0, y: 0 };
 const SIDE_TICK = 1 / 30;
 const ROLL_TICK = 1 / 60;
 const EJECTION_CLEARANCE_SECONDS = 0.65;
-type ActiveStage = Exclude<CourseStep, { kind: 'dialogue' | 'fork' | 'finish' }> | (ForkStep & { seconds: number }) |
+type ActiveStage = Exclude<CourseStep, { kind: 'dialogue' | 'fork' | 'finish' | 'departure' }> | (ForkStep & { seconds: number }) |
   { kind: 'recovery'; id: string; label: string; seconds: number; weaponRow?: WeaponRow };
 
 interface Dialogue {
@@ -138,6 +140,7 @@ export class GameSession {
   private sideShooter: SideShooter | null = null;
   private remaining: CourseStep[] = [];
   private dialogue: Dialogue | null = null;
+  private earthVictory?: EarthVictoryView;
   private bossIntro: BossIntro | undefined;
   private enemies: Enemy[] = [];
   private wavePilots = 1;
@@ -207,7 +210,7 @@ export class GameSession {
     this.revision++;
     switch (input.type) {
       case 'drive': {
-        if (this.magneticRace || this.dialogue?.opening) break;
+        if (this.magneticRace || this.dialogue?.opening || this.earthVictory) break;
         const x = clamp(input.x, -1, 1);
         const y = clamp(input.y, -1, 1);
         const length = Math.max(1, Math.hypot(x, y));
@@ -317,11 +320,20 @@ export class GameSession {
   }
 
   private advanceSimulation(delta: number): void {
+    const victory = this.earthVictory;
+    if (victory) {
+      this.earthVictory = { ...victory, age: victory.age + delta };
+      if (victory.departureAt !== undefined) {
+        this.revision++;
+        if (victory.age + delta + 1e-8 >= victory.departureAt + EARTH_DEPARTURE_SECONDS) this.nextStep();
+        return;
+      }
+    }
     if (this.phase === 'dialogue' && this.dialogue) {
       this.revision++;
       // Radio leaves steering live on the held rail. The crew boards their
       // ships at the end of the opening, with launch formation intact.
-      if (!this.dialogue.opening) this.movePilots(delta);
+      if (!this.dialogue.opening && !victory) this.movePilots(delta);
       this.dialogue.waited += delta;
       if (this.dialogueReady() || this.dialogue.waited + 1e-8 >= this.dialogue.timeout) this.advanceDialogue();
       return;
@@ -593,6 +605,7 @@ export class GameSession {
         weaponCycle?.mode === 'answering' ? weaponCycle.question.prompt : null,
       mathReview: this.fastMath ? this.fastMath.review(id) : weaponCycle?.mode === 'reviewing' ? weaponCycle.review : null,
       dialogue: this.dialogueFor(id), bossIntro: this.bossIntro, result: this.result,
+      ...(this.earthVictory ? { earthVictory: { ...this.earthVictory } } : {}),
       events: this.eventsFor(id),
     };
   }
@@ -672,6 +685,7 @@ export class GameSession {
     this.stage = null;
     this.remaining = [];
     this.dialogue = null;
+    this.earthVictory = undefined;
     this.bossIntro = undefined;
     this.lastReaction = undefined;
     this.magneticRace = null;
@@ -711,8 +725,8 @@ export class GameSession {
         this.beginDialogue([bossArrival('elon', this.storyRandom)], false, 4.25);
         return;
       }
-      if (next.beat === 'earth-station' || next.beat === 'earth-exit') {
-        this.beginDialogue(next.beat === 'earth-station' ? EARTH_STATION : EARTH_EXIT, false, 3.65);
+      if (next.beat === 'earth-station') {
+        this.beginDialogue(EARTH_STATION, false, 3.65);
         return;
       }
       const lines = next.beat === 'easter-egg' ? getEasterEgg(randomFor(this.course.seed, `easter-egg:${next.id}`)) :
@@ -720,6 +734,10 @@ export class GameSession {
       // Draw the launch exchange so the same seed still picks the later story cards.
       const opening = next.beat === 'launch' && this.contract.format === LEVEL_ONE.format;
       this.beginDialogue(opening ? [LEVEL_ONE_BRIEFING] : lines, opening);
+      return;
+    }
+    if (next.kind === 'departure') {
+      this.beginEarthDeparture(next);
       return;
     }
     const mode = courseMode(next.kind);
@@ -896,7 +914,8 @@ export class GameSession {
     this.dialogue.index++;
     if (this.dialogue.index >= this.dialogue.lines.length) {
       this.dialogue = null;
-      this.nextStep();
+      if (this.earthVictory) this.earthVictory = { ...this.earthVictory, departureAt: this.earthVictory.age };
+      else this.nextStep();
     } else {
       this.dialogue.id = ++this.serial;
       this.dialogue.waited = 0;
@@ -1112,7 +1131,24 @@ export class GameSession {
   }
 
   private finishClearedMathWave(): void {
-    if (this.stage?.kind === 'combat' && this.enemies.every(enemy => enemy.shield <= 0)) this.beginShieldRecovery(this.stage.id);
+    if (this.stage?.kind !== 'combat') return;
+    if (this.remaining[0]?.kind === 'departure' && this.enemies.some(enemy => enemy.kind === 'elon' && enemy.shield === 0)) {
+      this.nextStep();
+    } else if (this.enemies.every(enemy => enemy.shield <= 0)) this.beginShieldRecovery(this.stage.id);
+  }
+
+  private beginEarthDeparture(step: DepartureStep): void {
+    const rocket = this.enemies.find(enemy => enemy.kind === 'elon' && enemy.shield === 0);
+    if (!rocket) throw new Error('The orbital departure requires a defeated rocket.');
+    // The rocket's death ends the encounter. Any remaining escorts go dark
+    // with it, and the final room records the exit without adding flight time.
+    this.earthVictory = { age: 0, wreck: { ...this.mathEnemyPosition(rocket), id: rocket.id } };
+    this.enemies = [];
+    this.shieldOrbs = [];
+    this.stage = { kind: 'travel', id: step.id, label: step.label, seconds: 0 };
+    this.stageStarted = this.time;
+    this.journal.scoring.open({ id: step.id, label: step.label, mode: 'math-tunnel', grade: this.course.grade }, this.time);
+    this.beginDialogue(EARTH_VICTORY, false, EARTH_VICTORY_LINE_SECONDS);
   }
 
   private beginShieldRecovery(encounterId: string): void {
@@ -1238,6 +1274,7 @@ export class GameSession {
     this.phase = reason === 'complete' ? 'won' : 'lost';
     this.paused = false;
     this.dialogue = null;
+    this.earthVictory = undefined;
     this.bossIntro = undefined;
     this.modeRecap = undefined;
     this.shieldOrbs = [];

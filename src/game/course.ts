@@ -25,8 +25,9 @@ export interface TravelStep {
 export interface ForkStep { kind: 'fork'; id: string; label: string }
 export interface SprintStep { kind: 'magnetic'; id: string; label: string; layout: SprintVariant; grade?: Difficulty }
 export interface GalleryStep { kind: 'side'; id: string; label: string; layout: GalleryVariant; grade?: Difficulty; seconds: number }
-export type CourseStep = TravelStep | ForkStep | SprintStep | GalleryStep
-  | { kind: 'dialogue'; beat: StoryBeat | 'earth-launch' | 'earth-station' | 'earth-board' | 'earth-exit' }
+export interface DepartureStep { kind: 'departure'; id: string; label: string }
+export type CourseStep = TravelStep | ForkStep | SprintStep | GalleryStep | DepartureStep
+  | { kind: 'dialogue'; beat: StoryBeat | 'earth-launch' | 'earth-station' | 'earth-board' }
   | { kind: 'dialogue'; beat: 'easter-egg'; id: string }
   | { kind: 'combat'; id: string; label: string; enemy: EnemyKind; escort?: EnemyKind }
   | { kind: 'finish' };

@@ -505,10 +505,11 @@ export class CockpitUI {
     this.state = state;
     const phase = state?.phase ?? 'bay';
     const opening = state?.dialogue?.opening;
+    const victory = Boolean(state?.earthVictory);
     let view = phase === 'lobby' ? 'lobby' : 'bay';
-    if (phase === 'flying' || phase === 'dialogue') view = opening ? 'opening' : 'flight';
+    if (phase === 'flying' || phase === 'dialogue') view = opening ? 'opening' : victory ? 'victory' : 'flight';
     if (phase === 'won' || phase === 'lost') view = 'result';
-    if (showingBreakup) view = 'wreck';
+    if (showingBreakup && !victory) view = 'wreck';
     this.root.dataset.view = view;
     this.root.dataset.phase = phase;
     this.root.dataset.stage = state?.stage?.id ?? '';
@@ -548,7 +549,7 @@ export class CockpitUI {
     this.math.render(question, self?.inSpacesuit ?? false, self?.weapons, state?.fastMath ? state.fastMathTier : undefined, Boolean(bomber));
     this.get('bomb-hold').hidden = !bomber;
     if (bomber) this.setText('bomb-hold-speaker', t('bomb.heldBy', { name: PILOTS[bomber.pilot].name }));
-    this.renderDialogue(view === 'flight' || view === 'opening' ? state : null);
+    this.renderDialogue(view === 'flight' || view === 'opening' || victory ? state : null);
     this.renderMathReview(showingBreakup || state?.bossIntro || bomb ? null : state);
     this.renderBossIntro(view === 'flight' ? state : null);
     const resultPanel = this.get('result');
@@ -825,17 +826,20 @@ export class CockpitUI {
       return;
     }
     const opening = dialogue.opening;
+    const victory = Boolean(state.earthVictory);
     const newCard = this.dialogueId !== dialogue.id;
     if (newCard) {
       this.dialogueId = dialogue.id;
       const pilot = PILOTS[dialogue.speaker];
       box.dataset.opening = String(Boolean(opening));
+      box.dataset.victory = String(victory);
       box.setAttribute('aria-label', t(opening ? 'campaign.briefing' : 'comms.ariaLabel'));
-      box.style.setProperty('--speaker', pilot.color);
+      box.style.setProperty('--speaker', dialogue.voice ? '#ff9988' : pilot.color);
       const portrait = this.get('talk-portrait', HTMLImageElement);
-      portrait.hidden = Boolean(opening);
-      if (!opening) portrait.src = portraitUrl(dialogue.speaker);
-      this.get('talk-speaker').textContent = opening ? `${levelLabel(opening.level)} · ${t('campaign.salvage')}` : pilot.name;
+      portrait.hidden = Boolean(opening) || victory || Boolean(dialogue.voice);
+      if (!portrait.hidden) portrait.src = portraitUrl(dialogue.speaker);
+      this.get('talk-speaker').textContent = opening ? `${levelLabel(opening.level)} · ${t('campaign.salvage')}` :
+        dialogue.voice ? t(BOSS_NAME_KEYS[dialogue.voice]) : pilot.name;
       this.get('talk-line').textContent = storyText(dialogue);
     }
     const button = this.get('talk-advance', HTMLButtonElement);
@@ -843,7 +847,7 @@ export class CockpitUI {
     const text = dialogue.advanced ? t('comms.readyCount', { ready: dialogue.ready, total: dialogue.total }) :
       `${t(opening ? 'campaign.skip' : 'common.continue')} ${primaryKey('continue')}`;
     if (button.innerHTML !== text) button.innerHTML = text;
-    if (newCard && opening && !dialogue.advanced && !this.flightFocusBlocked()) button.focus({ preventScroll: true });
+    if (newCard && (opening || victory) && !dialogue.advanced && !this.flightFocusBlocked()) button.focus({ preventScroll: true });
   }
 
   private renderBossIntro(state: Snapshot | null): void {

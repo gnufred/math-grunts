@@ -356,6 +356,8 @@ export const en = {
   'music.sprint': 'Magnet Run',
   'music.fast': 'Carry the One',
   'music.boss': 'Final Notice',
+  'music.victory': 'Clear of Orbit',
+  'music.victoryMode': 'Victory',
   'music.debrief': 'Off the Clock',
   'music.bossMode': 'Boss fights',
   'music.debriefMode': 'Debrief',

@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 29.1.0
+
+- Elon and Vesper trade two lines as the rocket breaks apart. The squad boosts out over Earth to the original two-bar cue **Clear of Orbit** before the debrief.
+- The room shares the departure clock in solo and co-op. The last hit stops the flight timer. The Music Garage can play and download the new MIDI.
+
 ## 29.0.0
 
 - Play **Level 2 · Orbital Collection** in solo and crew rooms. Clean up twelve rooms over Earth, sprint through a transparent air corridor, and pass the International Space Station before Number Nerd's quiz.

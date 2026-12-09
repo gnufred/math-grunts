@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Earth victory flyout in 29.1.0
+
+Wrench's ship overlapped the captions in the first framing. Lifting it in the formation keeps its silhouette above the panel. Each pilot banks out on a different path using their own thrusters, with a pale slipstream that builds as they accelerate. Reduced motion keeps the crew in formation and uses a localized burst for the rocket.
+
+The final hit stops the run clock. The room's shared story clock runs both captions and the departure, while each cockpit starts the two-bar MIDI at its current position in the scene. The solo Chromium checks covered both languages, the 320-pixel layout, Space, reduced motion, and a single playback of the fanfare. Two Chromium pilots in a localhost WebSocket room ran all twelve rooms, saw the same caption and departure timing in English and French, and received the same debrief and run time. Strict lint, all 147 tests, the package archive, and the Pages build passed.
+
 ## Earth orbit in 29.0.0
 
 Earth uses the shared flight rules and scores gold scrap at 24 base points. The ship that reaches a tag first consumes it for the squad. The first Earth tests ended too quickly with Addition starting at level 3. The second pass raised the orbital patrol and boss shields and kept the short missile warning and boss recovery drops.

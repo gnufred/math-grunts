@@ -80,10 +80,14 @@ reduceMotion.addEventListener('change', () => { damage.clear(); });
 function score(snapshot: Snapshot | null): void {
   const cue = scoreCue(snapshot);
   if (cue !== currentCue) {
+    const victory = snapshot?.earthVictory;
+    const departureAt = victory?.departureAt;
+    const offset = victory && departureAt !== undefined ? victory.age - departureAt : undefined;
+    if (cue === 'boss' && snapshot?.track.orbit) music.preload('victory');
+    void music.select(cue, currentCue !== 'victory' && cue !== 'victory', offset);
     currentCue = cue;
-    void music.select(cue);
   }
-  // Keep the beat underneath the text and worked answers without masking the cue sounds.
+  // Lower the bed under the dialogue and leave the departure cue room to land.
   const focus = snapshot?.paused ? .28 : snapshot?.dialogue ? .43 : snapshot?.question || snapshot?.mathReview ? .71 : 1;
   music.setDuck(.48 * focus);
 }
@@ -112,6 +116,7 @@ function update(snapshot: Snapshot): void {
   const self = snapshot.players.find(pilot => pilot.id === snapshot.selfId);
   const focus = snapshot.result?.reason === 'wipe' ? localLoss ?? losses[0] : self?.inSpacesuit ? undefined : localLoss;
   const samePilot = state?.runId === snapshot.runId && state.selfId === snapshot.selfId;
+  if (snapshot.earthVictory && !state?.earthVictory && snapshot.earthVictory.age < .35) audio.victoryBlast();
   if (state?.phase !== snapshot.phase && snapshot.phase === 'flying') lastTransmission = 0;
   const enteringGallery = snapshot.flightMode === 'side-shooter' && state?.stage?.id !== snapshot.stage?.id;
   if (state?.flightMode !== snapshot.flightMode || enteringGallery) {
@@ -314,7 +319,7 @@ function controlRoll(mode: SteeringMode): RollDirection {
 }
 
 function steeringActive(): boolean {
-  if (!document.hasFocus() || !state || state.paused || state.dialogue?.opening || !ui.canOpenGameMenu || ui.localModalOpen) return false;
+  if (!document.hasFocus() || !state || state.paused || state.earthVictory || state.dialogue?.opening || !ui.canOpenGameMenu || ui.localModalOpen) return false;
   const { selfId, players } = state;
   return players.some(pilot => pilot.id === selfId && pilot.connected && pilotCanFly(pilot));
 }

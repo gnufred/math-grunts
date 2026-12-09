@@ -12,6 +12,7 @@ Open **Music Garage** beside **Junk Yard** to audition the same synth mix used i
 | `sprint.mid` | Magnet Run | 12 | Quarter-note kick, offbeat octave bass, and a square lead that states the theme in the first bar. |
 | `fast.mid` | Carry the One | 12 | Mallet calls and replies over a light arcade beat. |
 | `boss.mid` | Final Notice | 16 | Low brass and floor toms, with a higher brass reply before the return to D minor. |
+| `victory.mid` | Clear of Orbit | 2 | Brass restates the crew figure over bass and drums, then lands on F major as the ships peel away. |
 | `debrief.mid` | Off the Clock | 8 | Electric piano over a steady half-time bass and rim pulse, with short vibraphone replies and a quiet D-minor landing. |
 
 ## Editing the score
@@ -20,11 +21,11 @@ Open **Music Garage** beside **Junk Yard** to audition the same synth mix used i
 - The [arrangements](arrangements.mjs) give each bar its harmony, melody, and any reply or fill. A cue can supply its own chord voicings. Motifs recur with a deliberate change at the end of the phrase. The [grooves](grooves.mjs) hold the bass, chord, and drum patterns. Position and length are in sixteenths, with step 0 at the downbeat.
 - Keep the bass and kick clear first. Set the snare or clap accents, then write a short melody over that groove. Repeat the idea before changing its ending. Give an answer part the space left by the main phrase. [Ableton’s backbeat lesson](https://learningmusic.ableton.com/make-beats/backbeats.html) · [Open Music Theory on phrase forms](https://viva.pressbooks.pub/openmusictheory/chapter/hybrid-phrase-level-forms/)
 - Export with separate instrument channels and General MIDI channel 10 for percussion. Mark the start at bar 1 and place `LOOP_END` on the next downbeat after the final complete bar. Without that marker, the player uses the last MIDI event. The browser reads note lengths, velocities, tempo, time signatures, programs, channel volume (CC7), and pan (CC10). Print sustain-pedal or other DAW-specific automation into the notes for the browser.
-- Run `npm run music:compose -- sprint` to recreate one cue or `npm run music:compose` for all seven. This overwrites the selected files. If you replace a cue by hand, keep the DAW session and use its exported MIDI as that cue’s source.
+- Run `npm run music:compose -- sprint` to recreate one cue or `npm run music:compose` for all eight. This overwrites the selected files. If you replace a cue by hand, keep the DAW session and use its exported MIDI as that cue’s source.
 
 ## Auditioning
 
-Play the first four bars in the Music Garage, then check the loop with the volume set to your cockpit level. For the Sprint, check that the hook matters in the first few seconds. Play the handoffs into Gallery, Sprint, and the next Math Tunnel in a mixed run. The player eases out the outgoing cue just before the bar line and brings in the next cue on the downbeat. Garage selections crossfade as soon as the cue is ready. Both use the built-in synth, so the exact timbre can differ in a DAW.
+Play the first four bars in the Music Garage, then check the loop with the volume set to your cockpit level. For the Sprint, check that the hook matters in the first few seconds. Play the handoffs into Gallery, Sprint, and the next Math Tunnel in a mixed run. The player eases out the outgoing cue just before the bar line and brings in the next cue on the downbeat. Garage selections crossfade as soon as the cue is ready. **Clear of Orbit** starts on the departure beat and plays once in flight. Its 3.33 seconds of music leave space for the release before **Off the Clock**. The Garage repeats the two-bar phrase for easy auditioning. Both use the built-in synth, so the exact timbre can differ in a DAW.
 
 A preview rendered by the game can separate a writing issue from a playback issue. If the beat feels muddy, compare the drum and bass parts alone. Check that the melody and reply leave each other space. A full mix should leave room for shield, hit, and math feedback.
 
@@ -37,4 +38,4 @@ A preview rendered by the game can separate a writing issue from a playback issu
 
 If a candidate fits an individual scene, check its first bar, loop, and gameplay handoff with the game’s synth. Keep the creator’s license and credit with the files.
 
-The seven shipped cues are original project assets under the repository’s [GPL-3.0-only license](../LICENSE). The MIDI reader and writer use [midi-file](https://github.com/carter-thaxton/midi-file), which is MIT-licensed.
+The eight shipped cues are original project assets under the repository’s [GPL-3.0-only license](../LICENSE). The MIDI reader and writer use [midi-file](https://github.com/carter-thaxton/midi-file), which is MIT-licensed.

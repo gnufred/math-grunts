@@ -9,6 +9,7 @@ import type { FastMathTier, FastMathView, MatchMode } from './fast-math.ts';
 import type { NumberTarget } from './number-target.ts';
 import type { ContractSelection } from './contract-format.ts';
 import type { OrbitSalvage } from './orbit-salvage.ts';
+import type { EarthVictoryView } from './earth-victory.ts';
 import type { OpeningView } from './campaign.ts';
 import type { EquippedWeapon, WeaponKind, WeaponLevel, WeaponLoadout } from './weapons.ts';
 import type { BombBlast, BombChallengeView, BombDrop, BombPickup } from './math-bomb.ts';
@@ -346,6 +347,7 @@ export interface Snapshot {
   mathReview: MathReview | null;
   dialogue: DialogueView | null;
   bossIntro?: BossIntro;
+  earthVictory?: EarthVictoryView;
   result: RunResult | null;
   events: GameEvent[];
 }

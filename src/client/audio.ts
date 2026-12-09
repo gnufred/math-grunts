@@ -54,6 +54,11 @@ export class CueAudio {
     }
   }
 
+  victoryBlast(): void {
+    this.tone(134, 31, 0.52, 'triangle', 0.16);
+    this.tone(286, 67, 0.24, 'sawtooth', 0.056);
+  }
+
   sprint(phase: 'racing' | 'regroup'): void {
     if (phase === 'racing') this.tone(316, 680, 0.25, 'triangle', 0.13);
     else this.tone(520, 396, 0.32, 'sine', 0.13);

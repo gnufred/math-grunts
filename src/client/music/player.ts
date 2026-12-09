@@ -14,6 +14,7 @@ interface Voice {
   readonly id: MusicId;
   readonly cue: RenderedCue;
   readonly at: number;
+  readonly offset: number;
   readonly gain: GainNode;
   readonly source: AudioBufferSourceNode;
   cleanup?: number;
@@ -27,6 +28,7 @@ export class MusicPlayer {
   private queued?: Voice;
   private requested: MusicId | null = null;
   private generation = 0;
+  private oneShotOffset?: number;
   private exchange: Promise<boolean> = Promise.resolve(true);
   private volume = soundVolume('music');
   private duck = 1;
@@ -42,11 +44,16 @@ export class MusicPlayer {
 
   monitor(analyser: AnalyserNode): void { this.output?.connect(analyser); }
 
-  select(id: MusicId | null, onBar = true): Promise<boolean> {
+  select(id: MusicId | null, onBar = true, oneShotOffset?: number): Promise<boolean> {
     if (this.requested === id) return this.exchange;
     this.requested = id;
+    this.oneShotOffset = oneShotOffset;
     this.exchange = this.change(onBar);
     return this.exchange;
+  }
+
+  preload(id: MusicId): void {
+    void this.load(id).catch(() => undefined);
   }
 
   setVolume(volume: number): void {
@@ -65,7 +72,10 @@ export class MusicPlayer {
     const now = this.context.currentTime;
     const voice = this.playingAt(now);
     if (!voice || now < voice.at) return null;
-    return { id: voice.id, elapsed: (now - voice.at) % voice.cue.loopSeconds, duration: voice.cue.loopSeconds };
+    const elapsed = now - voice.at + voice.offset;
+    if (!voice.source.loop && elapsed >= voice.cue.buffer.duration) return null;
+    return { id: voice.id, elapsed: voice.source.loop ? elapsed % voice.cue.loopSeconds : elapsed,
+      duration: voice.source.loop ? voice.cue.loopSeconds : voice.cue.buffer.duration };
   }
 
   private updateLevel(): void {
@@ -134,6 +144,7 @@ export class MusicPlayer {
   private async change(onBar: boolean): Promise<boolean> {
     const id = this.requested;
     const generation = ++this.generation;
+    const oneShot = this.oneShotOffset;
     const { context, output } = this;
     if (!context || !output) return true;
     this.cancelQueued(context.currentTime);
@@ -149,21 +160,22 @@ export class MusicPlayer {
       const now = context.currentTime;
       const outgoing = this.playingAt(now);
       const soon = now + .035;
-      const grid = onBar ? outgoing?.cue.barSeconds ?? null : null;
+      const grid = onBar && oneShot === undefined ? outgoing?.cue.barSeconds ?? null : null;
       const at = outgoing ? nextMusicBar(soon, outgoing.at, grid) : soon;
-      const duration = grid ? DOWNBEAT_ATTACK : outgoing ? HANDOFF_SECONDS : .12;
+      const duration = oneShot !== undefined ? .075 : grid ? DOWNBEAT_ATTACK : outgoing ? HANDOFF_SECONDS : .12;
       const gain = context.createGain();
       gain.gain.value = 0;
       gain.gain.setTargetAtTime(1, at, duration / 5);
       gain.connect(output);
       const source = context.createBufferSource();
       source.buffer = cue.buffer;
-      source.loop = true;
+      source.loop = oneShot === undefined;
       source.loopEnd = cue.loopSeconds;
       source.connect(gain);
       source.onended = () => { source.disconnect(); gain.disconnect(); };
-      source.start(at);
-      this.queued = { id, cue, at, gain, source };
+      const offset = clamp(oneShot ?? 0, 0, cue.loopSeconds);
+      source.start(at, offset);
+      this.queued = { id, cue, at, offset, gain, source };
       if (outgoing) {
         // Fade into the outgoing bar line so only the incoming kick lands on it.
         const fadeFrom = grid ? Math.max(now, at - DOWNBEAT_RELEASE) : at;
