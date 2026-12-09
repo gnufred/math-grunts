@@ -2,7 +2,7 @@
 
 ## What we are building
 
-MATH GRUNTS is a browser speedrun roguelike for one to four salvage pilots. Correct math answers fire weapons under live enemy fire and restore shield based on the time left. The crew flies original low-poly ships through an industrial wreck, with absurd adult workplace comedy delivered through cockpit portraits.
+MATH GRUNTS is a browser speedrun roguelike for one to four salvage pilots. Correct math answers fire weapons under live enemy fire. Pilots recover shield by flying through Shield Charge gates. The crew flies original low-poly ships through an industrial wreck, with absurd adult workplace comedy delivered through cockpit portraits.
 
 These are the current gameplay rules to preserve as the game evolves.
 

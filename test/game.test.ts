@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GameSession } from '../src/game/session.ts';
 import { BOMB, WEAPONS } from '../src/game/math.ts';
+import { SHIELD_CHARGE } from '../src/game/pickups.ts';
 import type { Snapshot } from '../src/shared/model.ts';
 import { DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
 import { FORWARD_SPEED, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
@@ -161,7 +162,7 @@ test('both steering axes move during the same live prompt and altitude stays bou
   assert.ok(down.time > before.time);
 });
 
-test('a wrong shot skips damage and recharge, then opens a fresh problem after rearming', () => {
+test('a wrong shot spends the chance to fire, and the next correct shot leaves shield unchanged', () => {
   const game = start(1);
   const damaged = until(game, snap => snap.question !== null && snap.players[0].shield < 100, { answer: false });
   const questionId = damaged.question!.id;
@@ -177,7 +178,7 @@ test('a wrong shot skips damage and recharge, then opens a fresh problem after r
     reason: 'wrong-answer', at: damaged.time, correction: { expression, solution: `${expression} = ${solve(expression)}` },
   });
   assert.deepEqual(weaponFailureFor(missed, last), {
-    kind: 'miss', title: 'Wrong answer', detail: 'No shot fired. No shield recharge.', shieldLoss: null,
+    kind: 'miss', title: 'Wrong answer', detail: 'Shot spent. Try the next problem.', shieldLoss: null,
   });
   assert.equal(weaponFailureFor({ ...missed, selfId: crew[1] }, last), null);
 
@@ -188,9 +189,22 @@ test('a wrong shot skips damage and recharge, then opens a fresh problem after r
   assert.ok(next && next.id !== questionId);
   assert.equal(next.lesson?.skill, damaged.question!.lesson?.skill);
   game.command(crew[0], { type: 'answer', question: next.id, values: next.expressions.map(solve) });
-  const recharged = game.snapshot(crew[0]);
-  assert.equal(recharged.players[0].shield, 100);
-  assert.ok(recharged.enemies[0].shield < missed.enemies[0].shield);
+  const fired = game.snapshot(crew[0]);
+  assert.equal(fired.players[0].shield, missed.players[0].shield);
+  assert.ok(fired.enemies[0].shield < missed.enemies[0].shield);
+});
+
+test('answering quickly clears an encounter before it can fire', () => {
+  const fast = until(start(1), snap => snap.stage?.kind === 'fork');
+  assert.equal(fast.players[0].shield, 100);
+  assert.ok(!fast.events.some(event => event.source === 'enemy'));
+
+  const slow = start(1);
+  const hit = until(slow, snap => snap.events.some(event => event.source === 'enemy'), { answer: false });
+  const cleared = until(slow, snap => snap.stage?.kind === 'fork');
+  assert.equal(cleared.players[0].shield, hit.players[0].shield);
+  assert.ok(cleared.players[0].shield < fast.players[0].shield);
+  assert.ok(cleared.time > fast.time);
 });
 
 test('an expired shot reports its own outcome while enemies keep damaging shields', () => {
@@ -390,6 +404,10 @@ test('weapon gates equip by lane, and a failed bomb deals one shared backblast',
 
 test('an expired bomb still spends the pickup and records the reason for the backblast', () => {
   const game = start(1);
+  // Keep the ship above the center debris so it reaches the bomb's timeout
+  // with enough shield for the backblast to register.
+  game.command(crew[0], { type: 'drive', x: 0, y: 1 });
+  game.tick(0.45);
   until(game, snap => snap.players[0].bomb, { x: 0 });
   game.command(crew[0], { type: 'arm' });
   const armed = until(game, snap => snap.question?.weapon === 'bomb', { answer: false });
@@ -405,6 +423,23 @@ test('an expired bomb still spends the pickup and records the reason for the bac
     kind: 'backblast', title: 'Math Bomb backblast', detail: 'Your bomb · Time expired. Bomb spent. Crew shields hit.',
     shieldLoss: Math.min(BOMB.backblast, shieldAtBackblast),
   });
+});
+
+test('a successful Math Bomb hits every target and leaves the pilot shield as it was', () => {
+  const game = start(1);
+  until(game, snap => snap.players[0].bomb, { x: 0 });
+  const fight = until(game, snap => snap.stage?.id === 'impound' && snap.question !== null && snap.players[0].shield < 100,
+    { answer: false });
+  game.command(crew[0], { type: 'arm' });
+  const armed = game.snapshot(crew[0]).question!;
+  assert.equal(armed.weapon, 'bomb');
+  game.command(crew[0], { type: 'answer', question: armed.id, values: armed.expressions.map(solve) });
+  const after = game.snapshot(crew[0]);
+  const blast = after.events.findIndex(event => event.type === 'bomb');
+  assert.ok(blast >= 0);
+  assert.equal(weaponFailureFor(after, blast), null);
+  assert.equal(after.players[0].shield, fight.players[0].shield);
+  assert.equal(after.enemies.length, 0);
 });
 
 test('a fatal backblast reports the actual shield loss and keeps the cause on the results screen', () => {
@@ -450,6 +485,37 @@ test('a pilot can downgrade through the outside gate and finish the safer route'
   assert.equal(downgraded.route, 'bypass');
   const done = until(game, snap => snap.phase === 'won', { x: -5.3 });
   assert.equal(done.result?.route, 'bypass');
+});
+
+test('a shield gate restores each pilot in its lane once and leaves the other pilot alone', () => {
+  const game = start(3);
+  until(game, snap => snap.players.every(player => player.shield <= 64), { size: 3, answer: false });
+  const bypass = until(game, snap => snap.stage?.id === 'bypass', { size: 3 });
+  for (const id of crew.slice(0, 2)) game.command(id, { type: 'drive', x: 1, y: 0 });
+  game.tick(0.45);
+  for (const id of crew.slice(0, 2)) game.command(id, { type: 'drive', x: 0, y: 0 });
+  const first = until(game, snap => snap.events.some(event => event.pickup?.gate.item === 'shield'), { size: 3 });
+  const repairs = first.events.filter(event => event.pickup?.gate.item === 'shield');
+  assert.deepEqual(repairs.map(event => event.actorId), crew.slice(0, 2));
+  assert.ok(repairs.every(event => event.pickup?.restored === SHIELD_CHARGE.amount));
+  assert.deepEqual(first.players.map(player => player.shield), [
+    bypass.players[0].shield + SHIELD_CHARGE.amount, bypass.players[1].shield + SHIELD_CHARGE.amount, bypass.players[2].shield,
+  ]);
+  game.tick(0.3);
+  assert.deepEqual(game.snapshot(crew[2]).events.filter(event => event.pickup?.gate.item === 'shield'), repairs);
+});
+
+test('a shield gate reports the actual gain and caps a topped-up ship at 100', () => {
+  for (const waitForHit of [true, false]) {
+    const game = start(1);
+    if (waitForHit) until(game, snap => snap.players[0].shield < 100, { answer: false });
+    const before = until(game, snap => snap.stage?.id === 'bypass').players[0].shield;
+    const after = until(game, snap => snap.events.some(event => event.pickup?.gate.item === 'shield'), { x: 3.8 });
+    const repair = after.events.find(event => event.pickup?.gate.item === 'shield');
+    assert.equal(after.players[0].shield, 100);
+    assert.equal(repair?.pickup?.restored, 100 - before);
+    assert.equal(repair?.text, waitForHit ? `+${100 - before} shield` : 'Shield full');
+  }
 });
 
 test('shield loss can wipe the crew, and the five-minute active clock is a hard cutoff', () => {

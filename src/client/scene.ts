@@ -5,7 +5,7 @@ import {
 } from 'three';
 import { clamp, PILOTS } from '../shared/model.ts';
 import type { EnemyKind, GameEvent, PickupResult, PickupView, PilotId, Snapshot } from '../shared/model.ts';
-import { BOMB, WEAPONS } from '../game/math.ts';
+import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { FlightEffects } from './effects.ts';
 import { debrisMesh, enemyMesh, pickupMesh } from './meshes.ts';
 import { releaseModel } from './release-model.ts';
@@ -16,7 +16,7 @@ import { channelProfile, flightChannel, FLIGHT_CENTER_Y, railX, trackLandmarks }
 import { TunnelTrack } from './tunnel.ts';
 import { WingmateLayer } from './wingmate-layer.ts';
 import { PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
-import { weaponIconTexture } from './weapon-icons.ts';
+import { pickupIconTexture } from './pickup-icons.ts';
 
 const PREVIEW_X = 3.8;
 const DUST_COUNT = 34;
@@ -499,7 +499,6 @@ export class TunnelScene {
     if (event.type === 'shot' && ship && enemy) {
       this.effects.beam(ship, enemy, '#dbf38f', time);
       this.effects.burst(enemy, 0.64, 'fire', time, event.id);
-      if (event.recovered) this.effects.burst(ship, 0.61, 'shield', time, event.id + 19);
     }
     if (event.type === 'impact' && target) {
       if (enemy) this.effects.beam(enemy, target, '#f18882', time);
@@ -518,7 +517,7 @@ export class TunnelScene {
       }
     }
     if (event.type === 'bomb' && ship) {
-      const success = event.recovered !== undefined;
+      const success = !event.failure;
       this.effects.burst(ship, success ? 2.7 : 3.65, success ? 'math' : 'backblast', time, event.id);
       if (success) {
         let index = 0;
@@ -533,7 +532,7 @@ export class TunnelScene {
     const state = this.state;
     if (state?.phase !== 'flying' || state.time - pickup.at > PICKUP_CUE_MAX_AGE) return;
     const { item, x } = pickup.gate;
-    const color = (item === 'bomb' ? BOMB : WEAPONS[item]).color;
+    const { color } = PICKUP_DETAILS[item];
     const station = trackDistance(pickup.at, state.track);
     const origin = new Vector3(
       x + railX(state.route, station, trackLandmarks(state.track)), PICKUP_HEIGHT,
@@ -542,13 +541,13 @@ export class TunnelScene {
     const key = pickupKey(pickup.stageId, pickup.gate);
     const model = this.pickups.get(key);
     if (model) {
-      // One shared gate pops once. Each pilot who changes gear gets their own transfer.
+      // One shared gate pops once. Each pilot who uses it gets their own transfer.
       releaseModel(model.group);
       this.pickups.delete(key);
       this.effects.pickupBurst(origin, color, time, seed);
     }
-    if (ship && pickup.equipped) {
-      this.effects.transferPickup(origin, ship, weaponIconTexture(item), color, time);
+    if (ship && (pickup.equipped || pickup.restored)) {
+      this.effects.transferPickup(origin, ship, pickupIconTexture(item), color, time);
     }
   }
 }

@@ -29,11 +29,13 @@ The [keyboard guide](KEYBOARD.md) lists the controls for every screen.
 
 The squad shares a forward speed that ramps up through the tunnel split and merge and eases back to cruise. At Overflow Junction, the live HUD shows the safer Flood Bypass on the left and the harder Pressure Line on the right. Vesper has 3.25 seconds to steer toward a route before the choice locks. The squad reaches the selected mouth 4.5 seconds after the choice opens.
 
-Line up laterally with a weapon gate to equip its level. New gear bursts out of the gate and snaps into your ship. The loadout confirms the change or tells you that the gear is already equipped. The opening is clear of debris. Farther into the course, wall scrapes cost 8 shield and debris hits cost 14. Pull away from the wall before another scrape can register. Solo wingmates steer over obstacles in their formation lane and fire cosmetic shots.
+The cockpit guide shows the next set of gates. Line up laterally with a weapon gate to equip its level. New gear bursts out of the gate and snaps into your ship. The loadout confirms the change or tells you that the gear is already equipped. Fly through a cyan Shield Charge gate to recover up to 30 shield on your ship. Each pilot can collect it once on that pass. The gauge shows how much you recovered.
+
+The opening is clear of debris. Farther into the course, wall scrapes cost 8 shield and debris hits cost 14. Pull away from the wall before another scrape can register. Solo wingmates steer over obstacles in their formation lane and fire cosmetic shots.
 
 In co-op, all pilots appear at their steering positions on the same depth plane. Your ship is fully opaque. Other players and solo wingmates appear at 50% opacity.
 
-Enemies keep attacking while the equation is open and the active answer stays focused even after clicking the cockpit. Correct answers fire at an automatically assigned target and restore shield. Faster answers restore more. The first shot asks for basic addition. Each new skill shows a worked example, and correct shots take you from two numbers to three, then multiplication, mixed operations, and parentheses as your weapon allows. Gates show the damage and skills for each weapon. [Math progression](MATH-PROGRESSION.md)
+Enemies keep attacking while the equation is open and the active answer stays focused even after clicking the cockpit. Correct answers fire at an automatically assigned target. Clearing the wave sooner gives enemies fewer chances to hit you. The first shot asks for basic addition. Each new skill shows a worked example, and correct shots take you from two numbers to three, then multiplication, mixed operations, and parentheses as your weapon allows. Gates show the damage and skills for each weapon. [Math progression](MATH-PROGRESSION.md)
 
 A wrong answer or timeout on a regular weapon spends the shot. The console works out that problem and gives you another from the same skill after rearming. Enemy hits appear by the crew shield bars. The Math Bomb is spent when its three review problems open. Get all three right in 18 seconds to deal 70 damage to every enemy. A wrong or late answer costs each active pilot up to 25 shield.
 
@@ -51,15 +53,15 @@ Agents can open a reproducible view directly, such as `/shipyard/?pilot=molt&vie
 |---|---|
 | Room entry, reconnects, and authoritative snapshots | `server/rooms.ts`, `src/shared/protocol.ts` |
 | Shared flight, combat, and run clock | `src/game/session.ts` |
-| Tunnel sequence, both routes, debris, and weapon gates | `src/game/course.ts` |
+| Tunnel sequence, both routes, debris, and pickup gates | `src/game/course.ts`, `src/game/pickups.ts` |
 | Forward speed and distance along the course | `src/shared/flight-path.ts` |
 | Physical track profile and collision rules | `src/shared/track-layout.ts`, `src/game/collision.ts` |
-| Weapon levels, arithmetic, and shield recovery | `src/game/math.ts` |
+| Weapon levels, damage, and question construction | `src/game/math.ts` |
 | Skill order, examples, and problem generators | `src/game/math-curriculum.ts` |
 | Enemy strength, firing patterns, and co-op scaling | `src/game/encounter.ts` |
 | Story selection and room-shared exchanges | `src/game/story.ts`, `src/game/story/` |
 | WebGL scene, geometry, and effects | `src/client/scene.ts`, `src/client/tunnel.ts`, `src/client/effects.ts`, `src/client/meshes.ts` |
-| Cosmetic wingmate avoidance and shared weapon icons | `src/client/escort.ts`, `src/client/weapon-icons.ts` |
+| Cosmetic wingmate avoidance and shared pickup icons | `src/client/escort.ts`, `src/client/pickup-icons.ts` |
 | Playable hulls and standalone design preview | `src/client/ships/`, `src/shipyard/` |
 | Cockpit UI, crew shields, controls, and local bests | `src/client/ui.ts`, `src/client/crew-roster.ts`, `src/client/main.ts`, `src/client/styles.css` |
 

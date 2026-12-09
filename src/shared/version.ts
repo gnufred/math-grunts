@@ -2,5 +2,5 @@ import manifest from '../../package.json' with { type: 'json' };
 
 export const APP_VERSION = manifest.version;
 
-// Revision 5 carries lesson examples, advancement cues, and worked corrections.
-export const PROTOCOL_VERSION = 5;
+// Revision 6 adds shield gates and reports bomb outcomes without a healing field.
+export const PROTOCOL_VERSION = 6;

@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 0.7.0 · 9 December 2026
+
+- Shield recovery comes from cyan Shield Charge gates, which restore up to 30 shield per pilot who flies through. The cockpit shows the next pickup and confirms how much shield was restored.
+- Correct answers fire weapons without restoring shield. Quicker answers give enemies less time to attack.
+- Multiplayer protocol revision 6 carries shield pickups and identifies a failed Math Bomb by its backblast details.
+
 ## 0.6.1 · 9 December 2026
 
 - Tunnel walls and lights scroll during crew dialogue while the race holds. The actual course and upcoming routes return when flight resumes, with the nearby tunnel lights keeping their positions.

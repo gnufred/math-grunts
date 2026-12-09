@@ -11,6 +11,7 @@ export const PILOTS = {
 
 export type PilotId = keyof typeof PILOTS;
 export type WeaponRank = 1 | 2 | 3;
+export type PickupItem = WeaponRank | 'bomb' | 'shield';
 export type MathSkill = 'two-numbers' | 'three-numbers' | 'multiply' | 'multiply-first' | 'parentheses';
 export type Route = 'bypass' | 'pressure';
 export type EnemyKind = 'auditor' | 'printer' | 'goose' | 'cutlet' | 'moon';
@@ -87,16 +88,15 @@ export interface PickupView {
   x: number;
   /** Seconds into the course step. */
   at: number;
-  item: WeaponRank | 'bomb';
+  item: PickupItem;
 }
 
-export interface PickupResult {
+export type PickupResult = {
   stageId: string;
   gate: PickupView;
   /** Absolute race time at the gate plane. */
   at: number;
-  equipped: boolean;
-}
+} & ({ equipped: boolean; restored?: never } | { restored: number; equipped?: never });
 
 export interface DebrisPlacement {
   /** Seconds into the course step, or absolute race seconds in a snapshot. */
@@ -138,7 +138,6 @@ export interface GameEvent {
   enemyId?: number;
   amount?: number;
   source?: ImpactSource;
-  recovered?: number;
   failure?: { reason: MathFailureReason; at: number; correction?: MathCorrection };
   pickup?: PickupResult;
   text?: string;

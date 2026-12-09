@@ -37,17 +37,17 @@ export function weaponFailureFor(
     return {
       kind: 'miss',
       title: MATH_FAILURE_LABELS[event.type === 'timeout' ? 'timeout' : 'wrong-answer'],
-      detail: 'No shot fired. No shield recharge.',
+      detail: 'Shot spent. Try the next problem.',
       shieldLoss: null,
     };
   }
-  if (event.type !== 'bomb' || event.recovered !== undefined) return null;
+  if (event.type !== 'bomb' || !event.failure) return null;
 
   const actor = players.find(pilot => pilot.id === event.actorId);
   const owner = event.actorId === selfId ? 'Your bomb' : actor ? `${PILOTS[actor.pilot].name}’s bomb` : 'Crew bomb';
-  const cause = event.failure ? ` · ${MATH_FAILURE_LABELS[event.failure.reason]}` : '';
+  const cause = MATH_FAILURE_LABELS[event.failure.reason];
   return {
-    kind: 'backblast', title: 'Math Bomb backblast', detail: `${owner}${cause}. Bomb spent. Crew shields hit.`,
+    kind: 'backblast', title: 'Math Bomb backblast', detail: `${owner} · ${cause}. Bomb spent. Crew shields hit.`,
     shieldLoss: shieldLostInBlast(events, index, selfId),
   };
 }

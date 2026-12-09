@@ -1,18 +1,16 @@
-import { clamp } from '../shared/model.ts';
 import type { MathCorrection, QuestionView, WeaponRank } from '../shared/model.ts';
 import { currentLesson, reviewProblems } from './math-curriculum.ts';
 import type { MathPractice } from './math-curriculum.ts';
 import type { Random } from './random.ts';
 
 export const WEAPONS = {
-  1: { name: 'Staple Gun', color: '#caeb77', skill: 'Add or subtract two numbers', damage: 18, recharge: 24 },
-  2: { name: 'Overdraft Cannon', color: '#ffac74', skill: 'Three numbers, then multiplication', damage: 33, recharge: 24 },
-  3: { name: 'Compound Interest', color: '#c8a9ff', skill: 'Multiply first, then parentheses', damage: 54, recharge: 27 },
+  1: { name: 'Staple Gun', color: '#caeb77', skill: 'Add or subtract two numbers', damage: 18 },
+  2: { name: 'Overdraft Cannon', color: '#ffac74', skill: 'Three numbers, then multiplication', damage: 33 },
+  3: { name: 'Compound Interest', color: '#c8a9ff', skill: 'Multiply first, then parentheses', damage: 54 },
 } as const;
 
-export const BOMB = { name: 'Math Bomb', color: '#ff7584', time: 18, damage: 70, backblast: 25, recharge: 24 } as const;
+export const BOMB = { name: 'Math Bomb', color: '#ff7584', time: 18, damage: 70, backblast: 25 } as const;
 const EXAMPLE_SECONDS = 5;
-const CORRECT_SHOT_SHIELD = 8;
 
 export interface Question extends QuestionView {
   answers: number[];
@@ -70,14 +68,4 @@ export function correctAnswer(question: Question, values: string[]): boolean {
     const trimmed = value.trim();
     return /^[+-]?\d{1,9}$/.test(trimmed) && Number(trimmed) === question.answers[index];
   });
-}
-
-export function shieldReward(question: Question, time: number): number {
-  const max = question.weapon === 'bomb' ? BOMB.recharge : WEAPONS[question.weapon].recharge;
-  const remaining = clamp((question.deadline - time) / (question.deadline - question.openedAt), 0, 1);
-  if (!remaining) return 0;
-  // Accuracy keeps a pilot in the fight. Speed still earns the rest of the
-  // recharge, which matters on the harder route and in a timed run.
-  const base = question.weapon === 'bomb' ? 0 : CORRECT_SHOT_SHIELD;
-  return Math.round(base + (max - base) * remaining);
 }

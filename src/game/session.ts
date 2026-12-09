@@ -13,9 +13,10 @@ import {
 } from './collision.ts';
 import { ENEMIES, hitEnemy, makeWave, tickEnemies, viewEnemy } from './encounter.ts';
 import type { Enemy } from './encounter.ts';
-import { BOMB, correctAnswer, makeQuestion, publicQuestion, shieldReward, WEAPONS } from './math.ts';
+import { BOMB, correctAnswer, makeQuestion, publicQuestion, WEAPONS } from './math.ts';
 import type { Question } from './math.ts';
 import type { MathPractice } from './math-curriculum.ts';
+import { SHIELD_CHARGE } from './pickups.ts';
 import { pick, seededRandom } from './random.ts';
 import type { Random } from './random.ts';
 import { getExchange, JOBS } from './story.ts';
@@ -452,10 +453,22 @@ export class GameSession {
     // Sample the lateral lane when the gate crosses the ship. A tick can
     // carry a pilot past the edge of a lane before or after that instant.
     const radius = pickup.x === 0 ? PICKUP_RADIUS : SIDE_PICKUP_RADIUS;
+    const crossing = { stageId, gate: pickup, at: this.stageStarted + pickup.at };
     for (const player of this.livingPlayers()) {
       const startX = previousX.get(player.id) ?? player.x;
       const crossingX = startX + (player.x - startX) * progress;
       if (Math.abs(crossingX - pickup.x) > radius) continue;
+      if (pickup.item === 'shield') {
+        // Everyone who reaches the lane can use the gate once. Restoration
+        // belongs only to that pilot and stops at their existing shield cap.
+        const restored = Math.min(SHIELD_CHARGE.amount, MAX_SHIELD - player.shield);
+        player.shield += restored;
+        this.emit({
+          type: 'pickup', actorId: player.id, pickup: { ...crossing, restored },
+          text: restored ? `+${restored} shield` : 'Shield full',
+        });
+        continue;
+      }
       const bomb = pickup.item === 'bomb';
       const equipped = bomb ? !player.bomb : player.weapon !== pickup.item;
       if (pickup.item === 'bomb') player.bomb = true;
@@ -466,7 +479,7 @@ export class GameSession {
         `${label} · ${bomb ? 'Already carried' : 'Already equipped'}`;
       this.emit({
         type: 'pickup', actorId: player.id,
-        pickup: { stageId, gate: pickup, at: this.stageStarted + pickup.at, equipped },
+        pickup: { ...crossing, equipped },
         text,
       });
     }
@@ -539,10 +552,8 @@ export class GameSession {
     this.counters.attempted++;
     if (correct) {
       this.counters.correct++;
-      const recovered = Math.min(MAX_SHIELD - player.shield, shieldReward(question, this.time));
-      player.shield += recovered;
       if (question.weapon === 'bomb') {
-        this.emit({ type: 'bomb', actorId: player.id, recovered, text: 'Math Bomb detonated' });
+        this.emit({ type: 'bomb', actorId: player.id, text: 'Math Bomb detonated' });
         for (const enemy of this.enemies) this.damageEnemy(enemy, BOMB.damage, player.id);
       } else {
         // Progress belongs to the pilot and carries across gates. Ignoring
@@ -552,10 +563,10 @@ export class GameSession {
           player.practice[skill] = (player.practice[skill] ?? 0) + 1;
         }
         // A teammate can finish the original target while this answer is being
-        // typed. Transfer the shot to a living enemy and keep the earned reward.
+        // typed. Transfer the shot to a living enemy.
         const target = this.enemies.find(enemy => enemy.id === question.targetId && enemy.shield > 0) ?? this.targetFor(player);
         if (target) {
-          this.emit({ type: 'shot', actorId: player.id, enemyId: target.id, amount: Math.min(target.shield, WEAPONS[question.weapon].damage), recovered });
+          this.emit({ type: 'shot', actorId: player.id, enemyId: target.id, amount: Math.min(target.shield, WEAPONS[question.weapon].damage) });
           this.damageEnemy(target, WEAPONS[question.weapon].damage, player.id);
         }
       }

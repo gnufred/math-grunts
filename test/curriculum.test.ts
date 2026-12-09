@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LESSONS } from '../src/game/math-curriculum.ts';
 import type { MathPractice } from '../src/game/math-curriculum.ts';
-import { BOMB, correctAnswer, makeQuestion, publicQuestion, shieldReward } from '../src/game/math.ts';
+import { BOMB, correctAnswer, makeQuestion, publicQuestion } from '../src/game/math.ts';
 import { seededRandom } from '../src/game/random.ts';
 import { solve } from './solve.ts';
 
@@ -47,7 +47,7 @@ test('an advanced weapon starts at the first unpracticed skill, within its tier'
   assert.equal(makeQuestion(11, 1, 2, 10, random, practice).lesson?.skill, 'multiply');
 });
 
-test('the Math Bomb reviews three familiar problems and faster answers restore more shield', () => {
+test('the Math Bomb reviews three familiar problems', () => {
   const random = seededRandom(517);
   const starter = makeQuestion(1, 1, 3, 0, random, {}, true);
   assert.equal(starter.lesson, null);
@@ -63,9 +63,4 @@ test('the Math Bomb reviews three familiar problems and faster answers restore m
   assert.match(review.expressions[2], /^\d+ [+−] \d+ × \d+$/u);
   assert.ok(correctAnswer(review, review.expressions.map(solve)));
 
-  const practice = makeQuestion(3, 1, 1, 0, random, {});
-  assert.equal(shieldReward(practice, practice.deadline * 0.25), 20);
-  assert.equal(shieldReward(practice, practice.deadline * 0.75), 12);
-  assert.equal(shieldReward(practice, practice.deadline - 0.001), 8);
-  assert.equal(shieldReward(practice, practice.deadline), 0);
 });

@@ -1,12 +1,13 @@
 import { BOMB, WEAPONS } from '../game/math.ts';
+import { PICKUP_DETAILS, SHIELD_CHARGE } from '../game/pickups.ts';
 import { ENEMIES } from '../game/encounter.ts';
-import { clamp, PILOTS, RUN_LIMIT } from '../shared/model.ts';
+import { clamp, MAX_SHIELD, PILOTS, RUN_LIMIT } from '../shared/model.ts';
 import type { GameEvent, MathCorrection, PickupResult, PilotId, PlayerView, QuestionView, Snapshot } from '../shared/model.ts';
 import { APP_VERSION } from '../shared/version.ts';
 import { crewSlots } from './crew-roster.ts';
 import type { CrewSlot } from './crew-roster.ts';
 import { MATH_FAILURE_LABELS, PICKUP_CUE_MAX_AGE, weaponFailureFor } from './weapon-feedback.ts';
-import { weaponIconMarkup } from './weapon-icons.ts';
+import { pickupIconMarkup } from './pickup-icons.ts';
 
 export interface UiActions {
   action: (name: string, value?: string) => void;
@@ -118,9 +119,10 @@ function uiTemplate(): string {
       </div>
 
       <aside class="left-stack">
-        <section class="crew-panel heavy-panel" aria-label="Crew shields">
+        <section id="crew-panel" class="crew-panel heavy-panel" style="--repair:${SHIELD_CHARGE.color}" aria-label="Crew shields">
           <div class="crew-heading"><span>CREW</span><span>SHIELD</span></div>
           <div id="crew-shields" class="crew-shields"></div>
+          <p id="shield-feedback" class="shield-feedback" role="status"></p>
         </section>
         <div id="loadout" class="loadout heavy-panel" aria-label="Your weapon">
           <div id="weapon-label" class="weapon-label"></div>
@@ -414,7 +416,7 @@ export class CockpitUI {
     const weaponLabel = this.get('weapon-label');
     const weaponText = `LV ${self.weapon} · ${weapon.name}`;
     if (weaponLabel.textContent !== weaponText) {
-      weaponLabel.innerHTML = `${weaponIconMarkup(self.weapon)}<span>${weaponText}</span>`;
+      weaponLabel.innerHTML = `${pickupIconMarkup(self.weapon)}<span>${weaponText}</span>`;
       weaponLabel.style.setProperty('--rank', weapon.color);
       this.get('weapon-stats').textContent = `${weapon.damage} damage per hit · ${weapon.skill}`;
     }
@@ -425,7 +427,7 @@ export class CockpitUI {
     const bombText = self.armed ? 'Math Bomb armed' : 'Arm Math Bomb';
     if (bomb.dataset.label !== bombText) {
       bomb.dataset.label = bombText;
-      bomb.innerHTML = `${weaponIconMarkup('bomb')}<span>${bombText}</span><kbd>B</kbd>`;
+      bomb.innerHTML = `${pickupIconMarkup('bomb')}<span>${bombText}</span><kbd>B</kbd>`;
     }
     const crew = this.get('crew-shields');
     const slots = crewSlots(state);
@@ -476,7 +478,11 @@ export class CockpitUI {
   private renderGuide(state: Snapshot, self: PlayerView): void {
     const box = this.get('stage-guide');
     const stage = state.stage;
-    const pickups = stage?.pickups.filter(pickup => pickup.at > stage.age && pickup.at - stage.age <= 7) ?? [];
+    const approaching = stage?.pickups.filter(pickup => pickup.at > stage.age && pickup.at - stage.age <= 7) ?? [];
+    // Show one cross-section at a time. Consecutive pickups can share a lane
+    // and still ask the pilot to make different choices when they get there.
+    const nextAt = Math.min(...approaching.map(pickup => pickup.at));
+    const pickups = approaching.filter(pickup => pickup.at === nextAt);
     box.hidden = state.phase !== 'flying' || (self.shield > 0 && stage?.kind !== 'fork' && !pickups.length);
     if (box.hidden) {
       this.stageKey = '';
@@ -504,18 +510,33 @@ export class CockpitUI {
       const remaining = `${Math.max(0, stage.duration - stage.age).toFixed(1)}s`;
       if (countdown && countdown.textContent !== remaining) countdown.textContent = remaining;
     } else {
-      const key = JSON.stringify([self.weapon, self.bomb, pickups]);
+      const full = self.shield === MAX_SHIELD;
+      const key = JSON.stringify([self.weapon, self.bomb, full, pickups]);
       if (this.stageKey !== key) {
-        box.innerHTML = `<span class="guide-caption">Line up with a gate</span><div class="guide-grid">${pickups.map(pickup => {
-          const item = pickup.item === 'bomb' ? BOMB : WEAPONS[pickup.item];
+        box.innerHTML = `<span class="guide-caption">Line up with the next gate</span><div class="guide-grid">${pickups.map(pickup => {
+          const { item } = pickup;
+          const gear = PICKUP_DETAILS[item];
           const lane = pickup.x < -1 ? 'LEFT' : pickup.x > 1 ? 'RIGHT' : 'CENTER';
-          const damage = pickup.item === 'bomb' ? `${item.damage} damage to all enemies` : `${item.damage} damage per hit`;
-          const detail = pickup.item === 'bomb' ? '3 review answers' : WEAPONS[pickup.item].skill;
-          const status = pickup.item === 'bomb' ? (self.bomb ? 'Already carried' : '') :
-            pickup.item === self.weapon ? 'Already equipped' : '';
-          return `<div class="guide-item" style="--rank:${item.color}"><i>${lane}${pickup.item === 'bomb' ? '' : ` · LV ${pickup.item}`}</i>
-            <b>${weaponIconMarkup(pickup.item)}<span>${item.name}</span></b><span class="guide-damage">${damage}</span>
-            <span>${detail}</span>${status ? `<span>${status}</span>` : ''}</div>`;
+          const label = typeof item === 'number' ? `${lane} · LV ${item}` : lane;
+          let stat: string;
+          let detail: string;
+          let status: string;
+          if (item === 'shield') {
+            stat = `Up to +${SHIELD_CHARGE.amount} shield`;
+            detail = '';
+            status = full ? 'Shield full' : '';
+          } else if (item === 'bomb') {
+            stat = `${BOMB.damage} damage to all enemies`;
+            detail = '3 review answers';
+            status = self.bomb ? 'Already carried' : '';
+          } else {
+            stat = `${WEAPONS[item].damage} damage per hit`;
+            detail = WEAPONS[item].skill;
+            status = item === self.weapon ? 'Already equipped' : '';
+          }
+          return `<div class="guide-item" style="--rank:${gear.color}"><i>${label}</i>
+            <b>${pickupIconMarkup(item)}<span>${gear.name}</span></b><span class="guide-stat">${stat}</span>
+            ${detail ? `<span>${detail}</span>` : ''}${status ? `<span>${status}</span>` : ''}</div>`;
         }).join('')}</div>`;
         this.stageKey = key;
       }
@@ -545,7 +566,7 @@ export class CockpitUI {
     box.style.setProperty('--rank', weapon.color);
     box.dataset.bomb = String(isBomb);
     const title = isBomb ? 'Math Bomb · armed' : `LV ${question.weapon} · ${weapon.name}`;
-    this.get('math-weapon').innerHTML = `${weaponIconMarkup(question.weapon)}<span>${title}</span>`;
+    this.get('math-weapon').innerHTML = `${pickupIconMarkup(question.weapon)}<span>${title}</span>`;
     this.get('math-skill').textContent = question.lesson?.label ?? 'Three review answers';
     this.get('math-damage').textContent = isBomb ? `${weapon.damage} damage to every enemy` : `${weapon.damage} damage per hit`;
     const example = question.lesson?.example;
@@ -650,8 +671,15 @@ export class CockpitUI {
   }
 
   private renderPickup(pickup: PickupResult): void {
+    this.clearPickup();
+    this.pickupUntil = this.updatedAt + 2200;
+    if (pickup.restored !== undefined) {
+      if (pickup.restored > 0) this.get('crew-panel').dataset.repair = 'true';
+      this.get('shield-feedback').textContent = pickup.restored ? `+${pickup.restored} shield` : 'Shield full';
+      return;
+    }
     const { item } = pickup.gate;
-    const gear = item === 'bomb' ? BOMB : WEAPONS[item];
+    const gear = PICKUP_DETAILS[item];
     const panel = this.get('loadout');
     panel.dataset.pickup = pickup.equipped ? 'equipped' : 'unchanged';
     panel.style.setProperty('--pickup-color', gear.color);
@@ -660,18 +688,19 @@ export class CockpitUI {
     this.get('pickup-feedback').innerHTML = item === 'bomb' ?
       (pickup.equipped ? 'Math Bomb stowed' : 'Math Bomb already carried') :
       `<span class="visually-hidden">${gear.name} </span>${pickup.equipped ? 'Equipped' : 'Already equipped'}`;
-    this.pickupUntil = this.updatedAt + 2200;
   }
 
   private clearPickup(): void {
     this.pickupUntil = 0;
     delete this.get('loadout').dataset.pickup;
     this.get('pickup-feedback').textContent = '';
+    delete this.get('crew-panel').dataset.repair;
+    this.get('shield-feedback').textContent = '';
   }
 
   private renderWeaponEvent(state: Snapshot, index: number): void {
     const event = state.events[index];
-    const fired = event.type === 'shot' || (event.type === 'bomb' && event.recovered !== undefined);
+    const fired = event.type === 'shot' || (event.type === 'bomb' && !event.failure);
     if (fired && event.actorId === state.selfId && this.weaponAlert?.kind === 'miss') this.clearWeaponAlert();
 
     const report = weaponFailureFor(state, index);
@@ -706,14 +735,13 @@ export class CockpitUI {
     let text = '';
     let bad = false;
     if (event.type === 'shot' && event.actorId === self) {
-      text = `HIT ${event.amount}${event.recovered ? ` · +${event.recovered} shield` : ''}`;
+      text = `HIT ${event.amount}`;
     } else if (event.type === 'impact' && event.targetId === self) {
       const cause = event.source === 'wall' ? 'Wall scrape · ' : event.source === 'debris' ? 'Debris impact · ' :
         event.source === 'bomb' ? 'Bomb backblast · ' : 'Enemy hit · ';
       text = `${cause}−${event.amount} shield`;
       bad = true;
-    } else if ((event.type === 'bomb' && event.recovered !== undefined) || event.type === 'down' || event.type === 'route' ||
-               (event.type === 'pickup' && event.actorId === self && !event.pickup)) {
+    } else if ((event.type === 'bomb' && !event.failure) || event.type === 'down' || event.type === 'route') {
       text = event.text ?? '';
       bad = event.type === 'down';
     }

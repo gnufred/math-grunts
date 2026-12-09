@@ -1,5 +1,13 @@
 # MATH GRUNTS experiment log
 
+## 9 December 2026 · Shield recovery through flight
+
+Correct shots now deal damage, and firing sooner gives enemies fewer chances to attack. Each route has three Shield Charge gates between fights. Each restores up to 30 shield to a pilot who lines up, and the gauge shows the actual amount restored. Both pilots in a room can use the same gate if they both fly through it. The cockpit guide lists the closest row so the pilot can distinguish an imminent repair from the weapon choices farther ahead.
+
+In a scripted solo Pressure Line run with weapon upgrades and a correct shot every six seconds, taking all three charges left 22 shield at the finish. Skipping them ended the run at Impound Patrol. A starter-only run cleared Flood Bypass at 2.5 seconds per correct answer with all three charges and 9 shield left. At four seconds per answer it wiped even with the charges. Those runs isolate answer pace and pickup choices for tuning.
+
+The production build and all 42 tests passed. In a solo Chromium run, an enemy hit lowered the gauge to 88, a correct answer left it there, and the gate restored the 12 missing points. In a two-pilot WebSocket room on one machine, both clients saw the same pickup result. The pilot who entered the lane reached 100, and the other stayed at 88.
+
 ## 9 December 2026 · Tunnel motion under crew dialogue
 
 The glints had their own animation clock while the tunnel used the held race position. The result looked like particles passing a parked ship. The comms view now scrolls a single visual corridor matched to the palette and cross-section the crew is in. Ribs, ceiling lamps, and glints pass at the same slower pace. The upcoming mouths, pickups, and debris stay outside this view.

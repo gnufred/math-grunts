@@ -6,13 +6,12 @@ import {
 import type { Texture } from 'three';
 import { seededRandom } from '../game/random.ts';
 
-type BurstColor = 'fire' | 'backblast' | 'math' | 'shield';
+type BurstColor = 'fire' | 'backblast' | 'math';
 
 const PALETTE: Record<BurstColor, string[]> = {
   fire: ['#fff8d8', '#ffca76', '#f68442', '#dd5440'],
   backblast: ['#fff3d4', '#ffb08e', '#f7676b', '#a53850'],
   math: ['#fff0ff', '#edccff', '#bd8dff', '#734ac4'],
-  shield: ['#e9fff0', '#b6eeab', '#7ce4bc', '#597ac4'],
 };
 const MAX_SPARKS = 700;
 const RING = new TorusGeometry(1, 0.042, 4, 18);

@@ -4,9 +4,9 @@ import {
   SpriteMaterial, TorusGeometry,
 } from 'three';
 import type { DebrisView, EnemyKind } from '../shared/model.ts';
-import { BOMB, WEAPONS } from '../game/math.ts';
-import type { PickupView } from '../shared/model.ts';
-import { weaponIconTexture } from './weapon-icons.ts';
+import { PICKUP_DETAILS } from '../game/pickups.ts';
+import type { PickupItem } from '../shared/model.ts';
+import { pickupIconTexture } from './pickup-icons.ts';
 
 const box = new BoxGeometry(1, 1, 1);
 const sphere = new SphereGeometry(1, 8, 5);
@@ -105,13 +105,13 @@ export function enemyMesh(kind: EnemyKind): Group {
   return model;
 }
 
-export function pickupMesh(item: PickupView['item']): Group {
-  const wire = glow(item === 'bomb' ? BOMB.color : WEAPONS[item].color);
+export function pickupMesh(item: PickupItem): Group {
+  const wire = glow(PICKUP_DETAILS[item].color);
   const frame = new Group();
   const outline = part(PICKUP_RINGS[item], wire, 0, 0, 0, 1.43, 1.47, 0.31);
   if (item === 1) outline.rotation.z = Math.PI / 4;
   const icon = new Sprite(new SpriteMaterial({
-    map: weaponIconTexture(item), transparent: true, depthWrite: false, toneMapped: false,
+    map: pickupIconTexture(item), transparent: true, depthWrite: false, toneMapped: false,
   }));
   icon.scale.set(2.18, 2.18, 1);
   frame.add(outline, icon);
@@ -123,6 +123,7 @@ const PICKUP_RINGS = {
   2: new TorusGeometry(1, 0.035, 4, 6),
   3: new TorusGeometry(1, 0.035, 4, 3),
   bomb: new TorusGeometry(1, 0.037, 4, 14),
+  shield: new TorusGeometry(1, 0.057, 4, 8),
 };
 
 export function debrisMesh(obstacle: DebrisView): Group {

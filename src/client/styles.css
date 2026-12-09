@@ -181,7 +181,7 @@ kbd {
 }
 .weapon-label { display: flex; align-items: center; gap: 5px; color: var(--rank, var(--lime)); font: 0.66rem/1.32 var(--mono); }
 .weapon-stats { margin-top: 3px; color: var(--muted); font-size: 0.7rem; line-height: 1.24; }
-.weapon-icon { width: 21px; height: 21px; flex: 0 0 auto; image-rendering: pixelated; }
+.pickup-icon { width: 21px; height: 21px; flex: 0 0 auto; image-rendering: pixelated; }
 #math-weapon, .bomb-control { display: flex; align-items: center; gap: 5px; }
 .bomb-control { width: 100%; justify-content: center; background: #993e4a42; border: 1px solid #ff81926b; padding: 5px 4px; margin-top: 7px; pointer-events: auto; font-size: 0.76rem; font-weight: 710; }
 .bomb-control kbd { margin-left: 4px; }
@@ -194,6 +194,10 @@ kbd {
   padding: 5px 4px; background: #29222dde; border-left: 2px solid transparent; font: 0.68rem/1 var(--mono);
 }
 .crew-shield[data-self="true"] { border-color: var(--pilot); background: #38313a; }
+.crew-panel[data-repair] .crew-shield[data-self="true"] { border-color: var(--repair); }
+.crew-panel[data-repair] .crew-shield[data-self="true"] i { background: var(--repair); }
+.shield-feedback { color: var(--repair); font: 750 0.66rem/1.26 var(--mono); text-transform: uppercase; }
+.shield-feedback:not(:empty) { padding: 5px 4px 2px; }
 .crew-shield img { width: 30px; height: 30px; object-fit: cover; grid-row: span 2; }
 .crew-name { display: grid; gap: 3px; overflow: hidden; }
 .crew-name strong { color: var(--paper); overflow: hidden; text-overflow: ellipsis; }
@@ -239,7 +243,7 @@ kbd {
 .guide-item i { color: var(--rank, var(--muted)); font: 710 0.63rem/1.1 var(--mono); font-style: normal; }
 .guide-item b { display: flex; justify-content: center; align-items: center; gap: 3px; font-size: 0.8rem; }
 .guide-item > span, .stage-guide > span:not(.guide-caption) { font-size: 0.72rem; color: var(--muted); }
-.guide-item > .guide-damage { color: var(--paper); font-weight: 720; }
+.guide-item > .guide-stat { color: var(--paper); font-weight: 720; }
 .touch-control { display: none; }
 
 .math {
