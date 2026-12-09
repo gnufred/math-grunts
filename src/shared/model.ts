@@ -9,7 +9,7 @@ export const PILOTS = {
   vesper: { name: 'Vesper', role: 'Captain', species: 'Skunk', color: '#c7ed51', description: 'Reads every clause. Breaks the expensive ones.' },
   tali: { name: 'Tali', role: 'Navigator', species: 'Hyena', color: '#ff7950', description: 'Former celebrity. Current unsecured debt.' },
   molt: { name: 'Molt', role: 'Mechanic', species: 'Moth', color: '#45d9ca', description: 'Keeps the ship together on instinct and spite.' },
-  general: { name: 'General', role: 'Tactician', species: 'Human / AI', color: '#b48fff', description: 'Two minds. One expired clearance badge.' },
+  general: { name: 'General', role: 'Tactician', species: 'Cyborg', color: '#b48fff', description: 'Two minds. One expired clearance badge.' },
 } as const;
 
 export type PilotId = keyof typeof PILOTS;

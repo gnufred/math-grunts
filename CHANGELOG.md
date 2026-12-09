@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 2.2.1
+
+- List General as a Cyborg and Vesper as a Skunk. Vesper's crew selection card carries a separate **Squad leader** badge.
+
 ## 2.2.0
 
 - Open **Meet the crew** from the solo or multiplayer crew bay. Every pilot has a full-body illustration, a short backstory, and a live preview of their ship.

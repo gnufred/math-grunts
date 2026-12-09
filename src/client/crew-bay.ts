@@ -19,7 +19,8 @@ function pilotCard(id: PilotId): string {
     <span class="pilot-ship-view" aria-hidden="true"></span>
     <span class="pilot-info">
       <span class="pilot-name"><strong>${pilot.name}</strong><span class="pilot-ship-name">${SHIP_DESIGNS[id].name}</span></span>
-      <span class="pilot-role">${pilot.role} / ${id === 'vesper' ? 'Route lead' : pilot.species}</span>
+      <span class="pilot-role">${pilot.role} / ${pilot.species}</span>
+      ${id === 'vesper' ? '<span class="pilot-leader">Squad leader</span>' : ''}
       <span class="pilot-description">${pilot.description}</span>
     </span>
   </button>`;
