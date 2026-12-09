@@ -1,5 +1,13 @@
 # MATH GRUNTS experiment log
 
+## Local damage feedback
+
+Debris used to jolt the camera, while other damage played a burst over the ship. All shield impacts now use the same local cue. A separate hull transform shifts and rolls around the flight position. The damage message reports the cause and shield loss.
+
+The muted red edge tint rises over 85 milliseconds and fades over 360 milliseconds. It can start at most once every 1.2 seconds, even if several impacts arrive in the same snapshot. The effect respects system reduced motion, which leaves both numerical and text feedback available. [W3C guidance on flashing](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html) · [W3C guidance on reduced motion](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html)
+
+In Chromium, an enemy hit lowered the solo pilot to 95 shield while the equation kept focus. With reduced motion enabled, the impact showed in the wall-scrape message and shield meter. In a WebSocket room with two Chromium clients on one machine, three wall scrapes shook only the damaged ship and produced two tints 1.55 seconds apart. Reloading that seat restored 76 shield with a clear screen. A separate solo debris hit still drew all seven shards.
+
 ## Debris impact and shatter
 
 The old burst came from the ship, so the object looked intact after a hit. The session now records the swept contact and removes loose debris after checking every pilot in the tick. Both clients get the same break. Pillars and beams stay solid and throw chips from the point of contact.

@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 0.10.2
+
+- Taking damage briefly shakes your ship and brings up a soft red tint around the edges of the screen. The tint fades in and out at most once every 1.2 seconds. Reduced motion disables these effects and keeps the shield readout and damage message.
+
 ## 0.10.1
 
 - Loose debris shatters into low-poly fragments on contact. Pillars and barriers scatter chips, and the pilot who hits them gets a short camera jolt and a sharper impact sound.

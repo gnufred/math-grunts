@@ -41,6 +41,8 @@ Defeated ships explode and scatter cyan shield orbs. Once the wave is clear, fly
 
 Wall scrapes cost 8 shield and obstacle hits cost 14. Loose scrap and canisters break on impact, while pillars and barriers shed chips and stay solid. Pull away from the wall before another scrape can register. Solo wingmates steer around obstacles near their formation and fire cosmetic shots.
 
+When you take damage, your ship jolts and a muted red tint fades around the edges of the cockpit. The tint can play once every 1.2 seconds. Enable your system's reduced-motion preference to use the shield readout and damage message without the jolt or tint.
+
 In co-op, all pilots appear at their steering positions on the same depth plane. Your ship is fully opaque. Other players and solo wingmates appear at 50% opacity.
 
 Enemies keep attacking while the equation is open and the active answer stays focused even after clicking the cockpit. Correct answers fire at an automatically assigned target. Clearing the wave sooner gives enemies fewer chances to hit you. The first shot asks for basic addition. Each new skill shows a worked example, and correct shots take you from two numbers to three, then multiplication, mixed operations, and parentheses as your weapon allows. Gates show the damage and skills for each weapon. [Math progression](MATH-PROGRESSION.md)

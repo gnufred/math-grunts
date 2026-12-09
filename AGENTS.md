@@ -24,6 +24,7 @@ These are the current gameplay rules to preserve as the game evolves.
 - Keep shield-orb layouts and swept collection in `src/game/shield-recovery.ts`. The renderer and simulation use the same positions from `src/shared/shield-orbs.ts`. Reserve course gates for weapons and bombs.
 - Read the math progression before adding a question family or changing weapon difficulty. Keep prerequisite order and problem generators in `src/game/math-curriculum.ts`. [MATH-PROGRESSION.md](MATH-PROGRESSION.md)
 - Build each practice problem from an arithmetic expression. `src/game/math-solution.ts` works through it once to produce both the graded answer and the visual steps. The session sends the worked solution only to the pilot who missed the shot. The cockpit renders those steps in `src/client/math-review.ts`.
+- Keep damage feedback local to the pilot who took the hit. `src/client/damage-feedback.ts` controls the hull jolt and the single, rate-limited edge tint. Honor reduced motion for both effects and keep the damage message and shield readout available.
 - Keep keyboard input, focus, HUD, WebGL, audio, and cosmetic motion in `src/client/`. The asset and gameplay source map is in [README.md](README.md).
 
 ## Keyboard controls

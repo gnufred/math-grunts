@@ -31,7 +31,6 @@ const COMMS_SPEED = 7.5;
 const COMMS_VISIBILITY = 68;
 const FLIGHT_VISIBILITY = 128;
 const DEBRIS_EFFECT_MAX_AGE = 0.45;
-const DEBRIS_CAMERA_KICK = 0.18;
 const FORMATION = [
   { x: -3.55, y: -0.48, z: -4.4 },
   { x: 3.8, y: 0.19, z: -6.3 },
@@ -40,6 +39,7 @@ const FORMATION = [
 
 interface Ship {
   group: Group;
+  hull: Group;
   pilot: PilotId;
   localX: number;
   heading: number;
@@ -98,7 +98,6 @@ export class TunnelScene {
   private baseFov = 65;
   private dustDistance = 0;
   private sceneryOffset = 0;
-  private debrisHitAt = -Infinity;
   private readonly reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(canvas: HTMLCanvasElement) {
@@ -137,7 +136,6 @@ export class TunnelScene {
       this.lastEvent = 0;
       this.renderedTime = state?.time ?? 0;
       this.sceneryOffset = 0;
-      this.debrisHitAt = -Infinity;
       this.track.setSceneryOffset(0);
       this.effects.clear();
       this.clearPickups();
@@ -180,7 +178,7 @@ export class TunnelScene {
     this.syncDebris(state);
   }
 
-  draw(milliseconds: number): void {
+  draw(milliseconds: number, shake: number): void {
     const now = milliseconds / 1000;
     const dt = this.lastFrame ? clamp(now - this.lastFrame, 0, 0.075) : 1 / 60;
     this.lastFrame = now;
@@ -211,7 +209,7 @@ export class TunnelScene {
     this.hangar.visible = atBay;
     if (atBay) this.drawHangar(now, dt);
     else if (state) {
-      this.drawShips(state, distance, center, speed, now, dt);
+      this.drawShips(state, distance, center, speed, now, dt, shake);
       if (!comms) {
         this.drawEnemies(state, distance, flightTime);
         this.drawPickups(state, distance, now);
@@ -242,10 +240,7 @@ export class TunnelScene {
   }
 
   private aimCamera(atBay: boolean, comms: boolean, now: number, dt: number, center: number, ahead: number, boost: number): void {
-    const age = now - this.debrisHitAt;
-    const kick = !this.reduceMotion.matches && age < DEBRIS_CAMERA_KICK ?
-      Math.cos(age * 56) * 0.34 * (1 - age / DEBRIS_CAMERA_KICK) ** 2 : 0;
-    const y = 3.52 + Math.sin(now * 1.45) * (comms ? 0.085 : 0.032) + kick;
+    const y = 3.52 + Math.sin(now * 1.45) * (comms ? 0.085 : 0.032);
     this.camera.position.set(center, y, 11.6);
     this.gaze.lerp(new Vector3(atBay ? 0 : center + (ahead - center) * 0.69, 0.68, -24), 1 - Math.exp(-7 * dt));
     this.camera.lookAt(this.gaze);
@@ -319,13 +314,14 @@ export class TunnelScene {
     const current = this.ships.get(id);
     if (current?.pilot === pilot && current.group.parent === parent) return;
     if (current) releaseModel(current.group);
-    const group = shipMesh(pilot);
+    const hull = shipMesh(pilot);
+    const group = new Group().add(hull);
     group.position.set(rail + x, y, escortSlot === undefined ? 0 : FORMATION[escortSlot].z);
-    this.ships.set(id, { group, pilot, localX: x, heading: rail + x, escortSlot });
+    this.ships.set(id, { group, hull, pilot, localX: x, heading: rail + x, escortSlot });
     parent.add(group);
   }
 
-  private drawShips(state: Snapshot, distance: number, center: number, speed: number, now: number, dt: number): void {
+  private drawShips(state: Snapshot, distance: number, center: number, speed: number, now: number, dt: number, shake: number): void {
     const ease = 1 - Math.exp(-13 * dt);
     const soloDrift = state.phase === 'dialogue' ? 0.21 : 0.078;
     const drift = state.online ? 0 : soloDrift;
@@ -336,6 +332,11 @@ export class TunnelScene {
       const x = player.x + Math.sin(now * 2.65 + index) * drift;
       const y = FLIGHT_CENTER_Y + player.y + Math.cos(now * 2.9 + index) * drift;
       this.positionShip(ship, center, x, y, 0, dt, ease);
+      if (player.id === state.selfId) {
+        // The hull can jolt without moving the rail position, aim, or camera.
+        ship.hull.position.set(shake * 0.34, Math.abs(shake) * 0.10, 0);
+        ship.hull.rotation.z = shake * -0.13;
+      }
     }
     let dodging = 0;
     for (const ship of this.ships.values()) {
@@ -508,15 +509,17 @@ export class TunnelScene {
     const target = event.targetId ? this.ships.get(event.targetId)?.group.position : undefined;
     if (event.pickup) this.playPickup(event.pickup, ship, time, event.id);
     if (event.shieldPickup) this.playShieldPickup(event.shieldPickup, ship, time, event.id);
-    if (event.debrisImpact) this.playDebrisImpact(event.debrisImpact, time, event.id, event.targetId === this.state?.selfId);
+    if (event.debrisImpact) this.playDebrisImpact(event.debrisImpact, time, event.id);
     if (event.type === 'shot' && ship && enemy) {
       this.effects.beam(ship, enemy, '#dbf38f', time);
       this.effects.burst(enemy, 0.64, 'fire', time, event.id);
     }
     if (event.type === 'impact' && target && !event.debrisImpact) {
       if (enemy) this.effects.beam(enemy, target, '#f18882', time);
-      const strength = event.source === 'wall' ? 0.85 : event.source === 'debris' ? 1.6 : enemy ? 1.25 : 2.65;
-      this.effects.burst(target, strength, event.source === 'bomb' ? 'backblast' : 'fire', time, event.id);
+      if (event.targetId !== this.state?.selfId) {
+        const strength = event.source === 'wall' ? 0.85 : event.source === 'debris' ? 1.6 : enemy ? 1.25 : 2.65;
+        this.effects.burst(target, strength, event.source === 'bomb' ? 'backblast' : 'fire', time, event.id);
+      }
     }
     if (event.type === 'destroy' && enemy) {
       if (hostile.kind === 'moon') {
@@ -542,7 +545,7 @@ export class TunnelScene {
     }
   }
 
-  private playDebrisImpact(impact: DebrisImpact, time: number, seed: number, local: boolean): void {
+  private playDebrisImpact(impact: DebrisImpact, time: number, seed: number): void {
     const state = this.state;
     if (!state || state.time - impact.at > DEBRIS_EFFECT_MAX_AGE) return;
     const distance = trackDistance(this.renderedTime, state.track);
@@ -550,7 +553,6 @@ export class TunnelScene {
     const centerX = obstacle.x + railX(obstacle.station, this.marks);
     const contact = new Vector3(point.x, FLIGHT_CENTER_Y + point.y, distance - point.station);
     this.effects.hitDebris(impact, centerX, contact, time, seed);
-    if (local) this.debrisHitAt = time;
   }
 
   private playPickup(pickup: PickupResult, ship: Vector3 | undefined, time: number, seed: number): void {

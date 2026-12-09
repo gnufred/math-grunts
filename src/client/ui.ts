@@ -69,6 +69,7 @@ function uiTemplate(): string {
   return `
     <canvas id="world" aria-label="3D salvage tunnel"></canvas>
     <div class="screen-tone" aria-hidden="true"></div>
+    <div id="damage-tint" aria-hidden="true"></div>
     <header class="masthead">
       <div class="brand"><span class="brand-mark" aria-hidden="true">M<span>G</span></span><span>MATH GRUNTS</span></div>
       <div class="masthead-tools">

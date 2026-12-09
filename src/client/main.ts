@@ -4,6 +4,7 @@ import type { GameInput, RoomRequest } from '../shared/protocol.ts';
 import { clamp, isPilot } from '../shared/model.ts';
 import type { Snapshot, Steering } from '../shared/model.ts';
 import { CueAudio } from './audio.ts';
+import { DamageFeedback } from './damage-feedback.ts';
 import { TunnelScene } from './scene.ts';
 import { onlineConnection, readSeat, soloConnection } from './transport.ts';
 import type { GameConnection } from './transport.ts';
@@ -17,9 +18,10 @@ if (!root) throw new Error('Missing game screen.');
 let connection: GameConnection | null = null;
 let state: Snapshot | null = null;
 let scene: TunnelScene | null = null;
-let previousRun: string | null = null;
-let lastAudioEvent = 0;
+let lastCueEvent = 0;
 const audio = new CueAudio();
+const damage = new DamageFeedback();
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const held = new Set<string>();
 const touches = new Map<number, Steering>();
 const still: Steering = { x: 0, y: 0 };
@@ -36,6 +38,9 @@ const ui = new CockpitUI(root, {
   continueMathReview: question => send({ type: 'continue-math-review', question }),
   lane: index => scene?.setLane(index),
 });
+const damageTint = ui.get('damage-tint');
+let lastTint = 0;
+reduceMotion.addEventListener('change', () => damage.clear());
 
 try {
   scene = new TunnelScene(ui.get<HTMLCanvasElement>('world'));
@@ -46,19 +51,24 @@ try {
 }
 
 function update(snapshot: Snapshot): void {
+  const samePilot = state?.runId === snapshot.runId && state?.selfId === snapshot.selfId;
   if (state?.phase !== snapshot.phase && snapshot.phase === 'flying') lastTransmission = 0;
+  if (!samePilot) {
+    lastCueEvent = 0;
+    damage.clear();
+  }
   state = snapshot;
   ui.render(snapshot);
   scene?.update(snapshot);
-  if (snapshot.runId !== previousRun) {
-    previousRun = snapshot.runId;
-    lastAudioEvent = 0;
-  }
+  const now = performance.now();
   for (const event of snapshot.events) {
-    if (event.id > lastAudioEvent) {
-      lastAudioEvent = event.id;
+    if (event.id > lastCueEvent) {
+      lastCueEvent = event.id;
       const pickupAt = event.pickup?.at ?? event.shieldPickup?.at;
       if (pickupAt !== undefined && (snapshot.phase !== 'flying' || snapshot.time - pickupAt > PICKUP_CUE_MAX_AGE)) continue;
+      if (samePilot && !reduceMotion.matches && event.type === 'impact' && event.targetId === snapshot.selfId && (event.amount ?? 0) > 0) {
+        damage.hit(now);
+      }
       audio.cue(event, snapshot.selfId);
     }
   }
@@ -83,6 +93,7 @@ function leave(): void {
   connection?.close();
   connection = null;
   state = null;
+  damage.clear();
   if (location.search) history.replaceState(null, '', location.pathname);
   ui.status('');
   ui.render(null);
@@ -305,7 +316,12 @@ function draw(now: number): void {
   sampleController();
   updateDirection(now);
   ui.frame(now);
-  scene?.draw(now);
+  const { tint, shake } = damage.sample(now);
+  if (tint !== lastTint) {
+    damageTint.style.opacity = String(tint);
+    lastTint = tint;
+  }
+  scene?.draw(now, shake);
   requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
