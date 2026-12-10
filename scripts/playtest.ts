@@ -55,7 +55,6 @@ function cockpit(state: Snapshot) {
   const review = state.mathReview;
   const result = state.result;
   const score = state.score;
-  const bomb = state.bombChallenge;
   return {
     phase: state.phase,
     mode: state.flightMode,
@@ -64,7 +63,7 @@ function cockpit(state: Snapshot) {
     paused: state.paused || undefined,
     route: state.route ?? undefined,
     recap: state.modeRecap?.mode,
-    bombChallenge: bomb ?? undefined,
+    canDeployBomb: state.canDeployBomb || undefined,
     score: score ? {
       total: score.total, cleared: score.completed, rooms: score.roomCount, current: score.current,
     } : undefined,
@@ -76,8 +75,7 @@ function cockpit(state: Snapshot) {
     dialogue: state.dialogue ? { id: state.dialogue.id, speaker: state.dialogue.speaker } : undefined,
     repairAt: state.stage?.repairAt,
     prompt: prompt ? { id: prompt.id, weapon: prompt.weapon, expressions: prompt.expressions.length ? prompt.expressions : undefined,
-      target: prompt.numberTarget, secondsLeft: rounded(prompt.weapon === 'bomb' && bomb ? bomb.remaining :
-        Math.max(0, prompt.deadline - state.time)) } : undefined,
+      target: prompt.numberTarget, secondsLeft: rounded(Math.max(0, prompt.deadline - state.time)) } : undefined,
     review: review ? { question: review.questionId, reason: review.reason, answers: review.problems.map(problem => ({
       expression: problem.solution.expression, answer: problem.solution.answer,
     })) } : undefined,

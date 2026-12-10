@@ -1,11 +1,6 @@
 import type { EnemyKind, FlightMode, RailPoint } from './model.ts';
 
-export const BOMB = { nameKey: 'weapon.name.bomb', color: '#ff7584', time: 18, damage: 70, backblast: 25 } as const;
-
-export interface BombChallengeView {
-  readonly pilotId: string;
-  readonly remaining: number;
-}
+export const BOMB = { nameKey: 'weapon.name.bomb', color: '#ff7584', problems: 2, time: 12, damage: 70 } as const;
 
 export interface BombHit {
   readonly id: number;

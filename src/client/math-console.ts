@@ -161,12 +161,11 @@ export class MathConsole {
   }
 
   render(question: QuestionView | null, inSpacesuit: boolean,
-    fastMath?: { tier: FastMathTier; pointsPerTarget: number }, heldByCrew = false): void {
+    fastMath?: { tier: FastMathTier; pointsPerTarget: number }): void {
     const box = this.root;
-    const wasHidden = box.hidden;
     const previous = this.question;
     this.question = question;
-    box.hidden = !question || heldByCrew;
+    box.hidden = !question;
     this.element('math-prompt').hidden = !question;
     if (!question) {
       this.pending = false;
@@ -181,14 +180,10 @@ export class MathConsole {
     const tier = fastMath?.tier;
     setText(this.damage, fastMath ? fastMathPoints(fastMath.pointsPerTarget) :
       t(isBomb ? 'weapon.bombDamage' : 'weapon.hitDamage', { damage: numberLabel(damage * scale) }));
-    setText(this.hint, question.quiz ? wireLabel(question.hint) : question.numberTarget ? t('fastMath.targetHint') :
-      isBomb ? t('math.bombHint', { points: numberLabel(BOMB.backblast * scale) }) :
+    setText(this.hint, isBomb || question.quiz ? wireLabel(question.hint) : question.numberTarget ? t('fastMath.targetHint') :
         question.lesson?.example && question.lesson.skill !== 'two-numbers' ? wireLabel(question.hint) : '');
     // Keep an open answer and its focus through mid-question ejection.
-    if (previous?.id === question.id) {
-      if (wasHidden && !box.hidden) this.restoreFocus();
-      return;
-    }
+    if (previous?.id === question.id) return;
     this.pending = false;
     const color = isBomb ? BOMB.color : weapon ? WEAPON_DETAILS[weapon.kind].color : FAST_MATH_COLORS[tier ?? 'basic'];
     box.style.setProperty('--rank', color);

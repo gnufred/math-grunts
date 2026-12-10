@@ -49,20 +49,22 @@ export class Autopilot {
       return [{ type: 'drive', ...tunnelAutopilot(state, pilot, this.profile) }];
     }
     if (state.phase !== 'flying' || bossIntroHoldsRail(state.bossIntro?.kind)) return [];
-    if (state.bombChallenge) return [{ type: 'drive', x: 0, y: 0 }];
     if (state.flightMode === 'magnetic-sprint') {
       return [{ type: 'race-drive', ...sprintAutopilot(state, pilot, this.profile, this.sprintLane(state)) }];
     }
     if (state.flightMode === 'side-shooter') {
       const { drive, firing } = galleryAutopilot(state, pilot, this.profile);
-      return [{ type: 'drive', ...drive }, { type: 'blaster', firing }];
+      const inputs: GameInput[] = [{ type: 'drive', ...drive }];
+      if (state.mathReview?.weapon === 'bomb') inputs.push({ type: 'continue-math-review', question: state.mathReview.questionId });
+      if (state.question?.weapon !== 'bomb') inputs.push({ type: 'blaster', firing });
+      return inputs;
     }
 
     const fastMath = state.flightMode === 'fast-math';
     const inputs: GameInput[] = [{ type: 'drive', ...tunnelAutopilot(state, pilot, this.profile) }];
     if (state.bossIntro) return inputs;
     if (state.mathReview) inputs.push({ type: 'continue-math-review', question: state.mathReview.questionId });
-    if (state.question) {
+    if (state.question && state.question.weapon !== 'bomb') {
       const { weapon } = state.question;
       const rank = fastMath ? FAST_MATH_TIERS[state.fastMathTier].points : typeof weapon === 'object' ? weapon.level : 3;
       const shot = this.planAnswer(state.question, state.time, rank, fastMath);

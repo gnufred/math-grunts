@@ -219,6 +219,10 @@ export class SideShooter {
 
   pilotLead(id: string): number { return this.pilots.get(id)?.lead ?? 0; }
 
+  get fightOpen(): boolean {
+    return this.age >= SIDE_TURN_SECONDS && this.age < FIRING_END && (this.enemies.length > 0 || this.schedule.length > 0);
+  }
+
   detonateMathBomb(actorId: string, damage: number, events: GalleryDamageEvents): BombHit[] {
     const hits = this.enemies.map(enemy => {
       const position = { x: 0, ...patrolPoint(enemy, this.age) };

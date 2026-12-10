@@ -95,7 +95,7 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
     }
     const blasterFocus = !control || control.id === 'touch-fire' || held.has(key);
     if (matchesBinding(key, 'blaster') && state?.phase === 'flying' && mode === 'side-shooter' &&
-      !state.bombChallenge && !ui.mathReviewVisible && blasterFocus) {
+      state.question?.weapon !== 'bomb' && !ui.mathReviewVisible && blasterFocus) {
       event.preventDefault();
       held.add(key);
       input.firingChanged();

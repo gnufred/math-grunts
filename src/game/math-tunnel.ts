@@ -91,6 +91,6 @@ export function rearmSolvedShot(loadout: MathLoadout, question: Question, now: n
   if (question.practicedWeapon) recordPractice(loadout.practice, question.practicedWeapon, 'correct');
 }
 
-export function mathReviewCycle(question: Question, failure: FailedAnswer, shieldLost: number, now: number): Extract<WeaponCycle, { mode: 'reviewing' }> {
-  return { mode: 'reviewing', review: createMathReview(question, failure, shieldLost), readyAt: now + REARM_AFTER_MISS };
+export function mathReviewCycle(question: Question, failure: FailedAnswer, now: number): Extract<WeaponCycle, { mode: 'reviewing' }> {
+  return { mode: 'reviewing', review: createMathReview(question, failure, 0), readyAt: now + REARM_AFTER_MISS };
 }

@@ -3,7 +3,7 @@ import { wireText } from '../shared/i18n/wire-text.ts';
 import type { RoomErrorKey } from '../shared/i18n/wire-text.ts';
 import { clamp, MAX_SHIELD, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
 import type {
-  DebrisPlacement, DebrisView, DialogueView, FlightMode, GameEvent, ImpactSource, MathFailureReason, Phase, PlayerView, RailPoint, RunResult,
+  DebrisPlacement, DebrisView, DialogueView, FlightMode, GameEvent, ImpactSource, Phase, PlayerView, RailPoint, RunResult,
   Snapshot, StageView, Steering, StoryLine,
 } from '../shared/model.ts';
 import type { GameInput } from '../shared/protocol.ts';
@@ -33,7 +33,7 @@ import { ENEMIES, enemyPhase, hitEnemy, makeWave, tickEnemies, viewEnemy } from 
 import type { Enemy } from './encounter.ts';
 import { MagneticRace } from './magnetic-race.ts';
 import { mathReviewCycle, mathTarget, openMathShot, rearmSolvedShot, resolveMathShot, stepWeaponRank } from './math-tunnel.ts';
-import { gradeShot, makeBombQuestion } from './math.ts';
+import { makeBombQuestion } from './math.ts';
 import { weaponDamage } from '../shared/weapons.ts';
 import type { FailedAnswer, Question } from './math.ts';
 import { planGallery, SideShooter } from './side-shooter.ts';
@@ -73,12 +73,6 @@ interface Dialogue {
   waited: number;
   ready: Set<string>;
   autoAdvanceAfter?: number;
-}
-
-interface ActiveBomb {
-  pilot: CrewPilot;
-  question: Question;
-  remaining: number;
 }
 
 interface SessionOptions {
@@ -131,7 +125,6 @@ export class GameSession {
   private earthVictory?: EarthVictoryView;
   private bossIntro: BossIntro | undefined;
   private enemies: Enemy[] = [];
-  private bombChallenge: ActiveBomb | null = null;
   private debris: DebrisView[] = [];
   private orbitField?: OrbitalField;
   private result: RunResult | null = null;
@@ -207,7 +200,7 @@ export class GameSession {
         }
         break;
       case 'blaster':
-        if (this.phase === 'flying' && !this.bombChallenge && pilotCanFly(player) &&
+        if (this.phase === 'flying' && pilotCanFly(player) && player.weaponCycle.mode !== 'answering' &&
           !(player.weaponCycle.mode === 'reviewing' && player.weaponCycle.review.weapon === 'bomb')) {
           this.sideShooter?.setFiring(id, input.firing);
         }
@@ -271,7 +264,7 @@ export class GameSession {
         break;
       case 'continue-math-review':
         if (this.fastMath) this.fastMath.dismissReview(id, input.question);
-        else if (!this.bombChallenge && supportsMathBomb(this.flightMode)) this.continueMathReview(player, input.question);
+        else if (supportsMathBomb(this.flightMode)) this.continueMathReview(player, input.question);
         break;
       case 'deploy-bomb':
         this.deployBomb(player);
@@ -340,17 +333,6 @@ export class GameSession {
     if (this.phase !== 'flying') return;
 
     this.revision++;
-    const challenge = this.bombChallenge;
-    if (challenge) {
-      // The fuse uses its own clock. Moving at a held station permits steering
-      // without advancing the fight, hazards, or anyone else's puzzle.
-      const spent = Math.min(delta, challenge.remaining);
-      this.movePilots(spent);
-      challenge.remaining -= spent;
-      if (challenge.remaining > 1e-8) return;
-      this.resolveBomb(challenge, { reason: 'timeout' });
-      delta -= spent;
-    }
     this.advanceFlight(this.time + delta);
   }
 
@@ -527,6 +509,13 @@ export class GameSession {
       },
     });
     if (this.finishIfWiped()) return;
+    // Let the last projectile or the end of the firing window close the
+    // encounter before expiring a fuse on this tick.
+    if (side.fightOpen) {
+      for (const player of this.crew.flying()) this.expireMathQuestion(player);
+    } else {
+      this.retireUnfiredShots();
+    }
     if (this.stage?.kind === 'side' && end >= this.stageStarted + this.stage.seconds) {
       if (side.bossKind) this.journal.resolveBoss(side.bossKind, 'passed', this.time);
       this.sideShooter = null;
@@ -547,7 +536,6 @@ export class GameSession {
   snapshot(id: string): Snapshot {
     const player = this.crew.get(id);
     const weaponCycle = player?.weaponCycle;
-    const bomb = this.bombChallenge;
     const fastMath = this.fastMath?.view(id) ?? null;
     const board = fastMath?.scores.find(score => score.id === id);
     const recap = this.modeRecap;
@@ -562,7 +550,7 @@ export class GameSession {
       shield: this.matchMode === 'fast-math' ? fastMath?.scores.find(score => score.id === id)?.shield ?? shield : shield,
     }));
     const stageAge = this.time - this.stageStarted;
-    const radio = this.phase === 'flying' && this.stage?.kind === 'travel' && !this.bombChallenge ?
+    const radio = this.phase === 'flying' && this.stage?.kind === 'travel' ?
       flightChatter(this.stage, stageAge, this.time, this.course.track) : undefined;
     const stage: StageView | null = this.stage && {
       id: this.stage.id, label: this.stage.label,
@@ -582,8 +570,8 @@ export class GameSession {
       sideShooter: this.sideShooter?.view() ?? null,
       enemies: this.fastMath ? this.fastMath.targets(id) :
         this.enemies.filter(enemy => enemy.shield > 0).map(enemy => viewEnemy(enemy, targets, this.time)),
-      bombChallenge: bomb ? { pilotId: bomb.pilot.id, remaining: bomb.remaining } : null,
-      question: this.fastMath ? this.fastMath.prompt(id) : bomb?.pilot.id === id ? bomb.question.prompt :
+      canDeployBomb: Boolean(player && this.canDeployBomb(player)),
+      question: this.fastMath ? this.fastMath.prompt(id) :
         weaponCycle?.mode === 'answering' ? weaponCycle.question.prompt : null,
       mathReview: this.fastMath ? this.fastMath.review(id) : weaponCycle?.mode === 'reviewing' ? weaponCycle.review : null,
       dialogue: this.dialogueFor(id), radio, bossIntro: this.bossIntro, result: this.result,
@@ -692,7 +680,6 @@ export class GameSession {
     this.modeRecap = undefined;
     this.result = null;
     this.enemies = [];
-    this.bombChallenge = null;
     this.debris = [];
     this.orbitField = undefined;
     this.events = [];
@@ -975,12 +962,16 @@ export class GameSession {
     if (this.finishIfWiped()) return;
 
     for (const player of this.crew.flying()) {
+      this.expireMathQuestion(player);
       const cycle = player.weaponCycle;
-      if (cycle.mode === 'answering' && this.time >= cycle.question.prompt.deadline) {
-        this.beginMathReview(player, cycle.question, { reason: 'timeout' });
-        if (this.phase !== 'flying' || this.stage?.kind !== 'combat') return;
-      }
       if (cycle.mode === 'rearming' && this.time >= cycle.readyAt) this.issueQuestion(player);
+    }
+  }
+
+  private expireMathQuestion(player: CrewPilot): void {
+    const cycle = player.weaponCycle;
+    if (cycle.mode === 'answering' && this.time >= cycle.question.prompt.deadline) {
+      this.beginMathReview(player, cycle.question, { reason: 'timeout' });
     }
   }
 
@@ -989,36 +980,30 @@ export class GameSession {
     if (target) openMathShot(player, ++this.serial, target.id, this.time, player.questions, isMathBoss(target.kind) ? target.kind : undefined);
   }
 
+  private get bombFightOpen(): boolean {
+    return this.stage?.kind === 'combat' ? !this.bossIntro : this.sideShooter?.fightOpen ?? false;
+  }
+
+  private canDeployBomb(player: CrewPilot): boolean {
+    return this.phase === 'flying' && !this.paused && this.bombFightOpen &&
+      player.connected && player.reserved && player.bomb && pilotCanFly(player);
+  }
+
   private deployBomb(player: CrewPilot): void {
-    if (this.phase !== 'flying' || this.bossIntro || !supportsMathBomb(this.flightMode) ||
-      this.bombChallenge || !player.connected || !player.reserved || !player.bomb || !pilotCanFly(player)) return;
+    if (!this.canDeployBomb(player)) return;
     const random = randomFor(this.course.seed, `math-bomb:question:${player.pilot}`);
     const question = makeBombQuestion(++this.serial, player.weapons, this.time, random, player.practice, player.questions.previous);
     player.bomb = false;
-    player.weaponCycle = { mode: 'rearming', readyAt: this.time };
-    this.bombChallenge = { pilot: player, question, remaining: BOMB.time };
-    if (this.sideShooter) for (const member of this.crew.flight) this.sideShooter.releaseFire(member.id);
+    player.weaponCycle = { mode: 'answering', question };
+    this.sideShooter?.releaseFire(player.id);
   }
 
-  private resolveBomb({ pilot, question }: ActiveBomb, failed?: FailedAnswer): void {
-    this.bombChallenge = null;
+  private detonateBomb(pilot: CrewPilot, question: Question): void {
     const at = this.time;
     const scale = pilotDamageScale(pilot.inSpacesuit);
     const origin = { x: pilot.x, y: pilot.y, station: trackDistance(at, this.course.track) + (this.sideShooter?.pilotLead(pilot.id) ?? 0) };
     const random = randomFor(this.course.seed, 'math-bomb:reaction');
-    this.journal.attemptShot(pilot.id, !failed);
-    if (failed) {
-      const damage = BOMB.backblast * scale;
-      pilot.weaponCycle = mathReviewCycle(question, failed, Math.min(pilot.shield, damage), at);
-      this.emit({
-        type: 'bomb', actorId: pilot.id, failure: { reason: failed.reason, at },
-        bombBlast: { at, origin, hits: [] }, reaction: { at, line: bombReaction(pilot.pilot, 'backfire', random) },
-      });
-      for (const member of this.crew.ships()) this.damagePilot(member, damage, 'bomb');
-      this.finishIfWiped(failed.reason);
-      return;
-    }
-
+    this.journal.attemptShot(pilot.id, true);
     rearmSolvedShot(pilot, question, at);
     const hits = this.sideShooter ? this.sideShooter.detonateMathBomb(pilot.id, BOMB.damage * scale, this.galleryDamageEvents('bomb')) :
       this.bombMathWave(pilot.id, BOMB.damage * scale);
@@ -1039,17 +1024,14 @@ export class GameSession {
   }
 
   private answer(player: CrewPilot, questionId: number, values: string[]): void {
-    const bomb = this.bombChallenge;
-    if (bomb) {
-      if (bomb.pilot !== player || bomb.question.prompt.id !== questionId) return;
-      const graded = gradeShot(bomb.question, values);
-      this.resolveBomb(bomb, graded.reason === 'correct' ? undefined : graded);
-      return;
-    }
-    if (this.phase !== 'flying' || this.stage?.kind !== 'combat' || !pilotCanFly(player)) return;
+    if (this.phase !== 'flying' || !pilotCanFly(player)) return;
     const shot = resolveMathShot(player.weaponCycle, questionId, values, this.time);
-    if (shot?.kind === 'solved') this.fireSolvedShot(player, shot.question);
-    else if (shot?.kind === 'review') this.beginMathReview(player, shot.question, shot.failure);
+    if (!shot) return;
+    const bomb = shot.question.prompt.weapon === 'bomb';
+    if (bomb ? !this.bombFightOpen : this.stage?.kind !== 'combat') return;
+    if (shot.kind === 'review') this.beginMathReview(player, shot.question, shot.failure);
+    else if (bomb) this.detonateBomb(player, shot.question);
+    else this.fireSolvedShot(player, shot.question);
   }
 
   private fireSolvedShot(player: CrewPilot, question: Question): void {
@@ -1104,10 +1086,11 @@ export class GameSession {
   }
 
   private beginMathReview(player: CrewPilot, question: Question, failedAnswer: FailedAnswer): void {
-    const cycle = mathReviewCycle(question, failedAnswer, 0, this.time);
+    const cycle = mathReviewCycle(question, failedAnswer, this.time);
     const { review } = cycle;
     player.weaponCycle = cycle;
     this.journal.attemptShot(player.id, false);
+    if (question.prompt.weapon === 'bomb') return;
     const failure = { reason: review.reason, at: this.time };
     const timeout = review.reason === 'timeout';
     this.emit({
@@ -1196,14 +1179,14 @@ export class GameSession {
       text: `${en[ENEMIES[enemy.kind].nameKey]} cleared` });
   }
 
-  private finishIfWiped(bombFailure?: MathFailureReason): boolean {
+  private finishIfWiped(): boolean {
     // An intact ship can carry the contract on while its human pilot reconnects.
     if (this.crew.ships().length) return false;
-    this.finish('wipe', bombFailure);
+    this.finish('wipe');
     return true;
   }
 
-  private finish(reason: RunResult['reason'], bombFailure?: MathFailureReason): void {
+  private finish(reason: RunResult['reason']): void {
     this.closeFastMathRoom();
     if (this.magneticRace && this.magneticRace.phase !== 'regroup') this.recordSprint(this.magneticRace);
     this.journal.scoring.close(this.time, reason === 'complete');
@@ -1213,7 +1196,6 @@ export class GameSession {
     this.earthVictory = undefined;
     this.bossIntro = undefined;
     this.modeRecap = undefined;
-    this.bombChallenge = null;
     if (reason === 'wipe') for (const pilot of this.crew.members) pilot.inSpacesuit = false;
     this.retireUnfiredShots();
     this.result = {
@@ -1222,7 +1204,6 @@ export class GameSession {
       job: this.course.track.orbit ? wireText('orbit.job') : this.job.label,
       ...this.journal.combatTotals(), report: this.journal.finish(),
     };
-    if (bombFailure) this.result.bombFailure = bombFailure;
   }
 
   private retireUnfiredShots(): void {

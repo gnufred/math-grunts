@@ -10,7 +10,7 @@ import type { ContractSelection } from './contract-format.ts';
 import type { OrbitSalvage } from './orbit-salvage.ts';
 import type { EarthVictoryView } from './earth-victory.ts';
 import type { EquippedWeapon, WeaponKind, WeaponLevel, WeaponLoadout } from './weapons.ts';
-import type { BombBlast, BombChallengeView } from './math-bomb.ts';
+import type { BombBlast } from './math-bomb.ts';
 
 export const MAX_PILOTS = 4;
 export const MAX_SHIELD = 100;
@@ -276,7 +276,6 @@ export interface GameEvent {
 
 export interface RunResult {
   reason: 'complete' | 'wipe' | 'limit';
-  bombFailure?: MathFailureReason;
   time: number;
   crewSize: number;
   autopilotCount: number;
@@ -314,7 +313,7 @@ export interface Snapshot {
   debris: DebrisView[];
   orbitalSalvage?: readonly OrbitSalvage[];
   enemies: EnemyView[];
-  bombChallenge: BombChallengeView | null;
+  canDeployBomb: boolean;
   question: QuestionView | null;
   mathReview: MathReview | null;
   dialogue: DialogueView | null;

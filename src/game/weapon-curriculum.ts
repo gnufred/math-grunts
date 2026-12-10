@@ -3,6 +3,7 @@ import type { WireTextKey } from '../shared/i18n/wire-text.ts';
 import type { MathBossKind } from '../shared/boss-encounters.ts';
 import type { MathSkill } from '../shared/model.ts';
 import { WEAPON_DETAILS } from '../shared/weapons.ts';
+import { BOMB } from '../shared/math-bomb.ts';
 import type { ByWeaponLevel, EquippedWeapon, WeaponKind, WeaponLevel, WeaponLoadout } from '../shared/weapons.ts';
 import { drawProblem, practiceProblem } from './math-curriculum.ts';
 import type { Lesson, Problem } from './math-curriculum.ts';
@@ -217,7 +218,7 @@ export function bombProblems(loadout: WeaponLoadout, practice: WeaponPractice, r
   const familiar = basics.filter(weapon => weaponProgress(practice, weapon).correct >= PRACTICED_SHOTS);
   const weapons = familiar.length ? familiar : basics;
   const seen = [...previous];
-  return Array.from({ length: 3 }, (_, index) => {
+  return Array.from({ length: BOMB.problems }, (_, index) => {
     const weapon = weapons[index % weapons.length];
     const problem = drawProblem(weaponLesson(weapon), weaponProgress(practice, weapon).offered, random, seen);
     seen.push(problem.solution.expression);

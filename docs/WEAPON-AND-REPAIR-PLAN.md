@@ -50,7 +50,7 @@ The checkpoint triggers for the squad at the shared crossing, on either branch w
 
 At least one intact ship has to reach the checkpoint. Resolve damage up to the crossing before the repair. Losing the last intact ship ends the run. Defeating the final boss with a survivor earns a shared crew victory, even if some pilots are still out of their ships. Rebuilds restore the hull and shield while preserving the player's weapon, rank, practice and run stats. A checkpoint resolves once in the shared simulation, including when a player reconnects or an autopilot is flying a seat.
 
-Repair gates are the source of ship repairs in both campaigns and in Math Challenges. Standalone Side Shooter and Magnetic Sprint apply the same repair at the existing room joins. Fast Math keeps its own board shield. The squad leader starts with one Math Bomb charge in a Math Tunnel contract or the standalone Gallery, and uses the selected math types for its fuse puzzles.
+Repair gates are the source of ship repairs in both campaigns and in Math Challenges. Standalone Side Shooter and Magnetic Sprint apply the same repair at the existing room joins. Fast Math keeps its own board shield. The squad leader starts with one Math Bomb charge in a Math Tunnel contract or the standalone Gallery. Arming it spends that charge on two basic questions from the pilot’s selected types while everyone keeps flying and fighting. The fuse closes when the fight ends.
 
 ## Balance the distance between repairs
 

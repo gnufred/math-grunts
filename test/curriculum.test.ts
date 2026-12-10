@@ -129,13 +129,12 @@ void test('the Math Bomb uses basic questions from the selected families', () =>
   const starter = makeBombQuestion(1, STARTING_LOADOUT, 0, random, {}, []).prompt;
   assert.equal(starter.lesson, null);
   assert.equal(starter.deadline - starter.openedAt, BOMB.time);
-  assert.equal(starter.expressions.length, 3);
+  assert.equal(starter.expressions.length, 2);
   assert.ok(starter.expressions.every(expression => /^\d \+ \d$/u.test(expression)));
 
   const review = makeBombQuestion(2, { families: ['subtraction', 'division'], rank: 5 }, 0, random, {}, []);
   assert.match(review.prompt.expressions[0], /^\d{1,2} − \d$/u);
   assert.match(review.prompt.expressions[1], /^\d{1,2} ÷ \d{1,2}$/u);
-  assert.match(review.prompt.expressions[2], /^\d{1,2} − \d$/u);
   assert.equal(gradeShot(review, review.prompt.expressions.map(solve)).reason, 'correct');
 });
 

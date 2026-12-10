@@ -37,8 +37,8 @@ export class CueAudio {
     if (event.orbitalSalvage && event.actorId === self) this.tone(470, 860, 0.18, 'triangle', 0.09);
     if (event.type === 'destroy' && event.actorId === self && event.source !== 'bomb') this.tone(132, 43, 0.27, 'sawtooth', 0.06);
     if (event.type === 'bomb') {
-      this.tone(event.failure ? 105 : 164, 37, 0.52, 'triangle', 0.15);
-      this.tone(event.failure ? 247 : 394, 65, 0.22, 'sawtooth', 0.055);
+      this.tone(164, 37, 0.52, 'triangle', 0.15);
+      this.tone(394, 65, 0.22, 'sawtooth', 0.055);
     }
     if (event.type === 'misfire' && event.actorId === self) this.tone(170, 95, 0.14, 'square', 0.065);
     if (event.type === 'timeout' && event.actorId === self) this.tone(245, 100, 0.22, 'triangle', 0.11);

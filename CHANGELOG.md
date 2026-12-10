@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 39.0.0
+
+- The Math Bomb gives its pilot two quick problems on a twelve-second fuse during live combat. Teammates keep their own math, controls, and timers.
+- A miss or timeout spends the charge and shows a private worked answer. Ending the fight closes an active fuse.
+- Use room protocol 44 and a fresh Normal time record for the live bomb rules.
+
 ## 38.0.2
 
 - Press **−** to lower your weapon rank and **=** to raise it whenever the cockpit buttons are available.

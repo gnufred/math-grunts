@@ -52,7 +52,7 @@ The cockpit shows your room, the squad's running score, and the current grade. E
 
 | Room | Base points |
 |---|---|
-| **Math Tunnel and Seizure Gallery** | Enemy shield removed minus crew shield lost, plus any orbital salvage. Flight hazards and bomb backblast count as shield lost. Repairs restore shields without changing the score. |
+| **Math Tunnel and Seizure Gallery** | Enemy shield removed minus crew shield lost, plus any orbital salvage. Flight hazards count as shield lost. Repairs restore shields without changing the score. |
 | **Magnetic Sprint** | The first pilot across the line sets the squad's score. A cruise-speed time earns about 400 base points and a faster finish earns more. |
 | **Campaign Fast Math** | Each target cleared in the twenty-second round gives the squad 12 base points. Each active pilot gets six targets and keeps their ship shield and gear. |
 
@@ -111,7 +111,7 @@ Keep flying while the Write-Off Warden and Compounding Error enter. Their guns a
 
 A destroyed ship ejects its pilot while a human or automated teammate still has a ship. Fly your color-coded spacesuit with the normal controls for the current mode. You keep your gear and open math question, and your cockpit shows **Suit** beside your portrait.
 
-- **Math Tunnel.** Your suit is invincible. Correct answers, Math Bombs, and bomb backblast deal 25% of normal damage. Enemies fire at the crew's remaining ships.
+- **Math Tunnel.** Your suit is invincible. Correct answers and Math Bombs deal 25% of normal damage. Enemies fire at the crew's remaining ships.
 - **Seizure Gallery.** The suit's laser deals 25% damage. A brief grace period lets you clear the wreck, then a single damaging hit disables the suit.
 - **Magnetic Sprint.** Orbit, roll, and take math boosts in the suit. Plates and boss collisions cost speed, and mines can disable the suit.
 
@@ -135,7 +135,7 @@ Enemies keep attacking while you type, and their muzzles glow before a shot. The
 
 A wrong answer or timeout spends the shot and opens a worked answer. Select **Continue** to return to the weapon. [Math progression](MATH-PROGRESSION.md)
 
-The squad leader starts with one Math Bomb charge in contracts with a Math Tunnel and in the standalone Seizure Gallery. Press **B** in the Math Tunnel or Seizure Gallery to hold the fight and start the three-answer fuse. **Enter** or **Space** moves to the next empty field and submits once all three are filled. The course resumes after you submit or the 18-second fuse expires. From a ship, a correct answer set deals 70 damage to every live enemy, including bosses. A miss or timeout costs each ship up to 25 shield.
+The squad leader starts with one Math Bomb charge in contracts with a Math Tunnel and in the standalone Seizure Gallery. Press **B** during a fight to spend it and start a twelve-second fuse. Solve two problems while the crew keeps fighting. **Enter** or **Space** moves to the next empty field and submits once both are filled. From a ship, two correct answers deal 70 damage to every live enemy, including bosses. A miss or timeout shows worked answers only to the bomber. If the fight ends, the fuse closes.
 
 A two-second scoreboard at the bottom of the cockpit shows each pilot’s stats as the next mode or Gallery room begins. Flight, controls, and the clock keep running through the handoff. Magnetic Sprint shows standings during each regroup glide. A campaign Fast Math room shows its recap as flight continues. Standalone Fast Math and completed contracts open their results screens.
 

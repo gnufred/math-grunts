@@ -25,6 +25,7 @@ const WIRED_MESSAGES = {
   'lesson.title.compound': 'Add and subtract several numbers',
   'lesson.hint.divide': 'Find how many are in each equal group.',
   'lesson.hint.compound': 'Work from left to right, one operation at a time.',
+  'math.bombHint': 'Solve both during the fight. Enter or Space goes to the next blank.',
   'mode.fastMath': 'Fast Math',
   'mode.magneticSprint': 'Magnetic Sprint',
   'mode.sideShooter': 'Seizure Gallery',

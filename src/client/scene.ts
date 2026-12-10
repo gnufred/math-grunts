@@ -14,7 +14,6 @@ import { clamp, PILOTS, pilotCanFly } from '../shared/model.ts';
 import type { DebrisImpact, EnemyKind, GameEvent, PilotId, RepairCrossing, Snapshot, WeaponFire } from '../shared/model.ts';
 import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_SHIP_RADIUS, magneticBendX, magneticHullRadius, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
 import type { MagneticRacerView, MagneticSection } from '../shared/magnetic-track.ts';
-import { BOMB } from '../shared/math-bomb.ts';
 import type { BombBlast } from '../shared/math-bomb.ts';
 import { FlightEffects } from './effects.ts';
 import { armedBombMesh, debrisMesh, enemyMesh, repairGateMesh } from './meshes.ts';
@@ -310,7 +309,7 @@ export class TunnelScene {
     const distance = sprinting ? sprinting.section.station + sprinting.follow.distance :
       atBay ? 2.2 : trackDistance(flightTime, state.track);
     const speed = state?.phase === 'flying' ? (follow?.speed ?? trackSpeed(flightTime, state.track)) : FORWARD_SPEED;
-    const scenerySpeed = held || state?.bombChallenge ? COMMS_SPEED * (this.reduceMotion.matches ? 0.5 : 1) : heldIntro ? 2 : speed;
+    const scenerySpeed = held ? COMMS_SPEED * (this.reduceMotion.matches ? 0.5 : 1) : heldIntro ? 2 : speed;
     const boost = clamp((speed / FORWARD_SPEED - 1) / 2.8, 0, 1);
     const magneticRace = state?.phase === 'flying' ? state.magneticRace : null;
     const lensTarget = magneticRace?.phase === 'racing' && me && pilotCanFly(me) && localRacer ? 3.4 * mathBoostThrust(localRacer) : 0;
@@ -370,7 +369,7 @@ export class TunnelScene {
       if (!held) {
         this.drawEnemies(state, distance, flightTime, now, introAge, reel);
         this.drawRepairGate(state, distance);
-        this.drawMathBomb(state, now);
+        this.drawMathBomb(state, flightTime, now);
         this.drawDebris(state, distance, flightTime);
         if (side) this.sideScene.draw(side, distance, center, flightTime, state.time, now, this.reduceMotion.matches);
       }
@@ -383,7 +382,7 @@ export class TunnelScene {
   private flightTime(now: number, dt: number): number {
     if (!this.state) return 0;
     if (this.state.paused) return this.renderedTime;
-    if (this.state.bombChallenge || bossIntroHoldsRail(this.state.bossIntro?.kind)) {
+    if (bossIntroHoldsRail(this.state.bossIntro?.kind)) {
       this.renderedTime = this.state.time;
       return this.renderedTime;
     }
@@ -706,14 +705,15 @@ export class TunnelScene {
     this.repairGate.position.set(railX(station, this.marks), 1.2, distance - station);
   }
 
-  private drawMathBomb({ bombChallenge }: Snapshot, now: number): void {
-    const pilot = bombChallenge && this.ships.get(bombChallenge.pilotId);
+  private drawMathBomb({ selfId, question }: Snapshot, flightTime: number, now: number): void {
+    const pilot = question?.weapon === 'bomb' ? this.ships.get(selfId) : undefined;
     this.bombCharge.visible = Boolean(pilot);
-    if (bombChallenge && pilot) {
+    if (question && pilot) {
       this.bombCharge.position.copy(pilot.group.position);
       this.bombCharge.position.y += 0.78;
       this.bombCharge.position.z -= 1.65;
-      this.bombCharge.scale.setScalar(0.42 + 0.20 * (1 - bombChallenge.remaining / BOMB.time));
+      const progress = clamp((flightTime - question.openedAt) / (question.deadline - question.openedAt), 0, 1);
+      this.bombCharge.scale.setScalar(0.42 + 0.20 * progress);
       this.bombCharge.rotation.z = this.reduceMotion.matches ? 0 : now * 2;
     }
   }
@@ -802,10 +802,10 @@ export class TunnelScene {
       this.effects.burst(target, 0.72, ['#fff0c8', '#ffbc73', '#b87854'], time, event.id);
     }
     if (event.type === 'impact' && target && !event.debrisImpact) {
-      if ((event.source === 'bomb' || event.targetId !== state?.selfId) &&
+      if (event.targetId !== state?.selfId &&
           state?.players.some(player => player.id === event.targetId && player.shield > 0)) {
         const strength = event.source === 'wall' ? 0.85 : event.source === 'debris' ? 1.6 : 2.65;
-        this.effects.burst(target, strength, event.source === 'bomb' ? 'backblast' : 'fire', time, event.id);
+        this.effects.burst(target, strength, 'fire', time, event.id);
       }
     }
     if (event.type === 'destroy' && event.source !== 'bomb') {
@@ -833,14 +833,13 @@ export class TunnelScene {
     const rail = trackDistance(this.renderedTime, state.track);
     const origin = placeRailPoint(new Vector3(), blast.origin, rail, this.marks);
     origin.y += 0.55;
-    const backfire = Boolean(event.failure);
-    this.effects.burst(origin, backfire ? 3.9 : 3.15, backfire ? 'backblast' : 'math', time, event.id, rail);
+    this.effects.burst(origin, 3.15, 'math', time, event.id, rail);
     const actor = event.actorId ? this.ships.get(event.actorId) : undefined;
-    if (actor) actor.recoil = { at: time, distance: backfire ? 1.12 : 0.82 };
+    if (actor) actor.recoil = { at: time, distance: 0.82 };
     if (!this.reduceMotion.matches) {
       const reach = Math.max(25, ...blast.hits.map(hit => hit.position.station - blast.origin.station));
-      const end = backfire ? origin : origin.clone().add(new Vector3(0, 0, -reach));
-      this.effects.bombShockwave(origin, end, time, rail, backfire);
+      const end = origin.clone().add(new Vector3(0, 0, -reach));
+      this.effects.bombShockwave(origin, end, time, rail);
     }
     for (const hit of blast.hits) {
       const position = placeRailPoint(new Vector3(), hit.position, rail, this.marks);

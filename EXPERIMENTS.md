@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Live Math Bomb in 39.0.0
+
+The old bomb took over the course clock and interrupted the crew’s shots. The fuse now lives in the bomber’s question slot and uses the course clock. Two Rank 1 problems share twelve seconds, keeping the previous six seconds per problem. A miss or timeout gives the bomber a worked answer. Clearing a wave or ending a Gallery fight retires its outstanding questions before the next fight can accept a late answer.
+
+Two Chromium players in English and French shared a WebSocket room on one machine. The guest submitted their existing answer and saw the same detonation as the bomber. Reconnecting restored the bomber’s remaining fuse. A miss opened the bomber’s worked answer, and clearing the fight with an open fuse canceled it. The guest’s blaster also kept firing during the Gallery bomb. Simulation tests cover timeout, shield totals, repeated submissions, and a late submission after entering the next room.
+
 ## Weapon rank shortcuts in 38.0.2
 
 Plain Equals now raises weapon rank. The shortcuts activate the cockpit buttons, so disabled ranks and hidden controls use the same rules as clicks. Chromium verified Minus and Equals with regular and bomb answer fields focused, both keypad aliases, the two rank limits, the Escape menu, and the French keycap at 320 pixels.

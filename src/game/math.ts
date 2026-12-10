@@ -7,13 +7,10 @@ import type { EquippedWeapon, WeaponLoadout } from '../shared/weapons.ts';
 import { integer } from './random.ts';
 import type { Random } from './random.ts';
 import type { MathBossKind } from '../shared/boss-encounters.ts';
-import { en } from '../shared/i18n/en.ts';
-import { createTranslator } from '../shared/i18n/translate.ts';
 import { BOMB } from '../shared/math-bomb.ts';
 import { wireText } from '../shared/i18n/wire-text.ts';
 
 const EXAMPLE_SECONDS = 8;
-const english = createTranslator(en);
 
 export interface Question {
   prompt: QuestionView;
@@ -75,7 +72,7 @@ export function makeBombQuestion(id: number, loadout: WeaponLoadout, time: numbe
     prompt: {
       id, targetId: null, weapon: 'bomb', openedAt: time, deadline: time + BOMB.time, lesson: null,
       expressions: solutions.map(solution => solution.expression),
-      hint: english('math.bombHint', { points: BOMB.backblast }),
+      hint: wireText('math.bombHint'),
     },
     solutions,
   };

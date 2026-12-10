@@ -282,7 +282,7 @@ function action(name: string, value?: string): void {
       if (state?.dialogue) send({ type: 'advance', dialogue: state.dialogue.id });
       break;
     case 'deploy-bomb':
-      if (steeringActive() && state?.phase === 'flying') send({ type: 'deploy-bomb' });
+      if (state?.canDeployBomb && steeringActive()) send({ type: 'deploy-bomb' });
       break;
     case 'rank-down':
     case 'rank-up':
@@ -366,7 +366,8 @@ function updateDirection(now = performance.now()): void {
 }
 
 function updateBlaster(now = performance.now()): void {
-  if (state?.phase !== 'flying' || state.flightMode !== 'side-shooter' || state.paused || state.bombChallenge || ui.mathReviewVisible) {
+  if (state?.phase !== 'flying' || state.flightMode !== 'side-shooter' || state.paused ||
+      state.question?.weapon === 'bomb' || ui.mathReviewVisible) {
     sentFire = false;
     return;
   }
@@ -380,8 +381,7 @@ function updateBlaster(now = performance.now()): void {
 
 function confirm(): void {
   if (ui.localModalOpen || state?.paused) return;
-  if (state?.bombChallenge && state.bombChallenge.pilotId !== state.selfId) return;
-  if (state?.phase === 'flying' && state.flightMode === 'side-shooter' && !state.bombChallenge && !ui.mathReviewVisible) return;
+  if (state?.phase === 'flying' && state.flightMode === 'side-shooter' && state.question?.weapon !== 'bomb' && !ui.mathReviewVisible) return;
   if (ui.bayVisible) ui.activateLaunchCard();
   else if (state?.phase === 'lobby') ui.confirmCrewBay();
   else if (ui.mathReviewVisible) ui.continueMathReview();

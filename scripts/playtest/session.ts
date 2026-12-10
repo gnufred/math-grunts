@@ -27,6 +27,7 @@ const MARKERS = {
   lobby: (state: Snapshot) => state.phase === 'lobby',
   comms: (state: Snapshot) => Boolean(state.dialogue),
   shot: (state: Snapshot) => Boolean(state.question),
+  bomb: (state: Snapshot) => state.canDeployBomb,
   repair: (state: Snapshot) => state.stage?.repairAt !== undefined && state.time < state.stage.repairAt,
   tiles: (state: Snapshot) => Boolean(state.question?.numberTarget),
   fork: (state: Snapshot) => state.stage?.kind === 'fork',
@@ -165,7 +166,6 @@ export class SessionPlaytest {
       this.command(id, { type: 'advance', dialogue: state.dialogue.id });
       return;
     }
-    if (state.bombChallenge && state.bombChallenge.pilotId !== id) return;
     if (state.mathReview) this.command(id, { type: 'continue-math-review', question: state.mathReview.questionId });
     const prompt = state.question;
     if (prompt && (typeof prompt.weapon !== 'object' || state.time - prompt.openedAt >= this.answerDelay)) {

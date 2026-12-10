@@ -66,8 +66,7 @@
   letter-spacing: -.062em;
   text-wrap: balance;
 }
-.debrief-contract, .result-cause { color: var(--muted); font-size: .79rem; line-height: 1.35; }
-.result-cause { color: #ffafb7; margin-top: 5px; }
+.debrief-contract { color: var(--muted); font-size: .79rem; line-height: 1.35; }
 .debrief-clock {
   display: flex;
   flex-wrap: wrap;

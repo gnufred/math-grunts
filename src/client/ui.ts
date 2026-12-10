@@ -20,7 +20,7 @@ import { LANGUAGES } from '../shared/language.ts';
 import { catalogs, createTranslator } from '../shared/i18n/translate.ts';
 import { CrewShields } from './crew-shields.ts';
 import { CrewReactions, crewReactionMarkup } from './crew-reactions.ts';
-import { bombBackblastFor, PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
+import { PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
 import { pickupIconMarkup } from './pickup-icons.ts';
 import { MathReviewPanel } from './math-review.ts';
 import { MathConsole, mathConsoleMarkup } from './math-console.ts';
@@ -38,7 +38,7 @@ import { flightKeyboard, flightSteeringMode, gameMenuNavigation } from './keyboa
 import type { VerticalControls } from './vertical-controls.ts';
 import { CREW_ROOMS_AVAILABLE, portraitUrl, SITE_BASE } from './site.ts';
 import {
-  chooseLanguage, language, languageQuery, numberLabel, percentLabel, secondsLabel, storyText, t, timecode, wireLabel,
+  chooseLanguage, language, languageQuery, numberLabel, percentLabel, storyText, t, timecode, wireLabel,
 } from './locale.ts';
 import { cycleButtonFocus, escapeHtml } from './dom.ts';
 import { renderRunDebrief, runDebriefMarkup } from './run-debrief.ts';
@@ -57,7 +57,6 @@ const onlineModes = [
   { action: 'join', name: t('launch.joinCrew') },
 ];
 const BEST_TIME_KEY = `math-grunts:best:course-${COURSE_RECORD_VERSION}`;
-const BACKFIRE_BEFORE_REVIEW_MS = 700;
 
 function previousBest(): number | null {
   try {
@@ -188,7 +187,6 @@ function uiTemplate(): string {
               <p id="bomb-risk" class="bomb-risk" hidden></p>
             </div>
             <p id="flight-feedback" class="flight-feedback" aria-live="polite"></p>
-            <p id="bomb-backblast" class="flight-feedback" data-bad="true" role="status" hidden></p>
           </aside>
         </div>
       </div>
@@ -214,9 +212,6 @@ function uiTemplate(): string {
     </div>
 
     ${mathConsoleMarkup()}
-    <aside id="bomb-hold" class="bomb-hold heavy-panel" hidden>
-      ${pickupIconMarkup('bomb')}<span id="bomb-hold-speaker" role="status"></span><strong id="bomb-hold-time" aria-hidden="true"></strong>
-    </aside>
     <section id="math-review" class="math-review heavy-panel" role="dialog" aria-labelledby="math-review-title" aria-describedby="math-review-outcome" hidden></section>
 
     <section id="dialogue" class="dialogue heavy-panel" aria-label="${t('comms.ariaLabel')}" hidden>
@@ -297,8 +292,6 @@ export class CockpitUI {
   private feedbackUntil = 0;
   private repairUntil = 0;
   private weaponListKey = '';
-  private backblastUntil = 0;
-  private backfireReviewAt = 0;
   private noticeTimer = 0;
 
   constructor(root: HTMLElement, actions: UiActions, verticalControls: VerticalControls) {
@@ -529,7 +522,6 @@ export class CockpitUI {
     if (clockChanged) this.shownTime = state?.time ?? 0;
     if (previous?.runId !== state?.runId || !state?.mathReview) this.resultReviewOpen = false;
     const self = state?.players.find(player => player.id === state.selfId);
-    const bomb = state?.bombChallenge;
     this.state = state;
     const phase = state?.phase ?? 'bay';
     const victory = Boolean(state?.earthVictory);
@@ -568,20 +560,17 @@ export class CockpitUI {
     else this.flightGuide.hide();
     this.setText('breakup-status', showingBreakup ? t('flight.shipDestroyed') : '');
     this.magneticHud.render(view === 'flight' ? state : null);
-    this.sideHud.render(view === 'flight' && !bomb && state?.mathReview?.weapon !== 'bomb' ? state : null);
+    const bombConsole = state?.question?.weapon === 'bomb' || state?.mathReview?.weapon === 'bomb';
+    this.sideHud.render(view === 'flight' && !bombConsole ? state : null);
     this.renderEvents(state);
-    const bomber = view === 'flight' && bomb && bomb.pilotId !== state.selfId ?
-      state.players.find(player => player.id === bomb.pilotId) : undefined;
     const question = view === 'flight' && phase === 'flying' ? state?.question ?? null : null;
     const fastMath = state?.fastMath ? {
       tier: state.fastMathTier,
       pointsPerTarget: state.matchMode === 'fast-math' ? FAST_MATH_TIERS[state.fastMathTier].points : CAMPAIGN_FAST_MATH_POINTS,
     } : undefined;
-    this.math.render(question, self?.inSpacesuit ?? false, fastMath, Boolean(bomber));
-    this.get('bomb-hold').hidden = !bomber;
-    if (bomber) this.setText('bomb-hold-speaker', t('bomb.heldBy', { name: PILOTS[bomber.pilot].name }));
+    this.math.render(question, self?.inSpacesuit ?? false, fastMath);
     this.renderDialogue(view === 'flight' || victory ? state : null);
-    this.renderMathReview(showingBreakup || state?.bossIntro || bomb ? null : state);
+    this.renderMathReview(showingBreakup || state?.bossIntro ? null : state);
     this.renderBossIntro(view === 'flight' ? state : null);
     const resultPanel = this.get('result');
     const showResults = view === 'result' && !this.mathReviewVisible;
@@ -598,11 +587,9 @@ export class CockpitUI {
 
   private placeCrewReaction(inFlight: boolean, inWipeDebrief: boolean): void {
     const comms = this.get('crew-reaction');
-    const inBombReview = inFlight && this.mathReviewVisible && this.state?.mathReview?.weapon === 'bomb';
-    const container = inBombReview ? this.mathReview.reactionDock :
-      inWipeDebrief ? this.get('result-scroll') : inFlight ? this.get('flight-reports') : this.root;
+    const container = inWipeDebrief ? this.get('result-scroll') : inFlight ? this.get('flight-reports') : this.root;
     if (comms.parentElement === container) return;
-    if (inWipeDebrief || inBombReview) container.prepend(comms);
+    if (inWipeDebrief) container.prepend(comms);
     else if (inFlight) container.append(comms);
     else this.get('pause-indicator').before(comms);
   }
@@ -663,7 +650,7 @@ export class CockpitUI {
       this.crewBay.draw(now);
       return;
     }
-    const advancing = state.phase === 'flying' && !state.paused && !state.bombChallenge && !bossIntroHoldsRail(state.bossIntro?.kind);
+    const advancing = state.phase === 'flying' && !state.paused && !bossIntroHoldsRail(state.bossIntro?.kind);
     const estimate = state.time + clamp((now - this.updatedAt) / 1000, 0, 0.1);
     // Steering and answer acknowledgements can repeat a simulation timestamp.
     // Interpolate between ticks without stepping the visible clock backward.
@@ -671,22 +658,12 @@ export class CockpitUI {
     const time = this.shownTime;
     if (state.fastMath) this.fastMathHud.frame(time);
     else if (!this.get('flight').hidden) this.setText('race-time', timecode(Math.min(time, RUN_LIMIT)));
-    const bomb = state.bombChallenge;
-    if (bomb) this.setText('bomb-hold-time', secondsLabel(bomb.remaining, 1));
-    this.math.frame(bomb?.pilotId === state.selfId ? time + BOMB.time - bomb.remaining : time);
+    this.math.frame(time);
     if (this.feedbackUntil && now > this.feedbackUntil) {
       this.get('flight-feedback').textContent = '';
       this.feedbackUntil = 0;
     }
     if (this.repairUntil && now >= this.repairUntil) this.clearRepair();
-    if (this.backblastUntil && now >= this.backblastUntil) this.clearBackblast();
-    if (this.backfireReviewAt && now >= this.backfireReviewAt) {
-      this.backfireReviewAt = 0;
-      if (this.root.dataset.view === 'flight' && !state.bossIntro && !state.bombChallenge) {
-        this.renderMathReview(state);
-        this.placeCrewReaction(true, false);
-      }
-    }
     const radio = this.root.dataset.view === 'flight' && !this.mathReviewVisible ? state.radio : undefined;
     this.crewReactions.frame(now, state.result?.reason === 'wipe', radio);
   }
@@ -698,7 +675,7 @@ export class CockpitUI {
     const canFly = pilotCanFly(self);
     const side = state.flightMode === 'side-shooter';
     this.setText('stage-label', stage);
-    this.scoreHud.render(state.score, state.phase === 'dialogue' || state.paused || Boolean(state.bombChallenge));
+    this.scoreHud.render(state.score, state.phase === 'dialogue' || state.paused);
     const contractTimer = includesMathTunnel(state.contract.format);
     this.get('race-clock').hidden = !contractTimer && state.flightMode !== 'math-tunnel';
     let routeInfo = contractTimer && state.time >= RUN_LIMIT - 15 ?
@@ -718,19 +695,17 @@ export class CockpitUI {
     const fire = this.get('touch-fire', HTMLButtonElement);
     fire.hidden = !side;
     this.get('touch-control').hidden = !canFly || !self.connected;
-    fire.disabled = state.paused || Boolean(state.bombChallenge) || state.mathReview?.weapon === 'bomb';
+    fire.disabled = state.paused || state.question?.weapon === 'bomb' || state.mathReview?.weapon === 'bomb';
     const scale = pilotDamageScale(self.inSpacesuit);
     this.renderWeaponList(state, self, scale);
     const bomb = this.get('bomb-control', HTMLButtonElement);
     bomb.hidden = !self.bomb || !supportsMathBomb(state.flightMode);
-    bomb.disabled = !canFly || state.phase !== 'flying' || state.paused || Boolean(state.bossIntro ?? state.bombChallenge);
+    bomb.disabled = !state.canDeployBomb;
     this.get('bomb-risk').hidden = bomb.hidden;
-    if (!bomb.hidden) this.setText('bomb-risk', t('weapon.bombStats', {
-      damage: numberLabel(BOMB.damage * scale), backblast: numberLabel(BOMB.backblast * scale),
-    }));
+    if (!bomb.hidden) this.setText('bomb-risk', t('weapon.bombStats', { damage: numberLabel(BOMB.damage * scale) }));
     this.crewShields.render(state);
     this.renderTarget(state, self);
-    if (state.flightMode !== 'math-tunnel' || state.bombChallenge) this.flightGuide.hide();
+    if (state.flightMode !== 'math-tunnel') this.flightGuide.hide();
     else this.flightGuide.render(state, self);
   }
 
@@ -812,8 +787,7 @@ export class CockpitUI {
   }
 
   private flightFocusBlocked(): boolean {
-    const bomb = this.state?.bombChallenge;
-    return this.localModalOpen || Boolean(this.state?.paused) || Boolean(bomb && bomb.pilotId !== this.state?.selfId);
+    return this.localModalOpen || Boolean(this.state?.paused);
   }
 
   private restoreFlightFocus(): void {
@@ -840,10 +814,6 @@ export class CockpitUI {
       this.mathReview.render(review, context);
     } else if (state?.phase === 'flying' && review &&
       (state.flightMode === 'math-tunnel' || state.flightMode === 'side-shooter' && review.weapon === 'bomb')) {
-      if (review.weapon === 'bomb' && this.backfireReviewAt) {
-        this.mathReview.render(null, 'hidden');
-        return;
-      }
       const alive = state.players.some(player => player.id === state.selfId && pilotCanFly(player));
       const context = state.enemies.length || state.sideShooter?.enemies.length ? 'combat' : 'flight';
       this.mathReview.render(review, alive ? context : 'spectating');
@@ -928,33 +898,23 @@ export class CockpitUI {
       this.get('flight-feedback').textContent = '';
       this.feedbackUntil = 0;
       this.clearRepair();
-      this.clearBackblast();
-      this.backfireReviewAt = 0;
       this.crewReactions.clear();
     }
-    if (this.backblastUntil && state?.phase !== 'flying') this.clearBackblast();
     if (!state) return;
-    for (const [index, event] of state.events.entries()) {
+    for (const event of state.events) {
       if (event.id > this.lastEvent) {
         this.lastEvent = event.id;
         if (event.reaction && state.time - event.reaction.at <= 3.5) {
           const pilot = state.players.find(member => member.id === event.targetId);
           if (event.type === 'bomb') {
             const bomber = state.players.find(member => member.id === event.actorId);
-            if (bomber) this.crewReactions.interject(event.reaction.line, t(event.failure ? 'bomb.backfire' : 'bomb.praise',
-              { name: PILOTS[bomber.pilot].name }));
-            if (event.actorId === state.selfId && event.failure && state.phase === 'flying' && state.time - event.failure.at < 0.4) {
-              this.backfireReviewAt = performance.now() + BACKFIRE_BEFORE_REVIEW_MS;
-            }
+            if (bomber) this.crewReactions.interject(event.reaction.line, t('bomb.praise', { name: PILOTS[bomber.pilot].name }));
           } else if (event.boss) this.crewReactions.enqueue(event.reaction.line,
             event.type === 'boss-phase' ? t('boss.armorBreached') : t(BOSS_NAME_KEYS[event.boss]));
           else if (pilot) this.crewReactions.enqueue(event.reaction.line, t(event.source === 'mine' ? 'feedback.pilotHitMine' :
             'feedback.pilotDown', { name: PILOTS[pilot.pilot].name }));
         }
-        if (state.phase === 'flying') {
-          this.renderCrewBackblast(state, index);
-          if (event.repair && state.time - event.repair.at <= PICKUP_CUE_MAX_AGE) this.renderRepair(event.repair);
-        }
+        if (state.phase === 'flying' && event.repair && state.time - event.repair.at <= PICKUP_CUE_MAX_AGE) this.renderRepair(event.repair);
         this.feedback(event, state);
       }
     }
@@ -974,26 +934,6 @@ export class CockpitUI {
     this.get('shield-feedback').textContent = '';
   }
 
-  private renderCrewBackblast(state: Snapshot, index: number): void {
-    const event = state.events[index];
-    if (event.type !== 'bomb' || !event.failure || event.actorId === state.selfId) return;
-    const remaining = 3.6 - (state.time - event.failure.at);
-    if (remaining <= 0) return;
-    const report = bombBackblastFor(state, index);
-    if (!report) return;
-    this.backblastUntil = this.updatedAt + remaining * 1000;
-    const notice = this.get('bomb-backblast');
-    const damage = report.shieldLoss === null ? '' : ` · ${t('shield.lost', { points: numberLabel(report.shieldLoss) })}`;
-    notice.textContent = `${report.title} · ${report.detail}${damage}`;
-    notice.hidden = false;
-  }
-
-  private clearBackblast(): void {
-    this.backblastUntil = 0;
-    this.get('bomb-backblast').hidden = true;
-    this.get('bomb-backblast').textContent = '';
-  }
-
   private feedback(event: GameEvent, { selfId, players, track, time }: Snapshot): void {
     let text = '';
     let bad = false;
@@ -1005,7 +945,7 @@ export class CockpitUI {
       const obstacle = event.debrisImpact?.obstacle.kind;
       const contact = obstacle === REPO_CLAMP_KIND ? 'feedback.repoClampHit' : obstacle === 'saw' ? 'feedback.sawStrike' : 'feedback.debrisImpact';
       const cause = t(event.source === 'mine' ? 'feedback.mineStrike' : event.source === 'wall' ? 'feedback.wallScrape' :
-        event.source === 'debris' ? contact : event.source === 'bomb' ? 'feedback.bombBackblast' : event.fire?.missile ? 'orbit.missileHit' : 'feedback.enemyHit');
+        event.source === 'debris' ? contact : event.fire?.missile ? 'orbit.missileHit' : 'feedback.enemyHit');
       const amount = event.amount === undefined ? t('feedback.shieldHit') : t('shield.lost', { points: numberLabel(event.amount) });
       text = `${cause} · ${amount}`;
       bad = true;
@@ -1019,7 +959,7 @@ export class CockpitUI {
     } else if (event.type === 'route') {
       const names = track.orbit ? ORBIT_ROUTES : ROUTE_NAME_KEYS;
       text = event.route ? t('passage.lockedChoice', { route: t(names[event.route]) }) : t('passage.locked');
-    } else if (event.type === 'bomb' && !event.failure) {
+    } else if (event.type === 'bomb') {
       text = t(event.bombBlast?.hits.length ? 'weapon.bombDetonated' : 'bomb.emptyBlast');
     }
     if (!text) return;

@@ -13,7 +13,6 @@ import { language, wireLabel, numberLabel, t, timecode } from './locale.ts';
 import { pilotStatsTable } from './pilot-stats.ts';
 import type { PilotMetric } from './pilot-stats.ts';
 import { pointsDeltaLabel, pointsLabel, scoreBasisLabel, scoreGradeLabel } from './score-hud.ts';
-import { MATH_FAILURE_LABELS } from './weapon-feedback.ts';
 
 const OUTCOMES = {
   complete: 'debrief.jobCleared',
@@ -153,12 +152,11 @@ function routeMarkup(result: RunResult, finishLabel: string, orbit: boolean): st
 }
 
 function overviewMarkup(result: RunResult, heading: string, modeLabel?: string): string {
-  const { bombFailure, report } = result;
+  const { report } = result;
   const contract = language === 'fr' ? JOBS.find(job => job.label === result.job)?.fr.label ?? wireLabel(result.job) : wireLabel(result.job);
   return `
     <h2 id="result-heading">${heading}</h2>
     ${modeLabel ? '' : `<p class="debrief-contract">${escapeHtml(contract)}</p>`}
-    ${bombFailure ? `<p id="result-cause" class="result-cause">${t('review.bombBackblast')} · ${MATH_FAILURE_LABELS[bombFailure]}</p>` : ''}
     <dl class="debrief-clock">
       ${report ? `<div><dt>${t('score.squadTotal')}</dt>
         <dd><strong id="result-score" class="result-number result-score" data-negative="${String(report.score.total < 0)}">${pointsLabel(report.score.total)}</strong></dd></div>` : ''}

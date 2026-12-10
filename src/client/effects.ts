@@ -113,11 +113,9 @@ export class FlightEffects {
     if (this.sparks.length > MAX_SPARKS) this.sparks.splice(0, this.sparks.length - MAX_SPARKS);
   }
 
-  bombShockwave(origin: Vector3, end: Vector3, time: number, railAt: number, backfire: boolean): void {
-    const color = backfire ? '#ff8b79' : '#cda3ff';
-    const echo = backfire ? '#f65b71' : '#f5b2ff';
-    this.addShockwave(origin, end, railAt, time, 0.46, backfire ? 5.2 : 7.6, color);
-    this.addShockwave(origin, end, railAt, time + 0.09, 0.59, backfire ? 6.4 : 9.2, echo);
+  bombShockwave(origin: Vector3, end: Vector3, time: number, railAt: number): void {
+    this.addShockwave(origin, end, railAt, time, 0.46, 7.6, '#cda3ff');
+    this.addShockwave(origin, end, railAt, time + 0.09, 0.59, 9.2, '#f5b2ff');
   }
 
   private addShockwave(origin: Vector3, end: Vector3, railAt: number, at: number, life: number, size: number, color: string): void {

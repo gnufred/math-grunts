@@ -26,13 +26,13 @@ The first two prompts in each family and rank use simpler examples. From Lv. 2, 
 
 In Priority, Compounding Error can demonstrate distribution with small brackets. The Divorced Moon can show the difference of squares with the two groups at Lv. 4. Number Nerd asks the chosen arithmetic as multiple choice. The Earth finale uses your checked families and keeps its missile volleys and escorts.
 
-The Math Bomb asks three basic problems from your checked families. It holds the fight on a separate fuse. A successful bomb deals 70 damage to each target from a ship, and a miss costs each ship up to 25 shield.
+The Math Bomb asks two basic problems from your checked families. Its twelve-second fuse runs on the course clock while everyone keeps fighting. A successful bomb deals 70 damage to each live enemy from a ship. A wrong answer or expired fuse spends the charge and opens a private worked answer. A fight ending cancels the fuse.
 
 ## Reviewing a missed shot
 
 A wrong answer or timeout replaces the firing form with the exact problem and its answer. A number line shows addition and subtraction. Small products and quotients use dots in groups. Larger products split a factor into tens and ones, and larger quotients show the multiplication that checks the answer. Multi-step problems highlight the next operation and show what to write after replacing it with its result.
 
-Press **Space** or choose **Continue** to return to the weapon cycle. A regular miss spends the shot and keeps the pilot's previous practice record. A failed bomb shows all three worked problems to its pilot, starting with the first missed one. The world keeps moving during review, and teammates keep their own math consoles. [Controls](KEYBOARD.md)
+Press **Space** or choose **Continue** to return to the weapon cycle. A regular miss spends the shot and keeps the pilot's previous practice record. A failed bomb shows both worked problems to its pilot, starting with the first missed one. The world keeps moving during review, and teammates keep their own math consoles. [Controls](KEYBOARD.md)
 
 ## Fast Math number targets
 

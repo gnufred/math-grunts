@@ -1,7 +1,7 @@
 import type { MathReview, MathStep } from '../shared/model.ts';
 import { requireElement } from './dom.ts';
 import { MATH_FAILURE_LABELS } from './weapon-feedback.ts';
-import { numberLabel, singular, t, wireLabel } from './locale.ts';
+import { singular, t, wireLabel } from './locale.ts';
 import { keyShortcuts, primaryKey } from './control-guide.ts';
 
 const STEP_TITLES = {
@@ -159,7 +159,6 @@ export class MathReviewPanel {
   }
 
   get visible(): boolean { return !this.element.hidden; }
-  get reactionDock(): HTMLElement { return this.content; }
 
   continue(): void {
     if (this.visible && this.review) this.onContinue(this.review.questionId);
@@ -184,8 +183,7 @@ export class MathReviewPanel {
 
   private showReview(review: MathReview): void {
     this.title.textContent = MATH_FAILURE_LABELS[review.reason];
-    this.outcome.textContent = review.weapon === 'bomb' ?
-      `${t('review.bombBackblast')} · ${t('shield.lost', { points: numberLabel(review.shieldLost) })}` : t('review.shotSpent');
+    this.outcome.textContent = t(review.weapon === 'bomb' ? 'review.bombSpent' : 'review.shotSpent');
     this.problems.hidden = review.problems.length < 2;
     const buttons = review.problems.map(({ submitted, solution }, index) => {
       const button = document.createElement('button');
