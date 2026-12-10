@@ -1,6 +1,9 @@
 export const BEATS_PER_BAR = 4;
 export const STEPS_PER_BEAT = 4;
 
+// Each note gives a starting sixteenth, pitch, length in sixteenths, and velocity.
+export function bar(chord, melody = [], parts = {}) { return { chord, melody, ...parts }; }
+
 // Bass patterns use sixteenths, semitones above the root, length, and velocity.
 export const basslines = {
   lounge: [[0, 0, 5, 95], [6, 7, 2, 73], [8, 12, 3, 83], [13, 7, 2, 74]],
@@ -14,6 +17,12 @@ export const basslines = {
   victory: [[0, 0, 5, 101], [6, 7, 2, 75], [8, 12, 4, 93]],
   victoryEnd: [[0, 0, 7, 99], [8, 0, 6, 91]],
   turn: [[0, 0, 6, 98], [8, 7, 2, 85], [12, 0, 2, 91]],
+  relay: [[0, 0, 4, 97], [6, 0, 1, 76], [8, 12, 2, 87], [12, 0, 2, 84]],
+  chop: [[0, 0, 2, 111], [3, 12, 1, 86], [6, 0, 2, 101], [9, 0, 2, 94], [11, 12, 1, 77], [14, 0, 1, 104]],
+  acid: [[1, 0, 1.5, 96], [3, 0, 1, 75], [6, 12, 1.5, 105], [9, 0, 2, 95], [11, 7, 1, 84], [14, 0, 1.5, 108]],
+  acidTurn: [[1, 0, 2, 103], [6, 12, 1, 95], [9, 7, 2, 90], [13, 0, 1, 97], [15, 4, 1, 76]],
+  lock: [[0, 0, 3, 108], [4, 0, 1.5, 90], [6, 12, 1, 79], [8, 0, 3, 104], [12, 0, 2, 96], [15, 7, 1, 81]],
+  downlink: [[0, 0, 6, 86], [8, 7, 4, 71], [14, 12, 1, 65]],
 };
 
 // Chords and drums share the same grid. The snare anchors beats 2 and 4,
@@ -29,6 +38,10 @@ export const comping = {
   release: [[0, 12, 65]],
   victory: [[0, 7, 83], [8, 5, 78]],
   victoryEnd: [[0, 7, 85], [8, 6, 77]],
+  orbitGlass: [[0, 10, 62], [12, 3, 50]],
+  syncStabs: [[2, 1.5, 87], [7, 1.5, 68], [10, 1.5, 80], [14, 1, 67]],
+  gated: [[2, 1.5, 75], [6, 1.5, 65], [10, 1.5, 77], [14, 1.5, 64]],
+  lowBeams: [[0, 6, 76], [8, 5, 66]],
 };
 
 const KICK = 36;
@@ -40,6 +53,7 @@ const OPEN_HAT = 46;
 const LOW_TOM = 41;
 const MID_TOM = 45;
 const CRASH = 49;
+const COWBELL = 56;
 
 // General MIDI channel 10. Hat accents describe the beat between kicks.
 export const drums = {
@@ -74,6 +88,23 @@ export const drums = {
   victoryEnd: [[0, KICK, 93], [4, SNARE, 89], [8, KICK, 95], [8, CRASH, 61],
     [2, HAT, 50], [6, HAT, 48]],
   breath: [[0, KICK, 84], [8, STICK, 71]],
+  orbitRelay: [
+    [0, KICK, 103], [6, KICK, 74], [8, SNARE, 92], [12, KICK, 88],
+    [2, HAT, 59], [6, HAT, 46], [10, OPEN_HAT, 51], [14, HAT, 55],
+  ],
+  orbitDrive: [
+    [0, KICK, 117], [4, KICK, 103], [8, KICK, 112], [12, KICK, 104], [4, CLAP, 104], [12, SNARE, 106],
+    [2, OPEN_HAT, 74], [6, HAT, 72], [7, HAT, 40], [10, OPEN_HAT, 70], [14, HAT, 69], [15, HAT, 47],
+  ],
+  orbitBreak: [
+    [0, KICK, 113], [4, SNARE, 107], [7, KICK, 89], [8, KICK, 103], [11, KICK, 84], [12, SNARE, 115],
+    [2, HAT, 70], [5, HAT, 45], [6, OPEN_HAT, 67], [10, HAT, 62], [14, OPEN_HAT, 68], [15, SNARE, 48],
+  ],
+  orbitLock: [
+    [0, KICK, 117], [4, KICK, 101], [8, KICK, 111], [12, KICK, 106], [4, SNARE, 100], [12, CLAP, 108],
+    [2, HAT, 69], [6, OPEN_HAT, 66], [9, HAT, 43], [10, HAT, 63], [14, OPEN_HAT, 68],
+  ],
+  orbitCoast: [[0, KICK, 81], [8, STICK, 76], [2, HAT, 50], [10, HAT, 44], [14, HAT, 40]],
 };
 
 export const accents = {
@@ -81,4 +112,6 @@ export const accents = {
   stick: [[14, STICK, 68]],
   pickup: [[15, SNARE, 76]],
   toms: [[13, MID_TOM, 82], [15, LOW_TOM, 92]],
+  metal: [[6, COWBELL, 70], [14, COWBELL, 56]],
+  orbitRoll: [[9, MID_TOM, 49], [11, MID_TOM, 58], [13, LOW_TOM, 71], [15, LOW_TOM, 87]],
 };

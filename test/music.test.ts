@@ -5,7 +5,8 @@ import { writeMidi } from 'midi-file';
 import { readMidiScore } from '../src/client/music/midi-score.ts';
 import { EARTH_DEPARTURE_SECONDS } from '../src/shared/earth-victory.ts';
 import { MusicPlayer } from '../src/client/music/player.ts';
-import { MUSIC_IDS, nextMusicBar, scoreCue } from '../src/client/music/score-cues.ts';
+import { MUSIC, MUSIC_IDS } from '../src/client/music/catalog.ts';
+import { nextMusicBar, scoreCue } from '../src/client/music/score-cues.ts';
 
 void test('all flight cues share a downbeat grid and contain melodic and drum parts', async () => {
   for (const id of MUSIC_IDS) {
@@ -57,7 +58,7 @@ void test('MIDI edits preserve channel instruments and velocity across a tempo c
 });
 
 void test('short racing and Gallery stages get their own cue and compatible bars schedule one downbeat ahead', () => {
-  const race = { phase: 'flying', flightMode: 'magnetic-sprint', enemies: [] } as const;
+  const race = { phase: 'flying', flightMode: 'magnetic-sprint', enemies: [], track: {} } as const;
   assert.equal(scoreCue(null), 'bay');
   assert.equal(scoreCue({ ...race, enemies: [] }), 'sprint');
   assert.equal(scoreCue({ ...race, flightMode: 'side-shooter', enemies: [] }), 'gallery');
@@ -68,6 +69,20 @@ void test('short racing and Gallery stages get their own cue and compatible bars
   assert.equal(nextMusicBar(3.1, 1, null), 3.1);
 });
 
+void test('Earth uses its own flight, boss, and debrief tracks from the orbital collection', () => {
+  const fight = {
+    phase: 'flying', flightMode: 'math-tunnel', enemies: [], track: { orbit: true },
+  } satisfies NonNullable<Parameters<typeof scoreCue>[0]>;
+  const cues = [scoreCue(fight), scoreCue({ ...fight, flightMode: 'side-shooter' }),
+    scoreCue({ ...fight, flightMode: 'magnetic-sprint' }),
+    scoreCue({ ...fight, bossIntro: { enemyId: 8, kind: 'array-marshal', age: 0, duration: 2.45,
+      line: { speaker: 'general', text: 'Brace.', textFr: 'Accrochez-vous.' } } }),
+    scoreCue({ ...fight, phase: 'lost' })];
+  assert.deepEqual(cues, ['orbit-tunnel', 'orbit-gallery', 'orbit-sprint', 'orbit-boss', 'orbit-debrief']);
+  assert.ok(cues.every(id => MUSIC[id].collection === 2));
+  assert.equal(scoreCue({ ...fight, phase: 'lobby' }), 'bay');
+});
+
 void test('the orbital fanfare starts with the flyout and fits before the debrief', async () => {
   const cue = readMidiScore(await readFile(new URL('../music/tracks/victory.mid', import.meta.url)));
   assert.ok(cue.barSeconds);
@@ -75,10 +90,12 @@ void test('the orbital fanfare starts with the flyout and fits before the debrie
   assert.ok(Math.abs(cue.duration - cue.barSeconds * 2) < 1e-8);
   assert.ok(cue.notes.some(note => note.percussion && note.at === 0 && note.pitch === 36));
   const wreck = { x: 0, y: 1, station: 20, id: 8 };
-  const fight = { phase: 'dialogue' as const, flightMode: 'math-tunnel' as const, enemies: [] };
-  assert.equal(scoreCue({ ...fight, earthVictory: { age: 1, wreck } }), 'boss');
+  const fight = {
+    phase: 'dialogue', flightMode: 'math-tunnel', enemies: [], track: { orbit: true },
+  } satisfies NonNullable<Parameters<typeof scoreCue>[0]>;
+  assert.equal(scoreCue({ ...fight, earthVictory: { age: 1, wreck } }), 'orbit-boss');
   assert.equal(scoreCue({ ...fight, earthVictory: { age: 4, departureAt: 3.8, wreck } }), 'victory');
-  assert.equal(scoreCue({ ...fight, phase: 'won' }), 'debrief');
+  assert.equal(scoreCue({ ...fight, phase: 'won' }), 'orbit-debrief');
 });
 
 void test('a cue that fails after being deselected makes a fresh request on retry', async context => {

@@ -1,4 +1,5 @@
-import { accents, basslines, BEATS_PER_BAR, comping, drums, STEPS_PER_BEAT } from './grooves.mjs';
+import { accents, bar, basslines, BEATS_PER_BAR, comping, drums, STEPS_PER_BEAT } from './grooves.mjs';
+import { orbitalScore } from './orbit-score.mjs';
 
 export { BEATS_PER_BAR };
 export const BPM = 144;
@@ -16,10 +17,6 @@ const harmony = {
   Cadd9: ['C2', 'G3', 'D4', 'E4'],
   A7: ['A1', 'G3', 'C#4', 'E4'],
 };
-
-// Each bar pairs its harmony and melody. Melodic notes specify the starting
-// sixteenth (0–15), pitch, length in sixteenths, and velocity.
-function bar(chord, melody = [], parts = {}) { return { chord, melody, ...parts }; }
 
 const crewTheme = [[0, 'D4', 3, 96], [4, 'F4', 2, 86], [6, 'E4', 2, 76], [8, 'A4', 5, 94]];
 const sprintTheme = [[0, 'D5', 2, 111], [2, 'F5', 2, 93], [4, 'E5', 3, 88], [8, 'A5', 5, 110], [14, 'G5', 2, 82]];
@@ -210,6 +207,7 @@ export const arrangements = {
       bar('Dm', [[0, 'D4', 12, 88]], { bass: 'pedal', chords: 'release', drums: 'debriefEnd' }),
     ],
   },
+  ...orbitalScore,
 };
 
 export function arrange(score, parts) {

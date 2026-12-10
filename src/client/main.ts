@@ -83,7 +83,8 @@ function score(snapshot: Snapshot | null): void {
     const victory = snapshot?.earthVictory;
     const departureAt = victory?.departureAt;
     const offset = victory && departureAt !== undefined ? victory.age - departureAt : undefined;
-    if (cue === 'boss' && snapshot?.track.orbit) music.preload('victory');
+    if (cue === 'orbit-boss') music.preload('victory');
+    if (cue === 'victory') music.preload('orbit-debrief');
     void music.select(cue, currentCue !== 'victory' && cue !== 'victory', offset);
     currentCue = cue;
   }

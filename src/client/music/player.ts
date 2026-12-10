@@ -1,9 +1,9 @@
 import { clamp } from '../../shared/model.ts';
 import { soundVolume } from '../sound-preferences.ts';
 import { MUSIC } from './catalog.ts';
+import type { MusicId } from './catalog.ts';
 import type { RenderedCue } from './render-score.ts';
 import { nextMusicBar } from './score-cues.ts';
-import type { MusicId } from './score-cues.ts';
 
 const CACHE_CUES = 4;
 const HANDOFF_SECONDS = .22;

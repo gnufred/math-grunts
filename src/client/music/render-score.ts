@@ -16,6 +16,7 @@ interface Patch {
   gain: number;
   cutoff: readonly [attack: number, sustain: number];
   detune?: number;
+  resonance?: number;
 }
 
 const keys: Patch = {
@@ -51,11 +52,25 @@ const lead: Patch = {
 const pad: Patch = {
   harmonics: [1, .24, .22, .095, .115], attack: .055, decay: .33, sustain: .72, release: .22, gain: .10, cutoff: [3200, 1200], detune: 6,
 };
+const piano: Patch = {
+  ...keys, harmonics: [1, .49, .19, .23, .15, .12, .08], attack: .003, decay: .20, cutoff: [6200, 1900],
+};
+const acidBass: Patch = {
+  harmonics: [1, .51, .42, .25, .15, .1, .08, .055], attack: .004, decay: .14, sustain: .52,
+  release: .036, gain: .24, cutoff: [1450, 290], resonance: 6.5,
+};
+const syncLead: Patch = {
+  harmonics: [1, .11, .58, .23, .44, .09, .19, .12], attack: .008, decay: .15, sustain: .42,
+  release: .080, gain: .17, cutoff: [6100, 1850], detune: 5,
+};
+const sweepPad: Patch = {
+  ...pad, harmonics: [1, .46, .21, .14, .064, .034], decay: .38, sustain: .61, cutoff: [4000, 950], detune: 9,
+};
 
 // General MIDI numbers are zero-based. Each family has a patch for DAW edits.
 const GM_FAMILIES = [keys, mallet, reed, pluck, bass, strings, strings, brass, reed, reed, lead, pad, pad, pluck, mallet, pad];
 const PATCHES: Partial<Record<number, Patch>> = {
-  7: pluck, 11: vibes, 38: synthBass, 39: synthBass, 46: pluck, 80: reed,
+  0: piano, 7: pluck, 11: vibes, 38: synthBass, 39: synthBass, 46: pluck, 80: reed, 84: syncLead, 87: acidBass, 95: sweepPad,
 };
 
 function pitchFrequency(note: number): number {
@@ -86,7 +101,7 @@ function playTone(context: BaseAudioContext, wave: PeriodicWave, patch: Patch, d
   const filter = context.createBiquadFilter();
   const [bright, warm] = patch.cutoff;
   filter.type = 'lowpass';
-  filter.Q.value = 0.42;
+  filter.Q.value = patch.resonance ?? 0.42;
   filter.frequency.setValueAtTime(Math.min(SAMPLE_RATE * .46, Math.max(bright, frequency * 4)), at);
   filter.frequency.exponentialRampToValueAtTime(Math.min(SAMPLE_RATE * .46, Math.max(warm, frequency * 2)), decay);
   filter.connect(envelope).connect(destination);
@@ -136,6 +151,9 @@ function drumSample(context: BaseAudioContext, pitch: number): AudioBuffer {
     } else if (pitch === 37) {
       const stick = Math.sin(TAU * 1030 * t) * .47 + Math.sin(TAU * 1764 * t) * .23;
       sample = (stick + bright * .44) * Math.exp(-t * 102);
+    } else if (pitch === 56) {
+      const clang = Math.sin(TAU * 558 * t) * .34 + Math.sin(TAU * 843 * t) * .28;
+      sample = clang * Math.exp(-t * 39) + bright * .25 * Math.exp(-t * 118);
     } else if (metal) {
       const shimmer = Math.sin(TAU * 5270 * t) * Math.sin(TAU * 7187 * t) * .076;
       sample = (bright * .53 + shimmer) * Math.exp(-t * cymbalDecay);

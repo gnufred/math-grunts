@@ -2,18 +2,23 @@ import './music-garage.css';
 import { CueAudio } from '../client/audio.ts';
 import { requireElement } from '../client/dom.ts';
 import { language, languageQuery, t } from '../client/locale.ts';
-import { MUSIC } from '../client/music/catalog.ts';
+import { MUSIC, MUSIC_IDS } from '../client/music/catalog.ts';
+import type { MusicId } from '../client/music/catalog.ts';
 import { MusicPlayer } from '../client/music/player.ts';
 import { bindSoundVolume } from '../client/sound-preferences.ts';
-import { MUSIC_IDS } from '../client/music/score-cues.ts';
-import type { MusicId } from '../client/music/score-cues.ts';
 import { SITE_BASE } from '../client/site.ts';
+import { CAMPAIGN_LEVELS } from '../shared/campaign.ts';
 import { GarageScene } from './garage-scene.ts';
 
 const root = requireElement(document, '#music-garage');
 document.documentElement.lang = language;
 document.title = `${t('music.garage')} · MATH GRUNTS`;
 document.querySelector('meta[name="description"]')?.setAttribute('content', t('music.description'));
+
+const levelOptions = CAMPAIGN_LEVELS.flatMap(level => {
+  if (!('title' in level) || !MUSIC_IDS.some(id => MUSIC[id].collection === level.number)) return [];
+  return [`<option value="${level.number}">${t('campaign.level', { level: level.number })} · ${t(level.title)}</option>`];
+}).join('');
 
 root.innerHTML = `
   <header class="garage-header">
@@ -42,7 +47,14 @@ root.innerHTML = `
         </div>
       </section>
       <section class="garage-tracks" aria-labelledby="garage-tracks-label">
-        <h2 id="garage-tracks-label">${t('music.tracklist')}</h2>
+        <div class="collection-heading">
+          <h2 id="garage-tracks-label">${t('music.tracklist')}</h2>
+          <select id="garage-collection" aria-label="${t('music.collection')}">
+            <option value="all">${t('music.allTracks')}</option>
+            ${levelOptions}
+            <option value="shared">${t('music.sharedTracks')}</option>
+          </select>
+        </div>
         <div class="track-buttons">
           ${MUSIC_IDS.map(id => `<button type="button" class="track" data-track="${id}" aria-pressed="false">
             <span class="track-marker" aria-hidden="true"></span>
@@ -65,6 +77,7 @@ const clock = requireElement(root, '#garage-clock');
 const title = requireElement(root, '#garage-track');
 const download = requireElement(root, '#garage-download', HTMLAnchorElement);
 const volume = requireElement(root, '#garage-volume', HTMLInputElement);
+const collection = requireElement(root, '#garage-collection', HTMLSelectElement);
 const status = requireElement(root, '#garage-status');
 const tracks = MUSIC_IDS.map(id => ({ id, button: requireElement(root, `[data-track="${id}"]`, HTMLButtonElement) }));
 const audio = new CueAudio();
@@ -97,6 +110,17 @@ function message(text: string): void {
   status.textContent = text;
 }
 
+function renderCollection(): void {
+  const filter = collection.value;
+  const listed = (id: MusicId): boolean => filter === 'all' || filter === String(MUSIC[id].collection);
+  for (const { id, button } of tracks) button.hidden = !listed(id);
+  if (!playing && !listed(selected)) {
+    selected = MUSIC_IDS.find(listed) ?? selected;
+    message('');
+  }
+  renderSelection();
+}
+
 async function listen(id: MusicId): Promise<void> {
   const ticket = ++request;
   selected = id;
@@ -126,16 +150,17 @@ function stop(): void {
   request++;
   playing = false;
   void music.select(null, false);
-  renderSelection();
+  renderCollection();
   message('');
 }
 
 for (const { id, button } of tracks) button.addEventListener('click', () => { void listen(id); });
+collection.addEventListener('change', renderCollection);
 play.addEventListener('click', () => {
   if (playing) stop();
   else void listen(selected);
 });
-renderSelection();
+renderCollection();
 
 function frame(now: number): void {
   const position = music.position();

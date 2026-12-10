@@ -14,10 +14,10 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; min-width: 310px; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button { cursor: pointer; color: inherit; }
 a { color: inherit; }
-:is(a, button, input):focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+:is(a, button, input, select):focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
 
 .garage-header {
   display: flex;
@@ -94,8 +94,20 @@ a { color: inherit; }
 #garage-progress { flex: 1; height: 5px; min-width: 22px; accent-color: var(--lime); }
 #garage-clock { flex: none; min-width: 4ch; text-align: right; white-space: nowrap; }
 #garage-status { grid-column: 1 / -1; margin: 0; color: #ffd2ad; font-size: .86rem; }
-.garage-tracks h2 { margin: 0; padding: 13px 15px 11px; font-size: 1rem; }
-.track-buttons { display: grid; }
+.collection-heading { display: grid; gap: 8px; padding: 13px 15px 11px; }
+.garage-tracks h2 { margin: 0; font-size: 1rem; }
+#garage-collection {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--paper);
+  background: #302830;
+  font-size: .86rem;
+}
+.track-buttons { display: grid; max-height: min(52vh, 440px); overflow-y: auto; }
 .track {
   display: grid;
   grid-template-columns: 9px minmax(0, 1fr);
@@ -109,6 +121,7 @@ a { color: inherit; }
   text-align: left;
 }
 .track:hover { background: #38303a; }
+.track:focus-visible { outline-offset: -3px; }
 .track[aria-pressed="true"] { background: #3a422a; }
 .track-marker { width: 6px; height: 6px; align-self: center; border: 1px solid var(--muted); border-radius: 50%; }
 .track[aria-pressed="true"] .track-marker { border-color: var(--lime); background: var(--lime); box-shadow: 0 0 7px #cce87078; }

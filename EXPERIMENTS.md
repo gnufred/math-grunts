@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Orbital MIDI score in 30.1.0
+
+The first render put the debrief at about the same loudness as the boss track. Lower MIDI channel levels gave **Downlink at Dawn** more room to settle. The final Gallery mix measured −18.9 LUFS with a −3.3 dB true peak. The debrief measured −19.7 LUFS with a −6.0 dB true peak. All five loops held the 144 BPM grid, with a boundary jump below 0.002 in the browser's normalized samples.
+
+Chromium tested the Garage collections, keyboard selection, ongoing playback while browsing, MIDI download, and the French layout at 320 pixels. Six in-flight changes landed on outgoing downbeats. The victory cue played once and handed off to the orbital debrief. The original eight MIDI files matched their previous checksums. Strict lint, 149 tests, the package archive, and the Pages build passed.
+
 ## Matching the campaign encounters in 30.0.0
 
 Both levels now schedule five bosses in thirteen rooms. Earth shifts one Gallery patrol per intact ship to the Grok escort in the finale. The same counts hold across all six Gallery layouts and all eight combinations of the first three route choices. With four intact ships the bypass schedules 20 ordinary enemies. The full pressure route schedules 28 and can bring up to four more in as reinforcements. The Relay Skimmer fills the fourth ordinary enemy slot on Earth.

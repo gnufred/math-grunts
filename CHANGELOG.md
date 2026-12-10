@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 30.1.0
+
+- Level 2 gets five original MIDI cues for orbital flight, the Gallery, air races, bosses, and the debrief. The score uses techno kicks, breakbeat fills, resonant bass, and a piano-led boss theme.
+- The Music Garage filters tracks by campaign level and shared cues. The current cue keeps playing while you browse.
+
 ## 30.0.0
 
 - Level 2 matches Level 1 with 13 rooms, five bosses, and four ordinary enemy types. The Array Marshal and Relay Skimmer join the orbital fleet. Both campaigns schedule the same number of patrols and possible reinforcements for equivalent crew sizes and route choices.
