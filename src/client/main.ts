@@ -380,7 +380,7 @@ function confirm(): void {
   if (state?.bombChallenge && state.bombChallenge.pilotId !== state.selfId) return;
   if (state?.phase === 'flying' && state.flightMode === 'side-shooter' && !state.bombChallenge && !ui.mathReviewVisible) return;
   if (ui.bayVisible) ui.chooseLane();
-  else if (state?.phase === 'lobby') ui.get('lobby-action', HTMLButtonElement).click();
+  else if (state?.phase === 'lobby') ui.confirmCrewBay();
   else if (ui.mathReviewVisible) ui.continueMathReview();
   else if (state?.phase === 'dialogue') action('advance');
   else if (state?.phase === 'won' || state?.phase === 'lost') action('repeat');

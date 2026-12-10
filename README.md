@@ -12,7 +12,7 @@ A sentient toilet is shooting at your salvage ship. Your cannon needs the answer
 
 ## Your first run
 
-1. Choose **Level 1 · Salvage Run**, pick a pilot, and select **Start run**. Press **Space** to advance the crew briefing. Fly through the intake into Magnetic Sprint and Seizure Gallery.
+1. Choose **Level 1 · Salvage Run**. In the Crew Bay, use **Left** and **Right** to select a pilot, then press **Enter** to start. Press **Space** to advance the crew briefing. Fly through the intake into Magnetic Sprint and Seizure Gallery.
 2. Steer with the arrow keys. In the Sprint, use **Left** and **Right** to orbit and **A** or **D** to roll. In the Gallery, hold **Space** to fire.
 3. In the Math Tunnel, type your answer and press **Space** to fire. **Space** also advances crew dialogue. Steer left at a junction for an easier passage or right for a tougher one.
 4. Fly through the green upgrade gate. The crew gets five seconds to pick a weapon from the cockpit menu. Use the number shown, the arrow keys and **Space**, or click. Collect cyan orbs to repair your shield.

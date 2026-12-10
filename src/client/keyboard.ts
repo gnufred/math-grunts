@@ -81,6 +81,7 @@ const vertical: Axis = ['steerDown', 'steerUp'];
 const roll: Axis = ['rollLeft', 'rollRight'];
 export const gameMenuNavigation = ['menuPrevious', 'menuNext'] as const satisfies Axis;
 export const launchNavigation = { levels: gameMenuNavigation, rooms: horizontal };
+export const crewPilotNavigation = horizontal;
 
 interface FlightBindings {
   readonly horizontal: Axis;

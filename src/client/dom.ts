@@ -12,9 +12,11 @@ export function escapeHtml(value: string): string {
   })[character] ?? character);
 }
 
-export function cycleButtonFocus(container: ParentNode, step: -1 | 1): void {
+export function cycleButtonFocus(container: ParentNode, step: -1 | 1, current = document.activeElement): HTMLButtonElement | undefined {
   const buttons = [...container.querySelectorAll<HTMLButtonElement>('button:enabled:not([hidden])')];
-  const focused = buttons.findIndex(button => button === document.activeElement);
-  if (focused === -1) buttons.at(step === 1 ? 0 : -1)?.focus();
-  else buttons[(focused + step + buttons.length) % buttons.length]?.focus();
+  const focused = buttons.findIndex(button => button === current);
+  const next = focused === -1 ? buttons.at(step === 1 ? 0 : -1) :
+    buttons[(focused + step + buttons.length) % buttons.length];
+  next?.focus();
+  return next;
 }

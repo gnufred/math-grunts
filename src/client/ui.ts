@@ -416,6 +416,8 @@ export class CockpitUI {
 
   continueMathReview(): void { this.mathReview.continue(); }
   closeCrewDossier(): void { this.crewBay.closeDossier(); }
+  moveCrewPilot(step: -1 | 1): void { this.crewBay.movePilot(step); }
+  confirmCrewBay(): void { this.crewBay.confirm(); }
 
   showControls(): void {
     if (this.bayVisible || this.gameMenuVisible) this.controls.show(this.state?.flightMode ?? 'math-tunnel');

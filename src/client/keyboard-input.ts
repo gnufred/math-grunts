@@ -1,6 +1,6 @@
 import type { Snapshot } from '../shared/model.ts';
 import { supportsMathBomb } from '../shared/math-bomb.ts';
-import { isSteeringKey, KEYBOARD_KEYS, launchMenuDirection, matchesBinding, menuFocusStep, readKeyboardKey, upgradeChoiceForKey } from './keyboard.ts';
+import { crewPilotNavigation, isSteeringKey, KEYBOARD_KEYS, launchMenuDirection, matchesBinding, menuFocusStep, readKeyboardKey, upgradeChoiceForKey } from './keyboard.ts';
 import type { KeyboardKey } from './keyboard.ts';
 import type { CockpitUI } from './ui.ts';
 
@@ -68,6 +68,15 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
     }
     const control = event.target instanceof Element ?
       event.target.closest('button, input, textarea, a[href], summary, [contenteditable="true"]') : null;
+    if (state?.phase === 'lobby') {
+      const [previous, next] = crewPilotNavigation;
+      if (matchesBinding(key, previous) || matchesBinding(key, next)) {
+        consume(event, () => { ui.moveCrewPilot(matchesBinding(key, previous) ? -1 : 1); });
+      } else if (matchesBinding(key, 'confirm') && (!control || control.matches('.pilot-card, #lobby-action'))) {
+        consume(event, input.confirm);
+      }
+      return;
+    }
     const launchDirection = ui.bayVisible ? launchMenuDirection(key) : undefined;
     if (launchDirection) {
       consume(event, () => { ui.moveLaunchFocus(launchDirection); });
@@ -108,7 +117,7 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
     }
     if (control) return;
     if (state?.question && matchesBinding(key, 'submitMath')) consume(event, input.confirm);
-    else if ((ui.bayVisible || state?.phase === 'lobby' || ui.resultVisible) && matchesBinding(key, 'confirm')) {
+    else if ((ui.bayVisible || ui.resultVisible) && matchesBinding(key, 'confirm')) {
       consume(event, input.confirm);
     }
   });

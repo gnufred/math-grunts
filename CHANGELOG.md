@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 34.0.3
+
+- Select a pilot with Left and Right in the Crew Bay. Press Enter to start as the host or toggle Ready as a guest.
+
 ## 34.0.2
 
 - Use Up and Down for the stacked campaign cards and Left and Right for the room buttons in the launch menu.

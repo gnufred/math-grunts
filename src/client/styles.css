@@ -169,6 +169,7 @@ kbd {
 .lobby-match-options select { min-width: 122px; font-size: .95rem; }
 .lobby-match-options select:disabled { opacity: .8; }
 .pilot-section h3 { font-size: 1rem; margin: 0; }
+.pilot-keys { display: inline-flex; gap: 3px; margin-inline-start: 4px; vertical-align: middle; }
 .pilot-picker { position: relative; }
 .pilot-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .pilot-previews { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -763,6 +764,7 @@ kbd {
 @media (pointer: coarse) {
   .cockpit { --flight-base-bottom: 68px; }
   :is(#math-submit, .mode-card, .debrief-navigation, .talk-content) kbd { display: none; }
+  .pilot-keys, .lobby-action-key { display: none; }
   .touch-control { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; position: absolute; left: 13px; right: 13px; bottom: 13px; }
   .cockpit[data-flight-mode="magnetic-sprint"] .touch-control { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .touch-control button {

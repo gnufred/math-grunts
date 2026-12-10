@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Crew Bay keyboard launch in 34.0.3
+
+Left and Right select available pilot cards in order. Enter uses the focused pilot and the existing Start or Ready action. On a narrow viewport the sticky footer can cover a focused card. The Crew Bay scrolls that card above the footer so its preview and selection remain visible.
+
+Chromium reached the Level 1 intake entirely by keyboard, started Level 2 from a Tab-focused pilot at 320 pixels, and launched solo in the Pages build. In a two-client loopback room, both pilots skipped occupied seats and the host could start after the guest marked ready.
+
 ## Launch navigation in 34.0.2
 
 The arrows follow the campaign column and the room row. Down from the last level selects Host, and Up from either room button returns to the last level. Focus can scroll a card into view. Using pointer movement for mouse selection keeps a stationary pointer from changing the highlight during that scroll.

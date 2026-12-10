@@ -5,7 +5,9 @@ import { CREW_MODES, crewModeInputs, currentCrewMode } from './crew-mode.ts';
 import type { CrewMode } from './crew-mode.ts';
 import type { PilotId, Snapshot } from '../shared/model.ts';
 import { CrewDossier, crewDossierMarkup } from './crew-dossier.ts';
-import { requireElement } from './dom.ts';
+import { keycaps, keyShortcuts, primaryKey } from './control-guide.ts';
+import { cycleButtonFocus, requireElement } from './dom.ts';
+import { crewPilotNavigation } from './keyboard.ts';
 import { SHIP_DESIGNS } from './ships/designs.ts';
 import { ShipPreviews } from './ships/ship-previews.ts';
 import type { ShipPreviewSlot } from './ships/ship-previews.ts';
@@ -76,7 +78,9 @@ export const crewBayMarkup = `
     </div>
     <div class="pilot-section">
       <div class="pilot-section-heading">
-        <h3 id="pilot-list-heading">${t('bay.pickPilot')}</h3>
+        <h3 id="pilot-list-heading">${t('bay.pickPilot')}
+          <span class="pilot-keys" aria-hidden="true">${keycaps(crewPilotNavigation)}</span>
+        </h3>
         <button id="dossier-open" class="text-button dossier-open" type="button" aria-haspopup="dialog" aria-controls="crew-dossier">
           ${t('bay.meetCrew')} <span aria-hidden="true">↗</span>
         </button>
@@ -89,7 +93,10 @@ export const crewBayMarkup = `
     <div class="lobby-footer">
       <button type="button" class="text-button" id="lobby-leave" data-action="leave">${t('bay.backToMenu')}</button>
       <p id="lobby-status" role="status" hidden></p>
-      <button type="button" class="primary" id="lobby-action" data-action="start">${t('bay.launchCrew')}</button>
+      <button type="button" class="primary" id="lobby-action" data-action="start" aria-keyshortcuts="${keyShortcuts('confirm')}">
+        <span id="lobby-action-label">${t('bay.launchCrew')}</span>
+        <span class="lobby-action-key" aria-hidden="true">${primaryKey('confirm')}</span>
+      </button>
     </div>
     ${crewDossierMarkup}
   </section>`;
@@ -97,9 +104,11 @@ export const crewBayMarkup = `
 export class CrewBay {
   private readonly root: HTMLElement;
   private readonly picker: HTMLElement;
+  private readonly pilotList: HTMLElement;
   private readonly previewCanvas: HTMLCanvasElement;
   private readonly mode: HTMLSelectElement;
   private readonly tier: HTMLSelectElement;
+  private readonly launch: HTMLButtonElement;
   private readonly dossier: CrewDossier;
   private readonly cards: {
     pilot: PilotId; button: HTMLButtonElement; status: HTMLElement; element: HTMLElement;
@@ -111,13 +120,21 @@ export class CrewBay {
   constructor(root: HTMLElement, onOption: (name: string, value: string) => void) {
     this.root = root;
     this.picker = requireElement(root, '.pilot-picker');
+    this.pilotList = requireElement(root, '#pilot-list');
     this.previewCanvas = requireElement(root, '.pilot-previews', HTMLCanvasElement);
     this.mode = requireElement(root, '#lobby-match-mode', HTMLSelectElement);
     this.tier = requireElement(root, '#lobby-fast-math-tier', HTMLSelectElement);
+    this.launch = requireElement(root, '#lobby-action', HTMLButtonElement);
     this.mode.addEventListener('change', () => { onOption('crew-mode', this.mode.value); });
     this.tier.addEventListener('change', () => { onOption('fast-math-tier', this.tier.value); });
+    const footer = requireElement(root, '.lobby-footer');
     this.cards = PILOT_IDS.map(pilot => {
       const button = requireElement(root, `[data-value="${pilot}"]`, HTMLButtonElement);
+      button.addEventListener('focus', () => {
+        // Native focus scrolling uses the viewport edge, so leave room for the sticky footer and focus ring.
+        const overlap = button.getBoundingClientRect().bottom + 6 - footer.getBoundingClientRect().top;
+        if (overlap > 0) window.scrollBy(0, overlap);
+      });
       return {
         pilot, button, status: requireElement(button, '.pilot-state'),
         element: requireElement(button, '.pilot-ship-view'),
@@ -170,12 +187,11 @@ export class CrewBay {
 
     const active = state.players.filter(player => player.connected);
     const waiting = active.some(player => player.id !== state.hostId && !player.ready);
-    const launch = requireElement(this.root, '#lobby-action', HTMLButtonElement);
-    launch.dataset.action = host ? 'start' : 'ready';
-    if (host) launch.removeAttribute('aria-pressed');
-    else launch.setAttribute('aria-pressed', String(Boolean(self?.ready)));
-    launch.textContent = t(host ? 'bay.launchCrew' : self?.ready ? 'bay.ready' : 'bay.readyUp');
-    launch.disabled = host && waiting;
+    this.launch.dataset.action = host ? 'start' : 'ready';
+    if (host) this.launch.removeAttribute('aria-pressed');
+    else this.launch.setAttribute('aria-pressed', String(Boolean(self?.ready)));
+    this.get('lobby-action-label').textContent = t(host ? 'bay.launchCrew' : self?.ready ? 'bay.ready' : 'bay.readyUp');
+    this.launch.disabled = host && waiting;
     const status = this.get('lobby-status');
     status.hidden = false;
     const message = waiting ? t('bay.waitingForPilots') :
@@ -187,6 +203,19 @@ export class CrewBay {
     // Repaint a retained canvas after it has been hidden during flight.
     this.previews?.invalidate();
     this.cards.find(card => card.pilot === this.selected)?.button.focus({ preventScroll: true });
+  }
+
+  movePilot(step: -1 | 1): void {
+    const current = this.focusedPilotButton ?? this.cards.find(card => card.pilot === this.selected)?.button;
+    const next = cycleButtonFocus(this.pilotList, step, current);
+    if (next !== current) next?.click();
+  }
+
+  confirm(): void {
+    if (this.launch.disabled) return;
+    const focused = this.focusedPilotButton;
+    if (focused && focused.dataset.value !== this.selected) focused.click();
+    this.launch.click();
   }
 
   get dossierOpen(): boolean { return this.dossier.open; }
@@ -212,6 +241,10 @@ export class CrewBay {
     if (this.previewCanvas.parentElement !== parent) parent.append(this.previewCanvas);
     this.slots = slot ? [slot] : this.cards;
     this.previews?.setSlots(this.slots);
+  }
+
+  private get focusedPilotButton(): HTMLButtonElement | undefined {
+    return this.cards.find(({ button }) => button === document.activeElement && !button.disabled)?.button;
   }
 
   private get(id: string): HTMLElement {
