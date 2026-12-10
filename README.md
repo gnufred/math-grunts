@@ -194,7 +194,9 @@ GitHub Actions runs these checks and verifies the npm and Pages builds on pull r
 
 To add UI copy, put the same message key in the English and French catalogs. Call it with `t('section.message')` and pass named arguments for any placeholders. `npm test` type-checks usages, compares both catalogs, and checks the bilingual story content. [English catalog](src/shared/i18n/en.ts) · [French catalog](src/shared/i18n/fr.ts)
 
-For a local production server, run `npm run build` and `npm start`. To preview the static Pages build at its project path, run `npm run build:pages -- --base /math-grunts/` followed by `npx vite preview --outDir dist-pages --base /math-grunts/`. Open `/math-grunts/` at the printed address. The Pages workflow publishes the solo build from `main`. [Pages workflow](.github/workflows/pages.yml)
+For a local production server, run `npm start`. It builds the browser client from your checkout and then serves it at [127.0.0.1:5173](http://127.0.0.1:5173).
+
+To preview the static Pages build at its project path, run `npm run build:pages -- --base /math-grunts/` followed by `npx vite preview --outDir dist-pages --base /math-grunts/`. Open `/math-grunts/` at the printed address. The Pages workflow publishes the solo build from `main`. [Pages workflow](.github/workflows/pages.yml)
 
 - Find the modules that own gameplay, networking, controls, and assets. [Architecture](docs/ARCHITECTURE.md) · [Contributor guide](AGENTS.md)
 - Use the seeded CLI to jump to a fight, inspect a worked answer, or check a local WebSocket room. [Playtest guide](docs/PLAYTEST.md)

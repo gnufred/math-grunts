@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 31.0.1
+
+- Rebuild the browser client on `npm start` so it uses the same checkout as the local room server.
+
 ## 31.0.0
 
 - Fly **Level 2 · Orbital Collection** in solo and crew rooms. Dodge satellite wreckage, collect salvage for points, race through the air corridor, and take on five bosses across thirteen rooms over Earth.

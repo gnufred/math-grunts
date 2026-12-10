@@ -1,6 +1,6 @@
 {
   "name": "math-grunts",
-  "version": "31.0.0",
+  "version": "31.0.1",
   "private": true,
   "type": "module",
   "license": "GPL-3.0-only",
@@ -12,7 +12,7 @@
     "music:compose": "node music/compose.mjs",
     "qa": "node scripts/playtest.ts",
     "dev": "node server/index.ts --dev",
-    "start": "node server/index.ts",
+    "start": "npm run build && node server/index.ts",
     "build": "npm run check && vite build",
     "build:pages": "npm run check && vite build --mode pages --outDir dist-pages",
     "build:package": "npm run build && node scripts/build-package.ts",

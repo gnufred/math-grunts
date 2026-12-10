@@ -2,6 +2,10 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Local production startup in 31.0.1
+
+The checkout's existing `dist/` let Chromium load v0.11.1 while `npm start` reported a v31.0.0 server. Starting from that same directory of browser assets, the updated command rebuilt the client before opening the server. Chromium displayed v31.0.1 and opened the Earth solo lobby.
+
 ## Level 2 rhythm audit in 30.2.1
 
 The original MIDI events followed a 144 BPM grid across all 70 bars. The rhythm drafts exposed a busy Sprint bass pattern and a mismatch between the extra breakbeat kicks and the bass accents in the Gallery and boss themes. Steady eighth-note upbeats clarify the Sprint. The breakbeat bass now follows the added kicks, and a quiet rim hit carries the debrief through its last bar. The full mix puts the main Gallery and boss hook accents on stronger beats.
