@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 38.0.1
+
+- Keep the background ship in place while browsing the main menu.
+
 ## 38.0.0
 
 - Check the math types you want to practise in the Crew Bay. Each pilot chooses a starting rank from 1 to 5 and can use **−** and **+** in flight to change the difficulty and damage of their shots.

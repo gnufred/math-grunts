@@ -49,7 +49,6 @@ import {
 } from './weapon-effects.ts';
 import type { Recoil, WeaponFrame, WeaponStyle } from './weapon-effects.ts';
 
-const PREVIEW_X = 3.8;
 const DUST_COUNT = 34;
 const FEED_DELAY = 0.055;
 const COMMS_SPEED = 7.5;
@@ -141,7 +140,6 @@ export class TunnelScene {
   private lastEvent = 0;
   private lastRun: string | null = null;
   private wreckFocus: { point: Vector3; until: number } | null = null;
-  private selection = 0;
   private baseFov = 65;
   private sprintLens = 0;
   private dustDistance = 0;
@@ -173,11 +171,6 @@ export class TunnelScene {
     new ResizeObserver(() => { this.resize(canvas); }).observe(canvas);
     canvas.addEventListener('webglcontextrestored', () => { this.needsDraw = true; });
     this.reduceMotion.addEventListener('change', () => { this.needsDraw = true; });
-  }
-
-  setLane(index: number): void {
-    if (this.selection !== index) this.needsDraw = true;
-    this.selection = index;
   }
 
   update(state: Snapshot | null, losses: readonly ShipLoss[] = [], focusId?: string, milliseconds = performance.now()): void {
@@ -368,7 +361,7 @@ export class TunnelScene {
     this.dustDistance += scenerySpeed * dt;
     this.drawDust(center, (atBay ? 0.035 : held ? 0.25 : 0.32) * (1 - 0.7 * sideMix), boost);
     this.hangar.visible = atBay;
-    if (atBay) this.drawHangar(now, dt);
+    if (atBay) this.drawHangar(now);
     else if (sprinting) {
       this.drawMagneticShips(state, racers, sprinting.follow, sprinting.section, now, state.paused ? 0 : dt, shake);
     } else {
@@ -452,17 +445,13 @@ export class TunnelScene {
     this.fog.far += (range - this.fog.far) * (1 - Math.exp(-3.2 * dt));
   }
 
-  private drawHangar(now: number, dt: number): void {
-    const position = this.camera.aspect < 0.9 ? 1.35 : PREVIEW_X;
-    const targetX = position + (this.selection - 1) * 1.1;
+  private drawHangar(now: number): void {
+    const narrow = this.camera.aspect < 0.9;
     const reduced = this.reduceMotion.matches;
-    const ease = reduced ? 1 : 1 - Math.exp(-5.4 * dt);
-    this.hangar.position.x += (targetX - this.hangar.position.x) * ease;
-    this.hangar.position.y = 1.24 + (reduced ? 0 : Math.sin(now * 1.08) * 0.15);
-    this.hangar.position.z = 0.91;
+    this.hangar.position.set(narrow ? 0.25 : 2.7, 1.24 + (reduced ? 0 : Math.sin(now * 1.08) * 0.15), 0.91);
     this.hangar.rotation.set(-0.08, reduced ? -0.59 : -0.59 + Math.sin(now * 0.54) * 0.11,
       reduced ? 0 : Math.sin(now * 0.95) * 0.074);
-    this.hangar.scale.setScalar(this.camera.aspect < 0.9 ? 0.85 : 1.33);
+    this.hangar.scale.setScalar(narrow ? 0.85 : 1.33);
   }
 
   private resize(canvas: HTMLCanvasElement): void {

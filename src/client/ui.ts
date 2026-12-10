@@ -49,7 +49,6 @@ export interface UiActions {
   answer: (question: number, values: string[]) => boolean;
   continueMathReview: (question: number) => void;
   selectMathLoadout: (loadout: WeaponLoadout) => void;
-  lane: (index: number) => void;
   soundVolume: (channel: SoundChannel, level: number) => void;
 }
 
@@ -356,9 +355,9 @@ export class CockpitUI {
     this.launchCards.forEach((card, index) => {
       // Scrolling a keyboard-focused card into view can move another card under a stationary pointer.
       card.addEventListener('pointermove', () => {
-        if (index !== this.selected) this.setLane(index);
+        if (index !== this.selected) this.selectLaunchCard(index);
       });
-      card.addEventListener('focus', () => { this.setLane(index); });
+      card.addEventListener('focus', () => { this.selectLaunchCard(index); });
     });
     const code = this.get('crew-code', HTMLInputElement);
     const join = this.get('join-box', HTMLDialogElement);
@@ -389,7 +388,7 @@ export class CockpitUI {
       heading.focus({ preventScroll: true });
       heading.scrollIntoView({ block: 'start' });
     });
-    this.setLane(0);
+    this.selectLaunchCard(0);
     this.render(null);
   }
 
@@ -470,10 +469,9 @@ export class CockpitUI {
     if (element.textContent !== value) element.textContent = value;
   }
 
-  setLane(index: number): void {
+  private selectLaunchCard(index: number): void {
     this.selected = clamp(index, 0, this.launchCards.length - 1);
-    this.launchCards.forEach((card, index) => { card.dataset.selected = String(index === this.selected); });
-    this.actions.lane(this.selected);
+    this.launchCards.forEach((card, cardIndex) => { card.dataset.selected = String(cardIndex === this.selected); });
   }
 
   moveLaunchFocus({ x, y }: Steering): void {
@@ -484,10 +482,10 @@ export class CockpitUI {
     if (y > 0) next = Math.min(current - 1, this.launchLevelCount - 1);
     else if (y < 0 && !inRoomRow) next = current + 1;
     else if (y === 0 && inRoomRow) next = Math.max(this.launchLevelCount, current + x);
-    this.setLane(next);
+    this.selectLaunchCard(next);
     this.launchCards[this.selected].focus();
   }
-  chooseLane(): void { this.launchCards[this.selected].click(); }
+  activateLaunchCard(): void { this.launchCards[this.selected].click(); }
 
   showJoin(code = ''): void {
     if (this.joinVisible) return;

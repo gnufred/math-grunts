@@ -2,6 +2,10 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Main-menu ship in 38.0.1
+
+The selected card used to shift the background ship sideways. The ship now uses the opening position for the current viewport and hovers independently of selection. Chromium confirmed a stable position while changing cards with the keyboard, mouse, and simulated controller. The English desktop and 320-pixel French menus could still launch their chosen campaigns, and the arrow keys steered during the briefing.
+
 ## Manual weapon ranks and repair gates in 38.0.0
 
 The crew now chooses math types and a starting rank in the Crew Bay. Each regular shot locks its math type, clock, and damage when it opens. The first prototype let the captain target the boss before the assigned escort. That left a drone firing while the captain worked on the boss and made Earth's finale consistently wipe a crew using eight-second answers. The finale now lets pilots clear their own escorts first and uses longer intervals between missile volleys. Math Tunnel armor breaks give the crew a short gap to answer. Repairs refill all four seats and rebuild grounded pilots at the crossing. They carry score, practice, and ammo through the gate.

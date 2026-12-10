@@ -68,7 +68,6 @@ const ui = new CockpitUI(root, {
   answer: (question, values) => send({ type: 'answer', question, values }),
   continueMathReview: question => send({ type: 'continue-math-review', question }),
   selectMathLoadout: loadout => { send({ type: 'math-loadout', ...loadout }); },
-  lane: index => scene?.setLane(index),
   soundVolume: (channel, level) => {
     if (channel === 'music') music.setVolume(level);
     else audio.setVolume(level);
@@ -383,7 +382,7 @@ function confirm(): void {
   if (ui.localModalOpen || state?.paused) return;
   if (state?.bombChallenge && state.bombChallenge.pilotId !== state.selfId) return;
   if (state?.phase === 'flying' && state.flightMode === 'side-shooter' && !state.bombChallenge && !ui.mathReviewVisible) return;
-  if (ui.bayVisible) ui.chooseLane();
+  if (ui.bayVisible) ui.activateLaunchCard();
   else if (state?.phase === 'lobby') ui.confirmCrewBay();
   else if (ui.mathReviewVisible) ui.continueMathReview();
   else if (state?.phase === 'dialogue') action('advance');
