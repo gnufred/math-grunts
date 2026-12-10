@@ -40,6 +40,10 @@ Kenichiro Fukui's *Einhänder* score moves from the running techno pulse of “S
 
 ## Auditioning
 
+Use two passes when writing or revising a groove. Run `npm run music:compose -- --rhythm orbit-gallery` first and open `music/rhythm-drafts/orbit-gallery.mid` in the DAW. The draft keeps the cue's tempo, loop markers, bass, and drums. Check the first two bars, the change to broken kicks, and the return to bar one. In the Sprint, check the eighth-note bass between quarter-note kicks.
+
+Once the pulse is clear, run `npm run music:compose -- orbit-gallery` to export the full cue. Compare the same bars with the lead and chords restored. The Garage plays the complete mix. The draft directory is ignored by Git.
+
 Play the first four bars in the Music Garage, then check the loop at your cockpit level. Test both campaign handoffs into their Gallery, Sprint, and math encounters. The player fades the outgoing cue just before the bar line and brings in the next cue on the downbeat. Garage track selections crossfade as soon as the cue is ready. **Clear of Orbit** starts on the departure beat and plays once in flight. The Garage repeats the two-bar phrase for auditioning. The built-in synth can sound different from a DAW.
 
 A preview rendered by the game can separate a writing issue from a playback issue. If the beat feels muddy, compare the drum and bass parts alone. Check that the melody and reply leave each other space. A full mix should leave room for shield, hit, and math feedback.

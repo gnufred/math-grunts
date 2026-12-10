@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 30.2.1
+
+- Level 2's Sprint has steady eighth-note bass upbeats. The Gallery and boss bass reinforce their breakbeat kicks, the main hooks hit stronger beats, and the orbital debrief keeps its rim pulse through the turnaround.
+- The MIDI composer can export drums and bass on their own for a rhythm check before the full arrangement.
+
 ## 30.2.0
 
 - The Junk Yard uses the Music Garage's campaign picker. Browse the Salvage Run and Orbital Collection rosters, including the Relay Skimmer and Array Marshal. The level, model, and camera preset travel together in shared links.

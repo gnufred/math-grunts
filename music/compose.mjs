@@ -9,9 +9,9 @@ const TICKS_PER_BEAT = 480;
 const PARTS = [
   { channel: 0, name: 'Lead', pan: 66 },
   { channel: 1, name: 'Chords', pan: 54 },
-  { channel: 2, name: 'Bass', pan: 64 },
+  { channel: 2, name: 'Bass', pan: 64, rhythm: true },
   { channel: 3, name: 'Answer', pan: 76 },
-  { channel: 9, name: 'Drums', pan: 64 },
+  { channel: 9, name: 'Drums', pan: 64, rhythm: true },
 ];
 
 function midiNote(pitch) {
@@ -52,8 +52,10 @@ function withDeltas(events) {
   });
 }
 
-const output = new URL('./tracks/', import.meta.url);
-const requested = argv.slice(2);
+const args = argv.slice(2);
+const rhythmOnly = args.includes('--rhythm');
+const requested = args.filter(arg => arg !== '--rhythm');
+const output = new URL(rhythmOnly ? './rhythm-drafts/' : './tracks/', import.meta.url);
 if (requested.some(id => !Object.hasOwn(arrangements, id))) {
   throw new Error(`Choose a cue from ${Object.keys(arrangements).join(', ')}.`);
 }
@@ -71,7 +73,8 @@ for (const [id, score] of Object.entries(arrangements)) {
     { tick: endTick, type: 'marker', text: 'LOOP_END' },
     { tick: endTick, type: 'endOfTrack' },
   ]);
-  const bytes = writeMidi({ header: { format: 1, ticksPerBeat: TICKS_PER_BEAT }, tracks: [tempo, ...parts.map(p => p.finish())] });
+  const included = rhythmOnly ? parts.filter((_, index) => PARTS[index].rhythm) : parts;
+  const bytes = writeMidi({ header: { format: 1, ticksPerBeat: TICKS_PER_BEAT }, tracks: [tempo, ...included.map(p => p.finish())] });
   await writeFile(new URL(`${id}.mid`, output), Uint8Array.from(bytes));
-  log(`${id}.mid  ${score.bars.length} bars  ${bytes.length} bytes`);
+  log(`${rhythmOnly ? 'rhythm-drafts/' : ''}${id}.mid  ${score.bars.length} bars  ${bytes.length} bytes`);
 }

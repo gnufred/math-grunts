@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Level 2 rhythm audit in 30.2.1
+
+The original MIDI events followed a 144 BPM grid across all 70 bars. The rhythm drafts exposed a busy Sprint bass pattern and a mismatch between the extra breakbeat kicks and the bass accents in the Gallery and boss themes. Steady eighth-note upbeats clarify the Sprint. The breakbeat bass now follows the added kicks, and a quiet rim hit carries the debrief through its last bar. The full mix puts the main Gallery and boss hook accents on stronger beats.
+
+The six full MIDI files matched the bass and drum tracks in their rhythm drafts. Chromium rendered both passes with loop lengths within half a sample of the bar grid and sample jumps below 0.002 at the seams. Six regular in-game cue changes landed on outgoing downbeats. The victory fanfare played once at departure. Strict lint and 152 tests passed.
+
 ## Junk Yard level picker in 30.2.0
 
 Choosing a level from Ships opens that level's Enemies tab. The boss roster includes the two encounters shared by both campaigns. A model that matches the new filter keeps its current pose and animation. The level is saved alongside the current model and camera preset so the same view opens from a shared link.

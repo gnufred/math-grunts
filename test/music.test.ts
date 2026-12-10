@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { writeMidi } from 'midi-file';
 import { readMidiScore } from '../src/client/music/midi-score.ts';
+import type { MidiScore, ScoreNote } from '../src/client/music/midi-score.ts';
 import { EARTH_DEPARTURE_SECONDS } from '../src/shared/earth-victory.ts';
 import { MusicPlayer } from '../src/client/music/player.ts';
 import { MUSIC, MUSIC_IDS } from '../src/client/music/catalog.ts';
@@ -18,6 +19,10 @@ void test('all flight cues share a downbeat grid and contain melodic and drum pa
     assert.ok(Math.abs(cue.barSeconds - 4 * 60 / 144) < 1e-5, id);
     assert.ok(cue.notes.some(note => note.percussion) && cue.notes.some(note => !note.percussion), id);
     assert.ok(cue.notes.every(note => note.at >= 0 && note.at + note.duration <= cue.duration + 1e-8), id);
+    if (MUSIC[id].collection === 2) {
+      const stepSeconds = cue.barSeconds / 16;
+      assert.ok(cue.notes.every(({ at }) => Math.abs(at / stepSeconds - Math.round(at / stepSeconds)) < 1e-8), id);
+    }
   }
 });
 
@@ -33,6 +38,31 @@ void test('Magnet Run establishes the kick and backbeat before a short sprint ca
   assert.equal(backbeat.length, 4);
   assert.ok(kick.every((time, index) => Math.abs(time - index) < 1e-8));
   assert.ok(backbeat.every((time, index) => Math.abs(time - (index * 2 + 1)) < 1e-8));
+});
+
+void test('orbital bass anchors the Sprint upbeats and meets the Gallery and boss breakbeat kicks', async () => {
+  function stepsInBar(cue: MidiScore, bar: number, include: (note: ScoreNote) => boolean): number[] {
+    assert.ok(cue.barSeconds);
+    const stepSeconds = cue.barSeconds / 16;
+    return cue.notes.filter(include).map(note => Math.round(note.at / stepSeconds))
+      .filter(step => Math.floor(step / 16) === bar).map(step => step % 16);
+  }
+  const kick = (note: ScoreNote) => note.percussion && note.pitch === 36;
+  const bass = (note: ScoreNote) => !note.percussion && note.program === 87;
+  const sprint = readMidiScore(await readFile(new URL('../music/tracks/orbit-sprint.mid', import.meta.url)));
+  assert.ok(sprint.barSeconds);
+  for (let bar = 0; bar < Math.round(sprint.duration / sprint.barSeconds); bar++) {
+    assert.deepEqual(stepsInBar(sprint, bar, kick), [0, 4, 8, 12]);
+    assert.deepEqual(stepsInBar(sprint, bar, bass).filter(step => step !== 15), [2, 6, 10, 14]);
+  }
+
+  for (const id of ['orbit-gallery', 'orbit-boss']) {
+    const cue = readMidiScore(await readFile(new URL(`../music/tracks/${id}.mid`, import.meta.url)));
+    const breakKicks = stepsInBar(cue, 4, kick);
+    assert.deepEqual(breakKicks, [0, 6, 8, 10], id);
+    const bassSteps = stepsInBar(cue, 4, bass);
+    assert.ok(breakKicks.every(step => bassSteps.includes(step)), id);
+  }
 });
 
 void test('MIDI edits preserve channel instruments and velocity across a tempo change and use the explicit loop end', () => {
