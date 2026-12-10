@@ -1,7 +1,7 @@
 import type { MathReview, MathStep } from '../shared/model.ts';
 import { requireElement } from './dom.ts';
 import { MATH_FAILURE_LABELS } from './weapon-feedback.ts';
-import { singular, t, wireLabel } from './locale.ts';
+import { quizChoiceLabel, singular, t, wireLabel } from './locale.ts';
 import { keyShortcuts, primaryKey } from './control-guide.ts';
 
 const STEP_TITLES = {
@@ -114,6 +114,7 @@ export class MathReviewPanel {
   private readonly outcome: HTMLElement;
   private readonly problems: HTMLElement;
   private readonly content: HTMLElement;
+  private readonly quizQuestion: HTMLElement;
   private readonly answerLabel: HTMLElement;
   private readonly equation: HTMLElement;
   private readonly answer: HTMLElement;
@@ -134,6 +135,7 @@ export class MathReviewPanel {
       </header>
       <div class="review-content" tabindex="0" aria-label="${t('review.title')}">
         <div class="review-problems" role="group" aria-label="${t('review.bombProblems')}"></div>
+        <p class="quiz-question" hidden></p>
         <p class="review-answer-label"></p>
         <p class="review-equation"><span></span> <b></b></p>
         <p class="review-submission" hidden></p>
@@ -147,6 +149,7 @@ export class MathReviewPanel {
     this.outcome = requireElement(element, '#math-review-outcome');
     this.content = requireElement(element, '.review-content');
     this.problems = requireElement(element, '.review-problems');
+    this.quizQuestion = requireElement(element, '.quiz-question');
     this.answerLabel = requireElement(element, '.review-answer-label');
     this.equation = requireElement(element, '.review-equation span');
     this.answer = requireElement(element, '.review-equation b');
@@ -203,11 +206,15 @@ export class MathReviewPanel {
     const { solution, submitted } = review.problems[index];
     this.answerLabel.textContent = t(review.numberTarget ? 'review.oneSolution' : 'review.correctAnswer');
     const note = solution.annotation;
-    this.equation.textContent = note?.answerText ? '' : `${wireLabel(solution.expression)} ${note ? '→' : '='}`;
-    this.answer.textContent = note?.answerText ?? String(solution.answer);
-    this.submission.hidden = review.reason === 'timeout';
+    const expression = wireLabel(solution.expression);
+    this.quizQuestion.hidden = !review.quiz;
+    this.quizQuestion.textContent = review.quiz ? expression : '';
+    this.equation.textContent = review.quiz ? '' : `${expression} ${note ? '→' : '='}`;
+    this.answer.textContent = review.quiz ? quizChoiceLabel(solution.answer) : String(solution.answer);
+    this.submission.hidden = review.reason === 'timeout' || Boolean(review.quiz && submitted === null);
     this.submission.textContent = submitted === null ? t('review.noWholeNumber') :
       submitted === solution.answer ? t('review.correctSubmission') :
+      review.quiz ? t('orbit.quiz.submitted', { answer: quizChoiceLabel(submitted) }) :
       t(review.numberTarget ? 'fastMath.tileTotal' : 'review.submitted', { answer: submitted });
     [...this.problems.children].forEach((button, position) => { button.setAttribute('aria-pressed', String(position === index)); });
     this.steps.replaceChildren(...solution.steps.map(step => renderStep(step, solution.steps.length > 1)));

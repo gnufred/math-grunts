@@ -1,3 +1,5 @@
+import { NUMBER_NERD_WIRE_TEXT } from './number-nerd.ts';
+
 export const en = {
   'app.description': 'MATH GRUNTS. A one-to-four player salvage run under fire. Do the math and get out alive.',
   'app.matureWarning': 'Strong language and mature themes.',
@@ -62,6 +64,8 @@ export const en = {
   'controls.activateButtonDetail': 'Activate the focused button or link.',
   'controls.answerFocus': 'Switch answer field',
   'controls.answerFocusDetail': 'Move between the two Math Bomb answers.',
+  'controls.quizChoice': 'Answer Number Nerd',
+  'controls.quizChoiceDetail': 'Pick an answer to fire during the pop quiz.',
   'controls.deployBombDetail': 'Use your charge to solve two problems during the fight.',
   'controls.back': 'Menu or back',
   'controls.backDetail': 'Open the game menu or close the current panel.',
@@ -626,8 +630,9 @@ export const en = {
   'orbit.salvage.scored': '+{points} salvage',
   'orbit.salvage.bonus': 'Salvage +{points}',
   'orbit.missileHit': 'Missile hit',
-  'orbit.quiz.hint': 'Enter the number beside your answer.',
-  'orbit.quiz.answer': 'Choice number',
+  ...NUMBER_NERD_WIRE_TEXT,
+  'orbit.quiz.hint': 'Click or press {keys} to fire.',
+  'orbit.quiz.submitted': 'You chose {answer}.',
   'enemy.name.sunHarvester': 'Sun Harvester',
   'enemy.name.scrapTug': 'Salvage Cartel Tug',
   'enemy.name.grokDrone': 'Grok Drone',

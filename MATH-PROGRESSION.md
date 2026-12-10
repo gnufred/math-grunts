@@ -24,7 +24,7 @@ Use **−** to lower the rank or **=** to raise it in flight. A shot's damage an
 
 The first two prompts in each family and rank use simpler examples. From Lv. 2, every fourth prompt after the introductory pair reviews the preceding rank while keeping the equipped damage. The worked example gives eight extra seconds until you land three correct shots on the new pattern.
 
-In Priority, Compounding Error can demonstrate distribution with small brackets. The Divorced Moon can show the difference of squares with the two groups at Lv. 4. Number Nerd asks the chosen arithmetic as multiple choice. The Earth finale uses your checked families and keeps its missile volleys and escorts.
+In Priority, Compounding Error can demonstrate distribution with small brackets. The Divorced Moon can show the difference of squares with the two groups at Lv. 4. Number Nerd draws from a separate deck of number facts and geek trivia. Each pilot has 17 seconds to pick a choice. Weapon rank sets the shot damage and the quiz leaves arithmetic practice and family rotation in place. The Earth finale uses your checked families and keeps its missile volleys and escorts.
 
 The Math Bomb asks two basic problems from your checked families. Its twelve-second fuse runs on the course clock while everyone keeps fighting. A successful bomb deals 70 damage to each live enemy from a ship. A wrong answer or expired fuse spends the charge and opens a private worked answer. A fight ending cancels the fuse.
 

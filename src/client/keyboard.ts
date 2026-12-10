@@ -51,6 +51,7 @@ export const keyboardBindings = {
   bomb: ['b'],
   submitMath: ['space', 'enter'],
   numberTile: Object.keys(numberTileKeys) as (keyof typeof numberTileKeys)[],
+  quizChoice: ['digit1', 'digit2', 'digit3'],
   rankDown: ['minus'],
   rankUp: ['equal', 'plus'],
   continue: ['space', 'enter'],

@@ -4,9 +4,10 @@ import { pilotCanFly } from '../shared/model.ts';
 import type { AutopilotCompetency, QuestionView, Snapshot } from '../shared/model.ts';
 import type { GameInput } from '../shared/protocol.ts';
 import { galleryAutopilot, sprintAutopilot, tunnelAutopilot } from './autopilot-flight.ts';
-import { chooseNumberTiles, quizAnswer, trySolve } from './autopilot-math.ts';
+import { chooseNumberTiles, trySolve } from './autopilot-math.ts';
 import { autopilotProfile } from './autopilot-profile.ts';
 import type { FlightProfile } from './autopilot-profile.ts';
+import { quizAnswer } from './earth/number-nerd.ts';
 import type { Random } from './random.ts';
 
 export const AUTOPILOT_UPDATE_SECONDS = 0.15;

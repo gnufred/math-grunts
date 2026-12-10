@@ -118,7 +118,7 @@ Tune survival separately from shield size. Start by trying **35% more time betwe
 ### Boss questions and other modes
 
 - **Divorced Moon and Compounding Error** can demonstrate special techniques in worked examples. Keep default Priority prompts within the chosen rank. Offer identities after their prerequisite on the advanced route.
-- **Number Nerd** can give the pilot enough information to reason out a choice. For example, “Which divides evenly by 2? 11, 13, 14.” The trivia can still flavour the delivery.
+- **Number Nerd** draws short number facts and geek trivia from a separate deck. A correct answer deals damage at the equipped rank. A miss reveals the correct choice and a short explanation.
 - **Elon** can alternate plain-language remainders and missing-number sums on the default route. Examples are “Split 14 into groups of 4. How many are left?” and **? + 3 = 8**. An opted-in Lv. 3 or higher pilot in a future boss can work toward symbols such as *mod* and short equations. Basic Addition remains a valid way to fire in any phase.
 - **Math Bomb** uses two familiar short problems during combat. **Campaign Fast Math** uses small facts and its own scoring and short clock. **Sprint boosts** stay simple enough to remember while steering. **Side Shooter** keeps its own blaster. The standalone Fast Math tiers can keep their existing progression.
 

@@ -4,7 +4,6 @@ import { bombProblems, INTRO_SHOTS, PRACTICED_SHOTS, weaponLesson, weaponProgres
 import type { WeaponPractice } from './weapon-curriculum.ts';
 import { nextWeaponRank } from '../shared/weapons.ts';
 import type { EquippedWeapon, WeaponLoadout } from '../shared/weapons.ts';
-import { integer } from './random.ts';
 import type { Random } from './random.ts';
 import type { MathBossKind } from '../shared/boss-encounters.ts';
 import { BOMB } from '../shared/math-bomb.ts';
@@ -30,7 +29,7 @@ export function makeQuestion(
   random: Random,
   practice: WeaponPractice,
   previous: readonly string[] = [],
-  boss?: MathBossKind,
+  boss?: Exclude<MathBossKind, 'number-nerd'>,
 ): Question {
   const { offered, correct } = weaponProgress(practice, weapon);
   const learning = correct < PRACTICED_SHOTS;
@@ -38,15 +37,11 @@ export function makeQuestion(
   const review = weapon.level > 1 && offered >= INTRO_SHOTS && (offered - INTRO_SHOTS) % 4 === 3;
   const lesson = review ? weaponLesson({ ...weapon, level: nextWeaponRank(weapon.level, -1) }, boss) : current;
   const problem = drawProblem(lesson, offered, random, previous);
-  // The Number Nerd changes the answer format. The question still belongs to
-  // the pilot's selected family, and the worked answer uses the same solution.
-  const quiz = boss === 'number-nerd' ? numberChoices(problem.solution.answer, random) : undefined;
   return {
     prompt: {
       id, targetId, weapon, openedAt: time,
       deadline: time + current.practiceSeconds + (learning ? EXAMPLE_SECONDS : 0),
-      expressions: [problem.solution.expression], hint: quiz ? wireText('orbit.quiz.hint') : problem.hint,
-      ...(quiz ? { quiz } : {}),
+      expressions: [problem.solution.expression], hint: problem.hint,
       lesson: {
         skill: lesson.skill,
         label: lesson.label,
@@ -56,13 +51,6 @@ export function makeQuestion(
     solutions: [problem.solution],
     ...(review ? {} : { practicedWeapon: weapon }),
   };
-}
-
-function numberChoices(answer: number, random: Random): NonNullable<QuestionView['quiz']> {
-  const step = Math.max(1, Math.floor(answer / 20));
-  const others = answer >= step ? [answer - step, answer + step] : [answer + step, answer + 2 * step];
-  others.splice(integer(random, 0, others.length), 0, answer);
-  return { choices: others.map(String) };
 }
 
 export function makeBombQuestion(id: number, loadout: WeaponLoadout, time: number, random: Random, practice: WeaponPractice,
@@ -84,9 +72,10 @@ function submittedInteger(value?: string): number | null {
 }
 
 export function gradeShot(question: Question, values: string[]): GradedAnswer {
+  const quiz = question.prompt.quiz;
   const submitted = question.solutions.map((_, index) => {
     const input = submittedInteger(values[index]);
-    return question.prompt.quiz && input !== null ? submittedInteger(question.prompt.quiz.choices[input - 1]) : input;
+    return quiz && input !== null ? quiz.choices[input - 1] ?? null : input;
   });
   const correct = values.length === submitted.length && question.solutions.every((solution, index) => solution.answer === submitted[index]);
   return correct ? { reason: 'correct' } : { reason: 'wrong-answer', submitted };
@@ -96,6 +85,7 @@ export function createMathReview(question: Question, failure: FailedAnswer, shie
   return {
     questionId: question.prompt.id, weapon: question.prompt.weapon, reason: failure.reason, shieldLost,
     ...(question.prompt.numberTarget ? { numberTarget: true } : {}),
+    ...(question.prompt.quiz ? { quiz: true } : {}),
     problems: question.solutions.map((solution, index) => ({
       solution, submitted: failure.reason === 'wrong-answer' ? failure.submitted[index] ?? null : null,
     })),

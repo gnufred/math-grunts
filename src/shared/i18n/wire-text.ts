@@ -1,4 +1,5 @@
 import type { PlainMessageKey } from './translate.ts';
+import { NUMBER_NERD_WIRE_TEXT } from './number-nerd.ts';
 
 // Room snapshots carry English labels and errors. Keep those strings stable so
 // editing English copy in the catalog cannot break translation in older rooms.
@@ -96,7 +97,7 @@ const WIRED_MESSAGES = {
   'orbit.route.high': 'Junk Belt',
   'orbit.route.sparse': 'Fewer debris clusters',
   'orbit.route.dense': 'Denser debris',
-  'orbit.quiz.hint': 'Enter the number beside your answer.',
+  ...NUMBER_NERD_WIRE_TEXT,
 } as const satisfies Partial<Record<PlainMessageKey, string>>;
 
 export type WireTextKey = keyof typeof WIRED_MESSAGES;

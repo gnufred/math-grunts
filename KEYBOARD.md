@@ -8,6 +8,7 @@ To make Up dive and Down climb, enable **Invert vertical controls** on the **Mat
 
 - Use **Space** or **Enter** to advance the Level 1 portrait briefing into the intake.
 - In the Math Tunnel, steering and roll stay available while a portrait, answer field, or worked answer is open. Enter an integer in each answer field. The forward and backward focus shortcuts stay within the fields while a problem is open.
+- During Number Nerd’s quiz, press **1**, **2**, or **3** to fire with that answer. You can also click or tap an answer, or use **Tab** to focus it and **Space** or **Enter** to choose.
 - Submit and Continue are separate presses. If a submission opens a worked answer, read the steps and use Continue to return to the weapon. In co-op, each pilot dismisses their own worked answer and readies the shared crew portrait.
 - In **Level 2**, press **Space** or **Enter** to acknowledge each story card. The flight clock holds until all connected pilots are ready.
 - Check the math problem types you want in the **Crew Bay**. Use **Tab** to focus a checkbox and **Space** to change it. Select your starting weapon rank from 1 to 5.

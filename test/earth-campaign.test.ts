@@ -5,7 +5,7 @@ import { constrainFlight, flightPoint } from '../src/game/collision.ts';
 import { countRooms, planContract } from '../src/game/course.ts';
 import { CourseRoute } from '../src/game/course-route.ts';
 import { OrbitalField } from '../src/game/earth/debris.ts';
-import { quizAnswer } from '../src/game/autopilot-math.ts';
+import { NumberNerdDeck } from '../src/game/earth/number-nerd.ts';
 import { ISS_FLYBY } from '../src/game/story/earth.ts';
 import { issStationAlongTrack, withinIssFlyby } from '../src/shared/earth-station.ts';
 import { trackDistance } from '../src/shared/flight-path.ts';
@@ -20,7 +20,8 @@ import { EARTH_DEPARTURE_SECONDS } from '../src/shared/earth-victory.ts';
 import type { Route, EnemyKind } from '../src/shared/model.ts';
 import { SALVAGE_POINTS } from '../src/shared/orbit-salvage.ts';
 import { roomPoints } from '../src/shared/course-score.ts';
-import { STARTING_WEAPON } from '../src/shared/weapons.ts';
+import { catalogs } from '../src/shared/i18n/translate.ts';
+import { keyForWireText, wireText } from '../src/shared/i18n/wire-text.ts';
 
 function campaignPatrols(seed: number, format: 'mixed' | 'earth-orbit', pilots: string[], choices: readonly Route[]) {
   const orbit = format === 'earth-orbit';
@@ -172,20 +173,48 @@ void test('an orbit salvage sweep can bank a drifting tag once for the room', ()
   assert.equal(roomPoints({ kind: 'damage', dealt: 36, taken: 4, salvage: SALVAGE_POINTS }, 5), 112);
 });
 
-void test('Number Nerd wraps the selected arithmetic in multiple choice and the finale keeps the chosen math', () => {
-  const random = seededRandom(905);
-  const popQuiz = makeQuestion(1, 21, STARTING_WEAPON, 0, random, {}, [], 'number-nerd');
-  assert.ok(popQuiz.prompt.quiz);
-  const correct = expectPresent(quizAnswer(popQuiz.prompt));
-  assert.equal(gradeShot(popQuiz, [correct]).reason, 'correct');
-  const wrong = gradeShot(popQuiz, [String(Number(correct) % 3 + 1)]);
-  assert.equal(wrong.reason, 'wrong-answer');
-  assert.ok(!Object.hasOwn(popQuiz.prompt, 'solutions'));
-  const worked = createMathReview(popQuiz, wrong, 0).problems[0];
-  assert.ok(worked.solution.steps.length > 0);
-  assert.equal(String(worked.solution.answer), popQuiz.prompt.quiz.choices[Number(correct) - 1]);
+void test('Number Nerd deals localized trivia once per deck and grades the numbered option', () => {
+  const deck = new NumberNerdDeck(seededRandom(905));
+  const weapon = { kind: 'priority', level: 3 } as const;
+  const questions = Array.from({ length: 13 }, (_, index) => deck.question(index + 1, 21, weapon, 10));
+  const prompts = questions.map(question => question.prompt.expressions[0]);
+  assert.equal(new Set(prompts.slice(0, 12)).size, 12);
+  assert.notEqual(prompts[11], prompts[12]);
+  const facts = new Map(questions.map(({ prompt, solutions }) => [prompt.expressions[0], solutions[0].answer]));
+  assert.equal(facts.get(wireText('orbit.quiz.golden')), 1.618);
+  assert.equal(facts.get(wireText('orbit.quiz.hitchhiker')), 42);
+  for (const question of questions) {
+    const { prompt } = question;
+    const quiz = expectPresent(prompt.quiz);
+    const key = expectPresent(keyForWireText(prompt.expressions[0]));
+    assert.match(key, /^orbit\.quiz\./u);
+    assert.notEqual(catalogs.en[key], catalogs.fr[key]);
+    assert.deepEqual(prompt.weapon, weapon);
+    assert.equal(prompt.lesson, null);
+    assert.equal(prompt.deadline - prompt.openedAt, 17);
+    assert.equal(new Set(quiz.choices).size, 3);
+    assert.deepEqual(Object.keys(quiz), ['choices']);
+    const correct = solvePrompt(prompt);
+    assert.equal(gradeShot(question, correct).reason, 'correct');
+    assert.equal(gradeShot(question, ['0']).reason, 'wrong-answer');
+    assert.equal(gradeShot(question, ['4']).reason, 'wrong-answer');
+    const wrongIndex = Number(correct[0]) % quiz.choices.length + 1;
+    const wrong = gradeShot(question, [String(wrongIndex)]);
+    assert.equal(wrong.reason, 'wrong-answer');
+    const review = createMathReview(question, wrong, 0);
+    assert.equal(review.quiz, true);
+    assert.equal(review.problems[0].submitted, quiz.choices[wrongIndex - 1]);
+    assert.equal(review.problems[0].solution.answer, quiz.choices[Number(correct[0]) - 1]);
+    const note = expectPresent(keyForWireText(expectPresent(review.problems[0].solution.annotation).note));
+    assert.match(note, /^orbit\.fact\./u);
+    assert.notEqual(catalogs.en[note], catalogs.fr[note]);
+  }
+});
 
+void test('the Earth finale keeps the selected math family', () => {
+  const random = seededRandom(905);
   const final = makeQuestion(2, 22, { kind: 'division', level: 2 }, 0, random, {}, [], 'elon');
+  assert.equal(final.prompt.quiz, undefined);
   assert.match(final.prompt.expressions[0], / ÷ /u);
   assert.equal(final.prompt.lesson?.skill, 'division');
   assert.equal(gradeShot(final, solvePrompt(final.prompt)).reason, 'correct');

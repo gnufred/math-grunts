@@ -6,6 +6,7 @@ From a checkout with dependencies installed, use the playtest CLI to reach a gam
 npm run --silent qa -- normal --until sprint --json
 npm run --silent qa -- normal --seed 9 --until gallery --json
 npm run --silent qa -- earth --think 8 --until result --json
+npm run --silent qa -- earth --seed 517 --until quiz --interactive
 npm run --silent qa -- earth --pilots 4 --route pressure --until stage:fast-math-burst --json
 npm run --silent qa -- earth --route pressure --until stage:earth-board-meeting --json
 npm run --silent qa -- earth --until stage:earth-exit --interactive
@@ -41,7 +42,7 @@ printf '%s\n' 'go shot' 'answer -999' 'events' 'go shot' 'answer correct' 'quit'
 - Use `go repair` to reach the approach to a repair gate, then `step 3` to fly through it. `events` includes the shared repair with each affected pilot’s restored shields and rebuild status. Check that the run clock moves forward and the rank stays the same.
 - The leader starts with one Math Bomb in either campaign, Math Challenges or the standalone Gallery. Use `go bomb` to reach a live fight and send `{"type":"deploy-bomb"}`. Use `answer correct`, two wrong values, or `step 12.05` to exercise success, a miss, or a timeout. Use four scripted human seats to hold the first Math Tunnel wave open for a timeout.
 - `step 0.5` advances the clock with the current controls and the normal in-game autopilots. To reproduce a timeout, launch with `--pilots 4`, enter `go shot`, then step just past `prompt.secondsLeft` in 0.05-second increments. The timer depends on the current math type, its rank and the pilot's practice. Send `send {"type":"weapon-rank","step":1}` to queue a stronger shot, or use `-1` to rearm below the open shot’s rank.
-- `answer 9` submits a value through the normal answer command. Separate multiple answers or tile choices with spaces. `answer correct` solves the displayed prompt.
+- `answer 9` submits a value through the normal answer command. Separate multiple answers or tile choices with spaces. In Number Nerd’s quiz, submit the position of a choice from 1 to 3. `answer correct` solves the displayed prompt.
 - `send {"type":"set-paused","paused":true}` or `send {"type":"drive","x":0.5,"y":0}` sends a validated game command for the first seat. `status` shows the current cockpit, and `events` lists the last six events.
 - For a WebSocket check, use `npm run --silent qa -- room --json`. It starts the real room listener on an ephemeral loopback port, joins two clients, verifies private prompts and shared points, then drops and resumes a seat. The process closes the room and its sockets on exit.
 

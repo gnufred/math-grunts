@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Number Nerd’s trivia in 41.0.0
+
+The manual weapon-rank rewrite in 38.0.0 removed the Earth trivia deck and gave Number Nerd regular arithmetic with numbered choices. The cockpit still showed the arithmetic example and a separate field for the choice number. Number Nerd now deals a twelve-card deck with its own seed stream per pilot. The shot uses the equipped rank’s damage and gives 17 seconds to read and choose. The quiz leaves the pilot’s arithmetic practice and family rotation in place.
+
+Two Chromium clients played the encounter in English and French over loopback WebSockets after a seeded flight to room 7. A click and a number key each sent one answer. The pilots could steer, queue a rank change, or use Tab and Enter to choose. The French cockpit fit at 320 pixels and showed the decimal comma on a question and its timeout review. One pilot received a worked fact while the other fired. Both campaigns cleared all 24 scripted runs across six seeds and both sets of forks with eight-second answers and three autopilots.
+
 ## Shared spaceship and spacesuit rules in 40.0.0
 
 The old suit ignored Math Tunnel hazards and had special hit rules in the flight minigames. Ejection now gives the pilot 25 shield, with ship steering, collisions, and enemy targeting. Attacks deal one quarter of their normal damage. A race mine counts once per crossing, so the impact that destroys the ship leaves a fresh suit. The next mine can destroy the suit. A crew of four suits cleared a patrol and rebuilt all four ships at the next repair gate.

@@ -1,6 +1,7 @@
 import { galleryAutopilot, sprintAutopilot, tunnelAutopilot } from '../../src/game/autopilot-flight.ts';
-import { chooseNumberTiles, quizAnswer, solve } from '../../src/game/autopilot-math.ts';
+import { chooseNumberTiles, solve } from '../../src/game/autopilot-math.ts';
 import { autopilotProfile } from '../../src/game/autopilot-profile.ts';
+import { quizAnswer } from '../../src/game/earth/number-nerd.ts';
 import { GameSession } from '../../src/game/session.ts';
 import { SESSION_STEP_MS, SessionLoop } from '../../src/game/session-loop.ts';
 import { LATERAL_SPEED } from '../../src/game/math-tunnel.ts';
@@ -30,6 +31,7 @@ const MARKERS = {
   bomb: (state: Snapshot) => state.canDeployBomb,
   repair: (state: Snapshot) => state.stage?.repairAt !== undefined && state.time < state.stage.repairAt,
   tiles: (state: Snapshot) => Boolean(state.question?.numberTarget),
+  quiz: (state: Snapshot) => Boolean(state.question?.quiz),
   fork: (state: Snapshot) => state.stage?.kind === 'fork',
   warden: (state: Snapshot) => state.bossIntro?.kind === 'warden',
   compound: (state: Snapshot) => state.bossIntro?.kind === 'compound',

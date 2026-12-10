@@ -455,6 +455,7 @@ export class CockpitUI {
 
   allowAnswerRetry(): void { this.math.allowRetry(); }
   chooseNumberTile(tile: number): void { this.math.toggleTile(tile); }
+  chooseQuizAnswer(choice: number): void { this.math.chooseQuizAnswer(choice); }
   submitAnswer(): void { this.math.requestSubmit(); }
 
   private setText(id: string, value: string): void {

@@ -1,11 +1,13 @@
-import type { MathReview, Steering } from '../shared/model.ts';
+import type { MathReview, PilotId, Steering } from '../shared/model.ts';
 import type { Enemy } from './encounter.ts';
+import { NumberNerdDeck } from './earth/number-nerd.ts';
 import { createMathReview, gradeShot, makeQuestion } from './math.ts';
 import type { FailedAnswer, Question } from './math.ts';
 import { nextWeaponRank } from '../shared/weapons.ts';
 import type { WeaponKind, WeaponLevel, WeaponLoadout } from '../shared/weapons.ts';
 import { recordPractice } from './weapon-curriculum.ts';
 import type { WeaponPractice } from './weapon-curriculum.ts';
+import { randomFor } from './random.ts';
 import type { Random } from './random.ts';
 import type { MathBossKind } from '../shared/boss-encounters.ts';
 
@@ -21,8 +23,13 @@ export type WeaponCycle =
   | { mode: 'reviewing'; review: MathReview; readyAt: number };
 
 export interface QuestionSource {
-  random: Random;
+  readonly random: Random;
+  readonly trivia: NumberNerdDeck;
   previous: readonly string[];
+}
+
+export function createQuestionSource(seed: number, pilot: PilotId): QuestionSource {
+  return { random: randomFor(seed, `math:${pilot}`), trivia: new NumberNerdDeck(randomFor(seed, `trivia:${pilot}`)), previous: [] };
 }
 
 interface MathLoadout {
@@ -51,6 +58,11 @@ export function openMathShot(loadout: MathLoadout, id: number, targetId: number,
   const cycle = loadout.weaponCycle;
   const index = Math.max(0, families.indexOf(loadout.nextWeapon));
   const weapon = { kind: families[index], level: cycle.mode === 'rearming' ? cycle.downshift ?? rank : rank };
+  if (boss === 'number-nerd') {
+    // Keep the rank for shot damage without consuming arithmetic practice or rotating families.
+    loadout.weaponCycle = { mode: 'answering', question: source.trivia.question(id, targetId, weapon, now) };
+    return;
+  }
   const question = makeQuestion(id, targetId, weapon, now, source.random, loadout.practice, source.previous, boss);
   loadout.nextWeapon = families[(index + 1) % families.length];
   recordPractice(loadout.practice, weapon, 'offered');
@@ -65,8 +77,8 @@ export function stepWeaponRank(loadout: MathLoadout, step: -1 | 1, now: number):
   if (step === 1) return;
   const cycle = loadout.weaponCycle;
   if (cycle.mode === 'answering') {
-    const { weapon } = cycle.question.prompt;
-    if (typeof weapon === 'object' && rank < weapon.level) {
+    const { weapon, quiz } = cycle.question.prompt;
+    if (!quiz && typeof weapon === 'object' && rank < weapon.level) {
       loadout.nextWeapon = weapon.kind;
       loadout.weaponCycle = { mode: 'rearming', readyAt: now + REARM_AFTER_MISS, downshift: rank };
     }

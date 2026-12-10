@@ -123,7 +123,7 @@ export interface EnemyView {
 export interface QuestionView {
   id: number;
   numberTarget?: NumberTarget;
-  quiz?: { choices: readonly string[] };
+  quiz?: { choices: readonly number[] };
   expressions: string[];
   hint: string;
   lesson: {
@@ -233,12 +233,13 @@ export interface WorkedSolution {
   expression: string;
   answer: number;
   steps: MathStep[];
-  annotation?: { note: string; working?: readonly string[]; answerText?: string };
+  annotation?: { note: string; working?: readonly string[] };
 }
 
 export interface MathReview {
   questionId: number;
   numberTarget?: true;
+  quiz?: true;
   reason: MathFailureReason;
   weapon: QuestionView['weapon'];
   shieldLost: number;

@@ -48,6 +48,10 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
       consume(event, () => { ui.chooseNumberTile(Number(KEYBOARD_KEYS[key].key)); });
       return;
     }
+    if (state?.question?.quiz && matchesBinding(key, 'quizChoice') && !event.isComposing) {
+      consume(event, () => { ui.chooseQuizAnswer(Number(KEYBOARD_KEYS[key].key)); });
+      return;
+    }
 
     if (matchesBinding(key, 'focusNext') || matchesBinding(key, 'focusPrevious')) {
       if (ui.cycleAnswerFocus(matchesBinding(key, 'focusPrevious') ? -1 : 1)) event.preventDefault();

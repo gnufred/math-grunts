@@ -129,6 +129,43 @@ function flyHardRoutes(state: Snapshot, choices = 'RRRR'): FlightPose {
   return { x: 0, y: 0 };
 }
 
+void test('Number Nerd grades each pilot privately while the boss keeps taking rank-based shots', () => {
+  const [host, guest] = crew;
+  const game = start(4, 517, 'earth-orbit');
+  const ready = until(game, state => Boolean(state.question?.quiz), { size: 4, pose: followBypass });
+  const hostQuestion = expectPresent(ready.question);
+  const guestQuestion = expectPresent(game.snapshot(guest).question);
+  assert.equal(ready.stage?.id, 'earth-nerd');
+  assert.ok(guestQuestion.quiz);
+  assert.notEqual(hostQuestion.id, guestQuestion.id);
+  const target = expectPresent(ready.enemies.find(enemy => enemy.id === guestQuestion.targetId));
+  game.command(host, { type: 'answer', question: guestQuestion.id, values: solvePrompt(guestQuestion) });
+  assert.equal(game.snapshot(host).question?.id, hostQuestion.id);
+  const [hostAnswer] = solvePrompt(hostQuestion);
+  game.command(host, { type: 'answer', question: hostQuestion.id, values: [String(Number(hostAnswer) % 3 + 1)] });
+  const missed = expectPresent(game.snapshot(host).mathReview);
+  assert.equal(missed.reason, 'wrong-answer');
+  assert.equal(missed.quiz, true);
+  assert.equal(game.snapshot(guest).mathReview, null);
+  assert.deepEqual(game.snapshot(guest).question, guestQuestion);
+
+  game.command(guest, { type: 'answer', question: guestQuestion.id, values: solvePrompt(guestQuestion) });
+  assert.equal(game.snapshot(host).enemies.find(enemy => enemy.id === target.id)?.shield,
+    target.shield - weaponDamage(STARTING_WEAPON.level));
+  assert.deepEqual(game.snapshot(host).mathReview, missed);
+  game.command(host, { type: 'continue-math-review', question: hostQuestion.id });
+  game.tick(1.1);
+  const retry = expectPresent(game.snapshot(host).question);
+  assert.notEqual(retry.expressions[0], hostQuestion.expressions[0]);
+  assert.ok(retry.quiz);
+  game.tick(retry.deadline - game.snapshot(host).time + 0.05);
+  const expired = expectPresent(game.snapshot(host).mathReview);
+  assert.equal(expired.quiz, true);
+  assert.equal(expired.reason, 'timeout');
+  assert.equal(expired.problems[0].submitted, null);
+  assert.ok(expired.problems[0].solution.annotation?.note);
+});
+
 void test('the leader selects the Gallery and its first layout matches Normal at grade one', () => {
   const [host, guest] = crew;
   const game = new GameSession({ code: 'ABC234', seed: () => 517 });

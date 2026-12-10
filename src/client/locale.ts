@@ -21,6 +21,7 @@ export const language = savedLanguage();
 export const languageQuery = isLanguage(fromUrl) ? `?lang=${fromUrl}` : '';
 export const t = createTranslator(catalogs[language]);
 const quantities = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
+const quizChoices = new Intl.NumberFormat(language, { maximumFractionDigits: 3 });
 const percentages = new Intl.NumberFormat(language, { style: 'percent' });
 const plurals = new Intl.PluralRules(language);
 const durationFormats = new Map<number, Intl.NumberFormat>();
@@ -29,6 +30,10 @@ const dialogueField = { en: 'text', fr: 'textFr' } as const satisfies Record<Lan
 
 export function numberLabel(value: number): string {
   return quantities.format(value);
+}
+
+export function quizChoiceLabel(value: number): string {
+  return quizChoices.format(value);
 }
 
 export function percentLabel(value: number): string {

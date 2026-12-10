@@ -3,16 +3,19 @@ import { BOMB } from '../shared/math-bomb.ts';
 import type { FastMathTier } from '../shared/fast-math.ts';
 import { clamp, pilotDamageScale } from '../shared/model.ts';
 import type { QuestionView } from '../shared/model.ts';
-import { keyShortcuts, primaryKey } from './control-guide.ts';
-import { escapeHtml, requireElement } from './dom.ts';
+import { keycap, keyShortcuts, primaryKey } from './control-guide.ts';
+import { cycleButtonFocus, escapeHtml, requireElement } from './dom.ts';
 import { fastMathPoints, fastMathTierName } from './fast-math-hud.ts';
-import { numberLabel, secondsLabel, t, wireLabel } from './locale.ts';
+import { keyboardBindings, KEYBOARD_KEYS } from './keyboard.ts';
+import { numberLabel, quizChoiceLabel, secondsLabel, t, wireLabel } from './locale.ts';
 import { NumberTargetInput } from './number-target.ts';
 import { pickupIconMarkup, weaponLabel } from './pickup-icons.ts';
 
 const FAST_MATH_COLORS: Readonly<Record<FastMathTier, string>> = {
   basic: WEAPON_DETAILS.addition.color, standard: WEAPON_DETAILS.multiplication.color, expert: WEAPON_DETAILS.priority.color,
 };
+const QUIZ_KEYS = keyboardBindings.quizChoice;
+const QUIZ_HINT = t('orbit.quiz.hint', { keys: `${KEYBOARD_KEYS[QUIZ_KEYS[0]].key}–${KEYBOARD_KEYS[QUIZ_KEYS[2]].key}` });
 
 export function mathConsoleMarkup(): string {
   return `
@@ -54,14 +57,17 @@ export class MathConsole {
   private readonly hint: HTMLElement;
   private readonly timerFill: HTMLElement;
   private readonly timerLabel: HTMLElement;
+  private readonly send: SendAnswer;
   private readonly blocked: () => boolean;
   private question: QuestionView | null = null;
   private pending = false;
   private numberTarget: NumberTargetInput | null = null;
+  private quizButtons: HTMLButtonElement[] = [];
   private lastAnswer: HTMLInputElement | null = null;
 
   constructor(root: HTMLElement, send: SendAnswer, blocked: () => boolean) {
     this.root = root;
+    this.send = send;
     this.blocked = blocked;
     this.form = requireElement(root, '#math-form', HTMLFormElement);
     this.fire = requireElement(root, '#math-submit', HTMLButtonElement);
@@ -73,15 +79,9 @@ export class MathConsole {
 
     this.form.addEventListener('submit', event => {
       event.preventDefault();
-      const id = this.question?.id;
-      if (id === undefined || this.fire.disabled || this.blocked()) return;
+      if (this.fire.disabled) return;
       const values = this.numberTarget ? this.numberTarget.values : this.inputs().map(input => input.value);
-      if (!values) return;
-      // The local connection can acknowledge a shot during the send call.
-      if (send(id, values) && this.question?.id === id) {
-        this.pending = true;
-        this.updateMathSubmit();
-      }
+      if (values) this.submit(values);
     });
     this.equations.addEventListener('focusin', event => {
       if (event.target instanceof HTMLInputElement) this.lastAnswer = event.target;
@@ -93,8 +93,23 @@ export class MathConsole {
   private element(id: string): HTMLElement { return requireElement(this.root, `#${id}`); }
   private inputs(): HTMLInputElement[] { return [...this.equations.querySelectorAll('input')]; }
 
+  private submit(values: string[], id = this.question?.id): void {
+    const question = this.question;
+    if (!question || id !== question.id || this.pending || this.blocked()) return;
+    // The local connection can acknowledge a shot during the send call.
+    if (this.send(question.id, values) && this.question === question) {
+      this.pending = true;
+      this.updateMathSubmit();
+    }
+  }
+
   requestSubmit(): void {
-    if (!this.question || this.fire.disabled || this.blocked()) return;
+    if (!this.question || this.blocked()) return;
+    if (this.question.quiz) {
+      this.quizButtons.find(button => button === document.activeElement)?.click();
+      return;
+    }
+    if (this.fire.disabled) return;
     if (this.question.weapon === 'bomb') {
       const inputs = this.inputs();
       const current = this.lastAnswer ? inputs.indexOf(this.lastAnswer) : -1;
@@ -116,6 +131,10 @@ export class MathConsole {
 
   restoreFocus(): boolean {
     if (!this.question || this.blocked()) return false;
+    if (this.question.quiz) {
+      if (!this.form.contains(document.activeElement)) this.element('quiz-question').focus({ preventScroll: true });
+      return true;
+    }
     if (this.numberTarget) {
       if (!this.form.contains(document.activeElement)) this.numberTarget.focus();
       return true;
@@ -127,6 +146,7 @@ export class MathConsole {
 
   cycleFocus(step: -1 | 1): boolean {
     if (!this.question || this.blocked()) return false;
+    if (this.question.quiz) return Boolean(cycleButtonFocus(this.equations, step));
     const inputs = this.inputs();
     if (!inputs.length) return false;
     const index = inputs.indexOf(this.lastAnswer ?? inputs[0]);
@@ -146,6 +166,10 @@ export class MathConsole {
     this.updateMathSubmit();
   }
 
+  chooseQuizAnswer(choice: number): void {
+    this.quizButtons[choice - 1]?.click();
+  }
+
   frame(time: number): void {
     const question = this.question;
     if (!question) return;
@@ -157,7 +181,8 @@ export class MathConsole {
   }
 
   private updateMathSubmit(): void {
-    this.fire.disabled = this.pending || Boolean(this.numberTarget && !this.numberTarget.values);
+    this.fire.disabled = this.fire.hidden || this.pending || Boolean(this.numberTarget && !this.numberTarget.values);
+    for (const button of this.quizButtons) button.disabled = this.pending;
   }
 
   render(question: QuestionView | null, inSpacesuit: boolean,
@@ -170,6 +195,7 @@ export class MathConsole {
     if (!question) {
       this.pending = false;
       this.numberTarget = null;
+      this.quizButtons = [];
       this.lastAnswer = null;
       return;
     }
@@ -180,7 +206,8 @@ export class MathConsole {
     const tier = fastMath?.tier;
     setText(this.damage, fastMath ? fastMathPoints(fastMath.pointsPerTarget) :
       t(isBomb ? 'weapon.bombDamage' : 'weapon.hitDamage', { damage: numberLabel(damage * scale) }));
-    setText(this.hint, isBomb || question.quiz ? wireLabel(question.hint) : question.numberTarget ? t('fastMath.targetHint') :
+    setText(this.hint, question.quiz ? QUIZ_HINT :
+      isBomb ? wireLabel(question.hint) : question.numberTarget ? t('fastMath.targetHint') :
         question.lesson?.example && question.lesson.skill !== 'two-numbers' ? wireLabel(question.hint) : '');
     // Keep an open answer and its focus through mid-question ejection.
     if (previous?.id === question.id) return;
@@ -189,8 +216,9 @@ export class MathConsole {
     box.style.setProperty('--rank', color);
     box.dataset.bomb = String(isBomb);
     box.dataset.quiz = String(Boolean(question.quiz));
-    const title = isBomb ? t('math.bombActive') : weapon ? weaponLabel(weapon) : fastMathTierName(tier ?? 'basic');
-    const icon = isBomb ? pickupIconMarkup('bomb') : weapon ? pickupIconMarkup(weapon.kind) : '';
+    const title = question.quiz && weapon ? t('weapon.rankName', { name: t('boss.name.numberNerd'), rank: weapon.level }) :
+      isBomb ? t('math.bombActive') : weapon ? weaponLabel(weapon) : fastMathTierName(tier ?? 'basic');
+    const icon = isBomb ? pickupIconMarkup('bomb') : weapon && !question.quiz ? pickupIconMarkup(weapon.kind) : '';
     this.element('math-weapon').innerHTML = `${icon}<span>${title}</span>`;
     const skill = question.lesson?.skill;
     const titleAddsContext = question.weapon === 'fast-math' || skill === 'distribution' || skill === 'difference-of-squares' ||
@@ -203,25 +231,13 @@ export class MathConsole {
     this.element('math-example').hidden = !example;
     this.element('example-expression').textContent = example ?? '';
     setText(this.element('math-submit-label'), isBomb ? t('math.detonate') : t('controls.fire'));
+    this.fire.hidden = Boolean(question.quiz);
+    this.quizButtons = [];
     this.numberTarget = question.numberTarget ?
       new NumberTargetInput(question.numberTarget, tile => { this.toggleTile(tile); }) : null;
     if (this.numberTarget) this.equations.replaceChildren(this.numberTarget.element);
-    else if (question.quiz) {
-      this.equations.innerHTML = `<p class="quiz-question" id="quiz-question">${escapeHtml(wireLabel(question.expressions[0]))}</p>
-        <div class="quiz-row">
-          <div class="quiz-choices">${question.quiz.choices.map((choice, index) =>
-            `<button type="button" class="quiz-choice" data-choice="${index + 1}"><b>${index + 1}</b> ${escapeHtml(choice)}</button>`).join('')}</div>
-          <input type="text" inputmode="numeric" maxlength="1" autocomplete="off" required
-            aria-label="${t('orbit.quiz.answer')}" aria-describedby="quiz-question hint" placeholder="?">
-        </div>`;
-      const answer = requireElement(this.equations, 'input', HTMLInputElement);
-      for (const choice of this.equations.querySelectorAll<HTMLButtonElement>('.quiz-choice')) {
-        choice.addEventListener('click', () => {
-          answer.value = choice.dataset.choice ?? '';
-          this.requestSubmit();
-        });
-      }
-    } else this.equations.innerHTML = question.expressions.map((expression, index) => {
+    else if (question.quiz) this.renderQuiz(question, question.quiz.choices);
+    else this.equations.innerHTML = question.expressions.map((expression, index) => {
       const label = isBomb ? t('math.numberedAnswer', { number: index + 1 }) : t('math.answer');
       return `<label class="equation"><span id="expression-${index}" class="expression">${escapeHtml(expression)}</span>
         <span class="equals" aria-hidden="true">${question.lesson?.skill === 'linear-equation' ? '→ x =' : '='}</span><input aria-label="${label}" aria-describedby="expression-${index} hint" type="text" inputmode="numeric" maxlength="10" autocomplete="off" spellcheck="false" required placeholder="?"></label>`;
@@ -231,4 +247,16 @@ export class MathConsole {
     this.restoreFocus();
   }
 
+  private renderQuiz(question: QuestionView, choices: readonly number[]): void {
+    this.equations.innerHTML = `<p class="quiz-question" id="quiz-question" tabindex="-1">${escapeHtml(wireLabel(question.expressions[0]))}</p>
+      <div class="quiz-choices" role="group" aria-labelledby="quiz-question" aria-describedby="hint">
+        ${choices.map((choice, index) => `<button type="button" class="quiz-choice" aria-keyshortcuts="${KEYBOARD_KEYS[QUIZ_KEYS[index]].key}">
+          ${keycap(QUIZ_KEYS[index])}<strong>${quizChoiceLabel(choice)}</strong>
+        </button>`).join('')}
+      </div>`;
+    this.quizButtons = [...this.equations.querySelectorAll<HTMLButtonElement>('.quiz-choice')];
+    this.quizButtons.forEach((button, index) => {
+      button.addEventListener('click', () => { this.submit([String(index + 1)], question.id); });
+    });
+  }
 }

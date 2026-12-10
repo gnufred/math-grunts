@@ -8,8 +8,9 @@ import { rollCompetency } from './autopilot-profile.ts';
 import { STARTING_LOADOUT, STARTING_WEAPON } from '../shared/weapons.ts';
 import type { WeaponLoadout } from '../shared/weapons.ts';
 import type { WeaponPractice } from './weapon-curriculum.ts';
+import { createQuestionSource } from './math-tunnel.ts';
 import type { QuestionSource, WeaponCycle } from './math-tunnel.ts';
-import { randomFor, seededRandom } from './random.ts';
+import { randomFor } from './random.ts';
 
 const PILOT_ORDER = Object.keys(PILOTS) as PilotId[];
 const FORMATION_X = [0, -0.75, 0.75, 1.5];
@@ -141,7 +142,7 @@ export class CrewRoster {
       resetLoadout(seat);
       seat.x = FORMATION_X[index];
       seat.y = 0;
-      seat.questions = { random: randomFor(seed, `math:${pilot}`), previous: [] };
+      seat.questions = createQuestionSource(seed, pilot);
       seat.touchingWall = false;
       seat.wallReadyAt = 0;
       seat.debrisHits.clear();
@@ -167,7 +168,7 @@ export class CrewRoster {
       weapons: STARTING_LOADOUT, launchWeapons: STARTING_LOADOUT, nextWeapon: STARTING_WEAPON.kind, bomb: false,
       connected: reserved, ready, fastMathTier: 'basic', steering: NEUTRAL, raceControls: NEUTRAL_RACE,
       weaponCycle: { mode: 'rearming', readyAt: 0 },
-      practice: {}, questions: { random: seededRandom(0), previous: [] },
+      practice: {}, questions: createQuestionSource(0, pilot),
       touchingWall: false, wallReadyAt: 0, debrisHits: new Set(),
     };
     this.seats.set(id, seat);

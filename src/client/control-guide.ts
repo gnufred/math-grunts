@@ -42,6 +42,7 @@ const guide: Readonly<Record<GuideSection, { title: PlainMessageKey; rows: reado
       { actions: ['submitMath'], label: 'controls.submitAnswers', detail: 'controls.submitDetail' },
       { actions: ['focusNext', 'focusPrevious'], label: 'controls.answerFocus',
         detail: 'controls.answerFocusDetail' },
+      { actions: ['quizChoice'], label: 'controls.quizChoice', detail: 'controls.quizChoiceDetail' },
       { actions: ['continue'], label: 'common.continue', detail: 'controls.continueDetail' },
       { actions: ['rankDown', 'rankUp'], label: 'weapon.adjustRank', detail: 'controls.adjustRankDetail' },
       { actions: ['bomb'], label: 'weapon.deployBomb', detail: 'controls.deployBombDetail' },

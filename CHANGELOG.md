@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 41.0.0
+
+- Restore Number Nerd’s bilingual pop quiz in Level 2. Choose directly with the answer buttons or the number keys 1–3.
+- Each pilot draws from a shuffled deck of twelve trivia questions. A miss or timeout reveals the correct choice and its explanation. Weapon rank still determines damage.
+- Use room protocol 46 for the trivia prompts and reviews.
+
 ## 40.0.0
 
 - Eject into a spacesuit with 25 shield and a quarter of ship damage. Suits use the same collisions, targeting, and controls as ships in every flight mode.

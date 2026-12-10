@@ -75,7 +75,7 @@ function cockpit(state: Snapshot) {
     dialogue: state.dialogue ? { id: state.dialogue.id, speaker: state.dialogue.speaker } : undefined,
     repairAt: state.stage?.repairAt,
     prompt: prompt ? { id: prompt.id, weapon: prompt.weapon, expressions: prompt.expressions.length ? prompt.expressions : undefined,
-      target: prompt.numberTarget, secondsLeft: rounded(Math.max(0, prompt.deadline - state.time)) } : undefined,
+      choices: prompt.quiz?.choices, target: prompt.numberTarget, secondsLeft: rounded(Math.max(0, prompt.deadline - state.time)) } : undefined,
     review: review ? { question: review.questionId, reason: review.reason, answers: review.problems.map(problem => ({
       expression: problem.solution.expression, answer: problem.solution.answer,
     })) } : undefined,
