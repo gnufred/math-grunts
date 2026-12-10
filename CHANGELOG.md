@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 30.2.0
+
+- The Junk Yard uses the Music Garage's campaign picker. Browse the Salvage Run and Orbital Collection rosters, including the Relay Skimmer and Array Marshal. The level, model, and camera preset travel together in shared links.
+
 ## 30.1.0
 
 - Level 2 gets five original MIDI cues for orbital flight, the Gallery, air races, bosses, and the debrief. The score uses techno kicks, breakbeat fills, resonant bass, and a piano-led boss theme.

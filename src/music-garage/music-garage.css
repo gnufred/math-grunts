@@ -97,15 +97,8 @@ a { color: inherit; }
 .collection-heading { display: grid; gap: 8px; padding: 13px 15px 11px; }
 .garage-tracks h2 { margin: 0; font-size: 1rem; }
 #garage-collection {
-  width: 100%;
-  min-width: 0;
-  min-height: 40px;
-  padding: 6px 9px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  color: var(--paper);
-  background: #302830;
-  font-size: .86rem;
+  --campaign-picker-border: var(--line);
+  --campaign-picker-surface: #302830;
 }
 .track-buttons { display: grid; max-height: min(52vh, 440px); overflow-y: auto; }
 .track {

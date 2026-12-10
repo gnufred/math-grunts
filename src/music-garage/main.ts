@@ -1,5 +1,6 @@
 import './music-garage.css';
 import { CueAudio } from '../client/audio.ts';
+import { campaignLevelOptions } from '../client/campaign-picker.ts';
 import { requireElement } from '../client/dom.ts';
 import { language, languageQuery, t } from '../client/locale.ts';
 import { MUSIC, MUSIC_IDS } from '../client/music/catalog.ts';
@@ -7,7 +8,6 @@ import type { MusicId } from '../client/music/catalog.ts';
 import { MusicPlayer } from '../client/music/player.ts';
 import { bindSoundVolume } from '../client/sound-preferences.ts';
 import { SITE_BASE } from '../client/site.ts';
-import { CAMPAIGN_LEVELS } from '../shared/campaign.ts';
 import { GarageScene } from './garage-scene.ts';
 
 const root = requireElement(document, '#music-garage');
@@ -15,10 +15,7 @@ document.documentElement.lang = language;
 document.title = `${t('music.garage')} · MATH GRUNTS`;
 document.querySelector('meta[name="description"]')?.setAttribute('content', t('music.description'));
 
-const levelOptions = CAMPAIGN_LEVELS.flatMap(level => {
-  if (!('title' in level) || !MUSIC_IDS.some(id => MUSIC[id].collection === level.number)) return [];
-  return [`<option value="${level.number}">${t('campaign.level', { level: level.number })} · ${t(level.title)}</option>`];
-}).join('');
+const levelOptions = campaignLevelOptions(level => MUSIC_IDS.some(id => MUSIC[id].collection === level));
 
 root.innerHTML = `
   <header class="garage-header">
@@ -49,7 +46,7 @@ root.innerHTML = `
       <section class="garage-tracks" aria-labelledby="garage-tracks-label">
         <div class="collection-heading">
           <h2 id="garage-tracks-label">${t('music.tracklist')}</h2>
-          <select id="garage-collection" aria-label="${t('music.collection')}">
+          <select id="garage-collection" class="campaign-picker" aria-label="${t('music.collection')}">
             <option value="all">${t('music.allTracks')}</option>
             ${levelOptions}
             <option value="shared">${t('music.sharedTracks')}</option>

@@ -2,6 +2,8 @@ import { SHIP_DESIGNS } from '../client/ships/designs.ts';
 import { ENEMIES } from '../game/encounter.ts';
 import { BOSS_NAME_KEYS } from '../shared/boss-encounters.ts';
 import type { BossId } from '../shared/boss-encounters.ts';
+import { LEVEL_ONE, LEVEL_TWO } from '../shared/campaign.ts';
+import type { CampaignLevelNumber } from '../shared/campaign.ts';
 import type { PlainMessageKey } from '../shared/i18n/translate.ts';
 import { PILOTS } from '../shared/model.ts';
 import type { EnemyKind, PilotId } from '../shared/model.ts';
@@ -35,6 +37,7 @@ export type ExhibitGroup = keyof typeof GROUPS;
 export type Animation = keyof typeof ANIMATIONS;
 type ArmedBoss = Exclude<BossId, 'spider'>;
 type Patrol = Exclude<EnemyKind, ArmedBoss>;
+type ExhibitLevels = 'shared' | readonly CampaignLevelNumber[];
 type Subject =
   | { kind: 'ship'; pilot: PilotId }
   | { kind: 'patrol'; enemy: Patrol }
@@ -44,6 +47,7 @@ type Subject =
 export interface Exhibit {
   id: string;
   group: ExhibitGroup;
+  levels: ExhibitLevels;
   subject: Subject;
   name: string | { key: PlainMessageKey };
   subtitle?: PlainMessageKey;
@@ -52,10 +56,15 @@ export interface Exhibit {
   clips: readonly [Animation, ...Animation[]];
 }
 
+const SALVAGE_RUN = [LEVEL_ONE.number] as const;
+const ORBITAL_COLLECTION = [LEVEL_TWO.number] as const;
+const BOTH_LEVELS = [LEVEL_ONE.number, LEVEL_TWO.number] as const;
+
 const pilots = Object.keys(PILOTS) as PilotId[];
 const ships: Exhibit[] = pilots.map(pilot => ({
   id: pilot,
   group: 'ships',
+  levels: 'shared',
   subject: { kind: 'ship', pilot },
   name: SHIP_DESIGNS[pilot].name,
   subtitle: SHIP_DESIGNS[pilot].classKey,
@@ -64,34 +73,34 @@ const ships: Exhibit[] = pilots.map(pilot => ({
   clips: ['drift', 'roll', 'boost', 'brake'],
 }));
 
-const patrolDescriptions: Record<Patrol, PlainMessageKey> = {
-  auditor: 'junkYard.description.auditor',
-  printer: 'junkYard.description.printer',
-  goose: 'junkYard.description.goose',
-  cutlet: 'junkYard.description.cutlet',
-  'sun-harvester': 'junkYard.description.sunHarvester',
-  'scrap-tug': 'junkYard.description.scrapTug',
-  'grok-drone': 'junkYard.description.grokDrone',
-  'relay-skimmer': 'junkYard.description.relaySkimmer',
+const patrolDetails: Record<Patrol, Pick<Exhibit, 'description' | 'levels'>> = {
+  auditor: { description: 'junkYard.description.auditor', levels: SALVAGE_RUN },
+  printer: { description: 'junkYard.description.printer', levels: SALVAGE_RUN },
+  goose: { description: 'junkYard.description.goose', levels: SALVAGE_RUN },
+  cutlet: { description: 'junkYard.description.cutlet', levels: SALVAGE_RUN },
+  'sun-harvester': { description: 'junkYard.description.sunHarvester', levels: ORBITAL_COLLECTION },
+  'scrap-tug': { description: 'junkYard.description.scrapTug', levels: ORBITAL_COLLECTION },
+  'grok-drone': { description: 'junkYard.description.grokDrone', levels: ORBITAL_COLLECTION },
+  'relay-skimmer': { description: 'junkYard.description.relaySkimmer', levels: ORBITAL_COLLECTION },
 };
-const patrols: Exhibit[] = (Object.keys(patrolDescriptions) as Patrol[]).map(enemy => ({
+const patrols: Exhibit[] = (Object.keys(patrolDetails) as Patrol[]).map(enemy => ({
+  ...patrolDetails[enemy],
   id: enemy,
   group: 'enemies',
   subject: { kind: 'patrol', enemy },
   name: { key: ENEMIES[enemy].nameKey },
-  description: patrolDescriptions[enemy],
   color: ENEMIES[enemy].color,
   clips: ['patrol', 'charge'],
 }));
 
-const bossDemonstrations: Record<ArmedBoss, { description: PlainMessageKey; clip: Animation }> = {
-  warden: { description: 'junkYard.description.warden', clip: 'shutters' },
-  compound: { description: 'junkYard.description.compound', clip: 'rings' },
-  moon: { description: 'junkYard.description.moon', clip: 'split' },
-  'number-nerd': { description: 'junkYard.description.numberNerd', clip: 'exam' },
-  'array-marshal': { description: 'junkYard.description.arrayMarshal', clip: 'shutters' },
-  elon: { description: 'junkYard.description.elon', clip: 'deploy' },
-  'repo-tug': { description: 'junkYard.description.repoTug', clip: 'brace' },
+const bossDemonstrations: Record<ArmedBoss, Pick<Exhibit, 'description' | 'levels'> & { clip: Animation }> = {
+  warden: { description: 'junkYard.description.warden', levels: SALVAGE_RUN, clip: 'shutters' },
+  compound: { description: 'junkYard.description.compound', levels: SALVAGE_RUN, clip: 'rings' },
+  moon: { description: 'junkYard.description.moon', levels: SALVAGE_RUN, clip: 'split' },
+  'number-nerd': { description: 'junkYard.description.numberNerd', levels: ORBITAL_COLLECTION, clip: 'exam' },
+  'array-marshal': { description: 'junkYard.description.arrayMarshal', levels: ORBITAL_COLLECTION, clip: 'shutters' },
+  elon: { description: 'junkYard.description.elon', levels: ORBITAL_COLLECTION, clip: 'deploy' },
+  'repo-tug': { description: 'junkYard.description.repoTug', levels: BOTH_LEVELS, clip: 'brace' },
 };
 const bosses: Exhibit[] = (Object.keys(bossDemonstrations) as ArmedBoss[]).map(enemy => ({
   id: enemy,
@@ -99,6 +108,7 @@ const bosses: Exhibit[] = (Object.keys(bossDemonstrations) as ArmedBoss[]).map(e
   subject: { kind: 'boss', enemy },
   name: { key: BOSS_NAME_KEYS[enemy] },
   description: bossDemonstrations[enemy].description,
+  levels: bossDemonstrations[enemy].levels,
   color: ENEMIES[enemy].color,
   clips: [bossDemonstrations[enemy].clip, 'charge'],
 }));
@@ -109,6 +119,7 @@ export const EXHIBITS: readonly Exhibit[] = [
   {
     id: 'repo-clamp',
     group: 'enemies',
+    levels: SALVAGE_RUN,
     subject: { kind: 'repo-clamp' },
     name: { key: 'junkYard.repoClamp' },
     description: 'junkYard.description.repoClamp',
@@ -119,6 +130,7 @@ export const EXHIBITS: readonly Exhibit[] = [
   {
     id: 'iss',
     group: 'landmarks',
+    levels: ORBITAL_COLLECTION,
     subject: { kind: 'iss' },
     name: { key: 'junkYard.iss' },
     description: 'junkYard.description.iss',
@@ -128,6 +140,7 @@ export const EXHIBITS: readonly Exhibit[] = [
   {
     id: 'spider',
     group: 'bosses',
+    levels: BOTH_LEVELS,
     subject: { kind: 'spider' },
     name: { key: BOSS_NAME_KEYS.spider },
     description: 'junkYard.description.spider',
@@ -135,3 +148,12 @@ export const EXHIBITS: readonly Exhibit[] = [
     clips: ['sweep', 'cell'],
   },
 ];
+
+export function exhibitsForLevel(level?: CampaignLevelNumber): readonly Exhibit[] {
+  return level === undefined ? EXHIBITS : EXHIBITS.filter(exhibit => exhibit.levels === 'shared' || exhibit.levels.includes(level));
+}
+
+export function selectExhibit(exhibits: readonly Exhibit[], group: ExhibitGroup, preferred?: Exhibit): Exhibit {
+  if (preferred?.group === group && exhibits.includes(preferred)) return preferred;
+  return exhibits.find(exhibit => exhibit.group === group) ?? exhibits.find(exhibit => exhibit.group === 'enemies') ?? exhibits[0];
+}

@@ -1,0 +1,11 @@
+.campaign-picker {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 9px;
+  border: 1px solid var(--campaign-picker-border);
+  border-radius: 3px;
+  color: inherit;
+  background: var(--campaign-picker-surface);
+  font-size: .86rem;
+}

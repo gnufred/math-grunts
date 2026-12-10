@@ -166,7 +166,7 @@ Press **Enter**, **Space**, or **Fire** to submit a typed answer or a complete t
 
 ## Junk Yard
 
-Open **Junk Yard** from the launch bay to browse the crew’s ships, enemy patrols, and bosses. Each model has a description and animations from the game. Drag to orbit, scroll or pinch to zoom, or choose a camera view. The address holds the selected model and camera preset so you can share a view, for example `/junk-yard/?model=spider&view=front`.
+Open **Junk Yard** from the launch bay and choose a campaign level to browse its enemies, bosses, and landmarks. The Spider and Foreclosure Tug appear in both levels. Each model has a description and animations from the game. Drag to orbit, scroll or pinch to zoom, or choose a camera view. You can share the level, model, and camera together with `/junk-yard/?model=array-marshal&view=front&level=2`.
 
 ## Music Garage
 

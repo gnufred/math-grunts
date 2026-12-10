@@ -1,8 +1,8 @@
 import { LEVEL_ONE, LEVEL_TWO } from '../../shared/campaign.ts';
-import type { CAMPAIGN_LEVELS } from '../../shared/campaign.ts';
+import type { CampaignLevelNumber } from '../../shared/campaign.ts';
 import type { PlainMessageKey } from '../../shared/i18n/translate.ts';
 
-type MusicCollection = Extract<typeof CAMPAIGN_LEVELS[number], { title: PlainMessageKey }>['number'] | 'shared';
+type MusicCollection = CampaignLevelNumber | 'shared';
 interface MusicTrack { title: PlainMessageKey; mode: PlainMessageKey; collection: MusicCollection; url: string }
 
 export const MUSIC = {

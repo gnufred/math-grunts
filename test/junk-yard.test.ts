@@ -3,10 +3,12 @@ import { test } from 'node:test';
 import { Box3, Vector3 } from 'three';
 import { releaseModel } from '../src/client/release-model.ts';
 import { ENEMIES } from '../src/game/encounter.ts';
-import { EXHIBITS } from '../src/junk-yard/catalog.ts';
+import { EXHIBITS, exhibitsForLevel } from '../src/junk-yard/catalog.ts';
+import type { ExhibitGroup } from '../src/junk-yard/catalog.ts';
 import { inspectionParams, readInspection } from '../src/junk-yard/inspection.ts';
 import { previewExhibit } from '../src/junk-yard/preview.ts';
 import { BOSS_NAME_KEYS } from '../src/shared/boss-encounters.ts';
+import type { CampaignLevelNumber } from '../src/shared/campaign.ts';
 import { PILOTS } from '../src/shared/model.ts';
 
 void test('the Junk Yard covers every pilot ship, encounter model, and boss', () => {
@@ -30,6 +32,34 @@ void test('the Junk Yard covers every pilot ship, encounter model, and boss', ()
     }
     releaseModel(preview.rig);
   }
+});
+
+void test('the two campaign rosters include their enemies and bosses plus the shared fleet', () => {
+  const ids = (level: CampaignLevelNumber, group: ExhibitGroup) =>
+    exhibitsForLevel(level).filter(exhibit => exhibit.group === group).map(exhibit => exhibit.id).sort();
+  assert.deepEqual(ids(1, 'enemies'), ['auditor', 'cutlet', 'goose', 'printer', 'repo-clamp']);
+  assert.deepEqual(ids(2, 'enemies'), ['grok-drone', 'relay-skimmer', 'scrap-tug', 'sun-harvester']);
+  assert.deepEqual(ids(1, 'bosses'), ['compound', 'moon', 'repo-tug', 'spider', 'warden']);
+  assert.deepEqual(ids(2, 'bosses'), ['array-marshal', 'elon', 'number-nerd', 'repo-tug', 'spider']);
+  assert.deepEqual(ids(1, 'ships'), Object.keys(PILOTS).sort());
+  assert.deepEqual(ids(2, 'ships'), ids(1, 'ships'));
+  assert.deepEqual(ids(1, 'landmarks'), []);
+  assert.deepEqual(ids(2, 'landmarks'), ['iss']);
+});
+
+void test('a filtered exhibit link keeps its model and camera and opens an available exhibit after a mismatch', () => {
+  const direct = readInspection(new URLSearchParams('model=array-marshal&view=front&level=2'));
+  assert.equal(direct.exhibit.id, 'array-marshal');
+  assert.equal(direct.view, 'front');
+  assert.equal(direct.level, 2);
+  assert.equal(inspectionParams(direct.exhibit.id, direct.view, 'fr', direct.level).toString(),
+    'model=array-marshal&view=front&level=2&lang=fr');
+
+  const wrongLevel = readInspection(new URLSearchParams('model=array-marshal&view=rear&level=1'));
+  assert.equal(wrongLevel.exhibit.id, 'warden');
+  assert.equal(wrongLevel.view, 'rear');
+  assert.equal(readInspection(new URLSearchParams('level=2')).exhibit.id, 'sun-harvester');
+  assert.equal(readInspection(new URLSearchParams('level=3')).level, undefined);
 });
 
 void test('old hull links keep the model and camera while editor settings are dropped', () => {

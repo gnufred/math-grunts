@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Junk Yard level picker in 30.2.0
+
+Choosing a level from Ships opens that level's Enemies tab. The boss roster includes the two encounters shared by both campaigns. A model that matches the new filter keeps its current pose and animation. The level is saved alongside the current model and camera preset so the same view opens from a shared link.
+
+Chromium verified both rosters, the orbital landmark, the Relay Skimmer and Array Marshal models, and the French model and level pickers at 320 pixels. Older ship links still opened their saved camera. The same campaign picker styles and labels worked in the Music Garage, where the Level 2 Gallery cue played through the jukebox. Strict lint, 151 tests, the package archive, and the Pages build passed.
+
 ## Orbital MIDI score in 30.1.0
 
 The first render put the debrief at about the same loudness as the boss track. Lower MIDI channel levels gave **Downlink at Dawn** more room to settle. The final Gallery mix measured −18.9 LUFS with a −3.3 dB true peak. The debrief measured −19.7 LUFS with a −6.0 dB true peak. All five loops held the 144 BPM grid, with a boundary jump below 0.002 in the browser's normalized samples.

@@ -93,6 +93,12 @@ button, select { cursor: pointer; }
   background: var(--yard-panel);
 }
 
+.yard-level { padding: 9px; border-bottom: 1px solid var(--yard-line); }
+#yard-level {
+  --campaign-picker-border: var(--yard-line);
+  --campaign-picker-surface: var(--yard-surface);
+}
+
 .yard-groups, .yard-views, .yard-clips { display: flex; flex-wrap: wrap; gap: 5px; }
 .yard-groups { padding: 9px; border-bottom: 1px solid var(--yard-line); }
 .yard-groups button { flex: 1 1 auto; }

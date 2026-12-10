@@ -1,11 +1,12 @@
 import './junk-yard.css';
+import { campaignLevelOptions } from '../client/campaign-picker.ts';
 import { requireElement } from '../client/dom.ts';
 import { language, languageQuery, t } from '../client/locale.ts';
 import { SITE_BASE } from '../client/site.ts';
 import { PILOTS } from '../shared/model.ts';
-import { ANIMATIONS, EXHIBITS, GROUPS } from './catalog.ts';
+import { ANIMATIONS, exhibitsForLevel, GROUPS, selectExhibit } from './catalog.ts';
 import type { Animation, Exhibit, ExhibitGroup } from './catalog.ts';
-import { inspectionParams, readInspection, VIEWS } from './inspection.ts';
+import { inspectionParams, readExhibitLevel, readInspection, VIEWS } from './inspection.ts';
 import type { View } from './inspection.ts';
 import { JunkYardViewer } from './viewer.ts';
 
@@ -15,9 +16,12 @@ const views = Object.keys(VIEWS) as View[];
 const params = new URLSearchParams(location.search);
 const initial = readInspection(params);
 let group = initial.exhibit.group;
-let selected = initial.exhibit;
+let selected: Exhibit | undefined;
 let view = initial.view;
+let level = initial.level;
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const levelOptions = campaignLevelOptions(number => exhibitsForLevel(number).some(exhibit => exhibit.levels !== 'shared'));
 
 document.documentElement.lang = language;
 document.title = `${t('app.junkYard')} · MATH GRUNTS`;
@@ -34,6 +38,12 @@ root.innerHTML = `
     </div>
     <div class="yard-layout">
       <aside class="yard-index" aria-label="${t('junkYard.catalog')}">
+        <div class="yard-level">
+          <select id="yard-level" class="campaign-picker" aria-label="${t('junkYard.level')}">
+            <option value="all">${t('junkYard.allLevels')}</option>
+            ${levelOptions}
+          </select>
+        </div>
         <div class="yard-groups" role="group" aria-label="${t('junkYard.categories')}">
           ${groups.map(id => `<button type="button" aria-pressed="false" data-group="${id}">${t(GROUPS[id])}</button>`).join('')}
         </div>
@@ -72,6 +82,7 @@ root.innerHTML = `
 const get = (id: string) => requireElement(root, `#${id}`);
 const list = get('yard-list');
 const picker = requireElement(root, '#yard-picker', HTMLSelectElement);
+const levelPicker = requireElement(root, '#yard-level', HTMLSelectElement);
 const clips = get('yard-clips');
 const play = get('yard-play');
 const canvas = requireElement(root, '#yard-canvas', HTMLCanvasElement);
@@ -109,8 +120,9 @@ function updateViewButtons(): void {
 }
 
 function updateAddress(): void {
+  if (!selected) return;
   const url = new URL(location.href);
-  url.search = inspectionParams(selected.id, view, params.get('lang')).toString();
+  url.search = inspectionParams(selected.id, view, params.get('lang'), level).toString();
   if (url.href !== location.href) history.replaceState(null, '', url);
 }
 
@@ -122,17 +134,22 @@ function setClip(id: Animation): void {
 }
 
 function showExhibit(exhibit: Exhibit): void {
-  selected = exhibit;
   picker.value = exhibit.id;
+  for (const element of list.querySelectorAll('button')) {
+    element.setAttribute('aria-pressed', String(element.dataset.model === exhibit.id));
+  }
+  // Keep the pose and animation when the filter still includes this model.
+  if (selected === exhibit) {
+    updateAddress();
+    return;
+  }
+  selected = exhibit;
   const { subject, subtitle } = exhibit;
   const type = subtitle ? t(subtitle) : t(exhibit.group === 'bosses' ? 'junkYard.boss' : exhibit.group === 'landmarks' ? 'junkYard.landmark' : 'junkYard.enemy');
   get('yard-model-name').textContent = exhibitName(exhibit);
   get('yard-model-type').textContent = subject.kind === 'ship' ? `${PILOTS[subject.pilot].name} · ${type}` : type;
   get('yard-description').textContent = t(exhibit.description);
   get('yard-model-name').style.setProperty('--model-color', exhibit.color);
-  for (const element of list.querySelectorAll('button')) {
-    element.setAttribute('aria-pressed', String(element.dataset.model === exhibit.id));
-  }
   clips.replaceChildren(...exhibit.clips.map(id => {
     const clip = button(t(ANIMATIONS[id]));
     clip.dataset.clip = id;
@@ -145,10 +162,13 @@ function showExhibit(exhibit: Exhibit): void {
   updateAddress();
 }
 
-function showGroup(category: ExhibitGroup, exhibit?: Exhibit): void {
-  group = category;
-  const entries = EXHIBITS.filter(entry => entry.group === group);
+function showGroup(category: ExhibitGroup, preferred = selected): void {
+  const available = exhibitsForLevel(level);
+  const exhibit = selectExhibit(available, category, preferred);
+  group = exhibit.group;
+  const entries = available.filter(entry => entry.group === group);
   for (const element of root.querySelectorAll<HTMLButtonElement>('[data-group]')) {
+    element.hidden = !available.some(entry => entry.group === element.dataset.group);
     element.setAttribute('aria-pressed', String(element.dataset.group === group));
   }
   list.replaceChildren(...entries.map(entry => {
@@ -161,7 +181,7 @@ function showGroup(category: ExhibitGroup, exhibit?: Exhibit): void {
     return element;
   }));
   picker.replaceChildren(...entries.map(entry => new Option(exhibitName(entry), entry.id)));
-  showExhibit(exhibit ?? entries[0]);
+  showExhibit(exhibit);
 }
 
 function updatePlayback(): void {
@@ -178,12 +198,17 @@ for (const angle of views) {
   requireElement(root, `[data-view="${angle}"]`).addEventListener('click', () => { setView(angle); });
 }
 picker.addEventListener('change', () => {
-  const exhibit = EXHIBITS.find(entry => entry.id === picker.value);
+  const exhibit = exhibitsForLevel(level).find(entry => entry.group === group && entry.id === picker.value);
   if (exhibit) showExhibit(exhibit);
+});
+levelPicker.addEventListener('change', () => {
+  level = readExhibitLevel(levelPicker.value);
+  showGroup(group === 'ships' && level !== undefined ? 'enemies' : group);
 });
 play.addEventListener('click', () => {
   playing = !playing;
   updatePlayback();
 });
-showGroup(group, selected);
+levelPicker.value = level === undefined ? 'all' : String(level);
+showGroup(group, initial.exhibit);
 updatePlayback();
