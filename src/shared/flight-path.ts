@@ -34,7 +34,7 @@ function gainedDistance(time: number, mouth: number, approach: typeof JUNCTION):
   return (approach.speed - FORWARD_SPEED) * (RAMP * integral(ramp) + hold + RELEASE * (release - integral(release)));
 }
 
-// Integrate the throttle curve from absolute race time. The server and
+// Integrate the rail's speed curve from absolute course time. The server and
 // renderer get the same position even with different tick or frame rates.
 export function trackDistance(time: number, track?: TrackView): number {
   let distance = time * FORWARD_SPEED;

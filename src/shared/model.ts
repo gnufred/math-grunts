@@ -260,7 +260,7 @@ export type StageView = {
 export interface GameEvent {
   id: number;
   type: 'shot' | 'blaster' | 'patrol-fire' | 'blaster-hit' | 'impact' | 'destroy' | 'bomb' | 'misfire' | 'upgrade' | 'shield-pickup' | 'route' | 'timeout' |
-    'down' | 'spacesuit-down' | 'race-bump' | 'boss-cue' | 'boss-phase' | 'orbital-salvage';
+    'down' | 'spacesuit-down' | 'race-impact' | 'boss-cue' | 'boss-phase' | 'orbital-salvage';
   actorId?: string;
   targetId?: string;
   enemyId?: number;

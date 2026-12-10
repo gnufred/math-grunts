@@ -1,12 +1,12 @@
 import {
-  angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_PLATE_HALF_DEPTH, MAGNETIC_SPEED,
+  angleBetween, MAGNETIC_CRUISE_SPEED, MAGNETIC_ENTRY_SECONDS, MAGNETIC_PLATE_HALF_DEPTH,
   magneticProgress, magneticSlotHullArc,
 } from '../shared/magnetic-track.ts';
 import type { MagneticRacerView } from '../shared/magnetic-track.ts';
 import { SPRINT_MATH_ACCENT, sprintMathLane } from '../shared/sprint-math.ts';
 import type { SprintMathCue } from '../shared/sprint-math.ts';
 import { pilotHull, ROLL_GATE_HULL } from '../shared/ship-roll.ts';
-import { PILOTS, pilotCanFly } from '../shared/model.ts';
+import { pilotCanFly } from '../shared/model.ts';
 import type { Snapshot } from '../shared/model.ts';
 import { numberLabel, secondsLabel, t } from './locale.ts';
 import { flightKeyHints } from './control-guide.ts';
@@ -55,8 +55,10 @@ export class MagneticHud {
     this.root.dataset.impact = String(Boolean(me?.penalty));
     this.text('magnetic-position', rivals.length > 1 && me ? t('sprint.place', { place, count: rivals.length }) : '');
     this.text('magnetic-time', secondsLabel(entry ? Math.max(0, MAGNETIC_ENTRY_SECONDS - race.phaseAge) : race.elapsed, entry ? 1 : 2));
+    const pace = me && me.speed > MAGNETIC_CRUISE_SPEED + 2 ? 'sprint.boost' :
+      me && me.speed < MAGNETIC_CRUISE_SPEED - 2 ? 'sprint.slow' : 'sprint.cruise';
     this.text('magnetic-pace', me && !entry ?
-      `${me.speed > MAGNETIC_SPEED.cruise + 2 ? t('controls.boost') : me.speed < MAGNETIC_SPEED.cruise - 2 ? t('sprint.slow') : t('sprint.cruise')} ${Math.round(me.speed)}` : '');
+      `${t(pace)} ${Math.round(me.speed)}` : '');
     const inSpacesuit = state.players.some(player => player.id === state.selfId && player.inSpacesuit);
     this.showMath(state, me, race.mathCue);
     this.showSlot(state, entry ? undefined : me, inSpacesuit);
@@ -108,12 +110,8 @@ export class MagneticHud {
   }
 
   private impactLabel(state: Snapshot): string {
-    const hit = state.events.findLast(event => event.type === 'race-bump' &&
-      (event.actorId === state.selfId || event.targetId === state.selfId));
-    const rivalId = hit?.actorId === state.selfId ? hit.targetId : hit?.actorId;
-    const rival = state.players.find(player => player.id === rivalId);
-    if (hit?.boss === 'spider') return t('boss.spiderStrike');
-    return rival ? t('sprint.bumpedPilot', { name: PILOTS[rival.pilot].name }) : t('sprint.impact');
+    const hit = state.events.findLast(event => event.type === 'race-impact' && event.targetId === state.selfId);
+    return t(hit?.boss === 'spider' ? 'boss.spiderStrike' : 'sprint.impact');
   }
 
   private showSpider(state: Snapshot, distance: number | undefined, inSpacesuit: boolean): void {

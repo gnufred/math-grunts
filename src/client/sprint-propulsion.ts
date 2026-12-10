@@ -2,7 +2,6 @@ import {
   Box3, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, LatheGeometry, Mesh, MeshBasicMaterial, Vector2,
 } from 'three';
 import { clamp } from '../shared/model.ts';
-import { MAGNETIC_SPEED } from '../shared/magnetic-track.ts';
 import type { MagneticRacerView } from '../shared/magnetic-track.ts';
 import { EngineAperture } from './ships/engine-aperture.ts';
 
@@ -72,14 +71,11 @@ function exhaust(aperture: EngineAperture, composited: boolean): { core: EffectM
   return { core, outer, radius: aperture.scale.x };
 }
 
-export function observedSprintThrottle(racer: MagneticRacerView): number {
-  if (racer.penalty > 0) return 0;
-  const { cruise, boost, brake } = MAGNETIC_SPEED;
-  const difference = racer.speed - cruise;
-  return clamp(difference / (difference < 0 ? cruise - brake : boost - cruise), -1, racer.mathBoost > 0 ? MATH_BOOST_THRUST : 1);
-}
-
 export const MATH_BOOST_THRUST = 1.25;
+
+export function mathBoostThrust(racer: MagneticRacerView): number {
+  return racer.mathBoost > 0 && racer.penalty === 0 ? MATH_BOOST_THRUST : 0;
+}
 
 export class SprintPropulsion extends Group {
   private readonly jets: ReturnType<typeof exhaust>[];

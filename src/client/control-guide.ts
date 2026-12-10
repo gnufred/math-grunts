@@ -17,8 +17,8 @@ interface ControlRow {
 type GuideSection = FlightMode | 'menus';
 
 function directionActions(mode: SteeringMode): KeyboardAction[] {
-  const { horizontal, vertical: [down, up] } = flightKeyboard[mode];
-  return [up, down, ...horizontal];
+  const { horizontal, vertical } = flightKeyboard[mode];
+  return vertical ? [vertical[1], vertical[0], ...horizontal] : [...horizontal];
 }
 
 const guide: Readonly<Record<GuideSection, { title: PlainMessageKey; rows: readonly ControlRow[] }>> = {
@@ -63,10 +63,6 @@ const guide: Readonly<Record<GuideSection, { title: PlainMessageKey; rows: reado
     rows: [
       { actions: flightKeyboard['magnetic-sprint'].horizontal, label: 'sprint.orbit', hint: true,
         detail: 'controls.sprintSteering' },
-      { actions: [flightKeyboard['magnetic-sprint'].vertical[1]], label: 'controls.boost', hint: true,
-        detail: 'controls.boostDetail' },
-      { actions: [flightKeyboard['magnetic-sprint'].vertical[0]], label: 'controls.brake', hint: true,
-        detail: 'controls.brakeDetail' },
       { actions: flightKeyboard['magnetic-sprint'].roll ?? [], label: 'controls.roll', hint: true,
         detail: 'controls.rollDetail' },
     ],

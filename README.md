@@ -13,7 +13,7 @@ A sentient toilet is shooting at your salvage ship. Your cannon needs the answer
 ## Your first run
 
 1. Choose **Level 1 · Salvage Run**, pick a pilot, and select **Start run**. Press **Space** to advance the crew briefing. Fly through the intake into Magnetic Sprint and Seizure Gallery.
-2. Steer with the arrow keys. In the Sprint, hold **W** to boost or **S** to brake. In the Gallery, hold **Space** to fire.
+2. Steer with the arrow keys. In the Sprint, use **Left** and **Right** to orbit and **A** or **D** to roll. In the Gallery, hold **Space** to fire.
 3. In the Math Tunnel, type your answer and press **Space** to fire. **Space** also advances crew dialogue. Steer left at a junction for an easier passage or right for a tougher one.
 4. Fly through the green upgrade gate. The crew gets five seconds to pick a weapon from the cockpit menu. Use the number shown, the arrow keys and **Space**, or click. Collect cyan orbs to repair your shield.
 
@@ -40,7 +40,7 @@ Standalone Race and Side Shooter start at grade 1 and raise the difficulty by on
 
 First & Final wants a cut of a runaway satellite fleet. Start at grade 2 with Addition at level 3. Choose **Clear Orbit** or the **Junk Belt** at three junctions. The upper grade adds denser wreckage and mines. Fly close to gold tags for 24 base points per piece. The first ship there claims the piece for the squad. Blue orbs still repair shields.
 
-Boost and brake past the Spider in the air corridor. In the Gallery, blast through orbital patrols and take on the Repo Tug. After the ISS flyby, choose the correct number fact to shoot Number Nerd. The Array Marshal fights with rotating solar panels and missiles, then Elon and his Grok drones bring remainders and one-variable equations into the last fight. The last hit stops the timer and starts a short crew flyout before the debrief.
+Steer past the Spider in the air corridor. In the Gallery, blast through orbital patrols and take on the Repo Tug. After the ISS flyby, choose the correct number fact to shoot Number Nerd. The Array Marshal fights with rotating solar panels and missiles, then Elon and his Grok drones bring remainders and one-variable equations into the last fight. The last hit stops the timer and starts a short crew flyout before the debrief.
 
 The runaway fleet and the boss fight are fictional satire. The premise draws on the plan for up to a million orbital data centers and ESA's tracking of real debris. [Starmind plan](https://spaceflightnow.com/2026/11/26/fcc-green-lights-spacexs-plan-to-launch-1-million-starmind-data-center-satellites/) · [ESA space environment report](https://www.esa.int/articles/esa-space-environment-report-2026)
 
@@ -82,9 +82,9 @@ In Level 1 and Math Challenges, defeat the Divorced Moon and reach the salvage e
 |---|---|
 | **Math Tunnel** | Steer and roll through the tunnel. Submit a correct answer to fire at the selected enemy. At four junctions, the leader can steer left for an easier passage or right for a harder one. |
 | **Seizure Gallery** | After the opening Sprint, the camera swings to the side for 18 seconds. Steer and hold fire to clear the patrol. Dodge light-blue shots and collect cyan shield orbs from wrecks. |
-| **Magnetic Sprint** | The rail curves into the Sprint after the intake. Orbit the circular wall, boost on the straights, and brake or roll past obstacles. Bumping another pilot slows both ships. The first finisher locks the standings, then the crew regroups for the Gallery. |
+| **Magnetic Sprint** | The rail curves into the Sprint after the intake. Cruise is automatic. Orbit the wall and roll past obstacles. Pilots can pass through each other. The first finisher locks the standings, then the crew regroups for the Gallery. |
 
-The Magnetic Sprint has two optional math boosts. Read the passing equation and remember its result after it disappears. Fly through the numbered lane that matches to go faster than normal boost for 1.2 seconds. Brake to line up or fly between lanes to skip a checkpoint. Only your own ship earns the burst, and the recap counts your boosts.
+The Magnetic Sprint has three optional math boosts. Read the passing equation and remember its result after it disappears. Fly through the matching numbered lane to trigger a 1.2-second boost, or fly between lanes to skip the checkpoint. Each pilot earns their own boosts, and the recap counts them.
 
 Open **Controls** from the launch bay or in-flight menu to see the shortcuts and set **Invert vertical controls** separately for the Math Tunnel and Seizure Gallery. The in-flight menu can return you to the launch bay. The current squad leader can pause or resume for everyone. In co-op, a pilot can leave while the others keep flying. [Keyboard, controller, and touch behavior](KEYBOARD.md)
 
@@ -108,7 +108,7 @@ A destroyed ship ejects its pilot while a human or automated teammate still has 
 
 - **Math Tunnel.** Your suit is invincible. Correct answers, Math Bombs, and bomb backblast deal 25% of normal damage. Enemies fire at the crew's remaining ships.
 - **Seizure Gallery.** The suit's laser deals 25% damage. A brief grace period lets you clear the wreck, then a single damaging hit disables the suit.
-- **Magnetic Sprint.** Orbit, brake, boost, roll, and race for a place in the suit. Plates and pilot contact cost speed, and mines can disable the suit.
+- **Magnetic Sprint.** Orbit, roll, and take math boosts in the suit. Plates and Spider claws cost speed, and mines can disable the suit.
 
 The crew wipes when its last piloted ship is lost. With one ship, its breakup leads straight to the debrief.
 
@@ -123,7 +123,6 @@ The crew wipes when its last piloted ship is lost. With one ship, its breakup le
 - Wrecks and broken boss armor scatter cyan shield orbs into your flight path during combat. Fly through one to repair up to 10 shield. The three-orb allowance per pilot covers the fight and recovery together. The Gallery has its own three-orb allowance, and the spider releases one cell per pilot. Every pilot can use the same orb once.
 - A wall scrape costs 8 shield. Debris hits cost 7 on the easiest tunnel grade and 14 on harder grades. A continuous wall scrape registers once until you pull away. Loose debris shatters when struck. Your ship jolts on impact and the screen edges tint briefly. System reduced motion disables the jolt and edge tint.
 - On the hardest routes, hold a roll to take a cyan gap edge-on, then release to level out. You can climb over the math tunnel gate or orbit around the sprint plates if you miss the line for the gap.
-- Plate hits and crew contact in the sprint cost speed. Give other pilots room when passing, or trade some of your speed to ram a rival. A pair has to separate before it can collide again.
 
 ### Math, damage, and the finish
 

@@ -32,9 +32,10 @@ void test('held keys use the current flight axes and opposite keys keep keyboard
   assert.equal(isSteeringKey('side-shooter', 'a'), false);
   assert.equal(isSteeringKey('magnetic-sprint', 'a'), true);
 
-  held.add('w');
-  assert.deepEqual(keyboardSteering('magnetic-sprint', held), { x: 0, y: 1 });
-  held.add('s');
+  for (const key of ['w', 's']) assert.equal(readKeyboardKey({ key, shiftKey: false }), undefined);
+  held.add('left');
+  assert.deepEqual(keyboardSteering('magnetic-sprint', held), { x: -1, y: 0 });
+  held.add('right');
   assert.deepEqual(keyboardSteering('magnetic-sprint', held), { x: 0, y: 0 });
 
   const backwards = readKeyboardKey({ key: 'Tab', shiftKey: true });

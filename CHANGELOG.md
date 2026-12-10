@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 34.0.0
+
+- Magnetic Sprint sets the pace automatically. Steer around the tunnel and roll through narrow gaps. Earn bursts at the math gates.
+- Ships and spacesuits can pass through each other. Plates, mines, and the Spider keep their own hit effects.
+- Use room protocol 39 and a fresh Normal time record for the changed sprint pacing.
+
 ## 33.0.0
 
 - Fly through shared upgrade gates and pick from all six weapon families in a five-second cockpit menu. Use the arrow keys, numbers, or a mouse. Repeat a family to raise its level, and pass or time out to keep your current gear.

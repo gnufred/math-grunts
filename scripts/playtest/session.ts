@@ -44,7 +44,7 @@ const MARKERS = {
 export const CHECKPOINTS = Object.keys(MARKERS).join(', ');
 
 const STEP = SESSION_STEP_MS / 1000;
-const PROFILE = { ...autopilotProfile(5), steeringGain: 3, raceThrottle: 1 };
+const PROFILE = { ...autopilotProfile(5), steeringGain: 3 };
 // Leave space for held dialogue and boss reveals in addition to the race clock.
 const PLAY_BUDGET = RUN_LIMIT + 240;
 

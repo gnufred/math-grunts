@@ -107,7 +107,7 @@ export function sprintAutopilot(state: Snapshot, pilot: PlayerView, profile: Fli
   const race = state.magneticRace;
   const track = state.track.magneticSections?.at(-1);
   const racer = race?.racers.find(candidate => candidate.id === pilot.id);
-  if (!race || !racer || !track || race.phase !== 'racing') return { turn: 0, throttle: 0 };
+  if (!race || !racer || !track || race.phase !== 'racing') return { turn: 0 };
   const nativeAngle = FORMATION[pilot.pilot].angle;
   const look = racer.speed * profile.lookAhead;
   const approaching = ({ distance }: MagneticObstacle) => distance >= racer.distance - 2 && distance - racer.distance < look;
@@ -124,8 +124,6 @@ export function sprintAutopilot(state: Snapshot, pilot: PlayerView, profile: Fli
   const preferred = slot?.angle ?? equationAngle ?? nativeAngle;
   const lanes = [preferred, nativeAngle, -0.82, 0.82, -1.55, 1.55, -2.25, 2.25, Math.PI];
   const target = lanes.find(clear) ?? racer.angle;
-  const danger = next && next.distance - racer.distance < 26 && !clear(racer.angle);
   return { turn: clamp(angleBetween(racer.angle, target) * (2 + profile.steeringGain), -1, 1),
-    throttle: danger ? -0.48 : profile.raceThrottle,
     roll: target === slot?.angle ? 1 : 0 };
 }

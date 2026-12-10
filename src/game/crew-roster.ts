@@ -13,7 +13,7 @@ import { randomFor, seededRandom } from './random.ts';
 const PILOT_ORDER = Object.keys(PILOTS) as PilotId[];
 const FORMATION_X = [0, -0.75, 0.75, 1.5];
 const NEUTRAL: FlightControls = { x: 0, y: 0 };
-const NEUTRAL_RACE: MagneticControls = { turn: 0, throttle: 0 };
+const NEUTRAL_RACE: MagneticControls = { turn: 0 };
 
 export interface CrewPilot extends Omit<PlayerView, 'autopilot'> {
   reserved: boolean;

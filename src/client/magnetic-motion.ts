@@ -33,7 +33,7 @@ export class MagneticMotion {
     const { race, section, time } = this.latest;
     const previous = this.previous;
     if (!previous) return race.racers;
-    // Sample one packet behind. Steering and throttle commands can publish
+    // Sample one packet behind. Steering commands can publish
     // between ticks, but only a newer simulation time starts a new blend.
     const proportion = clamp((now - this.receivedAt) / (time - previous.time), 0, 1);
     const offset = previous.section.station - section.station;

@@ -302,11 +302,9 @@ function action(name: string, value?: string): void {
 function controlDirection(mode: SteeringMode): Steering {
   const keyboard = keyboardSteering(mode, held);
   if (keyboard) return keyboard;
-  if (touches.size) {
-    const total = [...touches.values()].reduce((sum, item) => ({ x: sum.x + item.x, y: sum.y + item.y }), still);
-    return { x: clamp(total.x, -1, 1), y: clamp(total.y, -1, 1) };
-  }
-  return gamepadDirection;
+  const axes = touches.size ?
+    [...touches.values()].reduce((sum, item) => ({ x: sum.x + item.x, y: sum.y + item.y }), still) : gamepadDirection;
+  return { x: clamp(axes.x, -1, 1), y: flightKeyboard[mode].vertical ? clamp(axes.y, -1, 1) : 0 };
 }
 
 function controlRoll(mode: SteeringMode): RollDirection {
@@ -358,7 +356,7 @@ function updateDirection(now = performance.now()): void {
     // A personal menu closes only its pilot's inputs, so explicitly release
     // the previous axes while the rest of the room is still flying.
     if (ui.canOpenGameMenu && !state?.paused) {
-      if (axisMode === 'magnetic-sprint') send({ type: 'race-drive', turn: direction.x, throttle: direction.y, roll });
+      if (axisMode === 'magnetic-sprint') send({ type: 'race-drive', turn: direction.x, roll });
       else if (axisMode !== 'idle') send({ type: 'drive', ...direction, roll });
     }
   }
@@ -503,7 +501,7 @@ function draw(now: number): void {
     damageTint.style.opacity = String(tint);
     lastTint = tint;
   }
-  scene?.draw(animationTime, shake, lastControlMode === 'magnetic-sprint' ? direction.y : 0);
+  scene?.draw(animationTime, shake);
   if (breakupUntil && animationTime >= breakupUntil) {
     breakupUntil = 0;
     ui.render(state);

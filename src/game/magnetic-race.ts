@@ -1,7 +1,7 @@
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import {
-  angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_FINISH, MAGNETIC_LENGTH, MAGNETIC_PLATE_HALF_DEPTH, MAGNETIC_RESULTS_SECONDS,
-  MAGNETIC_SHIP_RADIUS, MAGNETIC_SPEED, MAGNETIC_START, magneticPlateArcs, magneticSlotHullArc,
+  angleBetween, MAGNETIC_CRUISE_SPEED, MAGNETIC_ENTRY_SECONDS, MAGNETIC_FINISH, MAGNETIC_LENGTH, MAGNETIC_PLATE_HALF_DEPTH,
+  MAGNETIC_RESULTS_SECONDS, MAGNETIC_SHIP_RADIUS, MAGNETIC_START, magneticPlateArcs, magneticSlotHullArc,
 } from '../shared/magnetic-track.ts';
 import type {
   MagneticControls, MagneticObstacle, MagneticRacerView, MagneticRaceView, MagneticStanding,
@@ -21,18 +21,13 @@ const GRID_ANGLES = [0, -0.51, 0.51, 1.02];
 const FORMATION_X = [0, -1.7, 1.7, 3.4];
 const MAX_STEP = 1 / 60;
 const HULL_HALF_ARC = 0.16;
+const IMPACT_SPEED = 23;
 const IMPACT_SECONDS = 0.67;
 const FINISH_EPSILON = 1e-6;
-const RACER_HALF_ARC = 0.22;
-const RACER_CONTACT_DEPTH = 3.65;
-const RACER_IMPACT_SECONDS = 0.52;
-const SEPARATION_SQUARED = 1.15 ** 2;
-const REBOUND = 1.38;
-const REBOUND_DECAY = 7.6;
 const CONTACT_EPSILON = 1e-8;
 const WRONG_LANE_CUE_SECONDS = 0.9;
 
-type ReportImpact = (pilot: string, opponent?: string, boss?: 'spider') => void;
+type ReportImpact = (pilot: string, boss?: 'spider') => void;
 // Returning true keeps the racer on the cylinder in their jetpack suit.
 type ReportMine = (pilot: string, raceAge: number) => boolean;
 type ReportSpiderCell = (pilot: string, raceAge: number) => void;
@@ -50,7 +45,6 @@ interface Racer extends Pace {
   angle: number;
   roll: number;
   inSpacesuit: boolean;
-  orbitRebound: number;
   penaltyUntil: number;
   mathBoostUntil: number;
   mathBoosts: number;
@@ -79,15 +73,7 @@ interface RaceMove {
   rollDirection: RollDirection | undefined;
 }
 
-interface CrewContact {
-  key: number;
-  first: Racer;
-  second: Racer;
-  side: number;
-}
-
-// A pair moves through one shared angular and longitudinal footprint. Solve
-// for entry into that footprint so a last-moment ram can still affect a finish.
+// Solve for entry into the mine's combined angular and longitudinal footprint.
 function contactFraction(x: number, z: number, turn: number, travel: number): number | null {
   const gap = x * x + z * z - 1;
   if (gap <= 0) return 0;
@@ -156,7 +142,6 @@ export class MagneticRace {
   private readonly mathGates: readonly SprintMathPlan[];
   private readonly connectsToNextRoom: boolean;
   private readonly mineLosses = new Set<string>();
-  private touching = new Set<number>();
   private age = 0;
   private phaseAge = 0;
   private elapsed = 0;
@@ -178,7 +163,7 @@ export class MagneticRace {
     ] : [];
     this.racers = pilots.map(({ id, roll, inSpacesuit }, slot) => ({
       id, slot, roll, inSpacesuit, angle: GRID_ANGLES[slot], distance: 0, speed: FORWARD_SPEED,
-      penaltyUntil: 0, mathBoostUntil: 0, mathBoosts: 0, orbitRebound: 0, impacts: new Set(),
+      penaltyUntil: 0, mathBoostUntil: 0, mathBoosts: 0, impacts: new Set(),
     }));
   }
 
@@ -236,7 +221,7 @@ export class MagneticRace {
       remaining -= advanced;
 
       if (phase === 'entry') {
-        const pace = glide({ distance: 0, speed: FORWARD_SPEED }, { distance: MAGNETIC_START, speed: MAGNETIC_SPEED.cruise },
+        const pace = glide({ distance: 0, speed: FORWARD_SPEED }, { distance: MAGNETIC_START, speed: MAGNETIC_CRUISE_SPEED },
           this.phaseAge, MAGNETIC_ENTRY_SECONDS);
         for (const racer of this.racers) {
           Object.assign(racer, pace);
@@ -256,22 +241,15 @@ export class MagneticRace {
 
   private flyTogether(delta: number, drivers: Map<string, MagneticControls>, hit: ReportImpact, hitMine?: ReportMine,
     catchSpiderCell?: ReportSpiderCell) {
-    const reboundTime = -Math.expm1(-REBOUND_DECAY * delta) / REBOUND_DECAY;
     const moves: RaceMove[] = this.racers.flatMap(racer => {
       const controls = drivers.get(racer.id);
-      if (!controls) {
-        racer.orbitRebound = 0;
-        return [];
-      }
-      const { turn, throttle } = controls;
-      const { boost, cruise, brake } = MAGNETIC_SPEED;
-      const target = throttle >= 0 && this.elapsed < racer.mathBoostUntil ? SPRINT_MATH_SPEED :
-        cruise + throttle * (throttle < 0 ? cruise - brake : boost - cruise);
-      const capped = this.elapsed < racer.penaltyUntil ? Math.min(target, brake + 2) : target;
-      const speed = racer.speed + clamp(capped - racer.speed, -62 * delta, 48 * delta);
+      if (!controls) return [];
+      const targetSpeed = this.elapsed < racer.penaltyUntil ? IMPACT_SPEED + 2 :
+        this.elapsed < racer.mathBoostUntil ? SPRINT_MATH_SPEED : MAGNETIC_CRUISE_SPEED;
+      const speed = racer.speed + clamp(targetSpeed - racer.speed, -62 * delta, 48 * delta);
       const average = (racer.speed + speed) / 2;
-      const orbit = turn * (3.03 - 0.025 * average) * delta + racer.orbitRebound * reboundTime;
-      return [{ racer, speed, distance: average * delta, turn: orbit, rollDirection: controls.roll }];
+      const turn = controls.turn * (3.03 - 0.025 * average) * delta;
+      return [{ racer, speed, distance: average * delta, turn, rollDirection: controls.roll }];
     });
 
     // Sample every ship at the same instant, including the ones that would
@@ -280,11 +258,9 @@ export class MagneticRace {
     for (const move of moves) {
       finish = Math.min(finish, (MAGNETIC_FINISH - move.racer.distance) / move.distance);
     }
-    const crew = this.sweepCrew(moves, delta, Math.min(1, finish));
-    const { fraction, strikes } = this.sweepMines(moves, delta, crew.fraction);
+    const { fraction, strikes } = this.sweepMines(moves, delta, Math.min(1, finish));
     const advanced = delta * fraction;
     this.recordSpiderCrossings(moves, delta, fraction);
-    const reboundRemaining = Math.exp(-REBOUND_DECAY * advanced);
     for (const { racer, speed, distance, turn, rollDirection } of moves) {
       const before = racer.distance;
       racer.distance = Math.min(MAGNETIC_FINISH, before + distance * fraction);
@@ -298,9 +274,9 @@ export class MagneticRace {
       const obstacle = plate ?? leg;
       if (obstacle) {
         racer.impacts.add(obstacle.distance);
-        racer.speed = Math.min(racer.speed * 0.60, MAGNETIC_SPEED.brake);
+        racer.speed = Math.min(racer.speed * 0.60, IMPACT_SPEED);
         racer.penaltyUntil = this.elapsed + advanced + IMPACT_SECONDS;
-        hit(racer.id, undefined, leg ? 'spider' : undefined);
+        hit(racer.id, leg ? 'spider' : undefined);
       }
       const cell = this.spider?.cell;
       if (cell && !racer.inSpacesuit && !strikes.has(racer) && before < cell.distance && racer.distance >= cell.distance) {
@@ -312,7 +288,6 @@ export class MagneticRace {
       }
       if (!strikes.has(racer)) this.crossMathGate(racer, sweep);
       racer.angle += turn * fraction;
-      racer.orbitRebound *= reboundRemaining;
       racer.roll = advanceRoll(racer.roll, rollDirection, advanced);
     }
     for (const [racer, mine] of strikes) {
@@ -324,11 +299,6 @@ export class MagneticRace {
         this.mineLosses.add(racer.id);
         drivers.delete(racer.id);
       }
-    }
-    if (crew.fraction <= fraction + CONTACT_EPSILON) {
-      const contacts = strikes.size ? crew.contacts.filter(({ first, second }) => drivers.has(first.id) && drivers.has(second.id)) :
-        crew.contacts;
-      this.bumpCrew(contacts, this.elapsed + advanced, hit);
     }
     const finished = finish <= fraction && moves.some(({ racer }) =>
       drivers.has(racer.id) && racer.distance >= MAGNETIC_FINISH - FINISH_EPSILON);
@@ -375,70 +345,13 @@ export class MagneticRace {
         const angle = angleBetween(mine.angle, racer.angle);
         const when = contactFraction(angle / arc, (racer.distance - mine.distance) / depth, turn / arc, distance / depth);
         if (when === null || when > limit || when > fraction + CONTACT_EPSILON) continue;
-        // Freeze all ships at the first contact so the removed pilot cannot
-        // bump another ship or win later in the same server tick.
+        // Stop the sweep at first contact so a destroyed racer cannot win later in the tick.
         if (when < fraction - CONTACT_EPSILON) strikes.clear();
         fraction = Math.min(fraction, when);
         strikes.set(racer, mine);
       }
     }
     return { fraction, strikes };
-  }
-
-  private sweepCrew(moves: readonly RaceMove[], delta: number, limit: number): { fraction: number; contacts: CrewContact[] } {
-    if (moves.length < 2) {
-      this.touching.clear();
-      return { fraction: limit, contacts: [] };
-    }
-
-    const widths = moves.map(({ racer, rollDirection }) => {
-      const endRoll = advanceRoll(racer.roll, rollDirection, delta * limit);
-      return RACER_HALF_ARC * sweptHull(pilotHull(racer.inSpacesuit), racer.roll, endRoll).x / FLIGHT_HULL.x;
-    });
-    const held = new Set<number>();
-    const contacts: CrewContact[] = [];
-    let fraction = limit;
-    for (const [index, a] of moves.entries()) {
-      for (let other = index + 1; other < moves.length; other++) {
-        const b = moves[other];
-        const key = a.racer.slot * GRID_ANGLES.length + b.racer.slot;
-        const angle = angleBetween(a.racer.angle, b.racer.angle);
-        const arc = widths[index] + widths[other];
-        const x = angle / arc;
-        const z = (b.racer.distance - a.racer.distance) / RACER_CONTACT_DEPTH;
-        // Give the pair a little room to separate so scraping hulls cannot
-        // repeatedly rearm the same slowdown on consecutive ticks.
-        if (this.touching.has(key) && x * x + z * z <= SEPARATION_SQUARED) {
-          held.add(key);
-          continue;
-        }
-        const turn = b.turn - a.turn;
-        const when = contactFraction(x, z, turn / arc, (b.distance - a.distance) / RACER_CONTACT_DEPTH);
-        if (when === null || when > limit || when > fraction + CONTACT_EPSILON) continue;
-        if (when < fraction - CONTACT_EPSILON) contacts.length = 0;
-        fraction = Math.min(fraction, when);
-        contacts.push({ key, first: a.racer, second: b.racer, side: Math.sign(angle + turn * when) || 1 });
-      }
-    }
-    this.touching = held;
-    return { fraction, contacts };
-  }
-
-  private bumpCrew(contacts: readonly CrewContact[], time: number, hit: ReportImpact): void {
-    const affected = new Set<Racer>();
-    for (const { key, first, second, side } of contacts) {
-      this.touching.add(key);
-      affected.add(first);
-      affected.add(second);
-      first.orbitRebound -= side * REBOUND;
-      second.orbitRebound += side * REBOUND;
-    }
-    for (const racer of affected) {
-      racer.speed = Math.min(racer.speed * 0.70, MAGNETIC_SPEED.brake + 4);
-      racer.penaltyUntil = Math.max(racer.penaltyUntil, time + RACER_IMPACT_SECONDS);
-      racer.orbitRebound = clamp(racer.orbitRebound, -2 * REBOUND, 2 * REBOUND);
-    }
-    for (const { first, second } of contacts) hit(first.id, second.id);
   }
 
   private beginRegroup(drivers: ReadonlyMap<string, MagneticControls>): void {

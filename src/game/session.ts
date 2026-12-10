@@ -232,7 +232,7 @@ export class GameSession {
       }
       case 'race-drive':
         if (this.magneticRace) {
-          player.raceControls = { turn: clamp(input.turn, -1, 1), throttle: clamp(input.throttle, -1, 1), roll: input.roll };
+          player.raceControls = { turn: clamp(input.turn, -1, 1), roll: input.roll };
         }
         break;
       case 'blaster':
@@ -465,7 +465,7 @@ export class GameSession {
     const drivers = new Map(this.crew.flying().map(player => [player.id, player.raceControls]));
     const phase = race.phase;
     const spent = race.advance(end - this.time, drivers,
-      (actorId, targetId, boss) => { this.emit({ type: 'race-bump', actorId, targetId, boss }); },
+      (targetId, boss) => { this.emit({ type: 'race-impact', targetId, boss }); },
       (id, age) => {
         const pilot = this.crew.get(id);
         if (!pilot) return false;

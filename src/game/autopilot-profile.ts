@@ -17,7 +17,6 @@ export function autopilotProfile(rating: AutopilotCompetency) {
     quickThink: 3.4 - skill * 1.65,
     lookAhead: 1.08 + skill * 1.28,
     steeringGain: 0.95 + skill * 0.76,
-    raceThrottle: 0.15 + skill * 0.4,
   };
 }
 

@@ -341,11 +341,8 @@ kbd {
 .recovery-guide span { color: var(--paper); }
 .recovery-guide [role="timer"] { text-align: right; font-variant-numeric: tabular-nums; }
 .touch-control { display: none; }
-.touch-race { display: none; }
 .cockpit[data-magnetic]:not([data-magnetic=""]) .flight-keys,
-.cockpit[data-magnetic]:not([data-magnetic=""]) .touch-flight,
 .cockpit[data-magnetic="regroup"] .touch-control { display: none; }
-.cockpit[data-magnetic]:not([data-magnetic=""]) .touch-race { display: inline; }
 .magnetic-hud {
   --magnetic-accent: #76ecdc;
   position: absolute; bottom: var(--flight-bottom); left: 50%; transform: translateX(-50%);
@@ -765,6 +762,7 @@ kbd {
   .cockpit { --flight-base-bottom: 68px; }
   :is(#math-submit, .mode-card, .debrief-navigation, .talk-content) kbd { display: none; }
   .touch-control { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; position: absolute; left: 13px; right: 13px; bottom: 13px; }
+  .cockpit[data-flight-mode="magnetic-sprint"] .touch-control { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .touch-control button {
     border: 1px solid var(--line); border-radius: 4px; background: #302734f7; min-height: 46px; padding: 5px 2px;
     font-size: clamp(.72rem, 3.2vw, .92rem); line-height: 1.12; pointer-events: auto; touch-action: none;

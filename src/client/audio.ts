@@ -47,7 +47,7 @@ export class CueAudio {
     if (event.type === 'misfire' && event.actorId === self) this.tone(170, 95, 0.14, 'square', 0.065);
     if (event.type === 'timeout' && event.actorId === self) this.tone(245, 100, 0.22, 'triangle', 0.11);
     if (event.type === 'boss-phase') this.tone(625, 197, 0.36, 'triangle', 0.095);
-    if (event.type === 'race-bump' && (event.actorId === self || event.targetId === self)) {
+    if (event.type === 'race-impact' && event.targetId === self) {
       this.tone(295, 64, 0.19, 'triangle', 0.14);
     }
   }

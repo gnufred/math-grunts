@@ -38,8 +38,8 @@ export type CourseStep = TravelStep | ForkStep | SprintStep | GalleryStep | Comb
   | { kind: 'dialogue'; beat: 'easter-egg'; id: string }
   | { kind: 'finish' };
 
-// Full weapon selection and Math Bomb access change the combat balance in Normal.
-export const COURSE_RECORD_VERSION = 25;
+// Automatic cruise and hazard-only contact change Sprint times in Normal.
+export const COURSE_RECORD_VERSION = 26;
 
 function layoutOrder<T>(seed: number, stream: string, variants: readonly T[]): T[] {
   const random = randomFor(seed, stream);

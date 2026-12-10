@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Automatic Magnetic Sprint in 34.0.0
+
+The Sprint uses its original neutral cruise speed for humans and autopilots. Math gates award the temporary burst. Plates and Spider claws slow the pilot they hit, and mines retain their lethal contact. Removing the crew collision sweep lets pilots share a lane without changing each other’s speed or heading.
+
+Two Chromium pilots in a loopback WebSocket room crossed at the same station, shared standings, and entered the next sprint together. W, S, and a simulated vertical gamepad axis produced no race commands. The French touch layout showed two steering and two roll controls at 320 pixels. Seeded runs with one and four human seats cleared all five standalone races and both campaigns.
+
 ## Shared upgrade gates in 33.0.0
 
 The two steering offers and center lane became one gate and a five-second selection hold. The flight clock stops at the surveyed gate, each pilot locks their own choice, and the session grants those choices together. Math Bomb charges moved into the gate menu. Combat wrecks now provide shield orbs and debris.

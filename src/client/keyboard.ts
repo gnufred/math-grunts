@@ -31,8 +31,6 @@ export const KEYBOARD_KEYS = {
   down: { key: 'ArrowDown', label: 'key.arrowDown', symbol: '↓' },
   a: { key: 'a' },
   d: { key: 'd' },
-  w: { key: 'w' },
-  s: { key: 's' },
   b: { key: 'b' },
   space: { key: ' ', label: 'key.space' },
   enter: { key: 'Enter', label: 'key.enter' },
@@ -59,8 +57,6 @@ export const keyboardBindings = {
   steerRight: ['right'],
   steerUp: ['up'],
   steerDown: ['down'],
-  boost: ['w'],
-  brake: ['s'],
   rollLeft: ['a'],
   rollRight: ['d'],
   blaster: ['space'],
@@ -88,14 +84,14 @@ export const gameMenuNavigation = ['menuPrevious', 'menuNext'] as const satisfie
 
 interface FlightBindings {
   readonly horizontal: Axis;
-  readonly vertical: Axis;
+  readonly vertical?: Axis;
   readonly roll?: Axis;
 }
 
 export const flightKeyboard: Readonly<Record<SteeringMode, FlightBindings>> = {
   'math-tunnel': { horizontal, vertical, roll },
   'side-shooter': { horizontal, vertical },
-  'magnetic-sprint': { horizontal, vertical: ['brake', 'boost'], roll },
+  'magnetic-sprint': { horizontal, roll },
 };
 
 export function flightSteeringMode(mode: FlightMode): SteeringMode {
@@ -130,15 +126,15 @@ export function bindingHeld(held: ReadonlySet<KeyboardKey>, action: KeyboardActi
 
 export function isSteeringKey(mode: FlightMode, key: KeyboardKey): boolean {
   const { horizontal, vertical, roll } = flightKeyboard[flightSteeringMode(mode)];
-  return [...horizontal, ...vertical, ...(roll ?? [])].some(action => matchesBinding(key, action));
+  return [...horizontal, ...(vertical ?? []), ...(roll ?? [])].some(action => matchesBinding(key, action));
 }
 
 export function keyboardSteering(mode: SteeringMode, held: ReadonlySet<KeyboardKey>): Steering | undefined {
-  const { horizontal: [left, right], vertical: [down, up] } = flightKeyboard[mode];
+  const { horizontal: [left, right], vertical } = flightKeyboard[mode];
   const lowX = bindingHeld(held, left);
   const highX = bindingHeld(held, right);
-  const lowY = bindingHeld(held, down);
-  const highY = bindingHeld(held, up);
+  const lowY = vertical !== undefined && bindingHeld(held, vertical[0]);
+  const highY = vertical !== undefined && bindingHeld(held, vertical[1]);
   // Opposing keys still own the axes. A centered result must not fall through
   // to touch or gamepad input while those keys are held.
   if (lowX || highX || lowY || highY) return { x: Number(highX) - Number(lowX), y: Number(highY) - Number(lowY) };

@@ -197,10 +197,10 @@ function uiTemplate(): string {
         <button type="button" data-roll="left" aria-label="${t('controls.rollLeft')}" aria-keyshortcuts="${keyShortcuts('rollLeft')}">↶ ${t('controls.roll')}</button>
         <button type="button" data-steer-x="-1" aria-label="${t('controls.steerLeft')}" aria-keyshortcuts="${keyShortcuts('steerLeft')}">◀</button>
         <button type="button" id="touch-down" data-steer-y="-1" aria-label="${t('controls.steerDown')}">
-          <span id="touch-down-arrow" class="touch-flight">▼</span><span class="touch-race">${t('controls.brake')}</span>
+          ▼
         </button>
         <button type="button" id="touch-up" data-steer-y="1" aria-label="${t('controls.steerUp')}">
-          <span id="touch-up-arrow" class="touch-flight">▲</span><span class="touch-race">${t('controls.boost')}</span>
+          ▲
         </button>
         <button type="button" data-steer-x="1" aria-label="${t('controls.steerRight')}" aria-keyshortcuts="${keyShortcuts('steerRight')}">▶</button>
         <button type="button" data-roll="right" aria-label="${t('controls.rollRight')}" aria-keyshortcuts="${keyShortcuts('rollRight')}">${t('controls.roll')} ↷</button>
@@ -593,17 +593,19 @@ export class CockpitUI {
 
   private renderVerticalTouchControls(flightMode: FlightMode): void {
     const mode = flightSteeringMode(flightMode);
-    const magnetic = mode === 'magnetic-sprint';
-    const inverted = this.verticalControls.isInverted(mode);
-    const [down, up] = flightKeyboard[mode].vertical;
+    const axis = flightKeyboard[mode].vertical;
     const lower = this.get('touch-down');
-    lower.setAttribute('aria-label', t(magnetic ? 'controls.brake' : inverted ? 'controls.steerUp' : 'controls.steerDown'));
-    lower.setAttribute('aria-keyshortcuts', keyShortcuts(down));
     const upper = this.get('touch-up');
-    upper.setAttribute('aria-label', t(magnetic ? 'controls.boost' : inverted ? 'controls.steerDown' : 'controls.steerUp'));
+    lower.hidden = upper.hidden = axis === undefined;
+    if (!axis) return;
+    const [down, up] = axis;
+    const inverted = this.verticalControls.isInverted(mode);
+    lower.setAttribute('aria-label', t(inverted ? 'controls.steerUp' : 'controls.steerDown'));
+    lower.setAttribute('aria-keyshortcuts', keyShortcuts(down));
+    upper.setAttribute('aria-label', t(inverted ? 'controls.steerDown' : 'controls.steerUp'));
     upper.setAttribute('aria-keyshortcuts', keyShortcuts(up));
-    this.setText('touch-down-arrow', inverted ? '▲' : '▼');
-    this.setText('touch-up-arrow', inverted ? '▼' : '▲');
+    this.setText('touch-down', inverted ? '▲' : '▼');
+    this.setText('touch-up', inverted ? '▼' : '▲');
   }
 
   private renderGameMenu(state: Snapshot | null): void {

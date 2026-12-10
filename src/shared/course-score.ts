@@ -1,8 +1,8 @@
-import { MAGNETIC_FINISH, MAGNETIC_SPEED, MAGNETIC_START } from './magnetic-track.ts';
+import { MAGNETIC_CRUISE_SPEED, MAGNETIC_FINISH, MAGNETIC_START } from './magnetic-track.ts';
 import type { Difficulty, Route, SteeringMode } from './model.ts';
 
 const SPRINT_CRUISE_POINTS = 400;
-const SPRINT_CRUISE_SECONDS = (MAGNETIC_FINISH - MAGNETIC_START) / MAGNETIC_SPEED.cruise;
+const SPRINT_CRUISE_SECONDS = (MAGNETIC_FINISH - MAGNETIC_START) / MAGNETIC_CRUISE_SPEED;
 const GRADE_MULTIPLIER_STEP = 0.25;
 
 export type ScoreBasis =

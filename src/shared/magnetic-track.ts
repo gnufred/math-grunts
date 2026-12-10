@@ -15,7 +15,7 @@ export const MAGNETIC_FINISH = MAGNETIC_START + 480;
 export const MAGNETIC_LENGTH = MAGNETIC_FINISH + 80;
 export const MAGNETIC_ENTRY_SECONDS = 1.6;
 export const MAGNETIC_RESULTS_SECONDS = 3;
-export const MAGNETIC_SPEED = { brake: 23, cruise: 38, boost: 59 } as const;
+export const MAGNETIC_CRUISE_SPEED = 38;
 export const MAGNETIC_ACCENT = '#76ecdc';
 
 export type MagneticBend = readonly [start: number, apex: number, end: number, offset: number];
@@ -37,7 +37,6 @@ export interface MagneticSection extends MagneticLayout {
 
 export interface MagneticControls {
   turn: number;
-  throttle: number;
   roll?: RollDirection;
 }
 

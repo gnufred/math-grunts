@@ -143,8 +143,8 @@ export function parseClientMessage(json: string): ClientMessage | null {
       }
       break;
     case 'race-drive':
-      if (axis(message.turn) && axis(message.throttle) && rollDirection(message.roll)) {
-        return { type: 'race-drive', turn: message.turn, throttle: message.throttle, ...(message.roll === undefined ? {} : { roll: message.roll }) };
+      if (axis(message.turn) && rollDirection(message.roll)) {
+        return { type: 'race-drive', turn: message.turn, ...(message.roll === undefined ? {} : { roll: message.roll }) };
       }
       break;
     case 'advance':

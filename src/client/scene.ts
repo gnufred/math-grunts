@@ -12,7 +12,7 @@ import { SALVAGE_GOLD } from '../shared/orbit-salvage.ts';
 import { enemyFlightOffset, firesOrbitMissiles } from '../shared/enemy-flight.ts';
 import { clamp, PILOTS, pilotCanFly } from '../shared/model.ts';
 import type { DebrisImpact, EnemyKind, GameEvent, PilotId, ShieldPickup, Snapshot, WeaponFire } from '../shared/model.ts';
-import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_SHIP_RADIUS, MAGNETIC_SPEED, magneticBendX, magneticHullRadius, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
+import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_SHIP_RADIUS, magneticBendX, magneticHullRadius, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
 import type { MagneticRacerView, MagneticSection } from '../shared/magnetic-track.ts';
 import { BOMB } from '../shared/math-bomb.ts';
 import type { BombBlast } from '../shared/math-bomb.ts';
@@ -39,7 +39,7 @@ import { MineMesh } from './mine-mesh.ts';
 import { RepoClampMesh, SawMesh } from './navigation-hazard-meshes.ts';
 import { hazardSweepProgress, isLooseDebris } from '../shared/obstacles.ts';
 import { SideShooterScene, turnSideCamera } from './side-shooter-scene.ts';
-import { MATH_BOOST_THRUST, observedSprintThrottle } from './sprint-propulsion.ts';
+import { mathBoostThrust } from './sprint-propulsion.ts';
 import type { SprintPropulsion } from './sprint-propulsion.ts';
 import { BOSS_INTRO_SECONDS, bossIntroHoldsRail, isMathBoss } from '../shared/boss-encounters.ts';
 import { BossHull } from './boss-meshes.ts';
@@ -280,7 +280,7 @@ export class TunnelScene {
     this.syncDebris(state);
   }
 
-  draw(milliseconds: number, shake: number, throttle: number): void {
+  draw(milliseconds: number, shake: number): void {
     const state = this.state;
     // The preview canvas owns the motion in the crew bay. During a team pause
     // the same world frame can stay on screen until state or size changes.
@@ -323,13 +323,9 @@ export class TunnelScene {
       atBay ? 2.2 : trackDistance(flightTime, state.track);
     const speed = state?.phase === 'flying' ? (follow?.speed ?? trackSpeed(flightTime, state.track)) : FORWARD_SPEED;
     const scenerySpeed = held || state?.bombChallenge ? COMMS_SPEED * (this.reduceMotion.matches ? 0.5 : 1) : heldIntro ? 2 : speed;
-    const boost = follow ? clamp((speed - MAGNETIC_SPEED.cruise) / (MAGNETIC_SPEED.boost - MAGNETIC_SPEED.cruise), 0, 1) :
-      clamp((speed / FORWARD_SPEED - 1) / 2.8, 0, 1);
+    const boost = clamp((speed / FORWARD_SPEED - 1) / 2.8, 0, 1);
     const magneticRace = state?.phase === 'flying' ? state.magneticRace : null;
-    const mathThrust = localRacer && localRacer.mathBoost > 0 && localRacer.penalty === 0 && throttle >= 0;
-    const sprintThrottle = magneticRace?.phase === 'racing' && me && pilotCanFly(me) && localRacer ?
-      (mathThrust ? MATH_BOOST_THRUST : throttle) : 0;
-    const lensTarget = sprintThrottle * (sprintThrottle < 0 ? 2.8 : 3.4);
+    const lensTarget = magneticRace?.phase === 'racing' && me && pilotCanFly(me) && localRacer ? 3.4 * mathBoostThrust(localRacer) : 0;
     if (this.reduceMotion.matches) this.sprintLens = 0;
     else if (!state?.paused) this.sprintLens += (lensTarget - this.sprintLens) * -Math.expm1(-10 * dt);
     // Speed cues change the lens only. The camera and craft still use the
@@ -379,7 +375,7 @@ export class TunnelScene {
     this.hangar.visible = atBay;
     if (atBay) this.drawHangar(now, dt);
     else if (sprinting) {
-      this.drawMagneticShips(state, racers, sprinting.follow, sprinting.section, now, state.paused ? 0 : dt, shake, sprintThrottle);
+      this.drawMagneticShips(state, racers, sprinting.follow, sprinting.section, now, state.paused ? 0 : dt, shake);
     } else {
       this.drawShips(state, distance, speed, now, dt, shake, sideMix);
       if (cinematic > 0) this.poseSquad(cinematic);
@@ -580,7 +576,7 @@ export class TunnelScene {
   }
 
   private drawMagneticShips(state: Snapshot, racers: readonly MagneticRacerView[], follow: MagneticRacerView,
-    section: MagneticSection, now: number, dt: number, shake: number, localThrottle: number): void {
+    section: MagneticSection, now: number, dt: number, shake: number): void {
     const racing = state.phase === 'flying' && state.magneticRace?.phase === 'racing';
     for (const player of state.players) {
       const ship = this.ships.get(player.id);
@@ -597,8 +593,7 @@ export class TunnelScene {
       ship.hull.position.set(0, (MAGNETIC_SHIP_RADIUS - magneticHullRadius(ship.roll, player.inSpacesuit)) * contact, 0);
       ship.hull.rotation.z = ship.roll;
       const local = player.id === state.selfId;
-      const throttle = local ? localThrottle : racing ? observedSprintThrottle(racer) : 0;
-      ship.propulsion.drawSprint(now, dt, this.reduceMotion.matches, throttle);
+      ship.propulsion.drawSprint(now, dt, this.reduceMotion.matches, racing ? mathBoostThrust(racer) : 0);
       if (local) {
         ship.hull.position.x = shake * 0.34;
         ship.hull.position.y += Math.abs(shake) * 0.10;
@@ -818,9 +813,8 @@ export class TunnelScene {
       this.effects.burst(contact, 1.26, ['#fff0c1', SALVAGE_GOLD, '#b87544'], time, event.id, rail);
     }
     if (event.debrisImpact) this.playDebrisImpact(event.debrisImpact, time, event.id);
-    if (event.type === 'race-bump' && this.state?.magneticRace?.phase === 'racing') {
-      const contact = ship && target ? ship.clone().lerp(target, 0.5) : ship ?? target;
-      if (contact) this.effects.burst(contact, 0.78, ['#fff0c8', '#ffbc73', '#b87854'], time, event.id);
+    if (event.type === 'race-impact' && target && state?.magneticRace?.phase === 'racing') {
+      this.effects.burst(target, 0.78, ['#fff0c8', '#ffbc73', '#b87854'], time, event.id);
     }
     if (event.type === 'spacesuit-down' && target) {
       this.effects.burst(target, 0.72, ['#fff0c8', '#ffbc73', '#b87854'], time, event.id);

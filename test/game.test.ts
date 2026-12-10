@@ -21,7 +21,7 @@ import type { ShieldOrb, Snapshot, Steering } from '../src/shared/model.ts';
 import { DEBRIS_DAMAGE, EASY_TUNNEL_DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
 import { BRANCH_SECONDS, FORWARD_SPEED, JUNCTION_SECONDS, MERGE_EXIT_SECONDS, PORTAL_AFTER_DECISION, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
 import { roomPoints, scoreMultiplier } from '../src/shared/course-score.ts';
-import { angleBetween, MAGNETIC_FINISH, MAGNETIC_LENGTH, MAGNETIC_RESULTS_SECONDS } from '../src/shared/magnetic-track.ts';
+import { angleBetween, MAGNETIC_CRUISE_SPEED, MAGNETIC_FINISH, MAGNETIC_LENGTH, MAGNETIC_RESULTS_SECONDS } from '../src/shared/magnetic-track.ts';
 import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../src/shared/shield-orbs.ts';
 import { SIDE_SECONDS } from '../src/shared/side-shooter.ts';
 import { MODE_RECAP_SECONDS } from '../src/shared/mode-recap.ts';
@@ -103,7 +103,7 @@ function until(game: GameSession, predicate: (snap: Snapshot) => boolean,
         mines.every(mine => Math.abs(angleBetween(lane, mine.angle)) > 0.55));
       for (const [index, racer] of snapshot.magneticRace.racers.entries()) {
         const lane = lanes[index % lanes.length];
-        game.command(racer.id, { type: 'race-drive', turn: clamp(angleBetween(racer.angle, lane) * 8, -1, 1), throttle: 1 });
+        game.command(racer.id, { type: 'race-drive', turn: clamp(angleBetween(racer.angle, lane) * 8, -1, 1) });
       }
     } else if (pose) for (const id of crew.slice(0, size)) steer(game, id, pose.x, pose.y, pose.roll);
     else if (options.x !== undefined) for (const id of crew.slice(0, size)) steer(game, id, options.x);
@@ -1392,7 +1392,6 @@ void test('the crew sprints independently, locks the same standings, and rolls o
   const section = expectPresent(approach.track.magneticSections?.at(-1));
   assert.ok(section.station > trackDistance(approach.time, approach.track));
   assert.equal(section.obstacles.length, 5);
-  game.command(crew[0], { type: 'race-drive', turn: 0, throttle: -1 });
   const entry = until(game, snap => snap.magneticRace?.phase === 'entry', { size: 2 });
   assert.equal(entry.track.magneticSections?.at(-1), section);
   assert.ok(Math.abs(trackDistance(section.startAt, entry.track) - section.station) < 1e-9);
@@ -1400,15 +1399,16 @@ void test('the crew sprints independently, locks the same standings, and rolls o
   const launched = until(game, snap => snap.magneticRace?.phase === 'racing', { size: 2 });
   game.command(crew[0], { type: 'set-paused', paused: true });
   const held = game.snapshot(crew[1]);
-  game.command(crew[1], { type: 'race-drive', turn: -1, throttle: 1 });
+  game.command(crew[1], { type: 'race-drive', turn: -1 });
   game.tick(10);
   assert.deepEqual(game.snapshot(crew[1]), held);
   game.command(crew[0], { type: 'set-paused', paused: false });
-  game.command(crew[0], { type: 'race-drive', turn: 0, throttle: -1 });
-  game.command(crew[1], { type: 'race-drive', turn: -1, throttle: 1 });
+  game.command(crew[1], { type: 'race-drive', turn: -1 });
   game.tick(0.26);
   const [leader, guest] = expectPresent(game.snapshot(crew[0]).magneticRace).racers;
-  assert.ok(guest.distance > leader.distance && guest.speed > leader.speed);
+  assert.equal(guest.distance, leader.distance);
+  assert.equal(guest.speed, MAGNETIC_CRUISE_SPEED);
+  assert.equal(leader.speed, MAGNETIC_CRUISE_SPEED);
   assert.ok(guest.angle < expectPresent(launched.magneticRace).racers[1].angle);
   game.setConnected(crew[1], false);
   game.tick(0.1);
@@ -1416,16 +1416,13 @@ void test('the crew sprints independently, locks the same standings, and rolls o
   assert.ok(assisted.distance > guest.distance);
   game.setConnected(crew[1], true);
   assert.deepEqual(expectPresent(game.snapshot(crew[0]).magneticRace).racers[1], assisted);
-  game.command(crew[1], { type: 'race-drive', turn: 0, throttle: 1 });
+  game.command(crew[1], { type: 'race-drive', turn: 0 });
   const result = until(game, snap => snap.magneticRace?.phase === 'regroup', { size: 2 });
   const race = expectPresent(result.magneticRace);
   assert.ok(race.phaseAge < 0.05);
   assert.equal(race.standings.length, 4);
-  const leaderAtFinish = expectPresent(race.standings.find(row => row.id === crew[0]));
   const guestAtFinish = expectPresent(race.standings.find(row => row.id === crew[1]));
-  assert.ok(guestAtFinish.distance > leaderAtFinish.distance);
   assert.ok(Math.abs(race.standings[0].distance - MAGNETIC_FINISH) < 1e-8);
-  assert.ok(race.standings[1].distance < MAGNETIC_FINISH);
   assert.deepEqual(game.snapshot(crew[1]).magneticRace, race);
   for (const player of result.players) {
     const restored = result.events.filter(event => event.id > (entry.events.at(-1)?.id ?? 0) && event.actorId === player.id)
@@ -1435,7 +1432,7 @@ void test('the crew sprints independently, locks the same standings, and rolls o
   game.tick(MAGNETIC_RESULTS_SECONDS / 2);
   const reforming = expectPresent(game.snapshot(crew[0]).magneticRace);
   assert.deepEqual(reforming.standings, race.standings);
-  assert.ok(reforming.racers[1].distance > MAGNETIC_FINISH);
+  assert.ok(reforming.racers[1].distance > guestAtFinish.distance);
   const surveyedGallery = expectPresent(result.track.sideGalleries?.at(-1));
   assert.equal(surveyedGallery.station, section.station + MAGNETIC_LENGTH);
   const gallery = until(game, snap => snap.stage?.id === 'seizure-gallery', { size: 2 });
@@ -1464,7 +1461,7 @@ void test('a mine ejects its pilot in all three modes and the crew shares the ra
       if ('angle' in mine) {
         for (const racer of expectPresent(before.magneticRace).racers) {
           const target = racer.id === pilot ? mine.angle : mine.angle - 1.1;
-          game.command(racer.id, { type: 'race-drive', turn: clamp(angleBetween(racer.angle, target) * 8, -1, 1), throttle: 1 });
+          game.command(racer.id, { type: 'race-drive', turn: clamp(angleBetween(racer.angle, target) * 8, -1, 1) });
         }
       } else {
         steer(game, pilot, mine.x, mine.y);
@@ -1490,7 +1487,7 @@ void test('a mine ejects its pilot in all three modes and the crew shares the ra
     assert.deepEqual(game.snapshot(wing).events.find(event => event.id === down.id), down);
     if (mode === 'magnetic-sprint') {
       const beforeTurn = expectPresent(struck.magneticRace?.racers[0]);
-      game.command(pilot, { type: 'race-drive', turn: -1, throttle: 1 });
+      game.command(pilot, { type: 'race-drive', turn: -1 });
       game.tick(0.12);
       const afterTurn = expectPresent(game.snapshot(pilot).magneticRace?.racers[0]);
       assert.ok(afterTurn.distance > beforeTurn.distance);
