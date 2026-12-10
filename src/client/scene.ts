@@ -41,7 +41,7 @@ import { hazardSweepProgress, isLooseDebris } from '../shared/obstacles.ts';
 import { SideShooterScene, turnSideCamera } from './side-shooter-scene.ts';
 import { mathBoostThrust } from './sprint-propulsion.ts';
 import type { SprintPropulsion } from './sprint-propulsion.ts';
-import { BOSS_INTRO_SECONDS, bossIntroHoldsRail, isMathBoss } from '../shared/boss-encounters.ts';
+import { BOSS_INTRO_SECONDS, bossIntroHoldsRail, isGalleryBoss, isMathBoss } from '../shared/boss-encounters.ts';
 import { BossHull } from './boss-meshes.ts';
 import { SPIDER_CELL_ID } from '../shared/sprint-spider.ts';
 import { shipBreakupSeconds } from './ship-loss.ts';
@@ -862,7 +862,7 @@ export class TunnelScene {
     }
     for (const hit of blast.hits) {
       const position = placeShieldOrb(new Vector3(), hit.position, rail, this.marks);
-      const boss = hit.kind === 'repo-tug' || isMathBoss(hit.kind);
+      const boss = isGalleryBoss(hit.kind) || isMathBoss(hit.kind);
       this.effects.burst(position, boss ? 4.5 : 2.85, 'math', time, hit.id + event.id, rail);
       if (hit.destroyed) this.explodeEnemy(position, hit.kind, time, event.id + hit.id * 3, rail);
     }
@@ -897,7 +897,7 @@ export class TunnelScene {
       return;
     }
 
-    const style = blasterStyle(fire.platform);
+    const style = fire.missile && state.sideShooter ? ORBIT_MISSILE_HIT : blasterStyle(fire.platform);
     const direction = fire.platform === 'enemy' ? TOWARD_CREW : TOWARD_PATROL;
     if (fire.origin) {
       // Use the bolt's published launch pose, even if a patrol or pilot model
@@ -937,7 +937,7 @@ export class TunnelScene {
       this.effects.burst(enemy.clone().add(new Vector3(-2.7, 1.3, 0.8)), 4.65, 'fire', time + 0.12, seed + 7, railAt);
       this.effects.burst(enemy.clone().add(new Vector3(2.4, -0.3, 0.3)), 4.3, 'math', time + 0.29, seed + 13, railAt);
       this.effects.burst(enemy.clone().add(new Vector3(0, 0.58, 1.4)), 7.1, 'fire', time + 0.47, seed + 23, railAt);
-    } else if (kind && (isMathBoss(kind) || kind === 'repo-tug')) {
+    } else if (kind && (isMathBoss(kind) || isGalleryBoss(kind))) {
       this.effects.burst(enemy, 4.8, 'fire', time, seed, railAt);
       this.effects.burst(enemy.clone().add(new Vector3(-1.5, 0.72, 0.76)), 3.2, 'fire', time + 0.19, seed + 4, railAt);
       this.effects.burst(enemy.clone().add(new Vector3(1.7, -0.37, 0.53)), 2.5, 'math', time + 0.37, seed + 10, railAt);

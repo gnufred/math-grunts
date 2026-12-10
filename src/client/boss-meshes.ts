@@ -4,7 +4,8 @@ import {
 } from 'three';
 import type { BufferGeometry, Material, Side } from 'three';
 import { buildArrayMarshal, buildElon, buildNumberNerd } from './earth/orbit-models.ts';
-import type { BossPhase, MathBossKind } from '../shared/boss-encounters.ts';
+import { buildRecallRelay } from './earth/recall-relay-model.ts';
+import type { BossPhase, GalleryBossKind, MathBossKind } from '../shared/boss-encounters.ts';
 
 const BOX = new BoxGeometry();
 const CYLINDER = new CylinderGeometry(1, 1, 1, 8);
@@ -15,7 +16,7 @@ const STONE = new IcosahedronGeometry(1, 1);
 const MOON_SHELL = new SphereGeometry(1, 13, 8, Math.PI / 2, Math.PI);
 
 type HullPoint = readonly [x: number, y: number, z: number];
-type ArmedBoss = MathBossKind | 'repo-tug';
+type ArmedBoss = MathBossKind | GalleryBossKind;
 type Animate = (time: number, phase: BossPhase, charge: number) => void;
 
 function armor(color: string, side: Side = FrontSide): MeshStandardMaterial {
@@ -189,6 +190,7 @@ function buildTug(root: Group): Animate {
 
 const HULLS: Record<ArmedBoss, (root: Group) => Animate> = {
   warden: buildWarden, compound: buildCompound, moon: buildMoon, 'repo-tug': buildTug,
+  'recall-relay': buildRecallRelay,
   'number-nerd': buildNumberNerd, 'array-marshal': buildArrayMarshal, elon: buildElon,
 };
 

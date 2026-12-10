@@ -26,6 +26,7 @@ export const ANIMATIONS = {
   rings: 'junkYard.animation.rings',
   split: 'junkYard.animation.split',
   brace: 'junkYard.animation.brace',
+  barrage: 'junkYard.animation.barrage',
   sweep: 'junkYard.animation.sweep',
   cell: 'junkYard.animation.cell',
   clamp: 'junkYard.animation.clamp',
@@ -100,7 +101,8 @@ const bossDemonstrations: Record<ArmedBoss, Pick<Exhibit, 'description' | 'level
   'number-nerd': { description: 'junkYard.description.numberNerd', levels: ORBITAL_COLLECTION, clip: 'exam' },
   'array-marshal': { description: 'junkYard.description.arrayMarshal', levels: ORBITAL_COLLECTION, clip: 'shutters' },
   elon: { description: 'junkYard.description.elon', levels: ORBITAL_COLLECTION, clip: 'deploy' },
-  'repo-tug': { description: 'junkYard.description.repoTug', levels: BOTH_LEVELS, clip: 'brace' },
+  'repo-tug': { description: 'junkYard.description.repoTug', levels: SALVAGE_RUN, clip: 'brace' },
+  'recall-relay': { description: 'junkYard.description.recallRelay', levels: ORBITAL_COLLECTION, clip: 'barrage' },
 };
 const bosses: Exhibit[] = (Object.keys(bossDemonstrations) as ArmedBoss[]).map(enemy => ({
   id: enemy,

@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 35.0.0
+
+- Fight the Recall Relay in Level 2’s Orbital Crossfire. Amber lane warnings show the gaps in its slow missile spreads. Its salvos tighten below half shield.
+- Preview the orbital disposal rig and its launch animation in the Level 2 Junk Yard.
+- Use room protocol 40 for the new boss and shared missile paths.
+
 ## 34.0.3
 
 - Select a pilot with Left and Right in the Crew Bay. Press Enter to start as the host or toggle Ready as a guest.

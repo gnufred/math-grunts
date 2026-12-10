@@ -5,6 +5,8 @@ import {
 import type { BufferGeometry } from 'three';
 import { clamp } from '../shared/model.ts';
 import type { EnemyKind, WeaponPlatform } from '../shared/model.ts';
+import { isGalleryBoss } from '../shared/boss-encounters.ts';
+import { RECALL_MUZZLE_DEPTH, RECALL_PORTS } from '../shared/recall-relay.ts';
 import { WEAPON_DETAILS } from '../shared/weapons.ts';
 import type { WeaponKind } from '../shared/weapons.ts';
 
@@ -120,6 +122,7 @@ const ENEMY_MUZZLES: Record<EnemyKind, readonly Muzzle[]> = {
   'array-marshal': [[-1.48, -0.57, 1.32], [1.48, -0.57, 1.32]],
   elon: [[-1.87, -0.55, 1.63], [1.87, -0.55, 1.63]],
   'repo-tug': [[0, -1.12, 2.44], [0, 0, 2.44], [0, 1.12, 2.44]],
+  'recall-relay': RECALL_PORTS.map(({ x, y }) => [x, y, RECALL_MUZZLE_DEPTH]),
 };
 
 export class EnemyCharge extends Group {
@@ -127,7 +130,7 @@ export class EnemyCharge extends Group {
 
   constructor(kind: EnemyKind, inGallery = false) {
     super();
-    const mounts: readonly Muzzle[] = inGallery && kind !== 'repo-tug' ? [[0, 0, 0.8]] : ENEMY_MUZZLES[kind];
+    const mounts: readonly Muzzle[] = inGallery && !isGalleryBoss(kind) ? [[0, 0, 0.8]] : ENEMY_MUZZLES[kind];
     for (const [x, y, z] of mounts) {
       const node = new Group();
       node.position.set(x, y, z);

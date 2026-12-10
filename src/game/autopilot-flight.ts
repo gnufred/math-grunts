@@ -5,7 +5,9 @@ import { clamp, MAX_SHIELD, REPO_CLAMP_KIND } from '../shared/model.ts';
 import type { DebrisView, PilotId, PlayerView, Snapshot, Steering } from '../shared/model.ts';
 import { obstacleHalfSize } from '../shared/obstacles.ts';
 import type { FlightControls } from '../shared/protocol.ts';
+import { RECALL_LANES, RECALL_MISSILE_REACH, RECALL_MISSILE_SPEED, recallMissileAltitude } from '../shared/recall-relay.ts';
 import { shieldOrbPosition } from '../shared/shield-orbs.ts';
+import type { SideBoltView } from '../shared/side-shooter.ts';
 import { spiderLegAngle } from '../shared/sprint-spider.ts';
 import { trackLandmarks } from '../shared/track-layout.ts';
 import { constrainToOrbit, constrainToTunnel } from './collision.ts';
@@ -98,9 +100,23 @@ export function galleryAutopilot(state: Snapshot, pilot: PlayerView, profile: Fl
     state.shieldOrbs.map(orb => shieldOrbPosition(orb, state.time + 0.3, state.track, null))
       .find(orb => orb.station > station && orb.station - station < 18) : undefined;
   const firing = Boolean(target && Math.abs(target.y - pilot.y) < 0.8);
-  const drive = steerAroundDebris(state, pilot, { x: 0, y: cell?.y ?? target?.y ?? lane },
+  const y = avoidRecallMissiles(cell?.y ?? target?.y ?? lane, pilot.y, station, gallery?.bolts ?? [], profile.lookAhead * 0.55);
+  const drive = steerAroundDebris(state, pilot, { x: 0, y },
     station, FORWARD_SPEED, profile, true);
   return { drive, firing };
+}
+
+function avoidRecallMissiles(aim: number, current: number, station: number, bolts: readonly SideBoltView[], lookAhead: number): number {
+  const threatened: number[] = [];
+  for (const bolt of bolts) {
+    if (!bolt.missile) continue;
+    const crossing = (bolt.station - station) / (FORWARD_SPEED - RECALL_MISSILE_SPEED);
+    if (crossing < -0.16 || crossing > lookAhead) continue;
+    threatened.push(recallMissileAltitude(bolt.missile, bolt.age + Math.max(0, crossing)));
+  }
+  const clear = (y: number): boolean => threatened.every(lane => Math.abs(y - lane) >= RECALL_MISSILE_REACH.y + 0.66);
+  if (clear(aim)) return aim;
+  return RECALL_LANES.filter(clear).sort((a, b) => Math.abs(a - current) - Math.abs(b - current)).at(0) ?? aim;
 }
 
 export function sprintAutopilot(state: Snapshot, pilot: PlayerView, profile: FlightProfile, equationAngle?: number): MagneticControls {

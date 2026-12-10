@@ -5,7 +5,7 @@ import {
 } from 'three';
 import { REPO_CLAMP_KIND } from '../shared/model.ts';
 import type { DebrisView, EnemyKind } from '../shared/model.ts';
-import { isMathBoss } from '../shared/boss-encounters.ts';
+import { isGalleryBoss, isMathBoss } from '../shared/boss-encounters.ts';
 import { OrbitalPatrol, satelliteWreck } from './earth/orbit-models.ts';
 import { BossHull } from './boss-meshes.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
@@ -44,7 +44,7 @@ function part(geometry: BufferGeometry, material: MeshStandardMaterial | MeshBas
 }
 
 export function enemyMesh(kind: EnemyKind): Group {
-  if (isMathBoss(kind) || kind === 'repo-tug') return new BossHull(kind);
+  if (isMathBoss(kind) || isGalleryBoss(kind)) return new BossHull(kind);
   if (kind === 'sun-harvester' || kind === 'scrap-tug' || kind === 'grok-drone' || kind === 'relay-skimmer') return new OrbitalPatrol(kind);
   const model = new Group();
   const dark = matte('#36313d');

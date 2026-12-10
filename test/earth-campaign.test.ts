@@ -13,7 +13,7 @@ import { seededRandom } from '../src/game/random.ts';
 import { SessionPlaytest, solvePrompt } from '../scripts/playtest/session.ts';
 import { GameSession } from '../src/game/session.ts';
 import { planGallery } from '../src/game/side-shooter.ts';
-import { isMathBoss } from '../src/shared/boss-encounters.ts';
+import { isGalleryBoss, isMathBoss } from '../src/shared/boss-encounters.ts';
 import { EARTH_DEPARTURE_SECONDS } from '../src/shared/earth-victory.ts';
 import type { Difficulty, Route, EnemyKind } from '../src/shared/model.ts';
 import { SALVAGE_POINTS } from '../src/shared/orbit-salvage.ts';
@@ -33,7 +33,8 @@ function campaignPatrols(seed: number, format: 'mixed' | 'earth-orbit', pilots: 
     if (step.kind === 'fork') grade = advance(grade, choices[fork++]);
     if (step.kind === 'side') {
       const { patrols: gallery } = planGallery(step.grade ?? grade, pilots.length, seededRandom(seed), step.layout, orbit);
-      patrols.push(...gallery.map(({ kind }) => kind).filter(kind => kind !== 'repo-tug'));
+      assert.deepEqual(gallery.map(({ kind }) => kind).filter(isGalleryBoss), [orbit ? 'recall-relay' : 'repo-tug']);
+      patrols.push(...gallery.map(({ kind }) => kind).filter(kind => !isGalleryBoss(kind)));
     }
     if (step.kind === 'combat') {
       const wave = makeWave(step, pilots, 0, grade, () => ++sequence);
@@ -213,6 +214,7 @@ void test('defeating Elon on the pressure route holds course time through the ex
   assert.equal(result.time, defeat.time);
   assert.equal(report.score.rooms.at(-2)?.grade, 5);
   const bosses = report.waypoints.filter(entry => entry.kind === 'boss');
-  assert.deepEqual(bosses.map(entry => entry.boss), ['spider', 'repo-tug', 'number-nerd', 'array-marshal', 'elon']);
+  assert.deepEqual(bosses.map(entry => entry.boss), ['spider', 'recall-relay', 'number-nerd', 'array-marshal', 'elon']);
+  assert.ok(bosses[1].resolution);
   for (const boss of bosses.slice(-3)) assert.equal(boss.resolution?.outcome, 'defeated');
 });

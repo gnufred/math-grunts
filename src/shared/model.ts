@@ -1,6 +1,6 @@
 import type { MagneticLayout, MagneticRaceView, MagneticSection } from './magnetic-track.ts';
 import type { SideGallery, SideShooterView } from './side-shooter.ts';
-import type { BossId, BossIntro, BossPhase, MathBossKind } from './boss-encounters.ts';
+import type { BossId, BossIntro, BossPhase, GalleryBossKind, MathBossKind } from './boss-encounters.ts';
 import type { RunReport } from './run-report.ts';
 import type { ScoreProgress } from './course-score.ts';
 import type { ModeRecapView } from './mode-recap.ts';
@@ -31,8 +31,8 @@ export type WeaponPlatform = 'ship' | 'spacesuit' | 'enemy';
 export type MathSkill = 'addition' | 'subtraction' | 'division' | 'compound' | 'two-numbers' | 'three-numbers' | 'multiply' | 'multiply-first' | 'parentheses' | 'distribution' | 'difference-of-squares' | 'remainder' | 'linear-equation';
 export type ArithmeticOperator = '+' | '−' | '×' | '÷';
 export type Route = 'bypass' | 'pressure';
-export type EnemyKind = 'auditor' | 'printer' | 'goose' | 'cutlet' | 'repo-tug' | 'sun-harvester' | 'scrap-tug' | 'grok-drone' |
-  'relay-skimmer' | MathBossKind;
+export type EnemyKind = 'auditor' | 'printer' | 'goose' | 'cutlet' | 'sun-harvester' | 'scrap-tug' | 'grok-drone' |
+  'relay-skimmer' | GalleryBossKind | MathBossKind;
 export type Phase = 'lobby' | 'flying' | 'dialogue' | 'won' | 'lost';
 export type FlightMode = 'math-tunnel' | 'magnetic-sprint' | 'side-shooter' | 'fast-math';
 export type SteeringMode = Exclude<FlightMode, 'fast-math'>;

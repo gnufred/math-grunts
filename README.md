@@ -40,7 +40,7 @@ Standalone Race and Side Shooter start at grade 1 and raise the difficulty by on
 
 First & Final wants a cut of a runaway satellite fleet. Start at grade 2 with Addition at level 3. Choose **Clear Orbit** or the **Junk Belt** at three junctions. The upper grade adds denser wreckage and mines. Fly close to gold tags for 24 base points per piece. The first ship there claims the piece for the squad. Blue orbs still repair shields.
 
-Steer past the Spider in the air corridor. In the Gallery, blast through orbital patrols and take on the Repo Tug. After the ISS flyby, choose the correct number fact to shoot Number Nerd. The Array Marshal fights with rotating solar panels and missiles, then Elon and his Grok drones bring remainders and one-variable equations into the last fight. The last hit stops the timer and starts a short crew flyout before the debrief.
+Steer past the Spider in the air corridor. In Orbital Crossfire, slip through the Recall Relay’s slow missile spreads while firing your blaster. After the ISS flyby, choose the correct number fact to shoot Number Nerd. The Array Marshal fights with rotating solar panels and missiles, then Elon and his Grok drones bring remainders and one-variable equations into the last fight. The last hit stops the timer and starts a short crew flyout before the debrief.
 
 The runaway fleet and the boss fight are fictional satire. The premise draws on the plan for up to a million orbital data centers and ESA's tracking of real debris. [Starmind plan](https://spaceflightnow.com/2026/11/26/fcc-green-lights-spacexs-plan-to-launch-1-million-starmind-data-center-satellites/) · [ESA space environment report](https://www.esa.int/articles/esa-space-environment-report-2026)
 
@@ -97,6 +97,7 @@ If you lose your connection, your autopilot takes over while the others keep fly
 | **Write-Off Warden** | Crack the vault's sliding armor with math shots after the first junction. Collect the shield cells it vents while you fight. |
 | **Compounding Error** | Fight a spinning calculator in the Math Tunnel. Priority level 2 or 3 introduces the distributive property here. |
 | **Foreclosure Tug** | Aim the regular blaster at the tug in the Seizure Gallery. It fires volleys across several heights, vents a shield cell at half health, and can be destroyed before the 18-second pass ends. |
+| **Recall Relay** | This disposal station in Level 2 marks its firing lanes in amber before launching slow missiles. Fly through the open gap. Its next barrages get tighter and more frequent below half shield, and its casing vents a shield orb. |
 | **Lien Spider** | Orbit past eight moving claws in the Magnetic Sprint. A claw strike costs speed. A blue cell lands on the wall past the spider, and the first finisher still sets the standings. |
 | **The Divorced Moon** | Break the last boss's split hull in the Math Tunnel. Priority level 2 or 3 introduces the difference of squares here. |
 
@@ -163,7 +164,7 @@ Press **Enter**, **Space**, or **Fire** to submit a typed answer or a complete t
 
 ## Junk Yard
 
-Open **Junk Yard** from the launch bay and choose a campaign level to browse its enemies, bosses, and landmarks. The Spider and Foreclosure Tug appear in both levels. Each model has a description and animations from the game. Drag to orbit, scroll or pinch to zoom, or choose a camera view. You can share the level, model, and camera together with `/junk-yard/?model=array-marshal&view=front&level=2`.
+Open **Junk Yard** from the launch bay and choose a campaign level to browse its enemies, bosses, and landmarks. Each model has a description and animations from the game. Drag to orbit, scroll or pinch to zoom, or choose a camera view. You can share the level, model, and camera together with `/junk-yard/?model=recall-relay&view=side&level=2`.
 
 ## Music Garage
 

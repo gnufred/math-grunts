@@ -25,6 +25,7 @@ const FLIGHT = {
   'array-marshal': { sway: 0.51, speed: 0.63, altitude: 2.38, lift: 0.37 },
   elon: { sway: 0.43, speed: 0.73, altitude: 2.43, lift: 0.25 },
   'repo-tug': { sway: 0.36, speed: 0.63, altitude: 1.30, lift: 0.30 },
+  'recall-relay': { sway: 0.25, speed: 0.57, altitude: 1.48, lift: 0.60 },
 } as const;
 
 export function enemyFlightOffset(enemy: EnemyPosition, time: number) {

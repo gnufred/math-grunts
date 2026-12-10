@@ -29,6 +29,14 @@ export const ELON_CHALLENGE: StoryLine = {
 };
 
 export const EARTH_BOSS_ARRIVALS = {
+  'recall-relay': [
+    line('general', 'The Recall Relay has classified us as defective stock. The return labels are missiles.',
+      'Le Relais de rappel nous a classés comme marchandise défectueuse. Les étiquettes de retour sont des missiles.'),
+    line('vesper', 'Find the gap in the fucking barrage. I’m not signing for any of this.',
+      'Faufilez-vous entre ces putains de missiles. Je signe aucun bon de livraison.'),
+    line('molt', 'Those are disposal rockets. The junk is supposed to go down, you absolute prick.',
+      'C’est des fusées de désorbitation. Les déchets, ça s’envoie vers le bas, espèce de gros con.'),
+  ],
   'number-nerd': [
     line('general', 'Number Nerd wants trivia. The bastard has a buzzer and a short fuse.',
       'Le Matheux veut vous faire réciter des trucs. Ce salaud a un buzzer et la mèche courte.'),

@@ -2,6 +2,7 @@ import { FORWARD_SPEED } from './flight-path.ts';
 import type { RoomConnections } from './flight-path.ts';
 import { clamp } from './model.ts';
 import type { Difficulty, EnemyKind, WeaponPlatform } from './model.ts';
+import type { RecallMissilePath } from './recall-relay.ts';
 
 export const SIDE_SECONDS = 18;
 export const SIDE_TURN_SECONDS = 1.25;
@@ -29,12 +30,14 @@ export interface SideEnemyView extends SidePoint {
   shield: number;
   maxShield: number;
   charge: number;
+  missileLanes?: readonly number[];
 }
 
 export interface SideBoltView extends SidePoint {
   id: number;
   platform: WeaponPlatform;
   age: number;
+  missile?: RecallMissilePath;
 }
 
 export interface SideShooterView {

@@ -1,5 +1,5 @@
 import type { Difficulty, EnemyKind, EnemyView } from '../shared/model.ts';
-import { BOSS_NAME_KEYS, bossPhase, isMathBoss } from '../shared/boss-encounters.ts';
+import { BOSS_NAME_KEYS, bossPhase, isGalleryBoss, isMathBoss } from '../shared/boss-encounters.ts';
 import type { BossPhase } from '../shared/boss-encounters.ts';
 import type { CombatStep } from './course.ts';
 import { DIFFICULTIES } from './difficulty.ts';
@@ -23,6 +23,7 @@ export const ENEMIES = {
   'array-marshal': { nameKey: BOSS_NAME_KEYS['array-marshal'], shield: 94, interval: 6.05, first: 7.3, damage: 8, color: '#ffc675' },
   elon: { nameKey: BOSS_NAME_KEYS.elon, shield: 226, interval: 4.9, first: 6.7, damage: 13, color: '#ff9988' },
   'repo-tug': { nameKey: BOSS_NAME_KEYS['repo-tug'], shield: 96, interval: 2.28, first: 1.95, damage: 9, color: '#fc8e73' },
+  'recall-relay': { nameKey: BOSS_NAME_KEYS['recall-relay'], shield: 114, interval: 2.58, first: 1.32, damage: 9, color: '#f6c074' },
 } as const;
 
 const BOSS_DEPTH = { warden: 20.5, compound: 23.2, moon: 27, 'number-nerd': 20, 'array-marshal': 24, elon: 23 } as const;
@@ -31,7 +32,7 @@ const BOSS_SHIELD_MULTIPLIER = 2;
 export function startingEnemyShield(kind: EnemyKind, difficultyScale: number, crewScale: number): number {
   // Apply the boss multiplier after rounding so each grade and crew size gets exactly twice the shield.
   const scaledShield = Math.round(ENEMIES[kind].shield * difficultyScale * crewScale);
-  return isMathBoss(kind) || kind === 'repo-tug' ? scaledShield * BOSS_SHIELD_MULTIPLIER : scaledShield;
+  return isMathBoss(kind) || isGalleryBoss(kind) ? scaledShield * BOSS_SHIELD_MULTIPLIER : scaledShield;
 }
 
 export interface Enemy {

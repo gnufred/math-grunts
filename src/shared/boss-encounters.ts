@@ -1,10 +1,17 @@
 import type { StoryLine } from './model.ts';
 
+const GALLERY_BOSS_NAMES = {
+  'repo-tug': 'boss.name.repoTug',
+  'recall-relay': 'boss.name.recallRelay',
+} as const;
+
+export type GalleryBossKind = keyof typeof GALLERY_BOSS_NAMES;
+
 export const BOSS_NAME_KEYS = {
   warden: 'boss.name.warden',
   compound: 'boss.name.compound',
   moon: 'boss.name.moon',
-  'repo-tug': 'boss.name.repoTug',
+  ...GALLERY_BOSS_NAMES,
   spider: 'boss.name.spider',
   'number-nerd': 'boss.name.numberNerd',
   'array-marshal': 'boss.name.arrayMarshal',
@@ -12,7 +19,7 @@ export const BOSS_NAME_KEYS = {
 } as const;
 
 export type BossId = keyof typeof BOSS_NAME_KEYS;
-export type MathBossKind = Exclude<BossId, 'repo-tug' | 'spider'>;
+export type MathBossKind = Exclude<BossId, GalleryBossKind | 'spider'>;
 export type BossPhase = 1 | 2 | 3;
 export const BOSS_INTRO_SECONDS = 2.45;
 
@@ -24,8 +31,12 @@ export interface BossIntro {
   line: StoryLine;
 }
 
+export function isGalleryBoss(kind: string): kind is GalleryBossKind {
+  return Object.hasOwn(GALLERY_BOSS_NAMES, kind);
+}
+
 export function isMathBoss(kind: string): kind is MathBossKind {
-  return kind !== 'repo-tug' && kind !== 'spider' && Object.hasOwn(BOSS_NAME_KEYS, kind);
+  return !isGalleryBoss(kind) && kind !== 'spider' && Object.hasOwn(BOSS_NAME_KEYS, kind);
 }
 
 export function bossIntroHoldsRail(kind: MathBossKind | undefined): boolean {

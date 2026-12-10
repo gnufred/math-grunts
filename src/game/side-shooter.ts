@@ -1,7 +1,14 @@
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
+import { isGalleryBoss } from '../shared/boss-encounters.ts';
+import type { GalleryBossKind } from '../shared/boss-encounters.ts';
 import { clamp, pilotDamageScale } from '../shared/model.ts';
 import type { DebrisPlacement, Steering } from '../shared/model.ts';
 import { MINE_RADIUS } from '../shared/obstacles.ts';
+import {
+  RECALL_DAMAGED_INTERVAL, RECALL_MISSILE_REACH, RECALL_MISSILE_SPEED, RECALL_MUZZLE_DEPTH, RECALL_WINDUP_SECONDS,
+  recallMissileAltitude, recallSalvo,
+} from '../shared/recall-relay.ts';
+import type { RecallMissilePath, RecallPort } from '../shared/recall-relay.ts';
 import { BLASTER_SPEED, HOSTILE_BOLT_SPEED, SIDE_LEAD_LIMITS, SIDE_PATROL_SPEED, SIDE_SECONDS, SIDE_TURN_SECONDS, sideTurnBlend } from '../shared/side-shooter.ts';
 import type { SideBoltView, SideEnemyView, SidePoint, SideShooterView } from '../shared/side-shooter.ts';
 import { SPACESUIT_HULL } from '../shared/ship-roll.ts';
@@ -19,6 +26,7 @@ const BLASTER_DAMAGE = 18;
 const PILOT_REACH = { x: 1.36, y: 0.5, distance: 0.98 };
 const SUIT_REACH = { x: SPACESUIT_HULL.x, y: SPACESUIT_HULL.y, distance: SPACESUIT_HULL.z };
 const FIRING_END = SIDE_SECONDS - SIDE_TURN_SECONDS;
+const LAST_RECALL_LAUNCH = FIRING_END - 1.65;
 
 const PATROL_HULL: Record<PatrolKind, { centerY: number; height: number; depth: number }> = {
   auditor: { centerY: 0.28, height: 0.78, depth: 1.2 },
@@ -30,6 +38,7 @@ const PATROL_HULL: Record<PatrolKind, { centerY: number; height: number; depth: 
   'grok-drone': { centerY: 0, height: 0.76, depth: 1.02 },
   'relay-skimmer': { centerY: 0, height: 0.56, depth: 1.12 },
   'repo-tug': { centerY: 0.04, height: 1.31, depth: 2.85 },
+  'recall-relay': { centerY: 0, height: 1.58, depth: 3.14 },
 };
 
 const ORBIT_PATROLS: Readonly<Partial<Record<PatrolKind, PatrolKind>>> = {
@@ -64,6 +73,12 @@ interface Patrol extends PatrolPlan {
   maxShield: number;
   attackAt: number;
   fired: boolean;
+  recall?: RecallBarrage;
+}
+
+interface RecallBarrage {
+  volley: number;
+  ports?: RecallPort[];
 }
 
 interface BoltMotion {
@@ -72,6 +87,7 @@ interface BoltMotion {
   origin: SidePoint;
   speed: number;
   damage: number;
+  missile?: RecallMissilePath;
 }
 
 type FriendlyBolt = BoltMotion & { owner: string; platform: 'ship' | 'spacesuit' };
@@ -81,15 +97,15 @@ type Bolt = FriendlyBolt | HostileBolt;
 export interface GalleryDamageEvents {
   damageDealt(pilotId: string, amount: number): void;
   destroy(enemy: Pick<Patrol, 'id' | 'kind'>, actorId: string, point: SidePoint): void;
-  bossVent?(id: number, point: SidePoint): void;
+  bossVent?(kind: GalleryBossKind, id: number, point: SidePoint): void;
 }
 
 interface SideEvents extends GalleryDamageEvents {
   fire(pilotId: string, platform: FriendlyBolt['platform'], origin: SidePoint): void;
-  patrolFire(boltId: number, enemyId: number, origin: SidePoint): void;
-  impact(pilotId: string, enemyId: number, damage: number, point: SidePoint): void;
+  patrolFire(boltId: number, enemyId: number, origin: SidePoint, missile: boolean): void;
+  impact(pilotId: string, enemyId: number, damage: number, point: SidePoint, missile: boolean): void;
   hit(enemyId: number, actorId: string, platform: FriendlyBolt['platform'], point: SidePoint): void;
-  bossArrival?(id: number): void;
+  bossArrival?(kind: GalleryBossKind, id: number): void;
 }
 
 export function planGallery(difficulty: Difficulty, crewSize: number, random: Random, variant: GalleryVariant, orbit = false): GalleryPlan {
@@ -118,7 +134,8 @@ export function planGallery(difficulty: Difficulty, crewSize: number, random: Ra
     );
     debris.sort((a, b) => a.at - b.at);
   }
-  patrols.push({ at: 8.68, kind: 'repo-tug', y: difficulty === 1 ? 2.44 : scrapHigh ? 1.68 : 1.12 });
+  patrols.push(orbit ? { at: 8.08, kind: 'recall-relay', y: 1.46 } :
+    { at: 8.68, kind: 'repo-tug', y: difficulty === 1 ? 2.44 : scrapHigh ? 1.68 : 1.12 });
   return {
     patrols: patrols.map(patrol => {
       const kind = orbit ? ORBIT_PATROLS[patrol.kind] : undefined;
@@ -133,6 +150,10 @@ export function planGallery(difficulty: Difficulty, crewSize: number, random: Ra
 
 function patrolPoint(enemy: Patrol, age: number): SidePoint {
   const elapsed = Math.max(0, age - enemy.at);
+  if (enemy.kind === 'recall-relay') {
+    return { station: enemy.entryStation + elapsed * FORWARD_SPEED - 2.3 * Math.min(elapsed, 1),
+      y: enemy.y + 0.58 * Math.sin(elapsed * 1.08) };
+  }
   if (enemy.kind === 'repo-tug') {
     return { station: enemy.entryStation + elapsed * FORWARD_SPEED - 2.4 * Math.min(elapsed, 1),
       y: enemy.y + 0.72 * Math.sin(elapsed * 1.28) };
@@ -145,7 +166,9 @@ function patrolPoint(enemy: Patrol, age: number): SidePoint {
 }
 
 function boltPoint(bolt: Bolt, age: number): SidePoint {
-  return { station: bolt.origin.station + Math.max(0, age - bolt.bornAt) * bolt.speed, y: bolt.origin.y };
+  const elapsed = Math.max(0, age - bolt.bornAt);
+  return { station: bolt.origin.station + elapsed * bolt.speed,
+    y: bolt.missile ? recallMissileAltitude(bolt.missile, elapsed) : bolt.origin.y };
 }
 
 function onFlightPlane(point: SidePoint, centerY = 0): FlightPoint {
@@ -155,6 +178,7 @@ function onFlightPlane(point: SidePoint, centerY = 0): FlightPoint {
 // This mode owns physical fire and its clock. A shared forward rail carries
 // the squad, while arrows let each pilot move independently in the camera plane.
 export class SideShooter {
+  readonly bossKind: GalleryBossKind | undefined;
   private readonly pilots = new Map<string, SidePilot>();
   private readonly schedule: PatrolPlan[];
   private readonly station: number;
@@ -175,6 +199,7 @@ export class SideShooter {
         lead: 0, held: false, queued: false, fireAt: SIDE_TURN_SECONDS });
     }
     this.schedule = plan.patrols.slice();
+    this.bossKind = this.schedule.map(({ kind }) => kind).find(isGalleryBoss);
   }
 
   setFiring(id: string, firing: boolean): void {
@@ -228,13 +253,15 @@ export class SideShooter {
     }
     for (let plan = this.schedule.at(0); plan && plan.at <= age; plan = this.schedule.at(0)) {
       this.schedule.shift();
-      const tug = plan.kind === 'repo-tug';
-      const crewScale = tug ? 1 + (this.pilots.size - 1) * 0.30 : 1;
+      const { kind } = plan;
+      const boss = isGalleryBoss(kind);
+      const crewScale = boss ? 1 + (this.pilots.size - 1) * 0.30 : 1;
       const health = startingEnemyShield(plan.kind, 1 + (this.difficulty - 1) * 0.08, crewScale);
       const id = this.nextId();
       this.enemies.push({ ...plan, id, entryStation: this.station + plan.at * FORWARD_SPEED + 17 + (plan.spacing ?? 0),
-        shield: health, maxShield: health, attackAt: plan.at + (tug ? ENEMIES['repo-tug'].first : 0.86), fired: false });
-      if (tug) events.bossArrival?.(id);
+        shield: health, maxShield: health, attackAt: plan.at + (boss ? ENEMIES[kind].first : 0.86), fired: false,
+        ...(kind === 'recall-relay' ? { recall: { volley: 0 } } : {}) });
+      if (boss) events.bossArrival?.(kind, id);
     }
     for (const [id, sweep] of pilots) {
       const pilot = this.pilots.get(id);
@@ -266,6 +293,10 @@ export class SideShooter {
 
     this.enemies = this.enemies.filter(enemy => enemy.shield > 0 && patrolPoint(enemy, age).station >= rail - 12);
     for (const enemy of this.enemies) {
+      if (enemy.recall) {
+        this.fireRecallSalvo(enemy, enemy.recall, age, events);
+        continue;
+      }
       const tug = enemy.kind === 'repo-tug';
       if ((!tug && enemy.fired) || age < enemy.attackAt) continue;
       enemy.fired = true;
@@ -274,26 +305,52 @@ export class SideShooter {
       const lanes = tug ? (this.difficulty >= 4 ? [-1.12, 0, 1.12] : [-1.08, 1.08]) : [0];
       for (const offset of lanes) {
         const origin = { y: at.y + offset, station: at.station - (tug ? 2.4 : 0.8) };
-        const id = this.nextId();
-        this.bolts.push({
-          id, owner: enemy.id, platform: 'enemy', bornAt: age, speed: HOSTILE_BOLT_SPEED,
-          damage: this.difficulty >= 3 ? 9 : 6, origin,
-        });
-        events.patrolFire(id, enemy.id, origin);
+        this.addHostileBolt(enemy.id, age, origin, this.difficulty >= 3 ? 9 : 6, events);
       }
     }
+  }
+
+  private fireRecallSalvo(enemy: Patrol, barrage: RecallBarrage, age: number, events: SideEvents): void {
+    if (enemy.attackAt > LAST_RECALL_LAUNCH || age < enemy.attackAt - RECALL_WINDUP_SECONDS) return;
+    const damaged = enemy.shield <= enemy.maxShield / 2;
+    // Keep the advertised gap even if the shield cracks during this windup.
+    barrage.ports ??= recallSalvo(barrage.volley, damaged);
+    if (age < enemy.attackAt) return;
+    const point = patrolPoint(enemy, age);
+    const damage = ENEMIES['recall-relay'].damage + (this.difficulty >= 3 ? 3 : 0);
+    for (const port of barrage.ports) {
+      const origin = { y: point.y + port.y, station: point.station - RECALL_MUZZLE_DEPTH };
+      this.addHostileBolt(enemy.id, age, origin, damage, events, { launchY: origin.y, lane: port.lane });
+    }
+    barrage.ports = undefined;
+    barrage.volley++;
+    enemy.attackAt = age + (damaged ? RECALL_DAMAGED_INTERVAL : ENEMIES['recall-relay'].interval);
+  }
+
+  private addHostileBolt(owner: number, age: number, origin: SidePoint, damage: number, events: SideEvents, missile?: RecallMissilePath): void {
+    const id = this.nextId();
+    this.bolts.push({
+      id, owner, platform: 'enemy', bornAt: age, speed: missile ? RECALL_MISSILE_SPEED : HOSTILE_BOLT_SPEED, damage, origin, missile,
+    });
+    events.patrolFire(id, owner, origin, Boolean(missile));
   }
 
   view(): SideShooterView {
     return {
       pilots: [...this.pilots.values()].map(({ id, lead }) => ({ id, lead })),
-      enemies: this.enemies.map<SideEnemyView>(enemy => ({
-        ...patrolPoint(enemy, this.age), id: enemy.id, kind: enemy.kind, shield: enemy.shield, maxShield: enemy.maxShield,
-        charge: enemy.fired && enemy.kind !== 'repo-tug' ? 0 :
-          clamp(1 - (enemy.attackAt - this.age) / (enemy.kind === 'repo-tug' ? 0.88 : 0.52), 0, 1),
-      })),
+      enemies: this.enemies.map<SideEnemyView>(enemy => {
+        const missileLanes = enemy.recall?.ports?.map(port => port.lane);
+        const windup = enemy.recall ? RECALL_WINDUP_SECONDS : enemy.kind === 'repo-tug' ? 0.88 : 0.52;
+        const charging = enemy.recall ? Boolean(missileLanes) : enemy.kind === 'repo-tug' || !enemy.fired;
+        return {
+          ...patrolPoint(enemy, this.age), id: enemy.id, kind: enemy.kind, shield: enemy.shield, maxShield: enemy.maxShield,
+          charge: charging ? clamp(1 - (enemy.attackAt - this.age) / windup, 0, 1) : 0,
+          ...(missileLanes ? { missileLanes } : {}),
+        };
+      }),
       bolts: this.bolts.map<SideBoltView>(bolt => ({
         ...boltPoint(bolt, this.age), id: bolt.id, platform: bolt.platform, age: this.age - bolt.bornAt,
+        ...(bolt.missile ? { missile: bolt.missile } : {}),
       })),
       kills: this.kills,
     };
@@ -330,8 +387,8 @@ export class SideShooter {
     if (enemy.shield === 0) {
       this.kills++;
       events.destroy(enemy, actorId, patrolPoint(enemy, this.age));
-    } else if (enemy.kind === 'repo-tug' && armor > enemy.maxShield / 2 && enemy.shield <= enemy.maxShield / 2) {
-      events.bossVent?.(enemy.id, patrolPoint(enemy, this.age));
+    } else if (isGalleryBoss(enemy.kind) && armor > enemy.maxShield / 2 && enemy.shield <= enemy.maxShield / 2) {
+      events.bossVent?.(enemy.kind, enemy.id, patrolPoint(enemy, this.age));
     }
     return damage;
   }
@@ -341,14 +398,20 @@ export class SideShooter {
     let victim: string | undefined;
     let firstContact = Infinity;
     for (const [id, sweep] of pilots) {
-      const contact = closestContact(from, to, sweep.from, sweep.to, sweep.inSpacesuit ? SUIT_REACH : PILOT_REACH);
+      const hull = sweep.inSpacesuit ? SUIT_REACH : PILOT_REACH;
+      const reach = bolt.missile ?
+        { x: hull.x, y: hull.y + RECALL_MISSILE_REACH.y, distance: hull.distance + RECALL_MISSILE_REACH.distance } : hull;
+      const contact = closestContact(from, to, sweep.from, sweep.to, reach);
       if (contact !== null && contact < firstContact) {
         victim = id;
         firstContact = contact;
       }
     }
     if (!victim) return false;
-    events.impact(victim, bolt.owner, bolt.damage, { station: from.distance + (to.distance - from.distance) * firstContact, y: to.y });
+    events.impact(victim, bolt.owner, bolt.damage, {
+      station: from.distance + (to.distance - from.distance) * firstContact,
+      y: from.y + (to.y - from.y) * firstContact,
+    }, Boolean(bolt.missile));
     return true;
   }
 }

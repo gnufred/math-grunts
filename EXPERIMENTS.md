@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Orbital Crossfire in 35.0.0
+
+The Recall Relay replaced the Foreclosure Tug in Level 2. Its missiles close on a cruising ship at about 40% of a patrol bolt's speed. Four missiles leave two adjacent lanes open. Below half shield, the next warning promises a five-missile spread with one open lane. The simulation saves the firing lanes when the warning begins so a shield break cannot change a spread the crew has already lined up to dodge.
+
+Seeded runs defeated the Relay with one human seat on the lower route and with four on the upper route. Level 1 and the standalone Gallery still field the Tug. Chromium rendered the new rig and its launch animation in the Junk Yard, including the French view at 320 pixels. Two browser clients in a loopback WebSocket room saw the same warnings and missile paths in English and French. The first spread hit the pilot in a marked lane for nine shield while the other flew through the gap. Both clients registered the boss's defeat and continued to the ISS flyby.
+
 ## Crew Bay keyboard launch in 34.0.3
 
 Left and Right select available pilot cards in order. Enter uses the focused pilot and the existing Start or Ready action. On a narrow viewport the sticky footer can cover a focused card. The Crew Bay scrolls that card above the footer so its preview and selection remain visible.

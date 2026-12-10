@@ -15,7 +15,7 @@ import type { EarthVictoryView } from '../shared/earth-victory.ts';
 import { EARTH_BRIEFING, EARTH_STATION, EARTH_VICTORY, ELON_CHALLENGE } from './story/earth.ts';
 import { OrbitalField } from './earth/debris.ts';
 import { SALVAGE_POINTS } from '../shared/orbit-salvage.ts';
-import { BOSS_INTRO_SECONDS, bossIntroHoldsRail, isMathBoss } from '../shared/boss-encounters.ts';
+import { BOSS_INTRO_SECONDS, bossIntroHoldsRail, isGalleryBoss, isMathBoss } from '../shared/boss-encounters.ts';
 import type { BossId, BossIntro } from '../shared/boss-encounters.ts';
 import { MAGNETIC_LENGTH, MAGNETIC_RESULTS_SECONDS, MAGNETIC_SHIP_RADIUS, magneticPoint } from '../shared/magnetic-track.ts';
 import { SPIDER_CELL_ID } from '../shared/sprint-spider.ts';
@@ -538,29 +538,30 @@ export class GameSession {
       fire: (actorId, platform, point) => {
         this.emit({ type: 'blaster', actorId, fire: { platform, at: end, origin: { ...point, x: 0 } } });
       },
-      patrolFire: (boltId, enemyId, point) => {
+      patrolFire: (boltId, enemyId, point, missile) => {
         // The launch notification uses the ID already assigned to its projectile.
-        this.emit({ type: 'patrol-fire', enemyId, fire: { platform: 'enemy', at: end, origin: { ...point, x: 0 } } }, boltId);
+        this.emit({ type: 'patrol-fire', enemyId, fire: { platform: 'enemy', at: end, origin: { ...point, x: 0 },
+          ...(missile ? { missile: true } : {}) } }, boltId);
       },
       hit: (enemyId, actorId, platform, point) => {
         this.emit({ type: 'blaster-hit', enemyId, actorId, fire: { platform, at: end }, hitPosition: { ...point, x: 0 } });
       },
-      impact: (pilotId, enemyId, damage, point) => {
+      impact: (pilotId, enemyId, damage, point, missile) => {
         const pilot = this.crew.get(pilotId);
         if (!pilot) return;
         this.damagePilot(pilot, damage, 'enemy', {
-          enemyId, fire: { platform: 'enemy', at: end }, hitPosition: { ...point, x: 0 },
+          enemyId, fire: { platform: 'enemy', at: end, ...(missile ? { missile: true } : {}) }, hitPosition: { ...point, x: 0 },
         });
         if (!pilotCanFly(pilot)) sweeps.delete(pilotId);
       },
-      bossArrival: id => {
-        this.journal.reachBoss('repo-tug', end, this.course.grade);
-        this.announceBoss('repo-tug', end, id);
+      bossArrival: (kind, id) => {
+        this.journal.reachBoss(kind, end, this.course.grade);
+        this.announceBoss(kind, end, id);
       },
     });
     if (this.finishIfWiped()) return;
     if (this.stage?.kind === 'side' && end >= this.stageStarted + this.stage.seconds) {
-      this.journal.resolveBoss('repo-tug', 'passed', this.time);
+      if (side.bossKind) this.journal.resolveBoss(side.bossKind, 'passed', this.time);
       this.sideShooter = null;
       this.debris = [];
       this.shieldOrbs = [];
@@ -576,10 +577,10 @@ export class GameSession {
         this.recordKill(enemy, actorId, wreck, source);
         this.shieldOrbs.push(scatterSideShieldOrb(enemy, wreck, this.time, ++this.serial, this.dropRandom));
       },
-      bossVent: (id, point) => {
+      bossVent: (kind, id, point) => {
         const position = { ...point, x: 0 };
-        this.shieldOrbs.push(scatterSideShieldOrb({ id, kind: 'repo-tug' }, position, this.time, ++this.serial, this.dropRandom));
-        this.announceBoss('repo-tug', this.time, id, 2, position);
+        this.shieldOrbs.push(scatterSideShieldOrb({ id, kind }, position, this.time, ++this.serial, this.dropRandom));
+        this.announceBoss(kind, this.time, id, 2, position);
       },
     };
   }
@@ -1270,7 +1271,7 @@ export class GameSession {
 
   private recordKill(enemy: Pick<Enemy, 'id' | 'kind'>, actorId: string, wreckPosition?: RailPoint, source?: 'bomb'): void {
     this.journal.destroyEnemy(actorId);
-    if (isMathBoss(enemy.kind) || enemy.kind === 'repo-tug') this.journal.resolveBoss(enemy.kind, 'defeated', this.time);
+    if (isMathBoss(enemy.kind) || isGalleryBoss(enemy.kind)) this.journal.resolveBoss(enemy.kind, 'defeated', this.time);
     this.emit({ type: 'destroy', actorId, enemyId: enemy.id, enemyKind: enemy.kind, wreckPosition, source,
       text: `${en[ENEMIES[enemy.kind].nameKey]} cleared` });
   }

@@ -395,6 +395,7 @@ kbd {
 .side-boss progress::-webkit-progress-bar { background: #d7584540; }
 .side-boss progress::-webkit-progress-value { background: #ffb79b; }
 .side-boss progress::-moz-progress-bar { background: #ffb79b; }
+.side-barrage { margin: 0 0 6px; color: #ffd294; font-size: .79rem; }
 
 .math {
   position: absolute; left: 50%; bottom: var(--flight-bottom); transform: translateX(-50%); width: min(550px, 64vw);

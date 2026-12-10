@@ -1,5 +1,6 @@
 import { Group } from 'three';
 import { BossHull } from '../client/boss-meshes.ts';
+import { RecallMissile } from '../client/earth/missile.ts';
 import { OrbitalPatrol, stationModel } from '../client/earth/orbit-models.ts';
 import { enemyMesh } from '../client/meshes.ts';
 import { RepoClampMesh } from '../client/navigation-hazard-meshes.ts';
@@ -10,9 +11,13 @@ import { EnemyCharge } from '../client/weapon-effects.ts';
 import { planSprintSpider } from '../game/sprint-layouts.ts';
 import { seededRandom } from '../game/random.ts';
 import { enemyFlightOffset } from '../shared/enemy-flight.ts';
+import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import { clamp } from '../shared/model.ts';
 import type { EnemyKind, PilotId } from '../shared/model.ts';
 import { hazardSweepProgress } from '../shared/obstacles.ts';
+import {
+  RECALL_MISSILE_SPEED, RECALL_MUZZLE_DEPTH, RECALL_PORTS, RECALL_WINDUP_SECONDS, recallMissileAltitude, recallSalvo,
+} from '../shared/recall-relay.ts';
 import { advanceRoll } from '../shared/ship-roll.ts';
 import type { Animation, Exhibit } from './catalog.ts';
 
@@ -51,10 +56,41 @@ function shipPreview(pilot: PilotId): Preview {
   };
 }
 
+class RecallBarrageDemo extends Group {
+  private readonly missiles = RECALL_PORTS.map(() => new RecallMissile());
+
+  constructor() {
+    super();
+    this.add(...this.missiles);
+  }
+
+  draw(elapsed: number, active: boolean): number {
+    this.visible = active;
+    if (!active) return 0;
+    const cycle = 3.0;
+    const beat = elapsed % cycle;
+    const flight = beat - RECALL_WINDUP_SECONDS;
+    const ports = recallSalvo(Math.floor(elapsed / cycle), true);
+    for (const [index, missile] of this.missiles.entries()) {
+      const port = ports.at(index);
+      missile.visible = Boolean(port && flight >= 0 && flight <= 0.9);
+      if (!port || !missile.visible) continue;
+      // Shorten the spread's travel to keep the launch visible near the mounting rails.
+      const path = { launchY: port.y, lane: (port.lane - 0.88) * 0.58 };
+      missile.position.set(port.x, recallMissileAltitude(path, flight),
+        RECALL_MUZZLE_DEPTH + (FORWARD_SPEED - RECALL_MISSILE_SPEED) * flight * 0.55);
+      missile.faceLane(path, flight);
+    }
+    return flight < 0 ? beat / RECALL_WINDUP_SECONDS : 0;
+  }
+}
+
 function enemyPreview(kind: EnemyKind): Preview {
   const hull = enemyMesh(kind);
-  const charge = new EnemyCharge(kind, kind === 'repo-tug');
+  const charge = new EnemyCharge(kind);
   const body = new Group().add(hull, charge);
+  const barrage = kind === 'recall-relay' ? new RecallBarrageDemo() : undefined;
+  if (barrage) body.add(barrage);
   const rig = new Group().add(body);
   // Hostile muzzles face the camera in flight. Turn their mounts so all
   // exhibits look toward the same named "front" view.
@@ -66,14 +102,16 @@ function enemyPreview(kind: EnemyKind): Preview {
     body: hull,
     draw(clip, time) {
       const windup = Math.sin(Math.PI * (time % 3.2) / 3.2) ** 6;
-      const energy = clip === 'charge' ? windup : 0;
+      const demoCharge = barrage?.draw(time, clip === 'barrage') ?? 0;
+      const energy = clip === 'charge' ? windup : demoCharge;
       const { x, y } = enemyFlightOffset(patrol, 1 + time);
       body.position.set(x * 0.46, (y - restY) * 0.50, 0);
       body.rotation.z = Math.sin(time * 2.1) * (hull instanceof BossHull ? 0.055 : 0.16);
       body.rotation.y = Math.sin(time * 1.2) * 0.18;
       charge.draw(energy);
       if (hull instanceof BossHull) {
-        const phase = clip === 'brace' ? (windup > 0.3 ? 2 : 1) : clip === 'split' || clip === 'rings' || clip === 'deploy' || clip === 'exam' ? 2 : 1;
+        const phase = clip === 'brace' ? (windup > 0.3 ? 2 : 1) :
+          clip === 'split' || clip === 'rings' || clip === 'deploy' || clip === 'exam' || clip === 'barrage' ? 2 : 1;
         const hullEnergy = clip === 'shutters' || clip === 'split' || clip === 'deploy' || clip === 'exam' ? windup : energy;
         hull.draw(time, phase, hullEnergy, false);
       } else if (hull instanceof OrbitalPatrol) hull.draw(time, energy, false);

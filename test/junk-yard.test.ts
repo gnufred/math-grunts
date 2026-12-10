@@ -40,7 +40,7 @@ void test('the two campaign rosters include their enemies and bosses plus the sh
   assert.deepEqual(ids(1, 'enemies'), ['auditor', 'cutlet', 'goose', 'printer', 'repo-clamp']);
   assert.deepEqual(ids(2, 'enemies'), ['grok-drone', 'relay-skimmer', 'scrap-tug', 'sun-harvester']);
   assert.deepEqual(ids(1, 'bosses'), ['compound', 'moon', 'repo-tug', 'spider', 'warden']);
-  assert.deepEqual(ids(2, 'bosses'), ['array-marshal', 'elon', 'number-nerd', 'repo-tug', 'spider']);
+  assert.deepEqual(ids(2, 'bosses'), ['array-marshal', 'elon', 'number-nerd', 'recall-relay', 'spider']);
   assert.deepEqual(ids(1, 'ships'), Object.keys(PILOTS).sort());
   assert.deepEqual(ids(2, 'ships'), ids(1, 'ships'));
   assert.deepEqual(ids(1, 'landmarks'), []);
