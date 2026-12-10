@@ -1,7 +1,7 @@
 import { en } from '../shared/i18n/en.ts';
 import { wireText } from '../shared/i18n/wire-text.ts';
 import type { RoomErrorKey } from '../shared/i18n/wire-text.ts';
-import { clamp, MAX_SHIELD, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
+import { clamp, MAX_SHIELD, pilotCanFly, pilotDamageScale, pilotMaxShield, RUN_LIMIT } from '../shared/model.ts';
 import type {
   DebrisPlacement, DebrisView, DialogueView, FlightMode, GameEvent, ImpactSource, Phase, PlayerView, RailPoint, RunResult,
   Snapshot, StageView, Steering, StoryLine,
@@ -63,7 +63,6 @@ const MAX_EVENTS = 32;
 const NEUTRAL: Steering = { x: 0, y: 0 };
 const SIDE_TICK = 1 / 30;
 const ROLL_TICK = 1 / 60;
-const EJECTION_CLEARANCE_SECONDS = 0.65;
 type ActiveStage = Exclude<CourseStep, { kind: 'dialogue' | 'fork' | 'finish' | 'departure' }> | (ForkStep & { seconds: number });
 
 interface Dialogue {
@@ -425,7 +424,7 @@ export class GameSession {
         const pilot = this.crew.get(id);
         if (!pilot) return false;
         this.damagePilot(pilot, MAX_SHIELD, 'mine', {}, section.startAt + age);
-        return pilot.inSpacesuit;
+        return pilotCanFly(pilot);
       });
     this.time = Math.min(end, this.time + spent);
     const reachedFinish = phase !== 'regroup' && race.phase === 'regroup';
@@ -540,7 +539,7 @@ export class GameSession {
     const board = fastMath?.scores.find(score => score.id === id);
     const recap = this.modeRecap;
     const modeRecap = recap && this.time < recap.endedAt + MODE_RECAP_SECONDS ? recap : undefined;
-    const targets = this.crew.ships().map(member => member.id);
+    const targets = this.crew.flying().map(member => member.id);
     const roster = this.runId ? this.crew.flight : [...this.crew.members];
     const players = roster.map((
       { id, pilot, controller, x, y, roll, shield, inSpacesuit, weapons, nextWeapon, bomb, connected, ready },
@@ -768,7 +767,7 @@ export class GameSession {
   }
 
   private beginMathCombat(next: CombatStep): void {
-    const pilots = this.crew.ships();
+    const pilots = this.crew.flying();
     const formation = next.id === 'inspection' || isMathBoss(next.enemy) ? undefined : randomFor(this.course.seed, `formation:${next.id}`);
     this.enemies = makeWave(next, pilots.map(player => player.id), this.time, this.course.grade, () => ++this.serial, formation,
       next.campaign?.baseGrade);
@@ -830,7 +829,7 @@ export class GameSession {
     const gallery = this.course.galleryAt(this.time, connections);
     const pilots = this.crew.flying();
     const baseGrade = step.campaign?.baseGrade ?? this.course.grade;
-    const layout = planGallery(baseGrade, pilots.filter(pilot => pilot.shield > 0).length,
+    const layout = planGallery(baseGrade, pilots.length,
       randomFor(this.course.seed, stageId), step.layout, this.course.track.orbit);
     this.sideShooter = new SideShooter(gallery.station, pilots, this.course.grade, layout, () => ++this.serial, baseGrade);
     for (const pilot of pilots) {
@@ -933,22 +932,20 @@ export class GameSession {
   }
 
   private repairCrew(): void {
-    // Movement and hazard damage reach the checkpoint first. A crew with no
-    // intact ship cannot trigger the repair, even if a spacesuit crosses.
-    if (!this.crew.ships().length) return;
+    // Resolve hazards at the checkpoint before rebuilding the crew.
+    if (!this.crew.flight.some(pilotCanFly)) return;
     const repair = this.crew.repair(this.time);
     for (const { id, restored } of repair.pilots) this.journal.repairShield(id, restored);
     this.emit({ type: 'repair', repair });
   }
 
   private combatTick(): void {
-    const ships = this.crew.ships();
-    if (!ships.length) {
+    const flying = this.crew.flying();
+    if (!flying.length) {
       this.finishIfWiped();
       return;
     }
-    // An invincible suit helps with math without taking enemy fire away from a ship.
-    const attacks = tickEnemies(this.enemies, ships.map(player => player.id), this.time, () => ++this.serial);
+    const attacks = tickEnemies(this.enemies, flying.map(player => player.id), this.time, () => ++this.serial);
     for (const attack of attacks) {
       for (const id of attack.targets) {
         const player = this.crew.get(id);
@@ -1107,37 +1104,31 @@ export class GameSession {
 
   private damagePilot(player: CrewPilot, damage: number, source: ImpactSource,
     details: Pick<GameEvent, 'enemyId' | 'debrisImpact' | 'fire' | 'hitPosition'> = {}, at = this.time): boolean {
-    if (player.inSpacesuit) {
-      if (this.flightMode === 'math-tunnel' || at < player.spacesuitSafeUntil) return false;
-      player.inSpacesuit = false;
-      this.stopPilot(player, at);
-      this.emit({ type: 'spacesuit-down', targetId: player.id, source, ...details });
-      return true;
-    }
-    if (player.shield <= 0) return false;
+    if (!pilotCanFly(player)) return false;
     const actual = Math.min(player.shield, damage);
     player.shield -= actual;
     this.journal.takeDamage(player.id, actual);
     this.emit({ type: 'impact', targetId: player.id, source, amount: actual, ...details });
     if (player.shield > 0) return true;
-    this.journal.loseShip(player.id);
-    if (this.crew.ships().length) {
-      // The short grace period lets the suit leave the contact that destroyed the ship.
-      player.inSpacesuit = true;
-      player.spacesuitSafeUntil = at + EJECTION_CLEARANCE_SECONDS;
+    const ejected = !player.inSpacesuit;
+    player.inSpacesuit = ejected;
+    if (ejected) {
+      // The hit spends the current hull's shield. Ejection starts a fresh suit at the same pose.
+      this.journal.loseShip(player.id);
+      player.shield = pilotMaxShield(true);
     } else {
       this.stopPilot(player, at);
     }
     const survivors = this.crew.flying().filter(member => member !== player).map(member => member.pilot);
-    const line = crewLossReaction(player.pilot, player.inSpacesuit ? 'ejected' : 'lost', survivors, this.lastReaction, this.reactionRandom);
+    const line = crewLossReaction(player.pilot, ejected ? 'ejected' : 'lost', survivors, this.lastReaction, this.reactionRandom);
     this.lastReaction = line;
-    this.emit({ type: 'down', targetId: player.id, source, reaction: { at, line } });
+    this.emit({ type: ejected ? 'down' : 'spacesuit-down', targetId: player.id, source, reaction: { at, line } });
     return true;
   }
 
   private stopPilot(player: CrewPilot, at: number): void {
     if (player.weaponCycle.mode === 'answering') player.weaponCycle = { mode: 'rearming', readyAt: at };
-    player.steering = NEUTRAL;
+    releasePilotInput(player);
     this.sideShooter?.releaseFire(player.id);
   }
 
@@ -1180,8 +1171,7 @@ export class GameSession {
   }
 
   private finishIfWiped(): boolean {
-    // An intact ship can carry the contract on while its human pilot reconnects.
-    if (this.crew.ships().length) return false;
+    if (this.crew.flight.some(pilotCanFly)) return false;
     this.finish('wipe');
     return true;
   }
@@ -1196,7 +1186,6 @@ export class GameSession {
     this.earthVictory = undefined;
     this.bossIntro = undefined;
     this.modeRecap = undefined;
-    if (reason === 'wipe') for (const pilot of this.crew.members) pilot.inSpacesuit = false;
     this.retireUnfiredShots();
     this.result = {
       reason, time: this.time, route: this.course.lastChoice, crewSize: this.crew.flight.length,

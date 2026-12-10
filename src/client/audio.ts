@@ -32,7 +32,6 @@ export class CueAudio {
       this.tone(118, 49, 0.22, 'triangle', 0.18);
       if (event.source === 'debris') this.tone(780, 225, 0.09, 'sawtooth', 0.055);
     }
-    if (event.type === 'spacesuit-down' && event.targetId === self) this.tone(185, 51, 0.25, 'triangle', 0.11);
     if (event.repair) this.tone(440, 780, 0.28, 'sine', event.repair.pilots.length ? 0.14 : 0.075);
     if (event.orbitalSalvage && event.actorId === self) this.tone(470, 860, 0.18, 'triangle', 0.09);
     if (event.type === 'destroy' && event.actorId === self && event.source !== 'bomb') this.tone(132, 43, 0.27, 'sawtooth', 0.06);

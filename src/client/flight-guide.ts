@@ -105,7 +105,7 @@ export class FlightGuide {
     const station = trackDistance(state.time, state.track);
     const marks = trackLandmarks(state.track);
     const x = railOffsetAt(self.x, station, entrance, marks);
-    const fit = constrainToTunnel({ x, y: self.y }, entrance, marks, self.roll, self.inSpacesuit);
+    const fit = constrainToTunnel({ x, y: self.y }, entrance, marks, self.roll);
     const correction = fit.position.x - x;
     const cue = correction < -0.05 ? 'passage.steerLeft' : correction > 0.05 ? 'passage.steerRight' : 'passage.centerHint';
     const hint = requireElement(this.root, '[data-entry-hint]');

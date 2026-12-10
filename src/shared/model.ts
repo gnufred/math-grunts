@@ -14,6 +14,7 @@ import type { BombBlast } from './math-bomb.ts';
 
 export const MAX_PILOTS = 4;
 export const MAX_SHIELD = 100;
+export const SPACESUIT_MAX_SHIELD = 25;
 export const RUN_LIMIT = 300;
 export const SPACESUIT_DAMAGE_SCALE = 0.25;
 
@@ -54,8 +55,12 @@ export interface PlayerView {
   ready: boolean;
 }
 
-export function pilotCanFly(pilot: Pick<PlayerView, 'shield' | 'inSpacesuit'>): boolean {
-  return pilot.shield > 0 || pilot.inSpacesuit;
+export function pilotCanFly(pilot: Pick<PlayerView, 'shield'>): boolean {
+  return pilot.shield > 0;
+}
+
+export function pilotMaxShield(inSpacesuit: boolean): number {
+  return inSpacesuit ? SPACESUIT_MAX_SHIELD : MAX_SHIELD;
 }
 
 export function pilotDamageScale(inSpacesuit: boolean): number {

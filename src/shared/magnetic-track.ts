@@ -1,7 +1,7 @@
 import { clamp } from './model.ts';
 import type { Difficulty } from './model.ts';
 import type { RoomConnections } from './flight-path.ts';
-import { hullRadius, pilotHull, ROLL_GATE_HULL } from './ship-roll.ts';
+import { hullRadius, ROLL_GATE_HULL } from './ship-roll.ts';
 import type { RollDirection } from './ship-roll.ts';
 import type { SprintBoss } from './sprint-boss.ts';
 import type { SprintMathCue, SprintMathGate } from './sprint-math.ts';
@@ -91,13 +91,13 @@ export function magneticPlateArcs(obstacle: MagneticObstacle): readonly Magnetic
   return [{ angle: angle - offset, halfArc: panel }, { angle: angle + offset, halfArc: panel }];
 }
 
-export function magneticHullRadius(roll: number, inSpacesuit = false): number {
-  const radialReach = hullRadius(pilotHull(inSpacesuit, ROLL_GATE_HULL), roll, 0, 1);
+export function magneticHullRadius(roll: number): number {
+  const radialReach = hullRadius(ROLL_GATE_HULL, roll, 0, 1);
   return Math.min(MAGNETIC_SHIP_RADIUS, MAGNETIC_RADIUS - radialReach - 0.15);
 }
 
-export function magneticSlotHullArc(roll: number, inSpacesuit = false): number {
-  return Math.atan2(hullRadius(pilotHull(inSpacesuit, ROLL_GATE_HULL), roll, 1, 0), magneticHullRadius(roll, inSpacesuit));
+export function magneticSlotHullArc(roll: number): number {
+  return Math.atan2(hullRadius(ROLL_GATE_HULL, roll, 1, 0), magneticHullRadius(roll));
 }
 
 export function magneticProgress(distance: number): number {

@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 40.0.0
+
+- Eject into a spacesuit with 25 shield and a quarter of ship damage. Suits use the same collisions, targeting, and controls as ships in every flight mode.
+- A pilot in a suit can keep the squad alive, finish the run, and bring everyone to a repair gate. Repairs restore full ships at 100 shield.
+- Use room protocol 45 and a fresh Normal time record for the shared ship and spacesuit rules.
+
 ## 39.0.0
 
 - The Math Bomb gives its pilot two quick problems on a twelve-second fuse during live combat. Teammates keep their own math, controls, and timers.

@@ -22,7 +22,7 @@ The full campaigns use one twelve-room plan. The seed picks one of four legal ro
 - Each campaign has five navigation rooms, two math patrols, one Magnetic Sprint, one Side Shooter, one Fast Math board, one dedicated math miniboss and one final boss. Rooms 4 and 6 can swap race and shooter. Rooms 9 and 10 can swap Fast Math and the late patrol. Layouts and patrol variants come from separate seeded draws.
 - The race and shooter have their own named encounters inside those rooms. Level 1 fields the Lien Spider and Foreclosure Tug and draws Write-Off Warden or Compounding Error for room 7. Level 2 fields the Customs Serpent and Recall Relay and draws Number Nerd or Array Marshal for room 7. The Divorced Moon and Elon stay tied to their respective finales.
 - The briefing names the job. The comms after the miniboss reveal the cargo fraud in Level 1 or the fleet’s command source in Level 2. Level 1 refers to the current cargo in the Moon reveal. The closing exchange or flyout starts after the final hit banks room 12. In Level 2, Wrench calls the ISS over live flight after the third fork locks. Repair passages, comms and closing scenes fit around the twelve numbered rooms.
-- Each gate fills the whole crew’s shields and rebuilds any lost ships when a surviving ship reaches the crossing. The flight clock and steering keep running. Both branches at forks B and D lead to a repair.
+- Each gate restores the whole crew to full ships when a surviving pilot reaches the crossing in a ship or suit. The flight clock and steering keep running. Both branches at forks B and D lead to a repair.
 
 ## Planned grade and pressure
 

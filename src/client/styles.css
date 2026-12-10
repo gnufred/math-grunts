@@ -251,17 +251,19 @@ kbd {
 .crew-name { grid-area: name; display: grid; min-width: 0; gap: 2px; }
 .crew-name strong { color: var(--paper); overflow-wrap: anywhere; }
 .crew-name small { color: var(--muted); font-size: .7rem; }
-.crew-value { grid-area: value; color: var(--pilot); font-weight: 780; font-variant-numeric: tabular-nums; align-self: start; }
+.crew-value {
+  grid-area: value; display: grid; justify-items: end; gap: 1px; align-self: start;
+  color: var(--pilot); font-weight: 780; font-variant-numeric: tabular-nums;
+}
+.crew-value small { color: var(--muted); font-size: .64rem; }
 .crew-track { grid-area: bar; height: 4px; overflow: hidden; background: #615663; border-radius: 2px; }
 .crew-shield i, .target-track span {
   display: block; height: 100%; transform: scaleX(var(--shield, 1)); transform-origin: left center;
   transition: transform 110ms linear;
 }
 .crew-shield i { background: var(--pilot); }
-.crew-shield:not([data-status="active"]) .crew-value { color: var(--muted); font-size: .71rem; }
-.crew-shield:not([data-status="active"]) img { filter: grayscale(.85); opacity: .7; }
-.crew-shield[data-status="spacesuit"] img { filter: none; opacity: 1; }
-.crew-shield[data-status="spacesuit"] .crew-value { color: var(--pilot); }
+.crew-shield[data-status="down"] .crew-value { color: var(--muted); font-size: .71rem; }
+.crew-shield[data-status="down"] img { filter: grayscale(.85); opacity: .7; }
 .shield-feedback { color: var(--repair); font-size: .81rem; font-weight: 740; text-align: center; }
 .shield-feedback:not(:empty) { padding: 4px; }
 

@@ -11,7 +11,6 @@ import {
 import type { RecallMissilePath, RecallPort } from '../shared/recall-relay.ts';
 import { BLASTER_SPEED, HOSTILE_BOLT_SPEED, SIDE_LEAD_LIMITS, SIDE_PATROL_SPEED, SIDE_SECONDS, SIDE_TURN_SECONDS, sideTurnBlend } from '../shared/side-shooter.ts';
 import type { SideBoltView, SideEnemyView, SidePoint, SideShooterView } from '../shared/side-shooter.ts';
-import { SPACESUIT_HULL } from '../shared/ship-roll.ts';
 import { closestContact } from './collision.ts';
 import type { FlightPoint } from './collision.ts';
 import type { BombHit } from '../shared/math-bomb.ts';
@@ -24,7 +23,6 @@ import type { Random } from './random.ts';
 const FIRE_INTERVAL = 0.21;
 const BLASTER_DAMAGE = 18;
 const PILOT_REACH = { x: 1.36, y: 0.5, distance: 0.98 };
-const SUIT_REACH = { x: SPACESUIT_HULL.x, y: SPACESUIT_HULL.y, distance: SPACESUIT_HULL.z };
 const FIRING_END = SIDE_SECONDS - SIDE_TURN_SECONDS;
 const LAST_RECALL_LAUNCH = FIRING_END - 1.65;
 
@@ -275,12 +273,11 @@ export class SideShooter {
       if ((!pilot.held && !pilot.queued) || age < pilot.fireAt) continue;
       pilot.queued = false;
       pilot.fireAt = age + FIRE_INTERVAL;
-      const muzzle = sweep.inSpacesuit ? SPACESUIT_HULL.z : PILOT_REACH.distance;
       const bolt: FriendlyBolt = {
         id: this.nextId(), owner: id, bornAt: age, speed: BLASTER_SPEED,
         platform: sweep.inSpacesuit ? 'spacesuit' : 'ship',
         damage: BLASTER_DAMAGE * pilotDamageScale(sweep.inSpacesuit),
-        origin: { station: sweep.to.distance + muzzle, y: sweep.to.y },
+        origin: { station: sweep.to.distance + PILOT_REACH.distance, y: sweep.to.y },
       };
       this.bolts.push(bolt);
       events.fire(id, bolt.platform, bolt.origin);
@@ -406,10 +403,10 @@ export class SideShooter {
     events: SideEvents): boolean {
     let victim: string | undefined;
     let firstContact = Infinity;
+    const reach = bolt.missile ? {
+      x: PILOT_REACH.x, y: PILOT_REACH.y + RECALL_MISSILE_REACH.y, distance: PILOT_REACH.distance + RECALL_MISSILE_REACH.distance,
+    } : PILOT_REACH;
     for (const [id, sweep] of pilots) {
-      const hull = sweep.inSpacesuit ? SUIT_REACH : PILOT_REACH;
-      const reach = bolt.missile ?
-        { x: hull.x, y: hull.y + RECALL_MISSILE_REACH.y, distance: hull.distance + RECALL_MISSILE_REACH.distance } : hull;
       const contact = closestContact(from, to, sweep.from, sweep.to, reach);
       if (contact !== null && contact < firstContact) {
         victim = id;

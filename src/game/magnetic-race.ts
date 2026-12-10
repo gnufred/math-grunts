@@ -12,7 +12,7 @@ import type {
 import { clamp } from '../shared/model.ts';
 import type { PlayerView } from '../shared/model.ts';
 import { MINE_RADIUS } from '../shared/obstacles.ts';
-import { advanceRoll, FLIGHT_HULL, hullRadius, pilotHull, ROLL_GATE_HULL, sweptHull } from '../shared/ship-roll.ts';
+import { advanceRoll, FLIGHT_HULL, hullRadius, ROLL_GATE_HULL, sweptHull } from '../shared/ship-roll.ts';
 import type { RollDirection } from '../shared/ship-roll.ts';
 import { sprintBossSpan } from '../shared/sprint-boss.ts';
 import type { SprintBoss } from '../shared/sprint-boss.ts';
@@ -34,7 +34,7 @@ const CONTACT_EPSILON = 1e-8;
 const WRONG_LANE_CUE_SECONDS = 0.9;
 
 type ReportImpact = (pilot: string, boss?: SprintBossKind) => void;
-// Returning true keeps the racer on the cylinder in their jetpack suit.
+// The session reports whether the racer still has a craft after a mine hit.
 type ReportMine = (pilot: string, raceAge: number) => boolean;
 type BossProgress = 'reached' | 'passed';
 type ReportBoss = (progress: BossProgress, raceAge: number) => void;
@@ -49,7 +49,6 @@ interface Racer extends Pace {
   readonly slot: number;
   angle: number;
   roll: number;
-  inSpacesuit: boolean;
   penaltyUntil: number;
   mathBoostUntil: number;
   mathBoosts: number;
@@ -64,7 +63,6 @@ interface RaceSweep {
   distance: number;
   forward: number;
   roll: number;
-  inSpacesuit: boolean;
   rollDirection: RollDirection | undefined;
   delta: number;
   fraction: number;
@@ -93,7 +91,7 @@ function clipsPlate(obstacle: MagneticObstacle, sweep: RaceSweep): boolean {
   const slotted = obstacle.slotHalfArc !== undefined;
   // Test the whole opening while the ship overlaps it, including nose and
   // tail. The original solid plates keep their center-crossing grace.
-  const depth = slotted ? MAGNETIC_PLATE_HALF_DEPTH + pilotHull(sweep.inSpacesuit, ROLL_GATE_HULL).z : 0;
+  const depth = slotted ? MAGNETIC_PLATE_HALF_DEPTH + ROLL_GATE_HULL.z : 0;
   const from = Math.max(0, (obstacle.distance - depth - sweep.distance) / sweep.forward);
   const to = Math.min(sweep.fraction, (obstacle.distance + depth - sweep.distance) / sweep.forward);
   if (from > to) return false;
@@ -101,9 +99,8 @@ function clipsPlate(obstacle: MagneticObstacle, sweep: RaceSweep): boolean {
   const nearRoll = advanceRoll(sweep.roll, sweep.rollDirection, sweep.delta * from);
   const farRoll = advanceRoll(sweep.roll, sweep.rollDirection, sweep.delta * to);
   const centerRoll = advanceRoll(sweep.roll, sweep.rollDirection, sweep.delta * ((from + to) / 2));
-  const hull = pilotHull(sweep.inSpacesuit);
-  const arc = (roll: number) => slotted ? magneticSlotHullArc(roll, sweep.inSpacesuit) :
-    HULL_HALF_ARC * hullRadius(hull, roll, 1, 0) / FLIGHT_HULL.x;
+  const arc = (roll: number) => slotted ? magneticSlotHullArc(roll) :
+    HULL_HALF_ARC * hullRadius(FLIGHT_HULL, roll, 1, 0) / FLIGHT_HULL.x;
   const footprint = Math.max(arc(nearRoll), arc(farRoll), arc(centerRoll));
   const center = sweep.angle + sweep.turn * ((from + to) / 2);
   const reach = footprint + Math.abs(sweep.turn * (to - from)) / 2;
@@ -111,8 +108,7 @@ function clipsPlate(obstacle: MagneticObstacle, sweep: RaceSweep): boolean {
 }
 
 function clipsSpiderLeg(leg: SpiderLeg, sweep: RaceSweep, elapsed: number): boolean {
-  const body = pilotHull(sweep.inSpacesuit);
-  const depth = SPIDER_LEG_HALF_DEPTH + body.z;
+  const depth = SPIDER_LEG_HALF_DEPTH + FLIGHT_HULL.z;
   const from = Math.max(0, (leg.distance - depth - sweep.distance) / sweep.forward);
   const to = Math.min(sweep.fraction, (leg.distance + depth - sweep.distance) / sweep.forward);
   if (from > to) return false;
@@ -120,13 +116,13 @@ function clipsSpiderLeg(leg: SpiderLeg, sweep: RaceSweep, elapsed: number): bool
   const near = relative(from);
   const mid = near + angleBetween(near, relative((from + to) / 2));
   const far = near + angleBetween(near, relative(to));
-  const span = sweptHull(body, sweep.roll, advanceRoll(sweep.roll, sweep.rollDirection, sweep.delta * sweep.fraction));
+  const span = sweptHull(FLIGHT_HULL, sweep.roll, advanceRoll(sweep.roll, sweep.rollDirection, sweep.delta * sweep.fraction));
   const reach = leg.halfArc + span.x / MAGNETIC_SHIP_RADIUS;
   return Math.min(near, mid, far) <= reach && Math.max(near, mid, far) >= -reach;
 }
 
 function clipsGateSnake(snake: GateSnake, sweep: RaceSweep, elapsed: number): boolean {
-  const depth = GATE_SNAKE_HALF_DEPTH + pilotHull(sweep.inSpacesuit, ROLL_GATE_HULL).z;
+  const depth = GATE_SNAKE_HALF_DEPTH + ROLL_GATE_HULL.z;
   const from = Math.max(0, (snake.distance - depth - sweep.distance) / sweep.forward);
   const to = Math.min(sweep.fraction, (snake.distance + depth - sweep.distance) / sweep.forward);
   if (from > to) return false;
@@ -139,7 +135,7 @@ function clipsGateSnake(snake: GateSnake, sweep: RaceSweep, elapsed: number): bo
   const nearRoll = advanceRoll(sweep.roll, sweep.rollDirection, sweep.delta * from);
   const farRoll = advanceRoll(sweep.roll, sweep.rollDirection, sweep.delta * to);
   const widestRoll = nearRoll * farRoll <= 0 ? 0 : Math.min(Math.abs(nearRoll), Math.abs(farRoll));
-  const reach = magneticSlotHullArc(widestRoll, sweep.inSpacesuit);
+  const reach = magneticSlotHullArc(widestRoll);
   return Math.max(Math.abs(near), Math.abs(far)) + reach >= snake.gapHalfArc;
 }
 
@@ -171,7 +167,7 @@ export class MagneticRace {
   private standings: MagneticStanding[] = [];
   phase: MagneticRaceView['phase'] = 'entry';
 
-  constructor(pilots: readonly Pick<PlayerView, 'id' | 'roll' | 'inSpacesuit'>[], obstacles: readonly MagneticObstacle[],
+  constructor(pilots: readonly Pick<PlayerView, 'id' | 'roll'>[], obstacles: readonly MagneticObstacle[],
     boss?: SprintBoss, reportBoss?: ReportBoss, mathGates: readonly SprintMathPlan[] = [], connectsToNextRoom = false) {
     this.plates = obstacles.filter(obstacle => obstacle.kind !== 'mine');
     this.mines = obstacles.filter(obstacle => obstacle.kind === 'mine');
@@ -183,8 +179,8 @@ export class MagneticRace {
       const [start, end] = sprintBossSpan(boss);
       this.bossGates.push({ distance: start, progress: 'reached' }, { distance: end, progress: 'passed' });
     }
-    this.racers = pilots.map(({ id, roll, inSpacesuit }, slot) => ({
-      id, slot, roll, inSpacesuit, angle: GRID_ANGLES[slot], distance: 0, speed: FORWARD_SPEED,
+    this.racers = pilots.map(({ id, roll }, slot) => ({
+      id, slot, roll, angle: GRID_ANGLES[slot], distance: 0, speed: FORWARD_SPEED,
       penaltyUntil: 0, mathBoostUntil: 0, mathBoosts: 0, impacts: new Set(),
     }));
   }
@@ -233,7 +229,6 @@ export class MagneticRace {
       let advanced = step;
       let finished = false;
       const hadDrivers = active.size > 0;
-      const hadShips = this.racers.some(racer => !racer.inSpacesuit && active.has(racer.id));
       if (phase === 'racing') {
         ({ advanced, finished } = this.flyTogether(step, active, hit, hitMine));
         this.elapsed += advanced;
@@ -253,8 +248,7 @@ export class MagneticRace {
           this.phase = 'racing';
           this.phaseAge = 0;
         }
-      } else if ((hadDrivers && active.size === 0) ||
-        (hadShips && !this.racers.some(racer => !racer.inSpacesuit && active.has(racer.id)))) break;
+      } else if (hadDrivers && active.size === 0) break;
       else if (finished) this.beginRegroup(active);
       else if (phase === 'regroup') this.regroup();
     }
@@ -288,7 +282,7 @@ export class MagneticRace {
       racer.distance = Math.min(MAGNETIC_FINISH, before + distance * fraction);
       racer.speed += (speed - racer.speed) * fraction;
       const sweep = {
-        distance: before, forward: distance, angle: racer.angle, turn, roll: racer.roll, inSpacesuit: racer.inSpacesuit, rollDirection, delta, fraction,
+        distance: before, forward: distance, angle: racer.angle, turn, roll: racer.roll, rollDirection, delta, fraction,
       };
       const plate = this.plates.find(candidate => !racer.impacts.has(candidate.distance) && clipsPlate(candidate, sweep));
       const bossContact = plate ? undefined : this.bossContact(racer.impacts, sweep);
@@ -310,8 +304,7 @@ export class MagneticRace {
       // The spacesuit starts at the same station. Latch this mine for the
       // racer so its trailing face can't immediately hit the new flight body.
       racer.impacts.add(mine.distance);
-      if (hitMine?.(racer.id, this.age + advanced) === true) racer.inSpacesuit = true;
-      else {
+      if (!hitMine?.(racer.id, this.age + advanced)) {
         this.mineLosses.add(racer.id);
         drivers.delete(racer.id);
       }
@@ -362,7 +355,7 @@ export class MagneticRace {
     let fraction = limit;
     if (!this.mines.length) return { fraction, strikes };
     for (const { racer, distance, turn, rollDirection } of moves) {
-      const hull = sweptHull(pilotHull(racer.inSpacesuit), racer.roll, advanceRoll(racer.roll, rollDirection, delta * limit));
+      const hull = sweptHull(FLIGHT_HULL, racer.roll, advanceRoll(racer.roll, rollDirection, delta * limit));
       const depth = MINE_RADIUS + hull.z;
       for (const mine of this.mines) {
         if (racer.impacts.has(mine.distance)) continue;

@@ -12,7 +12,7 @@ import { clamp } from '../src/shared/model.ts';
 import { sprintBossSpan } from '../src/shared/sprint-boss.ts';
 import type { SprintSpider } from '../src/shared/sprint-spider.ts';
 
-const lineUp = (...ids: string[]) => ids.map(id => ({ id, roll: 0, inSpacesuit: false }));
+const lineUp = (...ids: string[]) => ids.map(id => ({ id, roll: 0 }));
 
 void test('all three boost rows stay clear of plates, mines and spider legs across the six layouts', () => {
   const grades: Difficulty[] = [1, 2, 3, 4, 5];

@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Shared spaceship and spacesuit rules in 40.0.0
+
+The old suit ignored Math Tunnel hazards and had special hit rules in the flight minigames. Ejection now gives the pilot 25 shield, with ship steering, collisions, and enemy targeting. Attacks deal one quarter of their normal damage. A race mine counts once per crossing, so the impact that destroys the ship leaves a fresh suit. The next mine can destroy the suit. A crew of four suits cleared a patrol and rebuilt all four ships at the next repair gate.
+
+Two Chromium clients played on one machine over WebSockets with a seeded low-shield start. The ejected pilot kept the open question, steered, fired a five-point shot, and took a later enemy hit. Both seats saw the repair restore the ship and 100 shield. The French suit badge fit at 320 pixels. Scripted crews using eight-second answers and three autopilots cleared 24 runs across both campaigns, six seeds, and both sets of forks.
+
 ## Live Math Bomb in 39.0.0
 
 The old bomb took over the course clock and interrupted the crew’s shots. The fuse now lives in the bomber’s question slot and uses the course clock. Two Rank 1 problems share twelve seconds, keeping the previous six seconds per problem. A miss or timeout gives the bomber a worked answer. Clearing a wave or ending a Gallery fight retires its outstanding questions before the next fight can accept a late answer.

@@ -24,15 +24,15 @@ void test('the four-pilot roster shows current shields, ejections and losses thr
   const players = [
     player('vesper'),
     player('tali', { connected: false, autopilot: 3, shield: 80 }),
-    player('molt', { connected: false, autopilot: 1, shield: 0, inSpacesuit: true }),
+    player('molt', { connected: false, autopilot: 1, shield: 17, inSpacesuit: true }),
     player('general', { shield: 0 }),
   ];
   const slots = crewSlots({
     players, selfId: 'vesper', leaderId: 'vesper',
   });
   assert.deepEqual(slots.map(slot => slot.pilot), pilots);
-  assert.deepEqual(slots.map(slot => [slot.status, slot.shield]), [
-    ['active', 100], ['active', 80], ['spacesuit', null], ['down', 0],
+  assert.deepEqual(slots.map(slot => [slot.status, slot.shield, slot.maxShield]), [
+    ['active', 100, 100], ['active', 80, 100], ['spacesuit', 17, 25], ['down', 0, 100],
   ]);
   assert.equal(slots[0].own, true);
   assert.equal(slots[0].lead, true);

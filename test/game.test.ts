@@ -17,7 +17,7 @@ import { SPRINT_VARIANTS } from '../src/game/sprint-layouts.ts';
 import { getEasterEgg } from '../src/game/story/easter-eggs.ts';
 import { EJECTION_REACTIONS } from '../src/game/story/crew-loss.ts';
 import { JOBS } from '../src/game/story.ts';
-import { MAX_SHIELD, REPO_CLAMP_KIND, SPACESUIT_DAMAGE_SCALE, clamp } from '../src/shared/model.ts';
+import { MAX_SHIELD, REPO_CLAMP_KIND, SPACESUIT_DAMAGE_SCALE, SPACESUIT_MAX_SHIELD, clamp } from '../src/shared/model.ts';
 import type { Snapshot, Steering } from '../src/shared/model.ts';
 import { DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
 import { BRANCH_SECONDS, FORWARD_SPEED, JUNCTION_SECONDS, MERGE_EXIT_SECONDS, PORTAL_AFTER_DECISION, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
@@ -25,6 +25,7 @@ import { roomPoints, scoreMultiplier } from '../src/shared/course-score.ts';
 import { angleBetween, MAGNETIC_CRUISE_SPEED, MAGNETIC_FINISH, MAGNETIC_LENGTH, MAGNETIC_RESULTS_SECONDS } from '../src/shared/magnetic-track.ts';
 import { SIDE_SECONDS, SIDE_TURN_SECONDS } from '../src/shared/side-shooter.ts';
 import { MODE_RECAP_SECONDS } from '../src/shared/mode-recap.ts';
+import { newShipLosses } from '../src/client/ship-loss.ts';
 import { expectPresent } from './expect-present.ts';
 import { solve } from './solve.ts';
 
@@ -1045,17 +1046,23 @@ void test('a late passage barrier stays at its boosted world station and still h
   assert.ok(passed.debris.some(item => item.id === obstacle.id));
 });
 
-void test('one surviving ship rebuilds ejected crew at a checkpoint without pausing', () => {
+void test('a crew with only spacesuits can clear a fight and rebuild at a live checkpoint', () => {
   const [host, guest] = crew;
   const game = start(4);
-  const first = until(game, state => Boolean(state.question), { size: 4, answer: false });
-  const safe = expectPresent(first.question);
-  game.command(host, { type: 'answer', question: safe.id, values: solvePrompt(safe) });
-  // Leave the other patrols alive until they shoot their assigned ships down.
-  const ejected = until(game, state => state.players.filter(player => player.shield > 0).length === 1,
+  const ejected = until(game, state => state.players.every(player => player.inSpacesuit && player.shield > 0),
     { size: 4, answer: false });
-  assert.ok(pilotIn(ejected, guest).inSpacesuit);
-  assert.ok(pilotIn(ejected, host).shield > 0);
+  assert.equal(ejected.phase, 'flying');
+  assert.equal(ejected.stage?.id, 'inspection');
+  assert.ok(ejected.players.every(player => player.shield <= SPACESUIT_MAX_SHIELD));
+
+  // The launch charge and ordinary shots can still clear a wave with four suits.
+  game.command(host, { type: 'deploy-bomb' });
+  const bomb = expectPresent(game.snapshot(host).question);
+  assert.equal(bomb.weapon, 'bomb');
+  game.command(host, { type: 'answer', question: bomb.id, values: solvePrompt(bomb) });
+  const blast = expectPresent(game.snapshot(host).events.find(event => event.type === 'bomb')?.bombBlast);
+  assert.deepEqual(blast.hits.map(hit => [hit.id, hit.damage]),
+    ejected.enemies.map(enemy => [enemy.id, Math.min(enemy.shield, BOMB.damage * SPACESUIT_DAMAGE_SCALE)]));
   game.command(guest, { type: 'weapon-rank', step: 1 });
   for (const id of crew) {
     const review = game.snapshot(id).mathReview;
@@ -1063,7 +1070,8 @@ void test('one surviving ship rebuilds ejected crew at a checkpoint without paus
   }
   const approach = until(game, state => state.stage?.id === 'repair-inspection', { size: 4 });
   const crossing = expectPresent(approach.stage?.repairAt);
-  assert.equal(approach.players.filter(player => player.shield > 0).length, 1);
+  assert.ok(approach.players.filter(player => player.shield > 0).every(player => player.inSpacesuit));
+  assert.ok(pilotIn(approach, host).shield > 0);
   game.setConnected(guest, false);
   game.command(host, { type: 'drive', x: 0, y: 0.15 });
   game.tick(crossing - approach.time + 0.15);
@@ -1074,8 +1082,12 @@ void test('one surviving ship rebuilds ejected crew at a checkpoint without paus
   assert.ok(pilotIn(after, host).y > pilotIn(approach, host).y);
   assert.ok(after.players.every(player => player.shield === MAX_SHIELD && !player.inSpacesuit));
   assert.equal(pilotIn(after, guest).weapons.rank, 2);
-  assert.equal(after.events.filter(event => event.repair?.at === crossing).length, 1);
-  assert.equal(after.events.find(event => event.repair?.at === crossing)?.repair?.pilots.filter(player => player.rebuilt).length, 3);
+  const repairs = after.events.filter(event => event.repair?.at === crossing);
+  assert.equal(repairs.length, 1);
+  const repair = expectPresent(repairs[0].repair);
+  assert.equal(repair.pilots.filter(player => player.rebuilt).length, 4);
+  assert.deepEqual(repair.pilots.map(pilot => [pilot.id, pilot.restored]),
+    approach.players.map(pilot => [pilot.id, MAX_SHIELD - pilot.shield]));
 });
 
 void test('a live bomb only replaces its owner’s question and a miss only spends the charge', () => {
@@ -1439,80 +1451,82 @@ void test('the crew sprints independently, locks the same standings, and rolls o
   assert.equal(trackSpeed(exit, next.track), FORWARD_SPEED);
 });
 
-void test('a mine ejects its pilot in all three modes and the crew shares the radio reaction', () => {
+void test('mines destroy one craft per contact and can down the same pilot’s suit in every flight mode', () => {
   const [pilot, wing] = crew;
   for (const mode of ['math-tunnel', 'side-shooter', 'magnetic-sprint'] as const) {
     const format = mode === 'math-tunnel' ? 'math-challenges' : mode === 'magnetic-sprint' ? 'race' : 'side-shooter';
     const game = start(2, 517, format);
     const entry = until(game, state => mode === 'math-tunnel' ? state.stage?.id === 'property-junction-pressure' :
       state.score?.current?.grade === 5, { size: 2, pose: flyHardRoutes, avoidSprintMines: true });
-    const mine = mode === 'magnetic-sprint' ?
-      expectPresent(entry.track.magneticSections?.at(-1)?.obstacles.find(obstacle => obstacle.kind === 'mine')) :
-      expectPresent(entry.debris.find(obstacle => obstacle.kind === 'mine'));
+    const mines = mode === 'magnetic-sprint' ?
+      expectPresent(entry.track.magneticSections?.at(-1)).obstacles.filter(obstacle => obstacle.kind === 'mine') :
+      entry.debris.filter(obstacle => obstacle.kind === 'mine');
+    const first = expectPresent(mines[0]);
+    const second = expectPresent(mines[1]);
 
-    let before = entry;
-    for (let frame = 0; frame < 180; frame++) {
-      before = game.snapshot(pilot);
-      if ('angle' in mine) {
-        for (const racer of expectPresent(before.magneticRace).racers) {
-          const target = racer.id === pilot ? mine.angle : mine.angle - 1.1;
-          game.command(racer.id, { type: 'race-drive', turn: clamp(angleBetween(racer.angle, target) * 8, -1, 1) });
+    const flyAtMine = (mine: typeof first) => {
+      for (let frame = 0; frame < 180; frame++) {
+        const before = game.snapshot(pilot);
+        if ('angle' in mine) {
+          for (const racer of expectPresent(before.magneticRace).racers) {
+            const target = racer.id === pilot ? mine.angle : mine.angle + Math.PI;
+            game.command(racer.id, { type: 'race-drive', turn: clamp(angleBetween(racer.angle, target) * 8, -1, 1) });
+          }
+        } else {
+          steer(game, pilot, mine.x, mine.y);
+          steer(game, wing, 0, mine.y > 0.3 ? 0 : 2.2);
         }
-      } else {
-        steer(game, pilot, mine.x, mine.y);
-        steer(game, wing, 0, 2.2);
+        game.tick(0.05);
+        const after = game.snapshot(pilot);
+        if (after.events.some(event => event.id > (before.events.at(-1)?.id ?? 0) &&
+            event.type === 'impact' && event.source === 'mine' && event.targetId === pilot)) return { before, after };
       }
-      game.tick(0.05);
-      if (game.snapshot(pilot).players[0].shield === 0) break;
-    }
+      return assert.fail('Expected mine contact in ' + mode);
+    };
 
-    const struck = game.snapshot(pilot);
-    assert.equal(struck.phase, 'flying', mode);
-    assert.equal(struck.players[0].shield, 0, mode);
-    assert.ok(struck.players[0].inSpacesuit, mode);
-    assert.ok(struck.players[1].shield > 0, mode);
-    const impact = expectPresent(struck.events.find(event => event.type === 'impact' && event.source === 'mine'), mode);
-    assert.equal(impact.amount, before.players[0].shield, mode);
-    assert.equal(impact.targetId, pilot);
-    const down = expectPresent(struck.events.find(event => event.type === 'down' && event.targetId === pilot));
+    const { before, after: ejected } = flyAtMine(first);
+    assert.equal(ejected.phase, 'flying', mode);
+    assert.equal(pilotIn(ejected, pilot).shield, SPACESUIT_MAX_SHIELD, mode);
+    assert.ok(pilotIn(ejected, pilot).inSpacesuit, mode);
+    assert.ok(pilotIn(ejected, wing).shield > 0, mode);
+    const down = expectPresent(ejected.events.find(event => event.type === 'down' && event.targetId === pilot));
+    const impact = expectPresent(ejected.events.find(event => event.id < down.id && event.type === 'impact' &&
+      event.source === 'mine' && event.targetId === pilot));
+    assert.equal(impact.amount, pilotIn(before, pilot).shield, mode);
     const { line } = expectPresent(down.reaction);
     assert.ok(EJECTION_REACTIONS.includes(line));
-    assert.ok(struck.players.some(member => member.id !== pilot && member.pilot === line.speaker &&
-      (member.shield > 0 || member.inSpacesuit)));
     assert.notEqual(line.text, line.textFr);
     assert.deepEqual(game.snapshot(wing).events.find(event => event.id === down.id), down);
+    assert.deepEqual(newShipLosses(before, ejected).find(loss => loss.id === pilot),
+      { id: pilot, seed: down.id, inSpacesuit: false });
+
     if (mode === 'magnetic-sprint') {
-      const beforeTurn = expectPresent(struck.magneticRace?.racers[0]);
+      const racer = expectPresent(ejected.magneticRace?.racers[0]);
       game.command(pilot, { type: 'race-drive', turn: -1 });
       game.tick(0.12);
-      const afterTurn = expectPresent(game.snapshot(pilot).magneticRace?.racers[0]);
-      assert.ok(afterTurn.distance > beforeTurn.distance);
-      assert.ok(afterTurn.angle < beforeTurn.angle);
-      const finish = until(game, state => state.magneticRace?.phase === 'regroup', { size: 2, avoidSprintMines: true });
-      assert.ok(finish.magneticRace?.standings.every(row => row.place !== null));
-      assert.equal(finish.players[0].inSpacesuit, true);
+      const moving = expectPresent(game.snapshot(pilot).magneticRace?.racers[0]);
+      assert.ok(moving.distance > racer.distance);
+      assert.ok(moving.angle < racer.angle);
     } else {
       game.command(pilot, { type: 'drive', x: 0, y: 1 });
       if (mode === 'side-shooter') game.command(pilot, { type: 'blaster', firing: true });
       game.tick(0.12);
-      const continuing = game.snapshot(wing);
-      assert.ok(continuing.players[0].y > struck.players[0].y, mode);
-      if (mode === 'side-shooter') {
-        assert.ok(continuing.events.some(event => event.type === 'blaster' && event.actorId === pilot));
-        assert.ok(continuing.players[0].inSpacesuit);
-        const nextMine = expectPresent(continuing.debris.find(obstacle => obstacle.kind === 'mine' && obstacle.at > continuing.time + 1));
-        for (let frame = 0; frame < 180 && game.snapshot(pilot).players[0].inSpacesuit; frame++) {
-          steer(game, pilot, 0, nextMine.y);
-          steer(game, wing, 0, nextMine.y > 0 ? 0 : 1.8);
-          game.tick(0.05);
-        }
-        const grounded = game.snapshot(wing);
-        assert.equal(grounded.players[0].inSpacesuit, false);
-        assert.equal(grounded.events.filter(event => event.type === 'spacesuit-down' && event.targetId === pilot).length, 1);
-        assert.equal(grounded.phase, 'flying');
-      }
+      const moving = game.snapshot(wing);
+      assert.ok(pilotIn(moving, pilot).y > pilotIn(ejected, pilot).y, mode);
+      if (mode === 'side-shooter') assert.ok(moving.events.some(event =>
+        event.type === 'blaster' && event.actorId === pilot && event.fire?.platform === 'spacesuit'));
     }
-    assert.ok(game.snapshot(wing).time > struck.time);
+
+    const { before: suit, after: grounded } = flyAtMine(second);
+    assert.ok(pilotIn(suit, pilot).inSpacesuit, mode);
+    assert.equal(pilotIn(grounded, pilot).shield, 0, mode);
+    assert.equal(pilotIn(grounded, pilot).inSpacesuit, false, mode);
+    assert.equal(grounded.phase, 'flying', mode);
+    const suitLoss = expectPresent(grounded.events.find(event => event.type === 'spacesuit-down' && event.targetId === pilot));
+    assert.equal(suitLoss.source, 'mine', mode);
+    assert.deepEqual(newShipLosses(suit, grounded).find(loss => loss.id === pilot),
+      { id: pilot, seed: suitLoss.id, inSpacesuit: true });
+    assert.ok(game.snapshot(wing).time > ejected.time, mode);
   }
 });
 
@@ -1534,7 +1548,7 @@ void test('a math pilot keeps the live question through ejection and reconnect a
   const question = expectPresent(open.question);
   const lost = until(game, state => state.players[0].inSpacesuit, options);
   assert.equal(lost.question?.id, question.id);
-  assert.equal(lost.players[0].shield, 0);
+  assert.equal(lost.players[0].shield, SPACESUIT_MAX_SHIELD);
   assert.equal(lost.leaderId, pilot);
   assert.equal(game.setConnected(pilot, false), true);
   assert.equal(game.setConnected(pilot, true), true);
@@ -1552,14 +1566,21 @@ void test('a math pilot keeps the live question through ejection and reconnect a
   const flying = game.snapshot(pilot);
   assert.ok(flying.players[0].x > lost.players[0].x);
   assert.ok(flying.players[0].inSpacesuit);
-  assert.ok(!flying.events.some(event => event.id > lastShot.id && event.targetId === pilot));
-  assert.ok(flying.enemies.every(enemy => !enemy.targetIds.includes(pilot)));
+  assert.ok(flying.events.some(event => event.id > lastShot.id && event.targetId === pilot &&
+    event.type === 'impact' && event.source === 'wall' && event.amount === WALL_DAMAGE));
+  assert.equal(pilotIn(flying, pilot).shield, SPACESUIT_MAX_SHIELD - WALL_DAMAGE);
+  assert.ok(flying.enemies.some(enemy => enemy.targetIds.includes(pilot)));
   game.setConnected(wing, false);
   const takeover = game.snapshot(pilot);
   assert.equal(takeover.result, null);
   assert.equal(takeover.players[0].inSpacesuit, true);
   assert.equal(pilotIn(takeover, wing).shield, pilotIn(flying, wing).shield);
   assert.ok(pilotIn(takeover, wing).autopilot);
+  game.setConnected(wing, true);
+  game.command(pilot, { type: 'drive', x: 0, y: 0 });
+  const struck = until(game, state => state.events.some(event => event.id > lastShot.id &&
+    event.type === 'impact' && event.source === 'enemy' && event.targetId === pilot), options);
+  assert.equal(pilotIn(struck, pilot).shield, SPACESUIT_MAX_SHIELD - WALL_DAMAGE - INTAKE_HIT);
 });
 
 void test('a short blaster tap shared over the gallery clears a patrol and the crew continues to the next room', () => {
@@ -1885,6 +1906,9 @@ void test('idle ticks do not produce new lobby or results snapshots', () => {
 
 void test('shield loss can wipe the crew, and the five-minute active clock is a hard cutoff', () => {
   const game = start(4, 517, 'math-challenges');
+  const suits = until(game, snap => snap.players.every(pilot => pilot.inSpacesuit), { size: 4, answer: false });
+  assert.equal(suits.phase, 'flying');
+  assert.ok(suits.players.every(pilot => pilot.shield > 0 && pilot.shield <= SPACESUIT_MAX_SHIELD));
   const lost = until(game, snap => snap.phase === 'lost', { size: 4, answer: false });
   assert.equal(lost.result?.reason, 'wipe');
   assert.ok(lost.players.every(player => player.shield === 0 && !player.inSpacesuit));
@@ -1896,8 +1920,9 @@ void test('shield loss can wipe the crew, and the five-minute active clock is a 
   assert.equal(wipe.score.completed, 1);
   const interrupted = expectPresent(wipe.score.rooms.at(-1));
   assert.equal(interrupted.cleared, false);
-  assert.deepEqual(interrupted.basis, { kind: 'damage', dealt: 0, taken: MAX_SHIELD * 4 + wipe.score.rooms[0].points });
-  assert.equal(wipe.score.total, -MAX_SHIELD * 4);
+  const capacity = (MAX_SHIELD + SPACESUIT_MAX_SHIELD) * 4;
+  assert.deepEqual(interrupted.basis, { kind: 'damage', dealt: 0, taken: capacity + wipe.score.rooms[0].points });
+  assert.equal(wipe.score.total, -capacity);
 
   const stalled = start(4, 517, 'math-challenges');
   const soleTarget = until(stalled, snap => snap.stage?.id === 'inspection' && snap.enemies.length > 0, { size: 4 });

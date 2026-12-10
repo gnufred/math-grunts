@@ -109,7 +109,7 @@ void test('Earth opens the same briefing for both pilots and uses an open flight
   assert.equal(entry.players[0].weapons.rank, 1);
   assert.equal(entry.track.orbit, true);
   assert.deepEqual(entry.orbitalSalvage, session.snapshot('guest').orbitalSalvage);
-  assert.equal(constrainFlight({ x: 0, y: 0 }, { x: 20, y: 9 }, 0, 5, [], 0, 0, false, false, true).hit, false);
+  assert.equal(constrainFlight({ x: 0, y: 0 }, { x: 20, y: 9 }, 0, 5, [], 0, 0, false, true).hit, false);
 });
 
 void test('Earth holds the evidence scene after either miniboss and calls the ISS over live flight on both routes', () => {

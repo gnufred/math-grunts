@@ -21,7 +21,6 @@ export interface CrewPilot extends Omit<PlayerView, 'autopilot'> {
   controller?: Autopilot;
   fastMathTier: FastMathTier;
   launchWeapons: WeaponLoadout;
-  spacesuitSafeUntil: number;
   steering: FlightControls;
   raceControls: MagneticControls;
   weaponCycle: WeaponCycle;
@@ -44,7 +43,6 @@ function resetLoadout(pilot: CrewPilot): void {
   pilot.nextWeapon = pilot.weapons.families[0];
   pilot.roll = 0;
   pilot.inSpacesuit = false;
-  pilot.spacesuitSafeUntil = 0;
   pilot.bomb = false;
   pilot.practice = {};
   pilot.weaponCycle = { mode: 'rearming', readyAt: 0 };
@@ -65,16 +63,17 @@ export class CrewRoster {
 
   connected(): CrewPilot[] { return [...this.members].filter(pilot => pilot.connected); }
   flying(): CrewPilot[] { return this.formation.filter(pilotCanFly); }
-  ships(): CrewPilot[] { return this.formation.filter(pilot => pilot.shield > 0); }
 
   repair(at: number): RepairCrossing {
     const pilots = this.formation.flatMap((pilot, index) => {
       const restored = MAX_SHIELD - pilot.shield;
       if (restored <= 0) return [];
-      const rebuilt = pilot.shield <= 0;
+      const grounded = !pilotCanFly(pilot);
+      const rebuilt = grounded || pilot.inSpacesuit;
       pilot.shield = MAX_SHIELD;
-      if (rebuilt) {
-        Object.assign(pilot, { x: FORMATION_X[index], y: 0, roll: 0, inSpacesuit: false, spacesuitSafeUntil: 0,
+      pilot.inSpacesuit = false;
+      if (grounded) {
+        Object.assign(pilot, { x: FORMATION_X[index], y: 0, roll: 0,
           touchingWall: false, wallReadyAt: at });
         releasePilotInput(pilot);
         pilot.controller?.resetIntent();
@@ -164,7 +163,7 @@ export class CrewRoster {
 
   private addSeat(id: string, pilot: PilotId, ready: boolean, reserved: boolean): CrewPilot {
     const seat: CrewPilot = {
-      id, pilot, reserved, x: 0, y: 0, roll: 0, shield: MAX_SHIELD, inSpacesuit: false, spacesuitSafeUntil: 0,
+      id, pilot, reserved, x: 0, y: 0, roll: 0, shield: MAX_SHIELD, inSpacesuit: false,
       weapons: STARTING_LOADOUT, launchWeapons: STARTING_LOADOUT, nextWeapon: STARTING_WEAPON.kind, bomb: false,
       connected: reserved, ready, fastMathTier: 'basic', steering: NEUTRAL, raceControls: NEUTRAL_RACE,
       weaponCycle: { mode: 'rearming', readyAt: 0 },

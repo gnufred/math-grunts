@@ -6,14 +6,11 @@ import { requireElement } from './dom.ts';
 import { portraitUrl } from './site.ts';
 import { numberLabel, t } from './locale.ts';
 
-const STATUS_TEXT = {
-  active: '', spacesuit: t('roster.suit'), down: t('roster.down'),
-} satisfies Record<CrewSlot['status'], string>;
-
 interface ShieldRow {
   root: HTMLElement;
   role: HTMLElement;
   value: HTMLElement;
+  suit: HTMLElement;
   meter: HTMLElement;
   previous?: CrewSlot;
 }
@@ -30,7 +27,10 @@ export class CrewShields {
     for (const slot of crewSlots(state)) {
       const row = this.rows.get(slot.pilot) ?? this.addRow(slot.pilot);
       const prior = row.previous;
-      if (slot.status !== prior?.status) row.root.dataset.status = slot.status;
+      if (slot.status !== prior?.status) {
+        row.root.dataset.status = slot.status;
+        row.suit.hidden = slot.status !== 'spacesuit';
+      }
       if (slot.own !== prior?.own || slot.lead !== prior.lead || slot.autopilot !== prior.autopilot) {
         row.root.dataset.autopilot = String(slot.autopilot !== undefined);
         row.root.dataset.self = String(slot.own);
@@ -42,18 +42,13 @@ export class CrewShields {
       }
 
       // Keep the fill in place so damage and repairs can animate between values.
-      if (slot.shield !== prior?.shield) {
-        row.root.style.setProperty('--shield', String((slot.shield ?? 0) / MAX_SHIELD));
-        if (slot.shield === null) {
-          row.meter.setAttribute('aria-hidden', 'true');
-          row.meter.removeAttribute('aria-valuenow');
-        } else {
-          row.meter.removeAttribute('aria-hidden');
-          row.meter.setAttribute('aria-valuenow', String(slot.shield));
-        }
+      if (slot.shield !== prior?.shield || slot.maxShield !== prior.maxShield) {
+        row.root.style.setProperty('--shield', String(slot.shield / slot.maxShield));
+        row.meter.setAttribute('aria-valuenow', String(slot.shield));
+        row.meter.setAttribute('aria-valuemax', String(slot.maxShield));
       }
       if (slot.shield !== prior?.shield || slot.status !== prior.status) {
-        row.value.textContent = slot.status === 'active' ? numberLabel(slot.shield ?? 0) : STATUS_TEXT[slot.status];
+        row.value.textContent = slot.status === 'down' ? t('roster.down') : numberLabel(slot.shield);
       }
       row.previous = slot;
     }
@@ -68,12 +63,13 @@ export class CrewShields {
     root.innerHTML = `
       <img src="${portraitUrl(id)}" alt="" decoding="async">
       <div class="crew-name"><strong>${pilot.name}</strong><small hidden></small></div>
-      <b class="crew-value"></b>
+      <b class="crew-value"><span></span><small hidden>${t('roster.suit')}</small></b>
       <div class="crew-track" role="meter" aria-label="${t('roster.shieldLabel', { name: pilot.name })}" aria-valuemin="0" aria-valuemax="${MAX_SHIELD}"><i></i></div>`;
     const row = {
       root,
-      role: requireElement(root, 'small'),
-      value: requireElement(root, '.crew-value'),
+      role: requireElement(root, '.crew-name small'),
+      value: requireElement(root, '.crew-value span'),
+      suit: requireElement(root, '.crew-value small'),
       meter: requireElement(root, '.crew-track'),
     };
     this.rows.set(id, row);

@@ -7,7 +7,7 @@ import {
 import type { MagneticRacerView } from '../shared/magnetic-track.ts';
 import { SPRINT_MATH_ACCENT, sprintMathLane } from '../shared/sprint-math.ts';
 import type { SprintMathCue } from '../shared/sprint-math.ts';
-import { pilotHull, ROLL_GATE_HULL } from '../shared/ship-roll.ts';
+import { ROLL_GATE_HULL } from '../shared/ship-roll.ts';
 import { pilotCanFly } from '../shared/model.ts';
 import type { Snapshot } from '../shared/model.ts';
 import { numberLabel, secondsLabel, t } from './locale.ts';
@@ -61,10 +61,9 @@ export class MagneticHud {
       me && me.speed < MAGNETIC_CRUISE_SPEED - 2 ? 'sprint.slow' : 'sprint.cruise';
     this.text('magnetic-pace', me && !entry ?
       `${t(pace)} ${Math.round(me.speed)}` : '');
-    const inSpacesuit = state.players.some(player => player.id === state.selfId && player.inSpacesuit);
     this.showMath(state, me, race.mathCue);
-    this.showSlot(state, entry ? undefined : me, inSpacesuit);
-    this.showBoss(state, entry ? undefined : me, race.elapsed, inSpacesuit);
+    this.showSlot(state, entry ? undefined : me);
+    this.showBoss(state, entry ? undefined : me, race.elapsed);
     const meter = this.get('magnetic-progress');
     meter.style.setProperty('--magnetic-progress', String(progress));
     meter.setAttribute('aria-valuenow', String(Math.floor(progress * 100)));
@@ -118,13 +117,13 @@ export class MagneticHud {
     return t('sprint.impact');
   }
 
-  private showBoss(state: Snapshot, racer: MagneticRacerView | undefined, elapsed: number, inSpacesuit: boolean): void {
+  private showBoss(state: Snapshot, racer: MagneticRacerView | undefined, elapsed: number): void {
     const boss = state.track.magneticSections?.at(-1)?.boss;
     const label = this.get('magnetic-boss');
     label.hidden = true;
     if (!boss || !racer) return;
     if (boss.kind === 'gate-snake') {
-      this.showGateSnake(label, boss, racer, elapsed, inSpacesuit);
+      this.showGateSnake(label, boss, racer, elapsed);
       return;
     }
     const { distance } = racer;
@@ -137,20 +136,20 @@ export class MagneticHud {
     }
   }
 
-  private showGateSnake(label: HTMLElement, snake: GateSnake, racer: MagneticRacerView, elapsed: number, inSpacesuit: boolean): void {
+  private showGateSnake(label: HTMLElement, snake: GateSnake, racer: MagneticRacerView, elapsed: number): void {
     const ahead = snake.distance - racer.distance;
-    const clearDepth = GATE_SNAKE_HALF_DEPTH + pilotHull(inSpacesuit, ROLL_GATE_HULL).z;
+    const clearDepth = GATE_SNAKE_HALF_DEPTH + ROLL_GATE_HULL.z;
     if (ahead > GATE_SNAKE_NOTICE_DISTANCE || ahead < -clearDepth) return;
     label.hidden = false;
     const offset = angleBetween(racer.angle, gateSnakeIntercept(snake, elapsed, racer.distance, racer.speed));
-    const fits = Math.abs(offset) + magneticSlotHullArc(racer.roll, inSpacesuit) < snake.gapHalfArc;
+    const fits = Math.abs(offset) + magneticSlotHullArc(racer.roll) < snake.gapHalfArc;
     const hint = ahead > 64 ? 'boss.gateSnakeAhead' : fits ? 'boss.gateSnakeAligned' :
       offset < 0 ? 'boss.gateSnakeLeft' : 'boss.gateSnakeRight';
     this.text('magnetic-boss', t(hint));
   }
 
-  private showSlot(state: Snapshot, racer: { angle: number; distance: number; roll: number } | undefined, inSpacesuit: boolean): void {
-    const clearDepth = MAGNETIC_PLATE_HALF_DEPTH + pilotHull(inSpacesuit, ROLL_GATE_HULL).z;
+  private showSlot(state: Snapshot, racer: { angle: number; distance: number; roll: number } | undefined): void {
+    const clearDepth = MAGNETIC_PLATE_HALF_DEPTH + ROLL_GATE_HULL.z;
     const slot = racer && state.track.magneticSections?.at(-1)?.obstacles.find(obstacle =>
       obstacle.slotHalfArc !== undefined && obstacle.distance >= racer.distance - clearDepth);
     const visible = Boolean(racer && slot && slot.distance - racer.distance < 78);
@@ -159,11 +158,6 @@ export class MagneticHud {
     if (!racer || !slot?.slotHalfArc || !visible) return;
 
     const offset = angleBetween(racer.angle, slot.angle);
-    if (inSpacesuit) {
-      const fits = Math.abs(offset) + magneticSlotHullArc(racer.roll, true) < slot.slotHalfArc;
-      this.text('magnetic-slot', t(fits ? 'sprint.gapStraight' : offset < 0 ? 'sprint.gapLeft' : 'sprint.gapRight'));
-      return;
-    }
     const aimed = Math.abs(offset) + magneticSlotHullArc(Math.PI / 2) < slot.slotHalfArc;
     const ready = aimed && Math.abs(offset) + magneticSlotHullArc(racer.roll) < slot.slotHalfArc;
     this.text('magnetic-slot', ready ? t('sprint.gapAligned') : aimed ? t('sprint.gapRoll') :

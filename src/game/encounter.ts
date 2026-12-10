@@ -93,7 +93,7 @@ function makeEnemy(id: number, kind: EnemyKind, slot: number, groupSize: number,
 
 // Replicating the authored pack per pilot increases the number of targets
 // without multiplying the damage from each attack. Bosses stay single targets
-// and gain health for every intact ship they can threaten.
+// and gain health for every flying pilot they can threaten.
 export function makeWave(step: CombatStep, pilots: readonly string[], now: number, grade: Difficulty, nextId: () => number,
   random?: Random, baseGrade = grade): Enemy[] {
   const { enemy, escort } = step;

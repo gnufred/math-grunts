@@ -491,8 +491,8 @@ export class TunnelScene {
       const player = state.players.find(member => member.id === loss.id);
       if (!player) return;
       // A room may publish a reconnect and a fatal hit in the same snapshot.
-      hull = shipMesh(player.pilot);
-      hull.scale.setScalar(FLIGHT_SHIP_SCALE);
+      hull = loss.inSpacesuit ? new Spacesuit(player.pilot) : shipMesh(player.pilot);
+      if (!loss.inSpacesuit) hull.scale.setScalar(FLIGHT_SHIP_SCALE);
       const distance = trackDistance(state.time, state.track);
       hull.position.set(railX(distance, this.marks) + player.x, FLIGHT_CENTER_Y + player.y, 0);
     }
@@ -572,7 +572,7 @@ export class TunnelScene {
       ship.roll = racer.roll;
       // The wall contact and camera follow the orbit. Only the hull rolls and lifts
       // inward to leave room for the wing nearest the curved wall.
-      ship.hull.position.set(0, (MAGNETIC_SHIP_RADIUS - magneticHullRadius(ship.roll, player.inSpacesuit)) * contact, 0);
+      ship.hull.position.set(0, (MAGNETIC_SHIP_RADIUS - magneticHullRadius(ship.roll)) * contact, 0);
       ship.hull.rotation.z = ship.roll;
       const local = player.id === state.selfId;
       ship.propulsion.drawSprint(now, dt, this.reduceMotion.matches, racing ? mathBoostThrust(racer) : 0);
@@ -797,9 +797,6 @@ export class TunnelScene {
     if (event.debrisImpact) this.playDebrisImpact(event.debrisImpact, time, event.id);
     if (event.type === 'race-impact' && target && state?.magneticRace?.phase === 'racing') {
       this.effects.burst(target, 0.78, ['#fff0c8', '#ffbc73', '#b87854'], time, event.id);
-    }
-    if (event.type === 'spacesuit-down' && target) {
-      this.effects.burst(target, 0.72, ['#fff0c8', '#ffbc73', '#b87854'], time, event.id);
     }
     if (event.type === 'impact' && target && !event.debrisImpact) {
       if (event.targetId !== state?.selfId &&

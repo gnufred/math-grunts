@@ -51,7 +51,7 @@ export function advanceRailCrew(pilots: readonly CrewPilot[], tick: RailTick, co
     const beforeRoll = pilot.roll;
     pilot.roll = advanceRoll(beforeRoll, pilot.steering.roll, seconds);
     const holdsHeading = pilot.connected && !sideMove;
-    const wall = constrainFlight(pilot, desired, fromStation, toStation, marks, beforeRoll, pilot.roll, pilot.inSpacesuit, holdsHeading, track.orbit);
+    const wall = constrainFlight(pilot, desired, fromStation, toStation, marks, beforeRoll, pilot.roll, holdsHeading, track.orbit);
     pilot.x = wall.position.x;
     pilot.y = wall.position.y;
     if (wall.clearance >= WALL_REARM_DISTANCE) pilot.touchingWall = false;
@@ -67,9 +67,9 @@ export function advanceRailCrew(pilots: readonly CrewPilot[], tick: RailTick, co
 
     const to = flightPoint(pilot, toStation, marks);
     for (const obstacle of debris) {
-      if (!pilotCanFly(pilot) || (pilot.inSpacesuit && !sideMove)) break;
+      if (!pilotCanFly(pilot)) break;
       if (pilot.debrisHits.has(obstacle.id)) continue;
-      const point = debrisContact(from, to, obstacle, marks, beforeRoll, pilot.roll, pilot.inSpacesuit);
+      const point = debrisContact(from, to, obstacle, marks, beforeRoll, pilot.roll);
       if (!point) continue;
       pilot.debrisHits.add(obstacle.id);
       if (obstacle.kind === 'mine') {
@@ -81,7 +81,7 @@ export function advanceRailCrew(pilots: readonly CrewPilot[], tick: RailTick, co
       if (struck && shatters) shattered.add(obstacle.id);
     }
     if (pilotCanFly(pilot)) {
-      if (pilot.shield > 0) contacts.collectSalvage(pilot, from, to, marks);
+      contacts.collectSalvage(pilot, from, to, marks);
       sweeps?.set(pilot.id, { from, to, inSpacesuit: pilot.inSpacesuit });
     }
   }

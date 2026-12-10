@@ -51,7 +51,7 @@ export type CourseStep = CourseRoomStep | DepartureStep | DialogueStep
   | { kind: 'dialogue'; beat: 'easter-egg'; id: string }
   | { kind: 'finish' };
 
-export const COURSE_RECORD_VERSION = 29;
+export const COURSE_RECORD_VERSION = 30;
 
 function layoutOrder<T>(seed: number, stream: string, variants: readonly T[]): T[] {
   const random = randomFor(seed, stream);

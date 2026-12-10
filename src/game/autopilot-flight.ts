@@ -61,7 +61,7 @@ function steerAroundDebris(state: Snapshot, pilot: PlayerView, aim: Steering, st
   const roll = gate ? Math.sign(FORMATION[pilot.pilot].x) < 0 ? -1 : 1 : 0;
   const preferred = gate ? { x: 0, y: 0 } : obstacle ? avoidObstacle(aim, station, obstacle, speed, profile.lookAhead) : aim;
   const { position } = state.track.orbit && !sideView ? constrainToOrbit(preferred) :
-    constrainToTunnel(preferred, station, trackLandmarks(state.track), pilot.roll, pilot.inSpacesuit);
+    constrainToTunnel(preferred, station, trackLandmarks(state.track), pilot.roll);
   return {
     x: sideView ? 0 : axis(pilot.x, position.x, profile.steeringGain),
     y: axis(pilot.y, position.y, profile.steeringGain),

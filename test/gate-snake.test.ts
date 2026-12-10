@@ -12,7 +12,7 @@ import { clamp } from '../src/shared/model.ts';
 import { sprintBossSpan } from '../src/shared/sprint-boss.ts';
 import { expectPresent } from './expect-present.ts';
 
-void test('the rotating gap checks the whole hull across the angular seam and only slows ships that clip it', () => {
+void test('the rotating gap sweeps the same collision hull for ships and spacesuits', () => {
   const distance = 138;
   const rate = 0.60;
   const passTime = (distance - MAGNETIC_START) / MAGNETIC_CRUISE_SPEED;
@@ -25,7 +25,7 @@ void test('the rotating gap checks the whole hull across the angular seam and on
     // At the front face this ship fits. The edge swings into its trailing wing before it clears.
     { id: 'tail', roll: 0, inSpacesuit: false, target: Math.PI - safeOffset + 0.025 },
     { id: 'blocked', roll: 0, inSpacesuit: false, target: 0.51 },
-    { id: 'suit', roll: 0, inSpacesuit: true, target: Math.PI - 0.30 },
+    { id: 'suit', roll: 0, inSpacesuit: true, target: Math.PI - safeOffset + 0.025 },
   ];
   const milestones: string[] = [];
   const race = new MagneticRace(pilots, [], snake, progress => milestones.push(progress));
@@ -44,11 +44,11 @@ void test('the rotating gap checks the whole hull across the angular seam and on
   advance(MAGNETIC_ENTRY_SECONDS);
   while (race.view().elapsed < passTime + 1.4) advance(1 / 120);
   assert.deepEqual(milestones, ['reached', 'passed']);
-  assert.deepEqual([...hits.keys()], ['blocked', 'tail']);
+  assert.deepEqual([...hits.keys()].sort(), ['blocked', 'suit', 'tail']);
   assert.ok(expectPresent(hits.get('blocked')) < distance);
   assert.ok(expectPresent(hits.get('tail')) > distance, 'The pilot fit through the gap until after center crossing.');
   const [center, tail, blocked, suit] = race.view().racers;
-  assert.equal(center.distance, suit.distance);
+  assert.ok(Math.abs(suit.distance - tail.distance) < 1e-6);
   assert.ok(center.distance > blocked.distance && center.distance > tail.distance);
   assert.equal(center.speed, MAGNETIC_CRUISE_SPEED);
 });

@@ -79,7 +79,7 @@ Each pilot can choose **English** or **Français** from **Language** in the laun
 
 Autopilots steer, answer, shoot, and race alongside you. Each draws a competency rating from 1 to 5 per run, affecting reaction time, accuracy, and handling. Look for the rating by the pilot’s name. The human squad leader controls routes and shared pause. Level 1 tracks one best time per browser across solo and room runs.
 
-In Level 1 and Math Challenges, defeat the Divorced Moon with at least one intact ship. The stopwatch runs during active flight, with a five-minute cutoff for the contract. Story conversations hold the clock and hazards while you can still steer. The shared line advances when each connected human selects **Continue** or after 18 seconds. If you reconnect, you see the current line, and the room remembers any **Continue** it accepted for that line. When a ship is lost, a crewmate reacts over the radio.
+In Level 1 and Math Challenges, defeat the Divorced Moon with at least one pilot still flying. The stopwatch runs during active flight, with a five-minute cutoff for the contract. Story conversations hold the clock and hazards while you can still steer. The shared line advances when each connected human selects **Continue** or after 18 seconds. If you reconnect, you see the current line, and the room remembers any **Continue** it accepted for that line. When a ship is lost, a crewmate reacts over the radio.
 
 | Flight mode | How to play |
 |---|---|
@@ -109,23 +109,19 @@ Keep flying while the Write-Off Warden and Compounding Error enter. Their guns a
 
 ### Flying in a spacesuit
 
-A destroyed ship ejects its pilot while a human or automated teammate still has a ship. Fly your color-coded spacesuit with the normal controls for the current mode. You keep your gear and open math question, and your cockpit shows **Suit** beside your portrait.
+Losing your ship ejects you into a color-coded spacesuit with 25 shield. You keep your gear, controls, and open math question. The **Suit** gauge shows your remaining shield, and your math shots, blaster, and Math Bomb deal 25% of their ship damage.
 
-- **Math Tunnel.** Your suit is invincible. Correct answers and Math Bombs deal 25% of normal damage. Enemies fire at the crew's remaining ships.
-- **Seizure Gallery.** The suit's laser deals 25% damage. A brief grace period lets you clear the wreck, then a single damaging hit disables the suit.
-- **Magnetic Sprint.** Orbit, roll, and take math boosts in the suit. Plates and boss collisions cost speed, and mines can disable the suit.
-
-The crew wipes when its last piloted ship is lost. With one ship, its breakup leads straight to the debrief.
+Enemy fire, walls, debris, roll gates, and race obstacles use the same rules in both craft. Red mines erase the shield of the craft they hit. If the crew loses every ship, anyone still flying in a suit can reach a repair gate or finish the run. The crew wipes when its last pilot goes down.
 
 ### Routes and repairs
 
 - At each junction, the route leader has 2.8 seconds to choose for the crew. A human flying Vesper leads when available, even if another pilot hosts. A centered leader takes the left passage. The selected mouth arrives 3.75 seconds after the choice opens. Harder passages tighten the entrance, add obstacles, and toughen the next encounter.
 - Steer toward the highlighted opening and follow the tunnel as it bends. Human ships hold their heading when you release the controls. Wingmates on autopilot follow the rail.
 - Dodge floating scrap from the intake. Junctions lead through curved passages, short constrictions, and staggered hazards. A harder route adds spinning saws and canisters before pillars, roll gaps, and barriers appear. A Repo Clamp can lunge across a lane in any navigation room.
-- Grade 5 introduces red spiky mines. In Orbital Collection the right passage at the last fork reaches grade 5. They destroy any ship that touches them, even at full shield. The rest of the crew can keep flying, and each mine stays armed for the next pilot.
+- Grade 5 introduces red spiky mines. In Orbital Collection the right passage at the last fork reaches grade 5. A mine destroys the ship or suit it hits, even at full shield. The rest of the crew can keep flying, and each mine stays armed for the next pilot.
 - Each run changes the tunnel layouts, enemy formations, Gallery patrols, and Sprint plates. The room shares one layout for each section, and the next junction offers two layouts different from the one you just flew.
 - Choose one or more math problem types and a starting weapon rank in the Crew Bay. Addition at Lv. 1 is the default in both campaigns.
-- A surviving ship can bring the squad through a repair gate. In the campaigns, look for the cyan ring after rooms 2, 5, 7, and 11. The gate refills shields and rebuilds lost ships. One intact ship can finish the run for everyone.
+- A surviving pilot in a ship or suit can bring the squad through a repair gate. In the campaigns, look for the cyan ring after rooms 2, 5, 7, and 11. The gate restores every crew member to a full ship with 100 shield.
 - A wall scrape costs 8 shield. Debris hits cost 7 on the easiest tunnel grade and 14 on harder grades. A continuous wall scrape registers once until you pull away. Loose debris shatters when struck. Your ship jolts on impact and the screen edges tint briefly. System reduced motion disables the jolt and edge tint.
 - On the hardest routes, hold a roll to take a cyan gap edge-on, then release to level out. You can climb over the math tunnel gate or orbit around the sprint plates if you miss the line for the gap.
 

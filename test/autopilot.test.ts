@@ -177,13 +177,13 @@ void test('a human can eject in local play when autopilots still have ships', ()
   const mine = expectPresent(opening.debris.find(obstacle => obstacle.kind === 'mine'));
   const local = () => expectPresent(game.status().players.find(player => player.id === self));
   assert.ok(local().shield > 0);
-  while (local().shield > 0 && game.status().time < mine.at + 0.5) {
+  while (!local().inSpacesuit && game.status().time < mine.at + 0.5) {
     game.send({ type: 'drive', x: 0, y: clamp((mine.y - local().y) * 3, -1, 1) });
     game.step(0.05);
   }
   const state = game.status();
   const me = local();
-  assert.equal(me.shield, 0);
+  assert.equal(me.shield, 25);
   assert.equal(me.inSpacesuit, true);
   assert.equal(state.result, null);
   assert.ok(state.players.some(player => player.autopilot && player.shield > 0));
