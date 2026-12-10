@@ -14,7 +14,6 @@ import { ENEMIES } from '../src/game/encounter.ts';
 import { LATERAL_SPEED } from '../src/game/math-tunnel.ts';
 import { GALLERY_VARIANTS } from '../src/game/gallery-layouts.ts';
 import { planGallery, SideShooter } from '../src/game/side-shooter.ts';
-import { planGalleryMath, sweepGalleryMath } from '../src/game/gallery-math.ts';
 import { randomFor } from '../src/game/random.ts';
 import { SPRINT_VARIANTS } from '../src/game/sprint-layouts.ts';
 import { getEasterEgg } from '../src/game/story/easter-eggs.ts';
@@ -22,12 +21,10 @@ import { MAX_SHIELD, REPO_CLAMP_KIND, SPACESUIT_DAMAGE_SCALE, clamp } from '../s
 import type { ShieldOrb, Snapshot, Steering } from '../src/shared/model.ts';
 import { DEBRIS_DAMAGE, EASY_TUNNEL_DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
 import { BRANCH_SECONDS, FORWARD_SPEED, JUNCTION_SECONDS, MERGE_EXIT_SECONDS, PORTAL_AFTER_DECISION, trackDistance, trackSpeed } from '../src/shared/flight-path.ts';
-import { galleryMathStation, GALLERY_MATH_REACH, GALLERY_POWER_DAMAGE } from '../src/shared/gallery-math.ts';
-import type { GalleryMathRow } from '../src/shared/gallery-math.ts';
 import { roomPoints, scoreMultiplier } from '../src/shared/course-score.ts';
 import { angleBetween, MAGNETIC_FINISH, MAGNETIC_LENGTH, MAGNETIC_RESULTS_SECONDS } from '../src/shared/magnetic-track.ts';
 import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../src/shared/shield-orbs.ts';
-import { SIDE_LEAD_LIMITS, SIDE_SECONDS } from '../src/shared/side-shooter.ts';
+import { SIDE_SECONDS } from '../src/shared/side-shooter.ts';
 import { MODE_RECAP_SECONDS } from '../src/shared/mode-recap.ts';
 import { bombBackblastFor } from '../src/client/weapon-feedback.ts';
 import { newShipLosses } from '../src/client/ship-loss.ts';
@@ -159,7 +156,7 @@ void test('the leader selects the Gallery and its first layout matches Normal at
   assert.equal(gallery.flightMode, 'side-shooter');
   assert.equal(gallery.dialogue, null);
   assert.equal(gallery.question, null);
-  assert.deepEqual(expectPresent(gallery.sideShooter).mathRows, game.snapshot(guest).sideShooter?.mathRows);
+  assert.deepEqual(expectPresent(gallery.sideShooter), game.snapshot(guest).sideShooter);
   assert.equal(gallery.score?.current?.grade, 1);
   assert.equal(gallery.score.roomCount, 5);
   assert.ok(!gallery.debris.some(item => item.kind === 'mine'));
@@ -168,14 +165,6 @@ void test('the leader selects the Gallery and its first layout matches Normal at
   const approach = until(mixed, state => Boolean(state.sideShooter), { size: 2 });
   assert.equal(approach.score?.current?.grade, 1);
   assert.equal(approach.stage?.label, gallery.stage.label);
-  const normalize = (state: Snapshot) => {
-    const station = expectPresent(state.track.sideGalleries?.at(-1)).station;
-    return expectPresent(state.sideShooter).mathRows.map(row => ({
-      distance: Math.round(row.station - station),
-      cells: row.cells.map(({ y, text }) => ({ y, text })),
-    }));
-  };
-  assert.deepEqual(normalize(gallery), normalize(approach));
   assert.deepEqual(gallery.debris.map(item => item.kind), approach.debris.map(item => item.kind));
   mixed.command(host, { type: 'blaster', firing: true });
   const fired = until(mixed, state => state.events.some(event => event.type === 'blaster' && event.actorId === host),
@@ -1698,82 +1687,13 @@ void test('a short blaster tap shared over the gallery clears a patrol and both 
   assert.equal(game.snapshot(host).modeRecap, undefined);
 });
 
-void test('an equation approaches at three quarters of rail speed and its moving position is collectible', () => {
-  const row: GalleryMathRow = { station: 44, cells: [
-    { id: 1, y: 2, text: '1 + 1 = 2' },
-    { id: 2, y: -2, text: '1 + 1 = 3' },
-  ] };
-  const initialGap = galleryMathStation(row.station, 22) - 22;
-  const nextGap = galleryMathStation(row.station, 33) - 33;
-  assert.equal(initialGap - nextGap, 0.75 * FORWARD_SPEED);
-  assert.equal(galleryMathStation(row.station, row.station), row.station);
-
-  const from = { x: 0, y: row.cells[0].y, distance: 41 };
-  const to = { ...from, distance: 41.8 };
-  assert.ok(row.station - to.distance > GALLERY_MATH_REACH.distance);
-  const contact = expectPresent(sweepGalleryMath(row, from, to, from.distance, to.distance));
-  assert.equal(contact.cell, row.cells[0]);
-  assert.equal(contact.station, galleryMathStation(row.station, to.distance));
-});
-
-void test('Gallery pilots can make independent choices in the same equation rows', () => {
-  const game = start(2);
-  const [host, guest] = crew;
-  const entry = until(game, state => state.flightMode === 'side-shooter', { size: 2, x: 0 });
-  const rows = expectPresent(entry.sideShooter).mathRows;
-  assert.equal(rows.length, 2);
-  assert.deepEqual(game.snapshot(guest).sideShooter?.mathRows, rows);
-  const weapons = entry.players.map(player => player.weapons);
-  const pickup = (id: string, after: number) => game.snapshot(id).events.find(event =>
-    event.id > after && event.actorId === id && event.galleryPickup);
-
-  const flyThrough = (row: GalleryMathRow) => {
-    const after = Math.max(...[host, guest].map(id => game.snapshot(id).events.at(-1)?.id ?? 0));
-    const correct = expectPresent(row.cells.find(cell => {
-      const [expression, result] = cell.text.split(' = ');
-      return solve(expression) === result;
-    }));
-    const wrong = expectPresent(row.cells.find(cell => cell !== correct));
-    for (let frame = 0; frame < 250 && !pickup(host, after); frame++) {
-      steer(game, host, 0, correct.y);
-      steer(game, guest, 0, wrong.y);
-      game.tick(0.03);
-    }
-    const hostPickup = expectPresent(pickup(host, after)?.galleryPickup);
-    assert.equal(hostPickup.equality, correct.text);
-    assert.equal(hostPickup.upgrade, true);
-    const rail = trackDistance(hostPickup.at, game.snapshot(host).track);
-    assert.ok(Math.abs(hostPickup.station - galleryMathStation(row.station, rail)) < 0.1);
-    assert.ok(game.snapshot(host).sideShooter?.mathRows.every(other => other.station !== row.station));
-    assert.ok(game.snapshot(guest).sideShooter?.mathRows.some(other => other.station === row.station));
-    for (let frame = 0; frame < 30 && !pickup(guest, after); frame++) game.tick(0.03);
-    const guestPickup = expectPresent(pickup(guest, after)?.galleryPickup);
-    assert.equal(guestPickup.upgrade, false);
-    assert.equal(guestPickup.equality, correct.text);
-    assert.ok(game.snapshot(guest).sideShooter?.mathRows.every(other => other.station !== row.station));
-  };
-
-  flyThrough(rows[0]);
-  const powers = () => game.snapshot(host).sideShooter?.pilots.slice(0, 2).map(pilot => pilot.power);
-  assert.deepEqual(powers(), [4, 2]);
-  assert.ok(game.setConnected(guest, false));
-  assert.ok(game.setConnected(guest, true));
-  assert.deepEqual(powers(), [4, 2]);
-  flyThrough(rows[1]);
-  assert.deepEqual(powers(), [5, 1]);
-  const inspection = until(game, state => state.stage?.id === 'inspection', { size: 2, x: 0 });
-  assert.equal(inspection.sideShooter, null);
-  assert.deepEqual(inspection.players.map(player => player.weapons), weapons);
-});
-
-void test('Gallery shots keep the power and body scale they had at launch', () => {
+void test('Gallery shots keep the damage and platform they had at launch', () => {
   let serial = 0;
   const [pilot] = crew;
-  const correct = { id: ++serial, y: 0.22, text: '4 + 1 = 5' };
-  const decoy = { id: ++serial, y: -1.3, text: '4 + 1 = 6' };
+  const shipDamage = 18;
   const gallery = new SideShooter(0, [{ id: pilot, x: 0 }], 1, {
     patrols: [{ at: 1.65, kind: 'printer', y: 0 }], debris: [],
-  }, () => ++serial, [{ row: { station: 22.1, cells: [correct, decoy] }, correct }]);
+  }, () => ++serial);
   const callbacks = {
     fire: () => undefined,
     patrolFire: () => undefined,
@@ -1802,17 +1722,14 @@ void test('Gallery shots keep the power and body scale they had at launch', () =
   flyTo(1.74, false);
   assert.equal(gallery.view().bolts.find(bolt => bolt.platform !== 'enemy')?.platform, 'ship');
   flyTo(1.93, true);
-  assert.equal(gallery.view().pilots[0].power, 4);
   assert.equal(gallery.view().bolts.find(bolt => bolt.platform !== 'enemy')?.platform, 'ship');
-  assert.equal(gallery.view().bolts.find(bolt => bolt.platform !== 'enemy')?.power, 3);
   flyTo(2.4, true);
-  assert.equal(gallery.view().enemies[0].shield, ENEMIES.printer.shield - GALLERY_POWER_DAMAGE[3]);
+  assert.equal(gallery.view().enemies[0].shield, ENEMIES.printer.shield - shipDamage);
   tap();
   flyTo(2.48, true);
   assert.equal(gallery.view().bolts.find(bolt => bolt.platform !== 'enemy')?.platform, 'spacesuit');
-  assert.equal(gallery.view().bolts.find(bolt => bolt.platform !== 'enemy')?.power, 4);
   flyTo(3.35, true);
-  assert.equal(gallery.view().enemies[0].shield, ENEMIES.printer.shield - GALLERY_POWER_DAMAGE[3] - GALLERY_POWER_DAMAGE[4] * SPACESUIT_DAMAGE_SCALE);
+  assert.equal(gallery.view().enemies[0].shield, ENEMIES.printer.shield - shipDamage - shipDamage * SPACESUIT_DAMAGE_SCALE);
 });
 
 void test('gallery bolts damage a pilot in their lane and higher-grade debris uses the shared shatter', () => {
@@ -1868,20 +1785,6 @@ void test('all six gallery layouts can be drawn and keep their patrol and obstac
       const { debris } = plan(grade, 1);
       const mines = debris.filter(item => item.kind === 'mine');
       assert.equal(mines.length, grade === 5 ? 3 : 0);
-      let serial = 0;
-      const math = planGalleryMath(0, debris, randomFor(seed, 'gallery-math'), () => ++serial);
-      for (const { row } of math) {
-        assert.ok(row.cells.every(cell => Math.abs(cell.y) > GALLERY_MATH_REACH.y));
-        for (const obstacle of debris) {
-          const station = obstacle.at * FORWARD_SPEED;
-          const direction = Math.sign(row.station - station);
-          for (const lead of Object.values(SIDE_LEAD_LIMITS)) {
-            const gap = galleryMathStation(row.station, station - lead) - station;
-            assert.ok(gap * direction >= 3.8 - 1e-8,
-              `Gallery row at ${row.station} is too close to ${obstacle.kind} at ${station} with lead ${lead}`);
-          }
-        }
-      }
     }
   }
   assert.equal(openingPatterns.size, 6);
@@ -1903,9 +1806,10 @@ void test('a crew shares its seeded layouts and a missed shot cannot reroll the 
         }
       }
       if (!stage || layouts.has(stage.id)) return false;
-      if (stage.id === 'seizure-gallery') {
-        assert.deepEqual(game.snapshot(crew[1]).sideShooter?.mathRows, snap.sideShooter?.mathRows);
-        layouts.set(stage.id, { label: stage.label, math: snap.sideShooter?.mathRows.map(row => row.cells) });
+      if (stage.id === 'seizure-gallery' && snap.sideShooter?.enemies.some(enemy => enemy.kind !== 'cutlet')) {
+        const gallery = snap.sideShooter;
+        assert.deepEqual(game.snapshot(crew[1]).sideShooter, gallery);
+        layouts.set(stage.id, { label: stage.label, enemies: gallery.enemies });
       }
       if (stage.id === 'junction-pressure') {
         const peer = game.snapshot(crew[1]);

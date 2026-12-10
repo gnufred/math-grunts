@@ -1,8 +1,6 @@
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
-import { galleryMathStation, GALLERY_MATH_REACH, GALLERY_MAX_POWER, GALLERY_POWER_DAMAGE, GALLERY_START_POWER } from '../shared/gallery-math.ts';
-import type { GalleryMathPickup, GalleryPower } from '../shared/gallery-math.ts';
 import { clamp, pilotDamageScale } from '../shared/model.ts';
-import type { DebrisPlacement, Steering, WeaponPlatform } from '../shared/model.ts';
+import type { DebrisPlacement, Steering } from '../shared/model.ts';
 import { MINE_RADIUS } from '../shared/obstacles.ts';
 import { BLASTER_SPEED, HOSTILE_BOLT_SPEED, SIDE_LEAD_LIMITS, SIDE_PATROL_SPEED, SIDE_SECONDS, SIDE_TURN_SECONDS, sideTurnBlend } from '../shared/side-shooter.ts';
 import type { SideBoltView, SideEnemyView, SidePoint, SideShooterView } from '../shared/side-shooter.ts';
@@ -14,11 +12,10 @@ import type { Difficulty } from './difficulty.ts';
 import { ENEMIES, hitEnemy, startingEnemyShield } from './encounter.ts';
 import { GALLERY_LAYOUTS } from './gallery-layouts.ts';
 import type { GalleryVariant, PatrolKind, PatrolPlan } from './gallery-layouts.ts';
-import { sweepGalleryMath } from './gallery-math.ts';
-import type { GalleryMathPlan } from './gallery-math.ts';
 import type { Random } from './random.ts';
 
 const FIRE_INTERVAL = 0.21;
+const BLASTER_DAMAGE = 18;
 const PILOT_REACH = { x: 1.36, y: 0.5, distance: 0.98 };
 const SUIT_REACH = { x: SPACESUIT_HULL.x, y: SPACESUIT_HULL.y, distance: SPACESUIT_HULL.z };
 const FIRING_END = SIDE_SECONDS - SIDE_TURN_SECONDS;
@@ -58,8 +55,6 @@ interface SidePilot {
   held: boolean;
   queued: boolean;
   fireAt: number;
-  power: GalleryPower;
-  readonly mathTaken: Set<number>;
 }
 
 interface Patrol extends PatrolPlan {
@@ -79,7 +74,7 @@ interface BoltMotion {
   damage: number;
 }
 
-type FriendlyBolt = BoltMotion & { owner: string; platform: 'ship' | 'spacesuit'; power: GalleryPower };
+type FriendlyBolt = BoltMotion & { owner: string; platform: 'ship' | 'spacesuit' };
 type HostileBolt = BoltMotion & { owner: number; platform: 'enemy' };
 type Bolt = FriendlyBolt | HostileBolt;
 
@@ -90,12 +85,11 @@ export interface GalleryDamageEvents {
 }
 
 interface SideEvents extends GalleryDamageEvents {
-  fire(pilotId: string, platform: FriendlyBolt['platform'], origin: SidePoint, power: GalleryPower): void;
+  fire(pilotId: string, platform: FriendlyBolt['platform'], origin: SidePoint): void;
   patrolFire(boltId: number, enemyId: number, origin: SidePoint): void;
   impact(pilotId: string, enemyId: number, damage: number, point: SidePoint): void;
-  hit(enemyId: number, actorId: string, platform: WeaponPlatform, point: SidePoint, power: GalleryPower): void;
+  hit(enemyId: number, actorId: string, platform: FriendlyBolt['platform'], point: SidePoint): void;
   bossArrival?(id: number): void;
-  mathPickup?(pilotId: string, pickup: Omit<GalleryMathPickup, 'at'>): void;
 }
 
 export function planGallery(difficulty: Difficulty, crewSize: number, random: Random, variant: GalleryVariant, orbit = false): GalleryPlan {
@@ -166,21 +160,19 @@ export class SideShooter {
   private readonly station: number;
   private readonly difficulty: Difficulty;
   private readonly nextId: () => number;
-  private readonly math: readonly GalleryMathPlan[];
   private enemies: Patrol[] = [];
   private bolts: Bolt[] = [];
   private age = 0;
   private kills = 0;
 
   constructor(station: number, pilots: { id: string; x: number }[], difficulty: Difficulty, plan: GalleryPlan,
-    nextId: () => number, math: readonly GalleryMathPlan[] = []) {
+    nextId: () => number) {
     this.station = station;
     this.difficulty = difficulty;
     this.nextId = nextId;
-    this.math = math;
     for (const [index, pilot] of pilots.entries()) {
       this.pilots.set(pilot.id, { id: pilot.id, entryX: pilot.x, offset: [0, -2.0, 1.7, -3.8][index],
-        lead: 0, held: false, queued: false, fireAt: SIDE_TURN_SECONDS, power: GALLERY_START_POWER, mathTaken: new Set() });
+        lead: 0, held: false, queued: false, fireAt: SIDE_TURN_SECONDS });
     }
     this.schedule = plan.patrols.slice();
   }
@@ -227,7 +219,6 @@ export class SideShooter {
 
   advance(age: number, pilots: ReadonlyMap<string, PilotSweep>, events: SideEvents): void {
     const previousAge = this.age;
-    const previousRail = this.station + previousAge * FORWARD_SPEED;
     this.age = age;
     const rail = this.station + age * FORWARD_SPEED;
     if (age >= FIRING_END) {
@@ -248,19 +239,18 @@ export class SideShooter {
     for (const [id, sweep] of pilots) {
       const pilot = this.pilots.get(id);
       if (!pilot) continue;
-      this.collectMath(pilot, sweep, previousRail, rail, events);
       if ((!pilot.held && !pilot.queued) || age < pilot.fireAt) continue;
       pilot.queued = false;
       pilot.fireAt = age + FIRE_INTERVAL;
       const muzzle = sweep.inSpacesuit ? SPACESUIT_HULL.z : PILOT_REACH.distance;
       const bolt: FriendlyBolt = {
         id: this.nextId(), owner: id, bornAt: age, speed: BLASTER_SPEED,
-        platform: sweep.inSpacesuit ? 'spacesuit' : 'ship', power: pilot.power,
-        damage: GALLERY_POWER_DAMAGE[pilot.power] * pilotDamageScale(sweep.inSpacesuit),
+        platform: sweep.inSpacesuit ? 'spacesuit' : 'ship',
+        damage: BLASTER_DAMAGE * pilotDamageScale(sweep.inSpacesuit),
         origin: { station: sweep.to.distance + muzzle, y: sweep.to.y },
       };
       this.bolts.push(bolt);
-      events.fire(id, bolt.platform, bolt.origin, bolt.power);
+      events.fire(id, bolt.platform, bolt.origin);
     }
 
     // The swept test is shared with debris and shield drops. A bolt can cross
@@ -294,12 +284,9 @@ export class SideShooter {
     }
   }
 
-  view(observer?: string): SideShooterView {
-    const self = observer === undefined ? undefined : this.pilots.get(observer);
-    const rail = this.station + this.age * FORWARD_SPEED;
-    const station = rail + (self?.lead ?? 0);
+  view(): SideShooterView {
     return {
-      pilots: [...this.pilots.values()].map(({ id, lead, power }) => ({ id, lead, power })),
+      pilots: [...this.pilots.values()].map(({ id, lead }) => ({ id, lead })),
       enemies: this.enemies.map<SideEnemyView>(enemy => ({
         ...patrolPoint(enemy, this.age), id: enemy.id, kind: enemy.kind, shield: enemy.shield, maxShield: enemy.maxShield,
         charge: enemy.fired && enemy.kind !== 'repo-tug' ? 0 :
@@ -307,25 +294,9 @@ export class SideShooter {
       })),
       bolts: this.bolts.map<SideBoltView>(bolt => ({
         ...boltPoint(bolt, this.age), id: bolt.id, platform: bolt.platform, age: this.age - bolt.bornAt,
-        ...('power' in bolt ? { power: bolt.power } : {}),
       })),
-      mathRows: this.age >= FIRING_END ? [] : this.math.flatMap(({ row }) =>
-        galleryMathStation(row.station, rail) + GALLERY_MATH_REACH.distance >= station &&
-        !self?.mathTaken.has(row.station) ? [row] : []),
       kills: this.kills,
     };
-  }
-
-  private collectMath(pilot: SidePilot, sweep: PilotSweep, previousRail: number, rail: number, events: SideEvents): void {
-    for (const { row, correct } of this.math) {
-      if (pilot.mathTaken.has(row.station)) continue;
-      const chosen = sweepGalleryMath(row, sweep.from, sweep.to, previousRail, rail);
-      if (!chosen) continue;
-      pilot.mathTaken.add(row.station);
-      const upgrade = chosen.cell === correct;
-      pilot.power = clamp(pilot.power + (upgrade ? 1 : -1), 1, GALLERY_MAX_POWER) as GalleryPower;
-      events.mathPickup?.(pilot.id, { upgrade, power: pilot.power, equality: correct.text, station: chosen.station, y: chosen.cell.y });
-    }
   }
 
   private hitPatrol(bolt: FriendlyBolt, from: FlightPoint, to: FlightPoint, previousAge: number, events: SideEvents): boolean {
@@ -346,7 +317,7 @@ export class SideShooter {
     if (!first) return false;
     this.damagePatrol(first, bolt.owner, bolt.damage, events);
     if (first.shield > 0) {
-      events.hit(first.id, bolt.owner, bolt.platform, { station: from.distance + (to.distance - from.distance) * firstContact, y: to.y }, bolt.power);
+      events.hit(first.id, bolt.owner, bolt.platform, { station: from.distance + (to.distance - from.distance) * firstContact, y: to.y });
     }
     return true;
   }

@@ -17,7 +17,6 @@ import type { MagneticRacerView, MagneticSection } from '../shared/magnetic-trac
 import { PICKUP_DETAILS } from '../game/pickups.ts';
 import { BOMB, bombDropPosition } from '../shared/math-bomb.ts';
 import type { BombBlast, BombPickup } from '../shared/math-bomb.ts';
-import { GALLERY_POWER_DOWN_COLOR, GALLERY_POWER_UP_COLOR } from '../shared/gallery-math.ts';
 import { FlightEffects } from './effects.ts';
 import { bombPodMesh, debrisMesh, enemyMesh, pickupMesh } from './meshes.ts';
 import { releaseModel } from './release-model.ts';
@@ -868,13 +867,6 @@ export class TunnelScene {
       const contact = placeShieldOrb(new Vector3(), event.orbitalSalvage, rail, this.marks);
       this.effects.burst(contact, 1.26, ['#fff0c1', SALVAGE_GOLD, '#b87544'], time, event.id, rail);
     }
-    const galleryPickup = event.galleryPickup;
-    if (galleryPickup && state?.sideShooter && state.time - galleryPickup.at < PICKUP_CUE_MAX_AGE) {
-      const rail = trackDistance(this.renderedTime, state.track);
-      const contact = placeShieldOrb(new Vector3(), { ...galleryPickup, x: 0 }, rail, this.marks);
-      const color = galleryPickup.upgrade ? GALLERY_POWER_UP_COLOR : GALLERY_POWER_DOWN_COLOR;
-      this.effects.burst(contact, 1.1, ['#fff0d6', color, color, '#a79183'], time, event.id, rail);
-    }
     if (event.debrisImpact) this.playDebrisImpact(event.debrisImpact, time, event.id);
     if (event.type === 'race-bump' && this.state?.magneticRace?.phase === 'racing') {
       const contact = ship && target ? ship.clone().lerp(target, 0.5) : ship ?? target;
@@ -961,7 +953,7 @@ export class TunnelScene {
       return;
     }
 
-    const style = blasterStyle(fire.platform, fire.galleryPower);
+    const style = blasterStyle(fire.platform);
     const direction = fire.platform === 'enemy' ? TOWARD_CREW : TOWARD_PATROL;
     if (fire.origin) {
       // Use the bolt's published launch pose, even if a patrol or pilot model

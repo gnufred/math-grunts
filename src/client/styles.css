@@ -398,13 +398,6 @@ kbd {
 .side-hud progress::-webkit-progress-value { background: var(--blaster); }
 .side-hud progress::-moz-progress-bar { background: var(--blaster); }
 .side-controls { justify-content: space-between; font-size: .79rem; }
-#side-power { color: var(--blaster); margin-inline-start: auto; }
-.side-math, .side-math-result { margin: 6px 0 0; padding: 5px 7px; color: var(--equation); background: #e2bbff16; border-left: 2px solid currentColor; }
-.side-math-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-top: 4px; }
-.side-math-choices span { padding: 3px; background: #e2bbff19; text-align: center; }
-.side-math-choices i { font-style: normal; }
-.side-math-result[data-upgrade="true"] { color: var(--power-up); }
-.side-math-result[data-upgrade="false"] { color: var(--power-down); }
 .side-boss { color: #ffb79b; display: grid; grid-template-columns: max-content minmax(0, 1fr);
   gap: 8px; align-items: center; margin: 0 0 8px; font-size: 0.7rem; }
 .side-boss progress { margin: 0; color: #ffb79b; background: #d7584540; }

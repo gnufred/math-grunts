@@ -10,7 +10,6 @@ import { blasterBolt, EnemyCharge, ENEMY_FIRE, recoilOffset } from './weapon-eff
 import { OrbitalPatrol } from './earth/orbit-models.ts';
 import { BossHull } from './boss-meshes.ts';
 import type { Recoil } from './weapon-effects.ts';
-import { GalleryMathScene } from './gallery-math-scene.ts';
 
 const LOOK_AHEAD = 6.3;
 const CELL = new BoxGeometry(1, 1, 1);
@@ -48,12 +47,8 @@ export class SideShooterScene {
   readonly group = new Group();
   private readonly patrols = new Map<number, PatrolModel>();
   private readonly bolts = new Map<number, Group>();
-  private readonly math = new GalleryMathScene();
-
-  constructor() { this.group.add(this.math.group); }
 
   sync(side: SideShooterView | null): void {
-    this.math.sync(side?.mathRows ?? []);
     const enemyIds = new Set(side?.enemies.map(enemy => enemy.id));
     for (const [id, enemy] of this.patrols) {
       if (enemyIds.has(id)) continue;
@@ -75,7 +70,7 @@ export class SideShooterScene {
     }
     for (const bolt of side.bolts) {
       if (this.bolts.has(bolt.id)) continue;
-      const model = blasterBolt(bolt.platform, bolt.power);
+      const model = blasterBolt(bolt.platform);
       this.bolts.set(bolt.id, model);
       this.group.add(model);
     }
@@ -88,7 +83,6 @@ export class SideShooterScene {
 
   draw(side: SideShooterView, distance: number, center: number, frameTime: number, snapshotTime: number, now: number,
     reduced: boolean): void {
-    this.math.draw(distance, center, frameTime, reduced);
     // Positions arrive in rail coordinates. Sample fast bolts on the same
     // delayed clock as the camera so snapshots don't drag them backward.
     const offset = clamp(frameTime - snapshotTime, -0.075, 0.07);

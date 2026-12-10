@@ -41,7 +41,6 @@ void test('one to four humans launch the same four cockpit slots and a seeded co
   for (const layout of layouts) {
     assert.deepEqual(layout.track, layouts[0].track);
     assert.deepEqual(layout.sideShooter?.enemies, layouts[0].sideShooter?.enemies);
-    assert.deepEqual(layout.sideShooter?.mathRows, layouts[0].sideShooter?.mathRows);
   }
   const differentRatings = new Set(Array.from({ length: 10 }, (_, index) => {
     const game = new GameSession({ seed: () => 517 + index });

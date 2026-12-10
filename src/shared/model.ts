@@ -1,5 +1,4 @@
 import type { MagneticLayout, MagneticRaceView, MagneticSection } from './magnetic-track.ts';
-import type { GalleryMathPickup, GalleryPower } from './gallery-math.ts';
 import type { SideGallery, SideShooterView } from './side-shooter.ts';
 import type { BossId, BossIntro, BossPhase, MathBossKind } from './boss-encounters.ts';
 import type { RunReport } from './run-report.ts';
@@ -232,7 +231,6 @@ export interface WeaponFire {
   missile?: true;
   rank?: WeaponLevel;
   weapon?: WeaponKind;
-  galleryPower?: GalleryPower;
   origin?: ShieldOrbPosition;
 }
 
@@ -275,7 +273,7 @@ export type StageView = {
 export interface GameEvent {
   id: number;
   type: 'shot' | 'blaster' | 'patrol-fire' | 'blaster-hit' | 'impact' | 'destroy' | 'bomb' | 'bomb-pickup' | 'misfire' | 'pickup' | 'shield-pickup' | 'route' | 'timeout' |
-    'down' | 'spacesuit-down' | 'race-bump' | 'boss-cue' | 'boss-phase' | 'gallery-power' | 'orbital-salvage';
+    'down' | 'spacesuit-down' | 'race-bump' | 'boss-cue' | 'boss-phase' | 'orbital-salvage';
   actorId?: string;
   targetId?: string;
   enemyId?: number;
@@ -290,7 +288,6 @@ export interface GameEvent {
   bombBlast?: BombBlast;
   shieldPickup?: ShieldPickup;
   orbitalSalvage?: OrbitSalvage & { at: number };
-  galleryPickup?: GalleryMathPickup;
   hitPosition?: ShieldOrbPosition;
   wreckPosition?: ShieldOrbPosition;
   debrisImpact?: DebrisImpact;

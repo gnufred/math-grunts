@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 32.0.0
+
+- Remove floating equation pickups and their power levels from the Seizure Gallery. Ship blaster shots deal 18 damage and spacesuit shots deal one quarter of that.
+- Use room protocol 37 and a fresh Normal time record for the Gallery combat changes.
+
 ## 31.1.1
 
 - Restore the crew portrait briefing at the start of Level 1. Remove the animated gantry opening and its character models.

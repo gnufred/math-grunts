@@ -36,10 +36,6 @@ export class CueAudio {
     if (event.pickup && event.actorId === self) this.tone(300, 640, 0.28, 'sine', 0.14);
     if (event.bombPickup && event.actorId === self) this.tone(240, 680, 0.38, 'triangle', 0.16);
     if (event.shieldPickup && event.actorId === self) this.tone(440, 780, 0.21, 'sine', 0.13);
-    if (event.galleryPickup && event.actorId === self) {
-      if (event.galleryPickup.upgrade) this.tone(400, 900, 0.22, 'triangle', 0.14);
-      else this.tone(390, 175, 0.22, 'triangle', 0.13);
-    }
     if (event.orbitalSalvage && event.actorId === self) this.tone(470, 860, 0.18, 'triangle', 0.09);
     if (event.type === 'destroy' && event.actorId === self && event.source !== 'bomb') this.tone(132, 43, 0.27, 'sawtooth', 0.06);
     if (event.type === 'bomb') {

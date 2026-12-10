@@ -41,7 +41,7 @@ Number Nerd shuffles three options and asks for a choice by number. Its bank inc
 
 The final boss alternates remainders such as `17 mod 5` with equations such as `3x + 2 = 17`. For a remainder, find the largest multiple that fits and report what is left. For an equation, subtract the constant and divide by the coefficient. Both skills show a worked example. Every equipped weapon can answer either question and fires for its usual damage.
 
-The air corridor uses larger sums and differences for memory boosts. Earth’s Gallery starts with multiplication, then uses exact division on the second power-up. Their controls and rewards follow the usual Sprint and Gallery rules.
+The air corridor uses larger sums and differences for its memory boosts.
 
 ## Reviewing a missed shot
 

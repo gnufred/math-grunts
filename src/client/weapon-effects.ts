@@ -3,8 +3,6 @@ import {
   OctahedronGeometry, RingGeometry, Vector3,
 } from 'three';
 import type { BufferGeometry } from 'three';
-import { GALLERY_POWER_DAMAGE, GALLERY_START_POWER } from '../shared/gallery-math.ts';
-import type { GalleryPower } from '../shared/gallery-math.ts';
 import { clamp } from '../shared/model.ts';
 import type { EnemyKind, WeaponPlatform } from '../shared/model.ts';
 import { WEAPON_DETAILS } from '../shared/weapons.ts';
@@ -48,18 +46,9 @@ export function mathFireStyle(platform: WeaponPlatform, power = 1, pilotColor?: 
   return color ? { ...style, color } : style;
 }
 
-export function blasterStyle(platform: WeaponPlatform, power: GalleryPower = GALLERY_START_POWER): WeaponStyle {
+export function blasterStyle(platform: WeaponPlatform): WeaponStyle {
   if (platform === 'enemy') return GALLERY_ENEMY_FIRE;
-  const style = platform === 'spacesuit' ? SPACESUIT_LASER : SHIP_BLASTER;
-  if (power === GALLERY_START_POWER) return style;
-  const factor = GALLERY_POWER_DAMAGE[power] / GALLERY_POWER_DAMAGE[GALLERY_START_POWER];
-  return {
-    ...style,
-    radius: style.radius * factor,
-    length: style.length * (0.55 + 0.45 * factor),
-    muzzle: style.muzzle * Math.sqrt(factor),
-    impact: style.impact * Math.sqrt(factor),
-  };
+  return platform === 'spacesuit' ? SPACESUIT_LASER : SHIP_BLASTER;
 }
 
 export const TOWARD_CREW = new Vector3(0, 0, 1);
@@ -95,8 +84,8 @@ const BOLT_PAINT = {
 };
 
 // The bright tip sits at the collision point. All of the streak trails it.
-export function blasterBolt(platform: WeaponPlatform, power?: GalleryPower): Group {
-  const { radius, length } = blasterStyle(platform, power);
+export function blasterBolt(platform: WeaponPlatform): Group {
+  const { radius, length } = blasterStyle(platform);
   const paint = BOLT_PAINT[platform];
   const group = new Group();
   group.add(energyPart(TRAIL, paint.trail, radius * 2.6, length, radius * 2.6, -length * 0.55, true));

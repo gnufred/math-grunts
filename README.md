@@ -29,7 +29,7 @@ The launch bay offers **Level 1 · Salvage Run** and **Level 2 · Orbital Collec
 | **Level 2 · Orbital Collection** | 13 rooms above Earth. Dodge red wreckage, collect gold scrap during fights, and take on three math bosses across the orbital route. |
 | **Math Challenges** | 11 rooms with four junctions, weapon pickups, and math bosses, through the Divorced Moon and the salvage exit. |
 | **Race** | Run five Magnetic Sprints through a continuous cylinder. The first finisher locks each room’s standings as the crew glides to the next start. |
-| **Side Shooter** | Survive five 18-second blaster rooms with fresh patrols and equation pickups in each. The camera stays side-on during the firing break between rooms. |
+| **Side Shooter** | Survive five 18-second blaster rooms with fresh patrols and escalating hazards. The camera stays side-on during the firing break between rooms. |
 | **Fast Math** | Clear a personal board of 18 targets for points in a 60-second round. |
 
 Magnetic Sprint and Seizure Gallery each have six layouts. The Sprint runs 480 timed flight units through bends, plates, and three memory boosts. The Gallery mixes diving patrols, crossfire, and low sweeps.
@@ -40,7 +40,7 @@ Standalone Race and Side Shooter start at grade 1 and raise the difficulty by on
 
 First & Final wants a cut of a runaway satellite fleet. Start at grade 2 with Addition at level 3. Choose **Clear Orbit** or the **Junk Belt** at three junctions. The upper grade adds denser wreckage and mines. Fly close to gold tags for 24 base points per piece. The first ship there claims the piece for the squad. Blue orbs still repair shields.
 
-Boost and brake past the Spider in the air corridor. The Gallery mixes blaster shots, equation pickups, and the Repo Tug. After the ISS flyby, choose the correct number fact to shoot Number Nerd. The Array Marshal fights with rotating solar panels and missiles, then Elon and his Grok drones bring remainders and one-variable equations into the last fight. The last hit stops the timer and starts a short crew flyout before the debrief.
+Boost and brake past the Spider in the air corridor. In the Gallery, blast through orbital patrols and take on the Repo Tug. After the ISS flyby, choose the correct number fact to shoot Number Nerd. The Array Marshal fights with rotating solar panels and missiles, then Elon and his Grok drones bring remainders and one-variable equations into the last fight. The last hit stops the timer and starts a short crew flyout before the debrief.
 
 The runaway fleet and the boss fight are fictional satire. The premise draws on the plan for up to a million orbital data centers and ESA's tracking of real debris. [Starmind plan](https://spaceflightnow.com/2026/11/26/fcc-green-lights-spacexs-plan-to-launch-1-million-starmind-data-center-satellites/) · [ESA space environment report](https://www.esa.int/articles/esa-space-environment-report-2026)
 
@@ -83,8 +83,6 @@ In Level 1 and Math Challenges, defeat the Divorced Moon and reach the salvage e
 | **Math Tunnel** | Steer and roll through the tunnel. Submit a correct answer to fire at the selected enemy. At four junctions, the leader can steer left for an easier passage or right for a harder one. |
 | **Seizure Gallery** | After the opening Sprint, the camera swings to the side for 18 seconds. Steer and hold fire to clear the patrol. Dodge light-blue shots and collect cyan shield orbs from wrecks. |
 | **Magnetic Sprint** | The rail curves into the Sprint after the intake. Orbit the circular wall, boost on the straights, and brake or roll past obstacles. Bumping another pilot slows both ships. The first finisher locks the standings, then the crew regroups for the Gallery. |
-
-The Seizure Gallery has two optional pairs of equation cells. Each pair shows one small sum with two possible results. Fly into the true equality to gain one blaster level, fly into the false one to lose a level, or slip between the cells. Power starts at level 3 and ranges from 1 to 5. Each pilot makes their own choices, and Gallery power expires at the exit.
 
 The Magnetic Sprint has two optional math boosts. Read the passing equation and remember its result after it disappears. Fly through the numbered lane that matches to go faster than normal boost for 1.2 seconds. Brake to line up or fly between lanes to skip a checkpoint. Only your own ship earns the burst, and the recap counts your boosts.
 

@@ -38,8 +38,8 @@ export type CourseStep = TravelStep | ForkStep | SprintStep | GalleryStep | Comb
   | { kind: 'dialogue'; beat: 'easter-egg'; id: string }
   | { kind: 'finish' };
 
-// The accumulated loadout changes the pace and difficulty of Normal combat.
-export const COURSE_RECORD_VERSION = 23;
+// Fixed Gallery blaster damage changes the combat balance in Normal.
+export const COURSE_RECORD_VERSION = 24;
 
 function layoutOrder<T>(seed: number, stream: string, variants: readonly T[]): T[] {
   const random = randomFor(seed, stream);

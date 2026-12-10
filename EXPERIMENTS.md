@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Gallery blaster in 32.0.0
+
+The floating equation cells supplied the Gallery's five blaster power levels. The Gallery now uses its original starting damage of 18 for ships and 4.5 for spacesuits. Autopilots steer toward patrols and nearby repairs. Protocol 37 sends the same Gallery patrol and projectile data to every pilot. Normal uses a fresh best-time record for the changed combat.
+
+Chromium verified a solo patrol kill and a two-pilot WebSocket room through its first room change. Both clients shared shots, shield drops, and damage scoring. The room rejected a protocol 36 join. Seeded runs cleared all five standalone rooms and both 13-room campaign routes.
+
 ## Level 1 portrait launch in 31.1.1
 
 The gantry change first added the runner meshes, gait, renderer, and a special dialogue clock. It also introduced the campaign picker. Earth later reused the geometry module for its orbital models. The launch now uses the original portrait exchange and its regular flight hold.

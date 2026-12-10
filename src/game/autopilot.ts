@@ -1,7 +1,5 @@
 import { FAST_MATH_TIERS } from '../shared/fast-math.ts';
 import { bossIntroHoldsRail } from '../shared/boss-encounters.ts';
-import { trackDistance } from '../shared/flight-path.ts';
-import { galleryMathStation } from '../shared/gallery-math.ts';
 import { pilotCanFly } from '../shared/model.ts';
 import type { AutopilotCompetency, QuestionView, Snapshot } from '../shared/model.ts';
 import type { GameInput } from '../shared/protocol.ts';
@@ -32,7 +30,6 @@ export class Autopilot {
   private readonly random: Random;
   private readonly profile: FlightProfile;
   private answer: PlannedAnswer | undefined;
-  private galleryLane: PlannedLane | undefined;
   private sprintAnswer: PlannedLane | undefined;
 
   constructor(rating: AutopilotCompetency, random: Random) {
@@ -43,7 +40,6 @@ export class Autopilot {
 
   resetIntent(): void {
     this.answer = undefined;
-    this.galleryLane = undefined;
     this.sprintAnswer = undefined;
   }
 
@@ -59,7 +55,7 @@ export class Autopilot {
       return [{ type: 'race-drive', ...sprintAutopilot(state, pilot, this.profile, this.sprintLane(state)) }];
     }
     if (state.flightMode === 'side-shooter') {
-      const { drive, firing } = galleryAutopilot(state, pilot, this.profile, this.galleryAim(state));
+      const { drive, firing } = galleryAutopilot(state, pilot, this.profile);
       return [{ type: 'drive', ...drive }, { type: 'blaster', firing }];
     }
 
@@ -96,28 +92,6 @@ export class Autopilot {
     }
     this.answer = { questionId: question.id, readyAt, values };
     return this.answer;
-  }
-
-  private galleryAim(state: Snapshot): number | undefined {
-    const gallery = state.sideShooter;
-    const lead = gallery?.pilots.find(pose => pose.id === state.selfId)?.lead ?? 0;
-    const rail = trackDistance(state.time, state.track);
-    const station = rail + lead;
-    const row = gallery?.mathRows.find(item => {
-      const gap = galleryMathStation(item.station, rail) - station;
-      return gap >= -1 && gap < this.profile.lookAhead * 13;
-    });
-    if (!row) return;
-    if (this.galleryLane?.station !== row.station) {
-      const correct = this.random() < this.profile.accuracy;
-      const lane = row.cells.find(cell => {
-        const [expression, answer] = cell.text.split(' = ');
-        const solved = trySolve(expression);
-        return solved !== undefined && (solved === answer) === correct;
-      });
-      this.galleryLane = { station: row.station, choice: lane?.y };
-    }
-    return this.galleryLane.choice;
   }
 
   private sprintLane(state: Snapshot): number | undefined {

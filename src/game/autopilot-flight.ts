@@ -89,7 +89,7 @@ export function tunnelAutopilot(state: Snapshot, pilot: PlayerView, profile: Fli
   return steerAroundDebris(state, pilot, aim, station, speed, profile);
 }
 
-export function galleryAutopilot(state: Snapshot, pilot: PlayerView, profile: FlightProfile, equationY?: number) {
+export function galleryAutopilot(state: Snapshot, pilot: PlayerView, profile: FlightProfile) {
   const gallery = state.sideShooter;
   const lead = gallery?.pilots.find(pose => pose.id === pilot.id)?.lead ?? 0;
   const station = trackDistance(state.time, state.track) + lead;
@@ -101,7 +101,7 @@ export function galleryAutopilot(state: Snapshot, pilot: PlayerView, profile: Fl
     state.shieldOrbs.map(orb => shieldOrbPosition(orb, state.time + 0.3, state.track, null))
       .find(orb => orb.station > station && orb.station - station < 18) : undefined;
   const firing = Boolean(target && Math.abs(target.y - pilot.y) < 0.8);
-  const drive = steerAroundDebris(state, pilot, { x: 0, y: cell?.y ?? equationY ?? target?.y ?? lane },
+  const drive = steerAroundDebris(state, pilot, { x: 0, y: cell?.y ?? target?.y ?? lane },
     station, FORWARD_SPEED, profile, true);
   return { drive, firing };
 }
