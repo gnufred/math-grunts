@@ -2,6 +2,13 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 31.0.0
+
+- Fly **Level 2 · Orbital Collection** in solo and crew rooms. Dodge satellite wreckage, collect salvage for points, race through the air corridor, and take on five bosses across thirteen rooms over Earth.
+- Upgrade weapons through level 5. Take Number Nerd's quiz and solve remainders and equations against the final boss and his Grok escorts. The crew's Star Gunks flyout closes the mission.
+- Start **Level 1 · Salvage Run** with the animated gantry briefing. Browse both campaigns in the Junk Yard and play the five original orbital MIDI cues in Music Garage.
+- Self-hosted rooms use protocol 36. Update the server and browser together.
+
 ## 30.2.1
 
 - Level 2's Sprint has steady eighth-note bass upbeats. The Gallery and boss bass reinforce their breakbeat kicks, the main hooks hit stronger beats, and the orbital debrief keeps its rim pulse through the turnaround.
