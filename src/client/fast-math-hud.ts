@@ -1,4 +1,3 @@
-import { FAST_MATH_SECONDS, FAST_MATH_TARGETS } from '../shared/fast-math.ts';
 import type { FastMathScore, FastMathStatus, FastMathTier, FastMathView } from '../shared/fast-math.ts';
 import { MAX_SHIELD, PILOTS } from '../shared/model.ts';
 import type { Snapshot } from '../shared/model.ts';
@@ -6,6 +5,7 @@ import { keyShortcuts, primaryKey } from './control-guide.ts';
 import { escapeHtml, requireElement } from './dom.ts';
 import { language, numberLabel, secondsLabel, singular, t, timecode } from './locale.ts';
 import { pilotLabel } from './pilot-stats.ts';
+import { scoreGradeLabel } from './score-hud.ts';
 import { MATH_FAILURE_LABELS } from './weapon-feedback.ts';
 
 const TIER_LABELS = {
@@ -32,6 +32,7 @@ export const fastMathLiveMarkup = `
         <h2 class="eyebrow">${t('mode.fastMath')}</h2>
         <div><span>${t('fastMath.timeLeft')}</span><strong id="fast-math-time"></strong></div>
       </div>
+      <p id="fast-math-course" hidden></p>
       <p id="fast-math-progress"></p>
       <label id="fast-math-shield-label" for="fast-math-shield"></label>
       <progress id="fast-math-shield" max="${MAX_SHIELD}" value="${MAX_SHIELD}"></progress>
@@ -87,6 +88,7 @@ export class FastMathHud {
   private readonly finalScores: HTMLElement;
   private readonly again: HTMLButtonElement;
   private liveRows = '';
+  private endsAt = 0;
 
   constructor(live: HTMLElement, result: HTMLElement) {
     this.live = live;
@@ -113,20 +115,32 @@ export class FastMathHud {
 
   frame(time: number): void {
     if (this.live.hidden) return;
-    const label = secondsLabel(Math.max(0, Math.ceil(FAST_MATH_SECONDS - time)));
+    const label = secondsLabel(Math.max(0, Math.ceil(this.endsAt - time)));
     if (this.clock.textContent !== label) this.clock.textContent = label;
   }
 
   private renderLive(state: Snapshot, match: FastMathView): void {
+    this.endsAt = match.endsAt;
+    const room = state.score?.current;
+    const course = requireElement(this.live, '#fast-math-course');
+    course.hidden = !room || !state.score;
+    if (room && state.score) {
+      const label = t('score.roomProgress', { room: room.number, total: state.score.roomCount }) + ' · ' + scoreGradeLabel(room.grade);
+      if (course.textContent !== label) course.textContent = label;
+    }
+    this.frame(state.time);
     const self = match.scores.find(score => score.id === state.selfId);
-    if (!self) return;
-    requireElement(this.live, '#fast-math-progress').textContent =
-      t('fastMath.progress', { cleared: self.cleared, total: FAST_MATH_TARGETS });
-    requireElement(this.live, '#fast-math-shield-label').textContent = t('fastMath.shield', { shield: self.shield });
-    this.shield.value = self.shield;
+    const progress = requireElement(this.live, '#fast-math-progress');
+    const shieldLabel = requireElement(this.live, '#fast-math-shield-label');
+    progress.hidden = shieldLabel.hidden = this.shield.hidden = !self;
+    if (self) {
+      progress.textContent = t('fastMath.progress', { cleared: self.cleared, total: match.targetCount });
+      shieldLabel.textContent = t(room ? 'fastMath.boardShield' : 'fastMath.shield', { shield: self.shield });
+      this.shield.value = self.shield;
+    }
     const status = requireElement(this.live, '#fast-math-status');
-    status.hidden = self.status === 'solving';
-    const statusText = status.hidden ? '' : `${t(STATUS_LABELS[self.status])} · ${t('fastMath.waiting')}`;
+    status.hidden = !self || self.status === 'solving';
+    const statusText = self && !status.hidden ? `${t(STATUS_LABELS[self.status])} · ${t('fastMath.waiting')}` : '';
     if (status.textContent !== statusText) status.textContent = statusText;
     const rows = scoreRows(match.scores, state, false);
     if (this.liveRows !== rows) {
@@ -140,7 +154,6 @@ export class FastMathHud {
       reason: MATH_FAILURE_LABELS[match.miss.reason], shield: match.miss.shieldLost,
     })}${missTotal} · ${match.miss.expression} = ${match.miss.answer}` : '';
     if (miss.textContent !== feedback) miss.textContent = feedback;
-    this.frame(state.time);
   }
 
   private renderResult(state: Snapshot, match: FastMathView): void {

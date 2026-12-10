@@ -274,7 +274,7 @@ function action(name: string, value?: string): void {
       ui.hideGameMenu();
       break;
     case 'toggle-pause':
-      if (state && !state.fastMath && ui.canOpenGameMenu && state.selfId === state.leaderId) {
+      if (state && state.matchMode !== 'fast-math' && ui.canOpenGameMenu && state.selfId === state.leaderId) {
         const paused = !state.paused;
         if (send({ type: 'set-paused', paused }) && !paused) ui.hideGameMenu();
       }

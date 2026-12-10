@@ -17,7 +17,7 @@ The What Works Clearinghouse recommends systematic practice, clear math language
 | Compound | `8 + 4 − 2` | `15 + 8 − 4 + 12` | `70 + 25 − 12 + 30 − 6` |
 | Priority | `(2 + 3) × 4` | `5 × (11 − 4)` | `(23 + 16) × 8` |
 
-In Level 1 and Math Challenges, every pilot starts with Addition level 1. Three squad gates open the full weapon menu, in the intake and during shield recovery after the Write-Off Warden and Compounding Error. Each pilot has five seconds to choose one upgrade. The menu shows the next level for each family and marks any family at its cap.
+In Level 1 and Math Challenges, every pilot starts with Addition level 1. The campaign has four squad gates, in the intake and after the shared merges at forks B, C, and D. Math Challenges uses the intake and the two miniboss recovery stretches. Each pilot has five seconds to choose one upgrade. The menu shows the next level for each family and marks any family at its cap.
 
 Each pilot chooses their own equipment for the run. The first choice of a family unlocks it at level 1, and choosing it at a later gate raises its level by one. The cockpit lists your current arsenal in the order above. The most recent upgrade fires first, then questions cycle through all installed weapons. Reconnecting restores your loadout and practice.
 
@@ -35,7 +35,7 @@ The Divorced Moon uses two parentheses with the same two numbers for Priority le
 
 ## Level 2 over Earth
 
-Level 2 starts with Addition level 3. Its three stops are the Earth approach, ISS flyby, and Number Nerd recovery. New families start at level 2 here. The first stop offers upgrades up to level 4, and the next two can reach level 5. Larger operands, signed subtraction, and two groups in Priority keep the existing operations in play.
+Level 2 starts with Addition level 3 and uses the same four gate slots. New families start at level 2. The first gate offers upgrades up to level 4, and the other three can reach level 5. Larger operands, signed subtraction, and two groups in Priority keep the existing operations in play.
 
 Number Nerd shuffles three options and asks for a choice by number. Its bank includes the golden ratio, the only even prime, and the answer from *The Hitchhiker's Guide to the Galaxy*. A miss shows the fact behind the correct choice while the fight continues. Tap a choice to fire or type its number and press **Space**.
 

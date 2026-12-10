@@ -2,6 +2,16 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Shared campaign rooms in 37.0.0
+
+Both full campaigns build twelve scored rooms from the same itinerary. The seed can swap the flight rooms and the late math rooms independently. Four shared gates sit in the intake and after merges B, C, and D. Right grades now expire after the next encounter, so a difficult passage cannot raise the rest of the run. The two campaign midpoints use the existing story cards before the next fork.
+
+The old Gallery tap check carried a different altitude into its new entrance. Lining up the opening patrol before firing reproduced the one-tap kill and verified that two pilots could collect the same shield drop independently. The campaign Fast Math board now shows the same per-target points in the answer prompt and the board. The course banks those base points with the room's grade multiplier.
+
+Scripted crews cleared all 128 combinations across both campaigns, the four seeded orders, and all sixteen ways through the forks. Another 68 runs skipped all upgrades and took every left branch. Salvage Run took about 185–209 seconds with one scripted seat and 141–147 seconds with four. Orbital Collection took about 164–179 seconds with one and 117–121 seconds with four. The one-seat orbital run can end with an autopilot ship carrying the crew after the human pilot ejects. Those times are active flight time with scripted answers and steering.
+
+Two Chromium clients on a loopback WebSocket server cleared each campaign in English and French. Both saw the same twelve-room report, took distinct upgrade choices at four shared gates, and had private Fast Math prompts on a shared clock. The board closed at its time limit and showed its recap over live flight. The interactive design page worked from the built client and from standalone HTML at 840 and 320 pixels. The standalone boards and seat-resume path passed the loopback transport check.
+
 ## Customs Serpent in 36.0.0
 
 The Serpent stays at one station and rotates its opening on the shared race clock. Its starting angle leaves enough steering time after the first math boost. The long approach stays clear of plates, and the next math cue starts after the repair orb. The collision sweep checks both ends of the hull's passage, including a wing that fits on entry and clips the edge on exit.

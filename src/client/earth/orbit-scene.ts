@@ -172,8 +172,9 @@ export class OrbitScene {
   }
 
   private drawStation(state: Snapshot, distance: number, marks: Landmarks, elapsed: number, reduced: boolean): void {
-    if (state.stage?.id === 'earth-station-pass' && this.stationAt === undefined) {
-      this.stationAt = trackDistance(state.time - state.stage.age, state.track) + 71;
+    if (this.stationAt === undefined) {
+      const flyby = state.track.junctions.find(junction => junction.landmark === 'iss');
+      if (flyby) this.stationAt = trackDistance(flyby.splitAt, state.track) + 32;
     }
     const at = this.stationAt;
     this.landmark.visible = at !== undefined && at > distance - 8 && at - distance < 108;

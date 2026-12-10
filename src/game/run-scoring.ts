@@ -2,7 +2,7 @@ import { roomPoints } from '../shared/course-score.ts';
 import type { CourseScoreReport, RoomScore, ScoredRoom, ScoreBasis, ScoreProgress } from '../shared/course-score.ts';
 import type { Difficulty, Route } from '../shared/model.ts';
 
-type RoomStart = Pick<RoomScore, 'id' | 'label' | 'mode' | 'grade'>;
+type RoomStart = Pick<RoomScore, 'id' | 'label' | 'mode' | 'grade' | 'baseGrade'>;
 
 export class RunScoring {
   private readonly roomCount: number;
@@ -23,7 +23,7 @@ export class RunScoring {
   open(room: RoomStart, startedAt: number): void {
     if (this.current || this.rooms.length >= this.roomCount) throw new Error(`Unexpected scored room ${room.id}.`);
     const basis: ScoreBasis = room.mode === 'magnetic-sprint' ? { kind: 'sprint', firstFinishSeconds: null } :
-      { kind: 'damage', dealt: 0, taken: 0 };
+      room.mode === 'fast-math' ? { kind: 'fast-math', cleared: 0 } : { kind: 'damage', dealt: 0, taken: 0 };
     this.current = { ...room, number: this.rooms.length + 1, startedAt, basis };
   }
 
@@ -44,6 +44,12 @@ export class RunScoring {
     const room = this.current;
     if (room?.basis.kind !== 'damage') return;
     this.current = { ...room, basis: { ...room.basis, salvage: (room.basis.salvage ?? 0) + points } };
+  }
+
+  recordFastMathClear(): void {
+    const room = this.current;
+    if (room?.basis.kind !== 'fast-math') return;
+    this.current = { ...room, basis: { kind: 'fast-math', cleared: room.basis.cleared + 1 } };
   }
 
   finishSprint(seconds: number): void {

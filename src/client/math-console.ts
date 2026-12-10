@@ -1,7 +1,6 @@
 import { equippedWeapons, STARTING_LOADOUT, WEAPON_DETAILS, weaponDamage } from '../shared/weapons.ts';
 import type { EquippedWeapon, WeaponLoadout } from '../shared/weapons.ts';
 import { BOMB } from '../shared/math-bomb.ts';
-import { FAST_MATH_TIERS } from '../shared/fast-math.ts';
 import type { FastMathTier } from '../shared/fast-math.ts';
 import { clamp, pilotDamageScale } from '../shared/model.ts';
 import type { QuestionView } from '../shared/model.ts';
@@ -165,8 +164,8 @@ export class MathConsole {
     this.fire.disabled = this.pending || Boolean(this.numberTarget && !this.numberTarget.values);
   }
 
-  render(question: QuestionView | null, inSpacesuit: boolean, loadout: WeaponLoadout = STARTING_LOADOUT, tier?: FastMathTier,
-    heldByCrew = false): void {
+  render(question: QuestionView | null, inSpacesuit: boolean, loadout: WeaponLoadout = STARTING_LOADOUT,
+    fastMath?: { tier: FastMathTier; pointsPerTarget: number }, heldByCrew = false): void {
     const box = this.root;
     const wasHidden = box.hidden;
     const previous = this.question;
@@ -183,7 +182,8 @@ export class MathConsole {
     const weapon = typeof question.weapon === 'object' ? question.weapon : undefined;
     const scale = pilotDamageScale(inSpacesuit);
     const damage = weapon ? weaponDamage(weapon, loadout) : BOMB.damage;
-    setText(this.damage, tier ? fastMathPoints(FAST_MATH_TIERS[tier].points) :
+    const tier = fastMath?.tier;
+    setText(this.damage, fastMath ? fastMathPoints(fastMath.pointsPerTarget) :
       t(isBomb ? 'weapon.bombDamage' : 'weapon.hitDamage', { damage: numberLabel(damage * scale) }));
     setText(this.hint, question.quiz ? wireLabel(question.hint) : question.numberTarget ? t('fastMath.targetHint') :
       isBomb ? t('math.bombHint', { points: numberLabel(BOMB.backblast * scale) }) :

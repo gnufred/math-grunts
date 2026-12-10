@@ -9,7 +9,7 @@ export interface SectionStats extends Readonly<ModeTotals> {
 }
 
 export interface ModeRecapView {
-  readonly mode: 'math-tunnel' | 'side-shooter';
+  readonly mode: 'math-tunnel' | 'side-shooter' | 'fast-math';
   readonly endedAt: number;
   readonly stats: SectionStats;
 }

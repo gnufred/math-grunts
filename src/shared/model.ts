@@ -88,6 +88,9 @@ export interface JunctionView {
   readonly mergeAt: number;
   readonly route: Route | null;
   readonly passages: Readonly<Record<Route, PassageView>>;
+  readonly grades?: Readonly<Record<Route, Difficulty>>;
+  readonly nextRoom?: { readonly label: string; readonly pressure?: string };
+  readonly landmark?: 'iss';
 }
 
 export interface TrackView {
@@ -255,7 +258,7 @@ export type StageView = {
   duration: number;
   /** Absolute flight time at the approaching upgrade gate. */
   upgradeGateAt?: number;
-} & ({ kind: 'travel' | 'fork' | 'combat' | 'magnetic' | 'side' } | { kind: 'recovery'; orbsCollected: number });
+} & ({ kind: 'travel' | 'fork' | 'combat' | 'magnetic' | 'side' | 'fast-math' } | { kind: 'recovery'; orbsCollected: number });
 
 export interface GameEvent {
   id: number;

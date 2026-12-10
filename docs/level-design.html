@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="MATH GRUNTS campaign rooms, upgrades, seeded order and route grades">
+  <title>MATH GRUNTS · Campaign level design</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --font-size-base: 14px;
+      --background: light-dark(#f7f8fb, #141720);
+      --foreground: light-dark(#212838, #f1f3f9);
+      --muted-foreground: light-dark(#545c6b, #b9c1d0);
+      --border: light-dark(#d5d9e3, #455065);
+      --blue: light-dark(#156182, #81ccec);
+      --green: light-dark(#1d7652, #76daa7);
+      --purple: light-dark(#6649a8, #b79bed);
+      --orange: light-dark(#b55412, #efa168);
+      --viz-series-1: var(--blue);
+      --viz-series-2: var(--orange);
+      --viz-series-3: var(--purple);
+      --viz-series-4: var(--green);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--background); color: var(--foreground); font: 14px/1.5 system-ui, sans-serif; }
+    main { max-width: 840px; margin: auto; padding: 24px clamp(12px, 4vw, 36px) 48px; }
+    h1 { margin: 0; font-size: clamp(24px, 5vw, 34px); }
+    h3 { margin: 0; font-size: 17px; }
+    p { margin: 0; }
+    [hidden] { display: none !important; }
+    .intro, .design-note { max-width: 68ch; color: var(--muted-foreground); }
+    .intro { margin-top: 6px; }
+    .design-note { margin: 16px 0 0; }
+    main > section { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+    .viz-controls, .viz-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .form-label { display: grid; min-width: 0; gap: 4px; }
+    .form-select { max-width: 100%; padding: 5px 7px; color: inherit; background: var(--background); border: 1px solid var(--border); border-radius: 5px; font: inherit; }
+    .text-small { font-size: 12px; }
+    .sr-only { position: absolute; clip: rect(0,0,0,0); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+    a { color: var(--blue); }
+    .source { margin-top: 22px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>MATH GRUNTS campaign design</h1>
+  <p class="intro">Try the four seeded orders and compare route choices. Both campaigns use twelve scored rooms and four shared upgrade gates.</p>
+<section id="mg-campaign-map" aria-labelledby="mg-campaign-map-title">
+  <h3 id="mg-campaign-map-title">Campaign map · 12 rooms</h3>
+  <div class="viz-controls">
+    <label class="form-label" for="mg-map-order">Seeded room order
+      <select class="form-select" id="mg-map-order">
+        <option value="race-9">Race first · Fast Math at room 9</option>
+        <option value="shooter-9">Shooter first · Fast Math at room 9</option>
+        <option value="race-10">Race first · Fast Math at room 10</option>
+        <option value="shooter-10">Shooter first · Fast Math at room 10</option>
+      </select>
+    </label>
+  </div>
+  <div class="mg-map-story"><span aria-hidden="true">◇</span> Opening briefing</div>
+  <div class="mg-map-leg">
+    <div class="mg-map-leg-name">Launch</div>
+    <ol class="mg-map-row mg-map-row-two" aria-label="Launch">
+      <li class="mg-map-room mg-map-nav"><span class="mg-map-num text-small">01</span><span>Intake tunnel</span><span class="mg-map-gate text-small">Upgrade 1</span></li>
+      <li class="mg-map-room mg-map-math"><span class="mg-map-num text-small">02</span><span>Math patrol</span></li>
+    </ol>
+  </div>
+  <div class="mg-map-leg">
+    <div class="mg-map-leg-name">Race &amp; shooter</div>
+    <ol class="mg-map-row" start="3" aria-label="Race and shooter">
+      <li class="mg-map-room mg-map-nav"><span class="mg-map-num text-small">03</span><span>Tunnel A</span><span class="mg-map-fork text-small">Left / Right</span></li>
+      <li class="mg-map-room mg-map-action"><span class="mg-map-num text-small">04</span><span data-seeded-room="4">Speed race</span></li>
+      <li class="mg-map-room mg-map-nav"><span class="mg-map-num text-small">05</span><span>Tunnel B</span><span class="mg-map-fork text-small">Left / Right</span><span class="mg-map-gate text-small">Upgrade 2</span></li>
+      <li class="mg-map-room mg-map-action"><span class="mg-map-num text-small">06</span><span data-seeded-room="6">Side shooter</span></li>
+    </ol>
+  </div>
+  <div class="mg-map-leg">
+    <div class="mg-map-leg-name">Midpoint</div>
+    <ol class="mg-map-row" start="7" aria-label="Midpoint">
+      <li class="mg-map-room mg-map-boss"><span class="mg-map-num text-small">07</span><span>Math miniboss</span><span class="mg-map-note text-small">◇ Crew chat after</span></li>
+      <li class="mg-map-room mg-map-nav"><span class="mg-map-num text-small">08</span><span>Tunnel C</span><span class="mg-map-fork text-small">Left / Right</span><span class="mg-map-gate text-small">Upgrade 3</span></li>
+      <li class="mg-map-room mg-map-math"><span class="mg-map-num text-small">09</span><span data-seeded-room="9">Fast Math</span></li>
+      <li class="mg-map-room mg-map-math"><span class="mg-map-num text-small">10</span><span data-seeded-room="10">Math patrol</span></li>
+    </ol>
+  </div>
+  <div class="mg-map-leg">
+    <div class="mg-map-leg-name">Final approach</div>
+    <ol class="mg-map-row mg-map-row-two" start="11" aria-label="Final approach">
+      <li class="mg-map-room mg-map-nav"><span class="mg-map-num text-small">11</span><span>Tunnel D</span><span class="mg-map-fork text-small">Left / Right</span><span class="mg-map-gate text-small">Upgrade 4</span></li>
+      <li class="mg-map-room mg-map-boss"><span class="mg-map-num text-small">12</span><span>Final boss</span></li>
+    </ol>
+  </div>
+  <div class="mg-map-story mg-map-exit"><span aria-hidden="true">◇</span> Closing scene and debrief</div>
+  <div id="mg-map-order-status" class="sr-only" aria-live="polite"></div>
+</section>
+<style>
+  #mg-campaign-map {
+    display: grid;
+    gap: calc(var(--font-size-base, 14px) * .9);
+    color: var(--foreground);
+  }
+  #mg-campaign-map .mg-map-leg { display: grid; gap: calc(var(--font-size-base, 14px) * .32); }
+  #mg-campaign-map .mg-map-leg-name { font-weight: 500; }
+  #mg-campaign-map .mg-map-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(5px, 1.9vw, 14px);
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+  #mg-campaign-map .mg-map-row-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #mg-campaign-map .mg-map-room {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 7px clamp(4px, 1.25vw, 11px);
+    border-radius: 7px;
+    position: relative;
+    overflow-wrap: anywhere;
+    background: color-mix(in srgb, var(--mg-map-color) 12%, var(--background));
+  }
+  #mg-campaign-map .mg-map-room + .mg-map-room::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 100%;
+    width: clamp(5px, 1.9vw, 14px);
+    border-top: 1px solid var(--border);
+  }
+  #mg-campaign-map .mg-map-num { color: var(--muted-foreground); }
+  #mg-campaign-map .mg-map-nav { --mg-map-color: var(--viz-series-1, var(--blue)); }
+  #mg-campaign-map .mg-map-math { --mg-map-color: var(--viz-series-2, var(--green)); }
+  #mg-campaign-map .mg-map-action { --mg-map-color: var(--viz-series-3, var(--purple)); }
+  #mg-campaign-map .mg-map-boss { --mg-map-color: var(--viz-series-4, var(--orange)); }
+  #mg-campaign-map .mg-map-story { display: flex; align-items: baseline; gap: 7px; color: var(--muted-foreground); }
+  #mg-campaign-map .mg-map-story span { color: var(--foreground); }
+  #mg-campaign-map .mg-map-fork, #mg-campaign-map .mg-map-note { color: var(--muted-foreground); }
+  #mg-campaign-map .mg-map-gate { width: fit-content; font-weight: 500; border-bottom: 1px solid var(--border); }
+</style>
+<script>
+(() => {
+  const root = document.getElementById('mg-campaign-map');
+  const order = root.querySelector('#mg-map-order');
+  const status = root.querySelector('#mg-map-order-status');
+  const orders = {
+    'race-9': ['Speed race', 'Side shooter', 'Fast Math', 'Math patrol'],
+    'shooter-9': ['Side shooter', 'Speed race', 'Fast Math', 'Math patrol'],
+    'race-10': ['Speed race', 'Side shooter', 'Math patrol', 'Fast Math'],
+    'shooter-10': ['Side shooter', 'Speed race', 'Math patrol', 'Fast Math'],
+  };
+  const rooms = [...root.querySelectorAll('[data-seeded-room]')];
+  const apply = (value) => {
+    order.value = Object.hasOwn(orders, value) ? value : 'race-9';
+    const labels = orders[order.value];
+    rooms.forEach((room, index) => { room.textContent = labels[index]; });
+    status.textContent = labels.map((label, index) => 'Room ' + rooms[index].dataset.seededRoom + ' ' + label).join('. ');
+  };
+  apply('shooter-10');
+  order.addEventListener('change', () => {
+    apply(order.value);
+  });
+})();
+</script>
+
+<section id="mg-route-difficulty" aria-labelledby="mg-route-title">
+  <h3 id="mg-route-title">Difficulty by scored room</h3>
+  <div class="viz-controls">
+    <label class="form-label" for="mg-route-level">Campaign
+      <select class="form-select" id="mg-route-level">
+        <option value="1">Level 1 · Salvage Run</option>
+        <option value="2">Level 2 · Orbital Collection</option>
+        <option value="3">Future Level 3 · Grade 3 entry</option>
+      </select>
+    </label>
+    <label class="form-label" for="mg-route-choices">Fork choices
+      <select class="form-select" id="mg-route-choices">
+        <option value="RRRR">All right</option>
+        <option value="LLLL">All left</option>
+        <option value="RLLL">First right, then left</option>
+        <option value="RRLL">Two right, then left</option>
+        <option value="LRLR">Alternate left and right</option>
+      </select>
+    </label>
+  </div>
+  <div class="viz-row mg-route-key" aria-hidden="true">
+    <span><i class="mg-route-old-swatch"></i>Before the redesign</span>
+    <span><i class="mg-route-new-swatch"></i>Campaign plan</span>
+  </div>
+  <svg class="mg-route-chart" role="img" aria-labelledby="mg-route-chart-title mg-route-description">
+    <title id="mg-route-chart-title">Difficulty grades under the former and new campaign plans</title>
+    <desc id="mg-route-description"></desc>
+    <g class="mg-route-marks"></g>
+  </svg>
+  <p class="mg-route-result text-small" aria-live="polite"></p>
+</section>
+<style>
+  #mg-route-difficulty {
+    display: grid;
+    gap: calc(var(--font-size-base, 14px) * .75);
+    color: var(--foreground);
+    --mg-route-current: var(--viz-series-2, var(--orange));
+    --mg-route-proposed: var(--viz-series-1, var(--blue));
+  }
+  #mg-route-difficulty .mg-route-key { gap: calc(var(--font-size-base, 14px) * 1.15); }
+  #mg-route-difficulty .mg-route-key span { display: flex; align-items: center; gap: 7px; }
+  #mg-route-difficulty .mg-route-key i { display: inline-block; width: 23px; }
+  #mg-route-difficulty .mg-route-old-swatch { border-top: 2px dashed var(--mg-route-current); }
+  #mg-route-difficulty .mg-route-new-swatch { border-top: 3px solid var(--mg-route-proposed); }
+  #mg-route-difficulty .mg-route-chart { display: block; width: 100%; height: 224px; overflow: hidden; }
+  #mg-route-difficulty .mg-route-guide { stroke: var(--border); stroke-width: 1; pointer-events: none; }
+  #mg-route-difficulty .mg-route-axis { fill: var(--muted-foreground); pointer-events: none; }
+  #mg-route-difficulty .mg-route-current, #mg-route-difficulty .mg-route-proposed { fill: none; pointer-events: none; }
+  #mg-route-difficulty .mg-route-current { stroke: var(--mg-route-current); stroke-width: 2; stroke-dasharray: 4 4; }
+  #mg-route-difficulty .mg-route-proposed { stroke: var(--mg-route-proposed); stroke-width: 3; }
+  #mg-route-difficulty .mg-route-marks .mg-route-new-dot { fill: var(--mg-route-proposed); pointer-events: none; }
+  #mg-route-difficulty .mg-route-result { color: var(--foreground); }
+</style>
+<script>
+(() => {
+  const root = document.getElementById('mg-route-difficulty');
+  const level = root.querySelector('#mg-route-level');
+  const choices = root.querySelector('#mg-route-choices');
+  const chart = root.querySelector('.mg-route-chart');
+  const marks = root.querySelector('.mg-route-marks');
+  const desc = root.querySelector('#mg-route-description');
+  const result = root.querySelector('.mg-route-result');
+  const svgNamespace = 'http://www.w3.org/2000/svg';
+  const currentJunctions = { 1: [5, 7, 9, 11], 2: [3, 8, 10] };
+  const currentRooms = {
+    1: ['Intake', 'Magnetic Sprint', 'Gallery', 'Inspection', 'Overflow Junction', 'Write-Off Warden',
+      'Salvage Junction', 'Impound', 'Maintenance Junction', 'Compounding Error', 'Property Junction', 'Divorced Moon', 'Exit'],
+    2: ['Earth Arrival', 'Satellite Patrol', 'Wake Junction', 'Air Sprint', 'Orbital Crossfire', 'ISS Flyby', 'Number Nerd',
+      'Constellation Junction', 'Array Marshal', 'Reentry Junction', 'Harvester Patrol', 'Final Boss', 'Exit'],
+  };
+  const proposedJunctions = [3, 5, 8, 11];
+  const firstLevelGrades = [1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3];
+  const proposedRooms = ['Intake', 'Math Patrol', 'Tunnel A', 'First Flight Mode', 'Tunnel B', 'Second Flight Mode',
+    'Math Miniboss', 'Tunnel C', 'Math Room', 'Math Room', 'Tunnel D', 'Final Boss'];
+
+  function currentGrades(campaign, directions) {
+    let active = campaign;
+    const junctions = currentJunctions[campaign];
+    return Array.from({ length: 13 }, (_, index) => {
+      const fork = junctions.indexOf(index + 1);
+      if (fork >= 0) active = Math.max(campaign, Math.min(5, active + (directions[fork] === 'R' ? 1 : -1)));
+      return active;
+    });
+  }
+
+  function proposedGrades(campaign, directions) {
+    const grades = firstLevelGrades.map(grade => grade + campaign - 1);
+    proposedJunctions.forEach((start, index) => {
+      if (directions[index] === 'R') {
+        grades[start - 1] = Math.min(5, grades[start - 1] + 1);
+        grades[start] = Math.min(5, grades[start] + 1);
+      }
+    });
+    return grades;
+  }
+
+  function element(tag, attributes, content) {
+    const node = document.createElementNS(svgNamespace, tag);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
+    if (content !== undefined) node.textContent = content;
+    return node;
+  }
+
+  function gradePath(values, boundary, y) {
+    const segments = ['M ' + boundary(0) + ' ' + y(values[0])];
+    values.forEach((grade, index) => {
+      if (index && grade !== values[index - 1]) segments.push('V ' + y(grade));
+      segments.push('H ' + boundary(index + 1));
+    });
+    return segments.join(' ');
+  }
+
+  function render() {
+    const campaign = Number(level.value);
+    const current = campaign === 3 ? [] : currentGrades(campaign, choices.value);
+    root.querySelector('.mg-route-old-swatch').parentElement.hidden = current.length === 0;
+    const proposed = proposedGrades(campaign, choices.value);
+    desc.textContent = (current.length ? 'Before the redesign, grades were ' + current.join(', ') + '. ' : '') +
+      'Campaign grades for rooms 1 to 12 are ' + proposed.join(', ') + '.';
+    const text = campaign === 3 ? 'Future Level 3 starts at grade 3 and reaches grade ' + proposed[11] +
+      ' at the final boss.' : 'Final boss grade · Former ' + current[11] + ' · Campaign ' + proposed[11] +
+        (campaign === 2 ? ' · Former Level 2 used three forks' : '');
+    if (result.textContent !== text) result.textContent = text;
+
+    const width = Math.round(chart.getBoundingClientRect().width);
+    if (width === 0) return;
+    const height = 224;
+    const left = 35;
+    const right = width - 10;
+    const top = 29;
+    const bottom = height - 46;
+    const roomCount = Math.max(current.length, proposed.length);
+    const cell = (right - left) / roomCount;
+    const boundary = (index) => left + index * cell;
+    const y = (grade) => bottom - (grade - 1) * (bottom - top) / 4;
+    chart.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    const nodes = [element('text', { x: 0, y: 13, class: 'mg-route-axis text-small' }, 'Grade')];
+
+    for (let grade = 1; grade <= 5; grade++) {
+      const at = y(grade);
+      nodes.push(
+        element('line', { x1: left, y1: at, x2: right, y2: at, class: 'mg-route-guide' }),
+        element('text', { x: left - 12, y: at + 4, 'text-anchor': 'end', class: 'mg-route-axis text-small' }, grade),
+      );
+    }
+
+    nodes.push(element('path', { d: gradePath(proposed, boundary, y), class: 'mg-route-proposed' }));
+    if (current.length) nodes.push(element('path', { d: gradePath(current, boundary, y), class: 'mg-route-current' }));
+    for (let index = 0; index < roomCount; index++) {
+      const x = boundary(index) + cell / 2;
+      const grade = proposed[index];
+      nodes.push(element('text', { x, y: bottom + 21, 'text-anchor': 'middle', class: 'mg-route-axis text-small' }, index + 1));
+      if (grade !== undefined) nodes.push(element('circle', { cx: x, cy: y(grade), r: 2.8, class: 'mg-route-new-dot' }));
+      const former = current.length ? ' Former ' + currentRooms[campaign][index] + ' at grade ' + current[index] + '.' : '';
+      const planned = grade === undefined ? ' The campaign ends at room 12.' :
+        ' ' + proposedRooms[index] + ' at grade ' + grade + '.';
+      const mark = element('rect', { x: boundary(index), y: top - 7, width: cell, height: bottom - top + 14, fill: 'transparent' });
+      mark.append(element('title', {}, 'Room ' + (index + 1) + '.' + former + planned));
+      nodes.push(mark);
+    }
+    nodes.push(element('text', { x: (left + right) / 2, y: height - 4, 'text-anchor': 'middle',
+      class: 'mg-route-axis text-small' }, 'Scored room'));
+    marks.replaceChildren(...nodes);
+  }
+
+  level.value = '2';
+  choices.value = 'RLLL';
+  render();
+  level.addEventListener('change', render);
+  choices.addEventListener('change', render);
+  const resize = new ResizeObserver(render);
+  resize.observe(chart);
+})();
+</script>
+
+  <p class="design-note">Left uses the planned grade. Right raises the fork passage and its immediate successor by one grade, up to 5. The next room starts at its own planned grade.</p>
+  <p class="design-note">The future third campaign starts at grade 3, rises to grade 4 at room 5, and reaches grade 5 for the final pair. The layout and encounters for that campaign are future design work.</p>
+  <p class="source"><a href="https://github.com/gnufred/math-grunts/blob/main/docs/LEVEL-DESIGN.md">Full campaign design notes</a></p>
+</main>
+</body>
+</html>

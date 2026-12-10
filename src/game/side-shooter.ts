@@ -183,6 +183,7 @@ export class SideShooter {
   private readonly schedule: PatrolPlan[];
   private readonly station: number;
   private readonly difficulty: Difficulty;
+  private readonly attackPace: number;
   private readonly nextId: () => number;
   private enemies: Patrol[] = [];
   private bolts: Bolt[] = [];
@@ -190,9 +191,10 @@ export class SideShooter {
   private kills = 0;
 
   constructor(station: number, pilots: { id: string; x: number }[], difficulty: Difficulty, plan: GalleryPlan,
-    nextId: () => number) {
+    nextId: () => number, baseGrade = difficulty) {
     this.station = station;
-    this.difficulty = difficulty;
+    this.difficulty = baseGrade;
+    this.attackPace = difficulty > baseGrade ? 0.85 : 1;
     this.nextId = nextId;
     for (const [index, pilot] of pilots.entries()) {
       this.pilots.set(pilot.id, { id: pilot.id, entryX: pilot.x, offset: [0, -2.0, 1.7, -3.8][index],
@@ -259,7 +261,7 @@ export class SideShooter {
       const health = startingEnemyShield(plan.kind, 1 + (this.difficulty - 1) * 0.08, crewScale);
       const id = this.nextId();
       this.enemies.push({ ...plan, id, entryStation: this.station + plan.at * FORWARD_SPEED + 17 + (plan.spacing ?? 0),
-        shield: health, maxShield: health, attackAt: plan.at + (boss ? ENEMIES[kind].first : 0.86), fired: false,
+        shield: health, maxShield: health, attackAt: plan.at + (boss ? ENEMIES[kind].first : 0.86) * this.attackPace, fired: false,
         ...(kind === 'recall-relay' ? { recall: { volley: 0 } } : {}) });
       if (boss) events.bossArrival?.(kind, id);
     }
@@ -301,7 +303,10 @@ export class SideShooter {
       if ((!tug && enemy.fired) || age < enemy.attackAt) continue;
       enemy.fired = true;
       const at = patrolPoint(enemy, age);
-      if (tug) enemy.attackAt = age + ENEMIES['repo-tug'].interval - (enemy.shield <= enemy.maxShield / 2 ? 0.48 : 0);
+      if (tug) {
+        const interval = ENEMIES['repo-tug'].interval - (enemy.shield <= enemy.maxShield / 2 ? 0.48 : 0);
+        enemy.attackAt = age + interval * this.attackPace;
+      }
       const lanes = tug ? (this.difficulty >= 4 ? [-1.12, 0, 1.12] : [-1.08, 1.08]) : [0];
       for (const offset of lanes) {
         const origin = { y: at.y + offset, station: at.station - (tug ? 2.4 : 0.8) };
@@ -324,7 +329,7 @@ export class SideShooter {
     }
     barrage.ports = undefined;
     barrage.volley++;
-    enemy.attackAt = age + (damaged ? RECALL_DAMAGED_INTERVAL : ENEMIES['recall-relay'].interval);
+    enemy.attackAt = age + (damaged ? RECALL_DAMAGED_INTERVAL : ENEMIES['recall-relay'].interval) * this.attackPace;
   }
 
   private addHostileBolt(owner: number, age: number, origin: SidePoint, damage: number, events: SideEvents, missile?: RecallMissilePath): void {

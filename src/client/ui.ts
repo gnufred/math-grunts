@@ -3,6 +3,7 @@ import { COURSE_RECORD_VERSION } from '../game/course.ts';
 import { ORBIT_ROUTES } from '../game/earth/course.ts';
 import { ROUTE_NAME_KEYS } from '../game/navigation-rooms.ts';
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
+import { CAMPAIGN_FAST_MATH_POINTS, FAST_MATH_TIERS } from '../shared/fast-math.ts';
 import { includesMathTunnel } from '../shared/contract-format.ts';
 import { CODE_PATTERN } from '../shared/protocol.ts';
 import { SPACESUIT_DAMAGE_SCALE, clamp, PILOTS, pilotCanFly, pilotDamageScale, REPO_CLAMP_KIND, RUN_LIMIT } from '../shared/model.ts';
@@ -575,7 +576,11 @@ export class CockpitUI {
     const bomber = view === 'flight' && bomb && bomb.pilotId !== state.selfId ?
       state.players.find(player => player.id === bomb.pilotId) : undefined;
     const question = view === 'flight' && phase === 'flying' ? state?.question ?? null : null;
-    this.math.render(question, self?.inSpacesuit ?? false, self?.weapons, state?.fastMath ? state.fastMathTier : undefined, Boolean(bomber));
+    const fastMath = state?.fastMath ? {
+      tier: state.fastMathTier,
+      pointsPerTarget: state.matchMode === 'fast-math' ? FAST_MATH_TIERS[state.fastMathTier].points : CAMPAIGN_FAST_MATH_POINTS,
+    } : undefined;
+    this.math.render(question, self?.inSpacesuit ?? false, self?.weapons, fastMath, Boolean(bomber));
     this.get('bomb-hold').hidden = !bomber;
     if (bomber) this.setText('bomb-hold-speaker', t('bomb.heldBy', { name: PILOTS[bomber.pilot].name }));
     this.renderDialogue(view === 'flight' || victory ? state : null);
@@ -633,7 +638,7 @@ export class CockpitUI {
     for (const id of ['flight', 'math', 'math-review', 'dialogue']) this.get(id).inert = paused;
 
     const leader = state?.players.find(player => player.id === state.leaderId && player.connected);
-    const canPause = active && !state?.fastMath && Boolean(leader && leader.id === state?.selfId);
+    const canPause = active && state?.matchMode !== 'fast-math' && Boolean(leader && leader.id === state?.selfId);
     const pause = this.get('game-menu-pause');
     const resume = this.get('game-menu-resume');
     if (!canPause && document.activeElement === pause) resume.focus();
@@ -649,7 +654,7 @@ export class CockpitUI {
     this.get('pause-indicator').hidden = !paused || this.gameMenuVisible;
     this.setText('pause-note', paused ? (canPause ? t('pause.openToResume') : note) : '');
     const status = paused ? (canPause ? t('pause.runPaused') : note) : active ?
-      (state?.fastMath ? t('fastMath.menuLive') : t('pause.crewInFlight')) : '';
+      (state?.matchMode === 'fast-math' ? t('fastMath.menuLive') : t('pause.crewInFlight')) : '';
     this.get('game-menu-status').hidden = !status;
     this.setText('game-menu-status', status);
   }

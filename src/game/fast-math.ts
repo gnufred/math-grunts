@@ -9,12 +9,12 @@ import type { FailedAnswer, Question } from './math.ts';
 import { randomFor } from './random.ts';
 import type { Random } from './random.ts';
 
-const QUESTION_SECONDS = 12;
 const WAVE = [
   { x: 0, depth: 19, yOffset: 0 }, { x: -3.6, depth: 23, yOffset: 0.25 }, { x: 3.6, depth: 23, yOffset: 0.25 },
   { x: -3.3, depth: 32, yOffset: 2.3 }, { x: 3.3, depth: 32, yOffset: 2.3 }, { x: 0, depth: 35, yOffset: 2.8 },
 ] as const;
 const TARGET_TYPES: readonly EnemyKind[] = ['auditor', 'goose', 'printer', 'cutlet'];
+const ORBIT_TARGET_TYPES: readonly EnemyKind[] = ['scrap-tug', 'sun-harvester', 'grok-drone', 'relay-skimmer'];
 const TIER_SKILLS = {
   basic: ['two-numbers'],
   standard: ['three-numbers', 'multiply', 'multiply-first'],
@@ -42,12 +42,29 @@ interface PilotRound extends Entrant {
   miss: FastMathMiss | null;
 }
 
+interface RoundRules {
+  readonly startAt: number;
+  readonly seconds: number;
+  readonly targetCount: number;
+  readonly questionSeconds: number;
+  readonly pointsPerTarget?: number;
+  readonly orbit?: boolean;
+}
+
+const STANDALONE_RULES: RoundRules = {
+  startAt: 0, seconds: FAST_MATH_SECONDS, targetCount: FAST_MATH_TARGETS, questionSeconds: 12,
+};
+
 export class FastMathMatch {
   private readonly pilots = new Map<string, PilotRound>();
   private readonly nextId: () => number;
+  private readonly rules: RoundRules;
+  private readonly endsAt: number;
 
-  constructor(entrants: readonly Entrant[], seed: number, nextId: () => number) {
+  constructor(entrants: readonly Entrant[], seed: number, nextId: () => number, rules = STANDALONE_RULES) {
     this.nextId = nextId;
+    this.rules = rules;
+    this.endsAt = rules.startAt + rules.seconds;
     for (const entrant of entrants) {
       // Separate streams give pilots on the same tier the same queue, regardless of answer speed.
       const pilot: PilotRound = {
@@ -56,8 +73,8 @@ export class FastMathMatch {
         shield: MAX_SHIELD, scoredAt: 0, stoppedAt: 0, status: 'solving', targets: [], question: null, review: null, miss: null,
       };
       this.pilots.set(pilot.id, pilot);
-      this.spawnWave(pilot, 0);
-      this.issueQuestion(pilot, 0);
+      this.spawnWave(pilot, rules.startAt);
+      this.issueQuestion(pilot, rules.startAt);
     }
   }
 
@@ -77,16 +94,16 @@ export class FastMathMatch {
   }
 
   advance(to: number): number {
-    const end = Math.min(to, FAST_MATH_SECONDS);
+    const end = Math.min(to, this.endsAt);
     for (const pilot of this.pilots.values()) {
       let deadline = pilot.question?.prompt.deadline ?? Infinity;
-      while (deadline <= end && deadline < FAST_MATH_SECONDS) {
+      while (deadline <= end && deadline < this.endsAt) {
         this.miss(pilot, { reason: 'timeout' }, deadline);
         deadline = pilot.question?.prompt.deadline ?? Infinity;
       }
-      if (end === FAST_MATH_SECONDS && pilot.status === 'solving') this.stop(pilot, 'time-up', end);
+      if (end === this.endsAt && pilot.status === 'solving') this.stop(pilot, 'time-up', end);
     }
-    return this.finished ? Math.max(...[...this.pilots.values()].map(pilot => pilot.stoppedAt), 0) : end;
+    return this.finished ? Math.max(...[...this.pilots.values()].map(pilot => pilot.stoppedAt), this.rules.startAt) : end;
   }
 
   answer(id: string, questionId: number, values: string[], at: number): EnemyView | undefined {
@@ -107,7 +124,7 @@ export class FastMathMatch {
     pilot.attempted++;
     pilot.scoredAt = at;
     pilot.miss = null;
-    if (pilot.cleared === FAST_MATH_TARGETS) this.stop(pilot, 'cleared', at);
+    if (pilot.cleared === this.rules.targetCount) this.stop(pilot, 'cleared', at);
     else {
       if (pilot.targets.length === 0) this.spawnWave(pilot, at);
       this.issueQuestion(pilot, at);
@@ -118,11 +135,12 @@ export class FastMathMatch {
   view(id: string): FastMathView {
     const finished = this.finished;
     const players = [...this.pilots.values()];
-    const points = (pilot: PilotRound) => FAST_MATH_TIERS[pilot.tier].points * pilot.cleared;
+    const points = (pilot: PilotRound) => (this.rules.pointsPerTarget ?? FAST_MATH_TIERS[pilot.tier].points) * pilot.cleared;
     const standings = finished ? players.sort((a, b) => points(b) - points(a) || a.scoredAt - b.scoredAt) : [];
     const order = finished ? standings : players;
     return {
       finished, miss: this.pilots.get(id)?.miss ?? null,
+      endsAt: this.endsAt, targetCount: this.rules.targetCount,
       scores: order.map(pilot => {
         const { id, pilot: name, tier, cleared, attempted, shield, status, scoredAt } = pilot;
         const score = points(pilot);
@@ -133,16 +151,17 @@ export class FastMathMatch {
   }
 
   private spawnWave(pilot: PilotRound, at: number): void {
-    pilot.targets = WAVE.slice(0, FAST_MATH_TARGETS - pilot.cleared).map((position, index) => ({
-      id: this.nextId(), kind: TARGET_TYPES[(pilot.cleared + index) % TARGET_TYPES.length], ...position,
-      spawnedAt: at, shield: 1, maxShield: 1, attackingIn: FAST_MATH_SECONDS, targetIds: [], phase: 1,
+    const targets = this.rules.orbit ? ORBIT_TARGET_TYPES : TARGET_TYPES;
+    pilot.targets = WAVE.slice(0, this.rules.targetCount - pilot.cleared).map((position, index) => ({
+      id: this.nextId(), kind: targets[(pilot.cleared + index) % targets.length], ...position,
+      spawnedAt: at, shield: 1, maxShield: 1, attackingIn: this.endsAt - at, targetIds: [], phase: 1,
     }));
   }
 
   private issueQuestion(pilot: PilotRound, at: number): void {
     const prompt = {
       id: this.nextId(), targetId: pilot.targets[0].id, weapon: 'fast-math' as const,
-      openedAt: at, deadline: Math.min(at + QUESTION_SECONDS, FAST_MATH_SECONDS),
+      openedAt: at, deadline: Math.min(at + this.rules.questionSeconds, this.endsAt),
     };
     if (pilot.targets.length === 1) {
       const { target, example } = drawNumberTarget(pilot.tier, pilot.numberTargets);

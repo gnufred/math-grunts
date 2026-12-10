@@ -4,7 +4,7 @@ import type { RoomErrorKey } from '../shared/i18n/wire-text.ts';
 import { clamp, MAX_SHIELD, pilotCanFly, pilotDamageScale, RUN_LIMIT } from '../shared/model.ts';
 import type {
   DebrisPlacement, DebrisView, DialogueView, FlightMode, GameEvent, ImpactSource, MathFailureReason, Phase, PlayerView, RailPoint, RunResult,
-  ShieldOrb, ShieldOrbPosition, Snapshot, StageView, Steering, SteeringMode, StoryLine,
+  ShieldOrb, ShieldOrbPosition, Snapshot, StageView, Steering, StoryLine,
 } from '../shared/model.ts';
 import type { GameInput } from '../shared/protocol.ts';
 import { includesMathTunnel } from '../shared/contract-format.ts';
@@ -29,7 +29,7 @@ import { BOMB, supportsMathBomb } from '../shared/math-bomb.ts';
 import type { BombHit } from '../shared/math-bomb.ts';
 import { enemyFlightOffset, firesOrbitMissiles } from '../shared/enemy-flight.ts';
 import { countRooms, planContract } from './course.ts';
-import type { CombatStep, CourseStep, DepartureStep, ForkStep, GalleryStep, SprintStep } from './course.ts';
+import type { CombatStep, CourseStep, DepartureStep, FastMathStep, ForkStep, GalleryStep, SprintStep } from './course.ts';
 import { ROUTE_NAME_KEYS } from './navigation-rooms.ts';
 import { CourseRoute } from './course-route.ts';
 import type { FlightPoint } from './collision.ts';
@@ -61,8 +61,8 @@ import { AUTOPILOT_UPDATE_SECONDS } from './autopilot.ts';
 import { CrewRoster, releasePilotInput } from './crew-roster.ts';
 import type { CrewPilot } from './crew-roster.ts';
 import { FastMathMatch } from './fast-math.ts';
-import { FAST_MATH_TIERS } from '../shared/fast-math.ts';
-import type { MatchMode } from '../shared/fast-math.ts';
+import { CAMPAIGN_FAST_MATH_POINTS, CAMPAIGN_FAST_MATH_TARGETS, FAST_MATH_TIERS } from '../shared/fast-math.ts';
+import type { FastMathTier, MatchMode } from '../shared/fast-math.ts';
 import { MODE_RECAP_SECONDS } from '../shared/mode-recap.ts';
 import type { ModeRecapView } from '../shared/mode-recap.ts';
 
@@ -106,9 +106,10 @@ interface SessionOptions {
   seed?: () => number;
 }
 
-function courseMode(kind: ActiveStage['kind']): SteeringMode {
+function courseMode(kind: ActiveStage['kind']): FlightMode {
   if (kind === 'side') return 'side-shooter';
   if (kind === 'magnetic') return 'magnetic-sprint';
+  if (kind === 'fast-math') return 'fast-math';
   return 'math-tunnel';
 }
 
@@ -297,7 +298,7 @@ export class GameSession {
 
   private setPaused(player: CrewPilot, paused: boolean): RoomErrorKey | undefined {
     if (this.phase !== 'flying' && this.phase !== 'dialogue') return 'room.error.noActiveRun';
-    if (this.fastMath) return 'room.error.fastMathLive';
+    if (this.matchMode === 'fast-math') return 'room.error.fastMathLive';
     if (player.id !== this.leaderId) return 'room.error.leaderOnly';
     if (this.paused === paused) return;
     this.paused = paused;
@@ -383,9 +384,11 @@ export class GameSession {
       }
       if (this.fastMath) {
         const previous = this.time;
-        this.time = this.fastMath.advance(end);
+        const campaign = this.stage?.kind === 'fast-math';
+        this.time = this.fastMath.advance(campaign ? Math.min(end, RUN_LIMIT) : end);
         this.movePilots(this.time - previous, previous);
-        this.finishFastMath();
+        if (campaign && this.time >= RUN_LIMIT) this.finish('limit');
+        else this.finishFastMath();
         continue;
       }
       if (!this.stage) return;
@@ -590,6 +593,7 @@ export class GameSession {
     const weaponCycle = player?.weaponCycle;
     const bomb = this.bombChallenge;
     const fastMath = this.fastMath?.view(id) ?? null;
+    const board = fastMath?.scores.find(score => score.id === id);
     const recap = this.modeRecap;
     const modeRecap = recap && this.time < recap.endedAt + MODE_RECAP_SECONDS ? recap : undefined;
     const orbsCollected = player?.collectedOrbs.size ?? 0;
@@ -600,7 +604,7 @@ export class GameSession {
     ): PlayerView => ({
       id, pilot, x, y, roll, inSpacesuit, weapons, nextWeapon, bomb, connected, ready,
       ...(!connected && controller ? { autopilot: controller.rating } : {}),
-      shield: fastMath?.scores.find(score => score.id === id)?.shield ?? shield,
+      shield: this.matchMode === 'fast-math' ? fastMath?.scores.find(score => score.id === id)?.shield ?? shield : shield,
     }));
     const stageAge = this.time - this.stageStarted;
     const gate = this.gateAhead;
@@ -618,7 +622,7 @@ export class GameSession {
       ...(this.orbitField ? { orbitalSalvage: [...this.orbitField.salvage.values()] } : {}),
       flightMode: this.flightMode, modeRecap, score: this.journal.scoring.progress(),
       matchMode: this.matchMode, contract: this.contract,
-      fastMathTier: player?.fastMathTier ?? 'basic', fastMath,
+      fastMathTier: board?.tier ?? player?.fastMathTier ?? 'basic', fastMath,
       magneticRace: this.magneticRace?.view(player && pilotCanFly(player) ? id : undefined) ?? null,
       sideShooter: this.sideShooter?.view() ?? null,
       enemies: this.fastMath ? this.fastMath.targets(id) :
@@ -683,9 +687,11 @@ export class GameSession {
   private answerFastMath(match: FastMathMatch, player: CrewPilot, question: number, values: string[]): void {
     const target = match.answer(player.id, question, values, this.time);
     if (target) {
+      if (this.stage?.kind === 'fast-math') this.journal.scoring.recordFastMathClear();
       this.emit({
         type: 'shot', actorId: player.id, enemyId: target.id, amount: 1,
-        fire: { platform: 'ship', at: this.time, rank: FAST_MATH_TIERS[player.fastMathTier].points },
+        fire: { platform: 'ship', at: this.time, rank: FAST_MATH_TIERS[this.stage?.kind === 'fast-math' ?
+          this.campaignMathTier(this.stage) : player.fastMathTier].points },
       });
       this.emit({ type: 'destroy', actorId: player.id, enemyId: target.id, enemyKind: target.kind });
     }
@@ -693,7 +699,19 @@ export class GameSession {
   }
 
   private finishFastMath(): void {
-    if (this.fastMath?.finished) this.phase = 'won';
+    if (!this.fastMath?.finished) return;
+    if (this.stage?.kind === 'fast-math') {
+      this.closeFastMathRoom();
+      this.nextStep();
+    } else this.phase = 'won';
+  }
+
+  private closeFastMathRoom(): void {
+    if (!this.fastMath || this.stage?.kind !== 'fast-math') return;
+    this.journal.finishFastMath(this.fastMath.view(this.hostId).scores);
+    this.fastMath = null;
+    // Board targets and impacts stay private even after the next room opens.
+    this.events = [];
   }
 
   private returnToBay(): void {
@@ -746,17 +764,14 @@ export class GameSession {
         this.beginDialogue(EARTH_BRIEFING);
         return;
       }
-      if (next.beat === 'earth-board') {
-        this.beginDialogue([bossArrival('elon', this.storyRandom)]);
-        return;
-      }
       if (next.beat === 'earth-station') {
         this.beginDialogue(EARTH_STATION);
         return;
       }
       const lines = next.beat === 'easter-egg' ? getEasterEgg(randomFor(this.course.seed, `easter-egg:${next.id}`)) :
         getExchange(next.beat, this.job, this.course.lastChoice, this.storyRandom);
-      this.beginDialogue(lines, TUNNEL_DIALOGUE_SECONDS);
+      this.beginDialogue('includeAside' in next && next.includeAside ?
+        [...lines, ...getEasterEgg(randomFor(this.course.seed, 'easter-egg:campaign-midpoint'))] : lines, TUNNEL_DIALOGUE_SECONDS);
       return;
     }
     if (next.kind === 'departure') {
@@ -765,12 +780,11 @@ export class GameSession {
     }
     const mode = courseMode(next.kind);
     const previousMode = this.journal.mode;
-    const roomGrade = next.kind === 'side' || next.kind === 'magnetic' ? next.grade : undefined;
-    if (roomGrade !== undefined) this.course.setRoomGrade(roomGrade);
+    this.course.setRoomGrade(this.course.gradeFor(next));
     const startsSection = previousMode !== mode || next.kind === 'side' || next.kind === 'magnetic';
     // Capture the completed section before the journal starts counting the next one.
     // Flight reaches the next mode at this same station and time.
-    if (startsSection && (previousMode === 'math-tunnel' || previousMode === 'side-shooter')) {
+    if (startsSection && (previousMode === 'math-tunnel' || previousMode === 'side-shooter' || previousMode === 'fast-math')) {
       this.modeRecap = { mode: previousMode, endedAt: this.time, stats: this.journal.sectionStats(this.time) };
     }
     const previousRoom = this.phase === 'flying' ? this.stage?.kind : undefined;
@@ -780,7 +794,8 @@ export class GameSession {
     this.phase = 'flying';
     if (startsSection) this.journal.enterSection(mode, this.time, this.course.grade);
     if (boundary === 'room') {
-      this.journal.scoring.open({ id: next.id, label: next.label, mode, grade: this.course.grade }, this.time);
+      this.journal.scoring.open({ id: next.id, label: next.label, mode, grade: this.course.grade,
+        ...(next.campaign ? { baseGrade: next.campaign.baseGrade } : {}) }, this.time);
     }
     this.startOrbitalField();
     switch (next.kind) {
@@ -788,12 +803,13 @@ export class GameSession {
       case 'side': this.beginSideShooter(next, roomConnections(next.kind, previousRoom, followingRoom)); break;
       case 'magnetic': this.beginSprint(next, roomConnections(next.kind, previousRoom, followingRoom)); break;
       case 'combat': this.beginMathCombat(next); break;
+      case 'fast-math': this.beginFastMathRoom(next); break;
       case 'travel': this.beginTravel(next); break;
     }
   }
 
   private beginSprint(step: SprintStep, connections?: RoomConnections): void {
-    const { section, math } = this.course.sprintAt(this.time, step.layout, connections);
+    const { section, math } = this.course.sprintAt(this.time, step.layout, connections, this.course.grade, step.campaign?.baseGrade);
     const next = this.remaining.at(0);
     if (next?.kind === 'magnetic') {
       this.course.previewSprintAfter(section, next.layout, next.grade ?? this.course.grade, this.remaining.at(1)?.kind === 'magnetic');
@@ -821,7 +837,8 @@ export class GameSession {
     this.wavePilots = Math.max(1, pilots.length);
     this.dropRandom = randomFor(this.course.seed, `drops:${next.id}`);
     const formation = next.id === 'inspection' || isMathBoss(next.enemy) ? undefined : randomFor(this.course.seed, `formation:${next.id}`);
-    this.enemies = makeWave(next, pilots.map(player => player.id), this.time, this.course.grade, () => ++this.serial, formation);
+    this.enemies = makeWave(next, pilots.map(player => player.id), this.time, this.course.grade, () => ++this.serial, formation,
+      next.campaign?.baseGrade);
     const boss = this.enemies.at(0);
     let readyAt = this.time + 0.45;
     if (boss && isMathBoss(boss.kind)) {
@@ -846,13 +863,31 @@ export class GameSession {
     const upcoming = this.remaining.at(0);
     if (upcoming?.kind === 'magnetic') {
       this.course.sprintAt(this.time + next.seconds, upcoming.layout,
-        roomConnections('magnetic', 'travel', this.remaining.at(1)?.kind), upcoming.grade);
+        roomConnections('magnetic', 'travel', this.remaining.at(1)?.kind), this.course.gradeFor(upcoming), upcoming.campaign?.baseGrade);
     }
     if (upcoming?.kind === 'side') {
       this.course.galleryAt(this.time + next.seconds,
-        roomConnections('side', 'travel', this.remaining.at(1)?.kind), upcoming.grade);
+        roomConnections('side', 'travel', this.remaining.at(1)?.kind), this.course.gradeFor(upcoming));
     }
     this.placeDebris(next.debris ?? []);
+  }
+
+  private campaignMathTier(step: FastMathStep): FastMathTier {
+    return step.level === 1 ? 'basic' : step.level === 2 ? 'standard' : 'expert';
+  }
+
+  private beginFastMathRoom(step: FastMathStep): void {
+    const tier = this.campaignMathTier(step);
+    const entrants = this.crew.flying().map(({ id, pilot }) => ({ id, pilot, tier }));
+    this.retireUnfiredShots();
+    this.debris = [];
+    this.shieldOrbs = [];
+    this.events = [];
+    this.fastMath = new FastMathMatch(entrants, this.course.seed, () => ++this.serial, {
+      startAt: this.time, seconds: step.seconds, targetCount: CAMPAIGN_FAST_MATH_TARGETS,
+      questionSeconds: this.course.grade > (step.campaign?.baseGrade ?? this.course.grade) ? 8 : 10,
+      pointsPerTarget: CAMPAIGN_FAST_MATH_POINTS, orbit: this.course.track.orbit,
+    });
   }
 
   private beginSideShooter(step: GalleryStep, connections?: RoomConnections): void {
@@ -863,9 +898,10 @@ export class GameSession {
     this.shieldOrbs = [];
     const gallery = this.course.galleryAt(this.time, connections);
     const pilots = this.crew.flying();
-    const layout = planGallery(this.course.grade, pilots.filter(pilot => pilot.shield > 0).length,
+    const baseGrade = step.campaign?.baseGrade ?? this.course.grade;
+    const layout = planGallery(baseGrade, pilots.filter(pilot => pilot.shield > 0).length,
       randomFor(this.course.seed, stageId), step.layout, this.course.track.orbit);
-    this.sideShooter = new SideShooter(gallery.station, pilots, this.course.grade, layout, () => ++this.serial);
+    this.sideShooter = new SideShooter(gallery.station, pilots, this.course.grade, layout, () => ++this.serial, baseGrade);
     for (const pilot of pilots) {
       pilot.steering = NEUTRAL;
       pilot.collectedOrbs.clear();
@@ -875,9 +911,10 @@ export class GameSession {
 
   private startOrbitalField(): void {
     const stage = this.stage;
-    if (!this.course.track.orbit || !stage || stage.kind === 'side' || stage.kind === 'magnetic') return;
-    this.orbitField = new OrbitalField(this.course.seed, stage.id, this.course.grade, this.time,
-      'seconds' in stage ? stage.seconds : RUN_LIMIT - this.time, () => ++this.serial);
+    if (!this.course.track.orbit || !stage || stage.kind === 'side' || stage.kind === 'magnetic' || stage.kind === 'fast-math') return;
+    const duration = stage.kind === 'travel' ? stage.hazardSeconds ?? stage.seconds :
+      'seconds' in stage ? stage.seconds : RUN_LIMIT - this.time;
+    this.orbitField = new OrbitalField(this.course.seed, stage.id, this.course.grade, this.time, duration, () => ++this.serial);
     this.surveyOrbitalField();
   }
 
@@ -894,7 +931,8 @@ export class GameSession {
 
   private movePilots(seconds: number, previousTime = this.time, sweeps?: Map<string, PilotSweep>): void {
     const match = this.fastMath;
-    const flying = match ? this.crew.flight.filter(pilot => match.canFly(pilot.id)) : this.crew.flying();
+    const flying = match && this.matchMode === 'fast-math' ?
+      this.crew.flight.filter(pilot => match.canFly(pilot.id)) : this.crew.flying();
     this.debris = advanceRailCrew(flying, {
       seconds, previousTime, sweeps, time: this.time, stageAge: this.time - this.stageStarted,
       track: this.course.track, grade: this.course.grade, gallery: this.sideShooter, debris: this.debris,
@@ -954,7 +992,7 @@ export class GameSession {
   private commitRoute(): void {
     if (this.stage?.kind !== 'fork') throw new Error('Expected to be flying a junction.');
     const leader = this.crew.get(this.leaderId);
-    const { route, passage } = this.course.lockFork(leader && pilotCanFly(leader) ? leader.x : 0);
+    const { route, passage } = this.course.lockFork(leader && pilotCanFly(leader) ? leader.x : 0, this.stage.mergeUpgrade);
     this.remaining.unshift(passage.travel);
     this.journal.scoring.lockPassage(route, passage.difficulty);
     this.journal.choosePassage(this.stage.label, route, this.time, passage.difficulty);
@@ -1152,30 +1190,32 @@ export class GameSession {
     if (this.stage?.kind !== 'combat') return;
     if (this.remaining[0]?.kind === 'departure' && this.enemies.some(enemy => enemy.kind === 'elon' && enemy.shield === 0)) {
       this.nextStep();
-    } else if (this.enemies.every(enemy => enemy.shield <= 0)) this.beginShieldRecovery(this.stage.id);
+    } else if (this.enemies.every(enemy => enemy.shield <= 0)) {
+      if (this.stage.campaign?.slot === 'final') this.nextStep();
+      else this.beginShieldRecovery(this.stage.id, !this.stage.campaign);
+    }
   }
 
   private beginEarthDeparture(step: DepartureStep): void {
     const rocket = this.enemies.find(enemy => enemy.kind === 'elon' && enemy.shield === 0);
     if (!rocket) throw new Error('The orbital departure requires a defeated rocket.');
     // The rocket's death ends the encounter. Any remaining escorts go dark
-    // with it, and the final room records the exit without adding flight time.
+    // with it, and the story plays after the last scored room has closed.
     this.earthVictory = { age: 0, wreck: { ...this.mathEnemyPosition(rocket), id: rocket.id } };
     this.enemies = [];
     this.shieldOrbs = [];
     this.stage = { kind: 'travel', id: step.id, label: step.label, seconds: 0 };
     this.stageStarted = this.time;
-    this.journal.scoring.open({ id: step.id, label: step.label, mode: 'math-tunnel', grade: this.course.grade }, this.time);
     this.beginDialogue(EARTH_VICTORY);
   }
 
-  private beginShieldRecovery(encounterId: string): void {
+  private beginShieldRecovery(encounterId: string, legacyGate: boolean): void {
     this.enemies = [];
     this.retireUnfiredShots();
     const id = `recovery-${encounterId}`;
     this.stage = {
       kind: 'recovery', id, label: wireText('stage.shieldRecovery'), seconds: RECOVERY_SECONDS,
-      upgradeGate: upgradeGateFor(id),
+      upgradeGate: legacyGate ? upgradeGateFor(id) : undefined,
     };
     // The existing orbital field carries its visible salvage into this pass.
     this.stageStarted = this.time;
@@ -1286,6 +1326,7 @@ export class GameSession {
   }
 
   private finish(reason: RunResult['reason'], bombFailure?: MathFailureReason): void {
+    this.closeFastMathRoom();
     if (this.magneticRace && this.magneticRace.phase !== 'regroup') this.recordSprint(this.magneticRace);
     this.journal.scoring.close(this.time, reason === 'complete');
     this.phase = reason === 'complete' ? 'won' : 'lost';

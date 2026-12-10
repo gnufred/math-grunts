@@ -1,5 +1,6 @@
 import type { BossId } from '../shared/boss-encounters.ts';
-import type { Difficulty, PlayerView, Route, SteeringMode } from '../shared/model.ts';
+import type { Difficulty, FlightMode, PlayerView, Route } from '../shared/model.ts';
+import type { FastMathScore } from '../shared/fast-math.ts';
 import type { BossResolution, ModeTotals, PilotStats, RunReport, RunWaypoint, SprintResult } from '../shared/run-report.ts';
 import type { SectionStats } from '../shared/mode-recap.ts';
 import { RunScoring } from './run-scoring.ts';
@@ -29,7 +30,7 @@ export class RunJournal {
   readonly scoring: RunScoring;
   private readonly waypoints: RunWaypoint[] = [];
   private readonly pilots: Map<string, PilotEntry>;
-  private currentMode: SteeringMode | undefined;
+  private currentMode: FlightMode | undefined;
   private modeStartedAt = 0;
   private modeStartedScore = 0;
   private readonly baseline = new Map<string, ModeTotals>();
@@ -39,9 +40,9 @@ export class RunJournal {
     this.scoring = new RunScoring(roomCount);
   }
 
-  get mode(): SteeringMode | undefined { return this.currentMode; }
+  get mode(): FlightMode | undefined { return this.currentMode; }
 
-  enterSection(mode: SteeringMode, at: number, grade: Difficulty): void {
+  enterSection(mode: FlightMode, at: number, grade: Difficulty): void {
     this.currentMode = mode;
     this.modeStartedAt = at;
     this.modeStartedScore = this.scoring.total;
@@ -73,6 +74,14 @@ export class RunJournal {
   }
 
   destroyEnemy(id: string): void { this.entry(id).kills++; }
+  finishFastMath(scores: readonly FastMathScore[]): void {
+    for (const { id, cleared, attempted } of scores) {
+      const pilot = this.entry(id);
+      pilot.correct += cleared;
+      pilot.attempted += attempted;
+      pilot.kills += cleared;
+    }
+  }
   dealDamage(id: string, amount: number): void {
     this.entry(id).damageDealt += amount;
     this.scoring.recordDamage('dealt', amount);

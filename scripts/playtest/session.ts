@@ -52,7 +52,8 @@ interface PlaytestSelection {
   mode: Mode;
   seed: number;
   humanCount: number;
-  route: Route;
+  route: Route | readonly [Route, Route, Route, Route];
+  keepStarterGear?: boolean;
 }
 
 function isMarker(name: string): name is keyof typeof MARKERS {
@@ -85,14 +86,16 @@ export class SessionPlaytest {
   private readonly game: GameSession;
   private readonly loop: SessionLoop;
   private readonly seats: string[];
-  private readonly route: Route;
+  private readonly route: PlaytestSelection['route'];
+  private readonly keepStarterGear: boolean;
   private now = 0;
 
-  constructor({ mode, seed, humanCount, route }: PlaytestSelection) {
+  constructor({ mode, seed, humanCount, route, keepStarterGear = false }: PlaytestSelection) {
     this.game = new GameSession({ seed: () => seed, code: humanCount > 1 ? 'QA2345' : undefined });
     this.loop = new SessionLoop(this.game, this.now);
     this.seats = Array.from({ length: humanCount }, (_, index) => `seat-${index + 1}`);
     this.route = route;
+    this.keepStarterGear = keepStarterGear;
     for (const seat of this.seats) {
       if (!this.game.addPlayer(seat)) throw new Error(`Could not open ${seat}.`);
     }
@@ -168,7 +171,7 @@ export class SessionPlaytest {
     const upgrade = state.upgrade;
     if (upgrade) {
       if (upgrade.canChoose && !upgrade.choice) {
-        const choice = WEAPON_ORDER.find(kind => nextWeaponUpgrade(pilot.weapons, kind, upgrade));
+        const choice = this.keepStarterGear ? undefined : WEAPON_ORDER.find(kind => nextWeaponUpgrade(pilot.weapons, kind, upgrade));
         this.command(id, { type: 'choose-upgrade', gate: upgrade.id, choice: choice ?? 'skip' });
       }
       return;
@@ -184,7 +187,8 @@ export class SessionPlaytest {
       this.command(id, { type: 'drive', ...drive });
       this.command(id, { type: 'blaster', firing });
     } else if (state.stage?.kind === 'fork') {
-      const target = ROUTE_SIDES[this.route] * 6.4;
+      const route = typeof this.route === 'string' ? this.route : this.route[state.track.junctions.length - 1];
+      const target = ROUTE_SIDES[route] * 6.4;
       this.command(id, { type: 'drive', x: clamp((target - pilot.x) * 3, -1, 1), y: 0 });
     } else {
       const drive = tunnelAutopilot(state, pilot, PROFILE);

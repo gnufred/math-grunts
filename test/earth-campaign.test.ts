@@ -3,8 +3,7 @@ import { test } from 'node:test';
 import { expectPresent } from './expect-present.ts';
 import { constrainFlight, flightPoint } from '../src/game/collision.ts';
 import { countRooms, planContract } from '../src/game/course.ts';
-import { difficultyAfterChoice, STARTING_DIFFICULTY } from '../src/game/difficulty.ts';
-import { orbitGradeAfterChoice, ORBIT_START_GRADE } from '../src/game/earth/course.ts';
+import { CourseRoute } from '../src/game/course-route.ts';
 import { OrbitalField } from '../src/game/earth/debris.ts';
 import { quizAnswer } from '../src/game/earth/math.ts';
 import { hitEnemy, makeWave, tickEnemies } from '../src/game/encounter.ts';
@@ -15,7 +14,7 @@ import { GameSession } from '../src/game/session.ts';
 import { planGallery } from '../src/game/side-shooter.ts';
 import { isGalleryBoss, isMathBoss } from '../src/shared/boss-encounters.ts';
 import { EARTH_DEPARTURE_SECONDS } from '../src/shared/earth-victory.ts';
-import type { Difficulty, Route, EnemyKind } from '../src/shared/model.ts';
+import type { Route, EnemyKind } from '../src/shared/model.ts';
 import { SALVAGE_POINTS } from '../src/shared/orbit-salvage.ts';
 import { roomPoints } from '../src/shared/course-score.ts';
 import { STARTING_WEAPON } from '../src/shared/weapons.ts';
@@ -23,21 +22,27 @@ import { STARTING_WEAPON } from '../src/shared/weapons.ts';
 function campaignPatrols(seed: number, format: 'mixed' | 'earth-orbit', pilots: string[], choices: readonly Route[]) {
   const orbit = format === 'earth-orbit';
   const steps = planContract(seed, format);
-  const advance = orbit ? orbitGradeAfterChoice : difficultyAfterChoice;
+  const course = new CourseRoute(seed, orbit);
   const patrols: EnemyKind[] = [];
-  let grade: Difficulty = orbit ? ORBIT_START_GRADE : STARTING_DIFFICULTY;
   let fork = 0;
   let sequence = 0;
   let reinforcements = 0;
   for (const step of steps) {
-    if (step.kind === 'fork') grade = advance(grade, choices[fork++]);
+    if (step.kind === 'dialogue' || step.kind === 'departure' || step.kind === 'finish') continue;
+    const grade = course.gradeFor(step);
+    course.setRoomGrade(grade);
+    const baseGrade = step.campaign?.baseGrade ?? grade;
+    if (step.kind === 'fork') {
+      course.openFork(step, fork * 25);
+      course.lockFork(choices[fork++] === 'pressure' ? 6.4 : -6.4, step.mergeUpgrade);
+    }
     if (step.kind === 'side') {
-      const { patrols: gallery } = planGallery(step.grade ?? grade, pilots.length, seededRandom(seed), step.layout, orbit);
+      const { patrols: gallery } = planGallery(baseGrade, pilots.length, seededRandom(seed), step.layout, orbit);
       assert.deepEqual(gallery.map(({ kind }) => kind).filter(isGalleryBoss), [orbit ? 'recall-relay' : 'repo-tug']);
       patrols.push(...gallery.map(({ kind }) => kind).filter(kind => !isGalleryBoss(kind)));
     }
     if (step.kind === 'combat') {
-      const wave = makeWave(step, pilots, 0, grade, () => ++sequence);
+      const wave = makeWave(step, pilots, 0, grade, () => ++sequence, undefined, baseGrade);
       patrols.push(...wave.map(({ kind }) => kind).filter(kind => !isMathBoss(kind)));
       const initialSize = wave.length;
       for (const enemy of wave) hitEnemy(enemy, enemy.maxShield * 0.3);
@@ -53,7 +58,8 @@ function campaignPatrols(seed: number, format: 'mixed' | 'earth-orbit', pilots: 
 
 void test('the paired campaign routes schedule the same number of patrols and reinforcements for every squad size', () => {
   const routes = ['bypass', 'pressure'] as const;
-  const choices = routes.flatMap(first => routes.flatMap(second => routes.map(third => [first, second, third, first])));
+  const choices = routes.flatMap(first => routes.flatMap(second => routes.flatMap(third =>
+    routes.map(fourth => [first, second, third, fourth]))));
   // Together these seeds draw all six Gallery layouts in both campaigns.
   for (const seed of [1, 2, 3, 6, 9, 10, 18, 34]) {
     const seats = ['vesper', 'tali', 'wrench', 'general'];
@@ -63,12 +69,8 @@ void test('the paired campaign routes schedule the same number of patrols and re
         const levelOne = campaignPatrols(seed, 'mixed', pilots, path);
         assert.deepEqual(campaignPatrols(seed, 'earth-orbit', pilots, path), levelOne, `${seed} / ${crew} / ${path.join(', ')}`);
         assert.equal(levelOne.types, 4);
-        assert.equal(levelOne.rooms, 13);
-        if (path.every(route => route === 'bypass')) assert.equal(levelOne.scheduled, 4 + crew * 4);
-        if (path.every(route => route === 'pressure')) {
-          assert.equal(levelOne.scheduled, 4 + crew * 6);
-          assert.equal(levelOne.reinforcements, crew);
-        }
+        assert.equal(levelOne.rooms, 12);
+        assert.equal(levelOne.scheduled, 4 + crew * 5);
       }
     }
   }
@@ -107,25 +109,25 @@ void test('Earth opens the same briefing for both pilots and uses an open flight
   assert.equal(constrainFlight({ x: 0, y: 0 }, { x: 20, y: 9 }, 0, 5, [], 0, 0, false, false, true).hit, false);
 });
 
-void test('Earth holds the station and board meeting stories before opening the next room', () => {
+void test('Earth holds the midpoint station story before opening the shared ISS fork', () => {
   const orbit = new SessionPlaytest({ mode: 'earth', seed: 517, humanCount: 4, route: 'pressure' });
-  for (const [before, after] of [['earth-crossfire', 'earth-station-pass'], ['earth-harvester-line', 'earth-board-meeting']]) {
-    orbit.go(`stage:${before}`);
-    orbit.go('comms');
-    const story = orbit.status();
-    const card = expectPresent(story.dialogue);
-    assert.equal(card.total, 4);
-    orbit.send({ type: 'advance', dialogue: card.id });
-    orbit.step(25);
-    const held = orbit.status();
-    const heldCard = expectPresent(held.dialogue);
-    assert.equal(heldCard.id, card.id);
-    assert.equal(heldCard.ready, 1);
-    assert.deepEqual(held.stage, story.stage);
-    assert.deepEqual(held.score, story.score);
-    assert.equal(held.time, story.time);
-    orbit.go(`stage:${after}`);
-  }
+  orbit.go('room:7');
+  orbit.go('comms');
+  const story = orbit.status();
+  const card = expectPresent(story.dialogue);
+  assert.equal(card.total, 4);
+  assert.equal(story.score?.completed, 7);
+  orbit.send({ type: 'advance', dialogue: card.id });
+  orbit.step(25);
+  const held = orbit.status();
+  const heldCard = expectPresent(held.dialogue);
+  assert.equal(heldCard.id, card.id);
+  assert.equal(heldCard.ready, 1);
+  assert.deepEqual(held.stage, story.stage);
+  assert.deepEqual(held.score, story.score);
+  assert.equal(held.time, story.time);
+  orbit.go('room:8');
+  assert.equal(orbit.status().track.junctions.at(-1)?.landmark, 'iss');
 });
 
 void test('an orbit salvage sweep can bank a drifting tag once for the room', () => {
@@ -165,7 +167,7 @@ void test('Number Nerd grades only the chosen option and the finale alternates t
   }
 });
 
-void test('defeating Elon on the pressure route holds course time through the exchange and scored exit', () => {
+void test('defeating Elon banks the twelfth room before the exchange and untimed exit', () => {
   const orbit = new SessionPlaytest({ mode: 'earth', seed: 517, humanCount: 1, route: 'pressure' });
   orbit.go('stage:earth-exit');
   const defeat = orbit.status();
@@ -210,12 +212,12 @@ void test('defeating Elon on the pressure route holds course time through the ex
   const result = expectPresent(orbit.status().result);
   assert.equal(result.reason, 'complete');
   const report = expectPresent(result.report);
-  assert.equal(report.score.completed, 13);
+  assert.equal(report.score.completed, 12);
   assert.equal(result.time, defeat.time);
-  assert.equal(report.score.rooms.at(-2)?.grade, 5);
+  assert.equal(report.score.rooms.at(-1)?.grade, 5);
   const bosses = report.waypoints.filter(entry => entry.kind === 'boss');
-  assert.deepEqual(bosses.map(entry => entry.boss), ['gate-snake', 'recall-relay', 'number-nerd', 'array-marshal', 'elon']);
-  assert.equal(bosses[0].resolution?.outcome, 'passed');
-  assert.ok(bosses[1].resolution);
-  for (const boss of bosses.slice(-3)) assert.equal(boss.resolution?.outcome, 'defeated');
+  assert.deepEqual(bosses.map(entry => entry.boss), ['recall-relay', 'gate-snake', 'number-nerd', 'elon']);
+  assert.equal(bosses[1].resolution?.outcome, 'passed');
+  assert.ok(bosses[0].resolution);
+  for (const boss of bosses.slice(-2)) assert.equal(boss.resolution?.outcome, 'defeated');
 });

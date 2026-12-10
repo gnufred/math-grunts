@@ -1,14 +1,13 @@
-import { ORBIT_ROUTES, orbitGradeAfterChoice } from '../game/earth/course.ts';
+import { ORBIT_ROUTES } from '../game/earth/course.ts';
 import { constrainToTunnel } from '../game/collision.ts';
-import { difficultyAfterChoice, STARTING_DIFFICULTY } from '../game/difficulty.ts';
 import { ROUTE_NAME_KEYS } from '../game/navigation-rooms.ts';
 import { trackDistance } from '../shared/flight-path.ts';
 import { MAX_SHIELD, PILOTS } from '../shared/model.ts';
-import type { Difficulty, JunctionView, PlayerView, Route, Snapshot, StageView } from '../shared/model.ts';
+import type { JunctionView, PlayerView, Route, Snapshot, StageView } from '../shared/model.ts';
 import { ORBS_PER_PILOT, SHIELD_ORB_COLOR, SHIELD_PER_ORB } from '../shared/shield-orbs.ts';
 import { railOffsetAt, routeFromSteering, trackLandmarks } from '../shared/track-layout.ts';
 import { pickupIconMarkup } from './pickup-icons.ts';
-import { requireElement } from './dom.ts';
+import { escapeHtml, requireElement } from './dom.ts';
 import { wireLabel, secondsLabel, t } from './locale.ts';
 import { scoreGradeLabel } from './score-hud.ts';
 
@@ -57,7 +56,7 @@ export class FlightGuide {
     const junction = state.track.junctions.at(-1);
     if (stage.kind === 'fork' && junction?.id === stage.id) {
       const leader = state.players.find(player => player.id === state.leaderId) ?? self;
-      this.fork(stage, junction, leader, leader.id === self.id, state.score?.current?.grade ?? STARTING_DIFFICULTY, Boolean(state.track.orbit));
+      this.fork(stage, junction, leader, leader.id === self.id, Boolean(state.track.orbit));
       return;
     }
     if (stage.kind === 'travel' && !state.track.orbit && junction?.route && state.time < junction.splitAt) {
@@ -81,17 +80,20 @@ export class FlightGuide {
     setLabel(timer, secondsLabel(Math.max(0, seconds), 1));
   }
 
-  private fork(stage: StageView, junction: JunctionView, leader: PlayerView, local: boolean, grade: Difficulty, orbit: boolean): void {
+  private fork(stage: StageView, junction: JunctionView, leader: PlayerView, local: boolean, orbit: boolean): void {
+    const { grades } = junction;
+    if (!grades) { this.hide(); return; }
     const names = orbit ? ORBIT_ROUTES : ROUTE_NAME_KEYS;
-    const nextGrade = orbit ? orbitGradeAfterChoice : difficultyAfterChoice;
-    this.show('fork', `fork:${stage.id}:${leader.id}:${String(local)}:${grade}`, () => `<div class="route-guide-heading">
+    this.show('fork', `fork:${stage.id}:${leader.id}:${String(local)}:${grades.bypass}:${grades.pressure}`, () => `<div class="route-guide-heading">
         <span class="guide-caption">${local ? t('passage.steer') : t('passage.leaderChoice', { name: PILOTS[leader.pilot].name })}</span>
         <span class="route-deadline" role="timer">${t('passage.lockCountdown')} <strong data-route-time data-countdown></strong></span>
       </div>
       <div class="guide-grid">${ROUTES.map(route => `<div class="guide-item" data-route-card="${route}">
         <i>${route === 'bypass' ? t('passage.easier') : t('passage.harder')}</i><b>${t(names[route])}</b>
-        <span class="guide-stat">${scoreGradeLabel(nextGrade(grade, route))}</span>
-        <span>${wireLabel(junction.passages[route].hazardLabel)}</span></div>`).join('')}</div>`);
+        <span class="guide-stat">${scoreGradeLabel(grades[route])}</span>
+        <span>${wireLabel(junction.passages[route].hazardLabel)}</span>
+        ${junction.nextRoom ? `<span>${escapeHtml(wireLabel(junction.nextRoom.label))}${route === 'pressure' && junction.nextRoom.pressure ?
+          ` · ${escapeHtml(wireLabel(junction.nextRoom.pressure))}` : ''}</span>` : ''}</div>`).join('')}</div>`);
     const picked = routeFromSteering(leader.x);
     for (const card of this.root.querySelectorAll<HTMLElement>('[data-route-card]')) {
       const selected = String(card.dataset.routeCard === picked);

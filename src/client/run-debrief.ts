@@ -3,7 +3,7 @@ import { ROUTE_NAME_KEYS } from '../game/navigation-rooms.ts';
 import { JOBS } from '../game/story.ts';
 import { BOSS_NAME_KEYS } from '../shared/boss-encounters.ts';
 import type { CourseScoreReport, ScoredRoom } from '../shared/course-score.ts';
-import type { Difficulty, RunResult, Snapshot, SteeringMode } from '../shared/model.ts';
+import type { Difficulty, FlightMode, RunResult, Snapshot } from '../shared/model.ts';
 import type { RunWaypoint } from '../shared/run-report.ts';
 import { includesMathTunnel } from '../shared/contract-format.ts';
 import type { ContractFormat } from '../shared/contract-format.ts';
@@ -30,7 +30,8 @@ const MODE_NAMES = {
   'math-tunnel': 'mode.mathTunnel',
   'side-shooter': 'mode.sideShooter',
   'magnetic-sprint': 'mode.magneticSprint',
-} as const satisfies Record<SteeringMode, string>;
+  'fast-math': 'mode.fastMath',
+} as const satisfies Record<FlightMode, string>;
 
 export const runDebriefMarkup = `
   <section id="result" class="result heavy-panel" aria-labelledby="result-heading" tabindex="-1" hidden>
@@ -74,7 +75,7 @@ interface RouteRow {
   kind: RunWaypoint['kind'] | 'room' | 'end';
   title: string;
   details?: readonly string[];
-  mode?: SteeringMode;
+  mode?: FlightMode;
   points?: number;
 }
 
@@ -96,7 +97,7 @@ function routeRow(point: RunWaypoint): RouteRow {
   }
 }
 
-function scoredRoomRow(room: ScoredRoom, bosses: readonly BossWaypoint[], orbit: boolean, priorMode?: SteeringMode): RouteRow {
+function scoredRoomRow(room: ScoredRoom, bosses: readonly BossWaypoint[], orbit: boolean, priorMode?: FlightMode): RouteRow {
   const { mode, grade, points, startedAt, endedAt, cleared } = room;
   const title = wireLabel(room.label);
   const modeName = t(MODE_NAMES[mode]);

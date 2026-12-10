@@ -93,10 +93,12 @@ function makeEnemy(id: number, kind: EnemyKind, slot: number, groupSize: number,
 // without multiplying the damage from each attack. Bosses stay single targets
 // and gain health for every intact ship they can threaten.
 export function makeWave(step: CombatStep, pilots: readonly string[], now: number, grade: Difficulty, nextId: () => number,
-  random?: Random): Enemy[] {
+  random?: Random, baseGrade = grade): Enemy[] {
   const { enemy, escort } = step;
-  const groups = [{ kind: enemy, reinforcement: undefined }, ...(escort && grade >= escort.from ? [escort] : [])];
-  const tuning = DIFFICULTIES[grade].combat;
+  const groups = [{ kind: enemy, reinforcement: undefined }, ...(escort && baseGrade >= escort.from ? [escort] : [])];
+  // The chosen route changes the opening between attacks. The room's
+  // planned grade sets the shield, damage and patrol budget.
+  const tuning = { ...DIFFICULTIES[baseGrade].combat, interval: DIFFICULTIES[grade].combat.interval };
   const formation = random ? pick(random, FORMATIONS) : INSPECTION;
   return groups.flatMap(({ kind, reinforcement }, groupIndex) => {
     const copies = isMathBoss(kind) ? 1 : pilots.length;

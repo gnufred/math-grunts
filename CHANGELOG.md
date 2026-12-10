@@ -2,6 +2,13 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 37.0.0
+
+- Both campaigns use a shared twelve-room plan with four upgrade gates, a race, a shooter room, a short Fast Math board, and two dedicated math boss rooms.
+- Pressure routes raise the grade of the chosen passage and its next room. Later rooms resume the campaign’s planned grade.
+- Fast Math banks squad points and returns to the campaign after six targets per pilot or twenty seconds. Flight shields and gear carry through.
+- The campaign redesign uses room protocol 42 and a fresh Normal time record. See the [level design plan](docs/LEVEL-DESIGN.md).
+
 ## 36.0.0
 
 - Fly through the Customs Serpent’s rotating opening in Level 2’s Air Sprint. Clipping the coil costs speed, and a shield orb follows the opening on the far side.

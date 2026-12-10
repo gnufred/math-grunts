@@ -1,7 +1,7 @@
 import { magneticProgress } from '../shared/magnetic-track.ts';
 import { MODE_RECAP_SECONDS } from '../shared/mode-recap.ts';
 import { PILOTS, pilotCanFly } from '../shared/model.ts';
-import type { PlayerView, Snapshot, SteeringMode } from '../shared/model.ts';
+import type { FlightMode, PlayerView, Snapshot } from '../shared/model.ts';
 import { escapeHtml } from './dom.ts';
 import { numberLabel, percentLabel, t, timecode } from './locale.ts';
 import { sectionStatsTable } from './pilot-stats.ts';
@@ -11,10 +11,11 @@ const titles = {
   'math-tunnel': 'mode.mathTunnel',
   'side-shooter': 'mode.sideShooter',
   'magnetic-sprint': 'mode.magneticSprint',
+  'fast-math': 'mode.fastMath',
 } as const;
 
 interface RecapContent {
-  mode: SteeringMode;
+  mode: FlightMode;
   seconds: number;
   remaining: number;
   points: number;
@@ -40,8 +41,9 @@ function contentFor(state: Snapshot): RecapContent | null {
   const recap = state.modeRecap;
   if (recap) {
     const stats = recap.stats;
-    const body = sectionStatsTable(stats.pilots, state.selfId,
-      recap.mode === 'math-tunnel' ? ['math', 'damageDealt', 'damageTaken'] : ['kills', 'damageDealt', 'damageTaken']);
+    const metrics = recap.mode === 'fast-math' ? ['math'] as const :
+      recap.mode === 'math-tunnel' ? ['math', 'damageDealt', 'damageTaken'] as const : ['kills', 'damageDealt', 'damageTaken'] as const;
+    const body = sectionStatsTable(stats.pilots, state.selfId, metrics);
     return { mode: recap.mode, seconds: stats.seconds, remaining: recap.endedAt + MODE_RECAP_SECONDS - state.time, points: stats.points, body };
   }
 

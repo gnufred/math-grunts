@@ -5,8 +5,8 @@ From a checkout with dependencies installed, use the playtest CLI to reach a gam
 ```sh
 npm run --silent qa -- normal --until sprint --json
 npm run --silent qa -- normal --seed 9 --until gallery --json
-npm run --silent qa -- earth --until stage:earth-nerd --json
-npm run --silent qa -- earth --pilots 4 --route pressure --until stage:earth-array --json
+npm run --silent qa -- earth --until room:7 --json
+npm run --silent qa -- earth --pilots 4 --route pressure --until stage:fast-math-burst --json
 npm run --silent qa -- earth --route pressure --until stage:earth-board-meeting --json
 npm run --silent qa -- earth --until stage:earth-exit --interactive
 npm run --silent qa -- math --route pressure --until stage:maintenance-junction-pressure --json
@@ -14,7 +14,7 @@ npm run --silent qa -- race --pilots 2 --until room:5 --json
 npm run --silent qa -- fast-math --until tiles --json
 ```
 
-The default seed is 517. The CLI calls Level 2 `earth`. Use `--seed` and share the seed, mode, pilot count, and checkpoint when recording a repro. `--pilots` selects scripted human seats, with autopilots flying the rest of the crew. Use `room:N` to reach a room by its number. The CLI calls Level 1 `normal`. Room 2 is the Sprint and room 3 is the Gallery. Standalone Gallery and Race advance one grade per room. Use `--route pressure` to progress through the harder branches in Normal or Math Challenges. Run `npm run --silent qa -- --help` for marker names and options.
+The default seed is 517. The CLI calls Level 2 `earth`. Use `--seed` and share the seed, mode, pilot count, and checkpoint when recording a repro. `--pilots` selects scripted human seats, with autopilots flying the rest of the crew. Use `room:N` to reach a room by its number. The CLI calls Level 1 `normal`. In the campaigns, rooms 4 and 6 are the Sprint and Gallery in seeded order. Room 7 is the seeded math miniboss. Standalone Gallery and Race advance one grade per room. Use `--route pressure` to take every right branch. Each campaign right branch affects its own room and the next encounter. In Math Challenges, the grade carries forward. Run `npm run --silent qa -- --help` for marker names and options.
 
 ## Check scoring in each mode
 
@@ -25,7 +25,7 @@ npm run --silent qa -- race --until result --json
 npm run --silent qa -- normal --until result --json
 ```
 
-`score.current` shows the active room’s grade, damage or first finish time, and weighted points. At debrief, `result.roomScores` lists those inputs for every room reached. Compare damage or race time at the same grade when tuning rules across the standalone and mixed contracts.
+`score.current` shows the active room’s base and live grades when planned, damage or first finish time, and weighted points. The Fast Math room reports its cleared targets. At debrief, `result.roomScores` lists those inputs for every room reached. Compare damage or race time at the same grade when tuning rules across the standalone and mixed contracts.
 
 ## Inspect a specific interaction
 

@@ -23,6 +23,7 @@ export function scoreBasisLabel(basis: ScoreBasis): string {
     return basis.firstFinishSeconds === null ? t('score.noFinisher') :
       t('score.firstFinish', { time: timecode(basis.firstFinishSeconds) });
   }
+  if (basis.kind === 'fast-math') return t('score.fastMathBasis', { count: numberLabel(basis.cleared) });
   const damage = basis.dealt || basis.taken ? t('score.damageBasis', { dealt: numberLabel(basis.dealt), taken: numberLabel(basis.taken) }) : '';
   const salvage = basis.salvage ? t('orbit.salvage.scored', { points: numberLabel(basis.salvage) }) : '';
   return [damage, salvage].filter(Boolean).join(' · ');

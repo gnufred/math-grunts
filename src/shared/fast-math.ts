@@ -12,6 +12,9 @@ export type FastMathTier = keyof typeof FAST_MATH_TIERS;
 export const FAST_MATH_SECONDS = 60;
 export const FAST_MATH_TARGETS = 18;
 export const FAST_MATH_MISS_DAMAGE = 25;
+export const CAMPAIGN_FAST_MATH_SECONDS = 20;
+export const CAMPAIGN_FAST_MATH_TARGETS = 6;
+export const CAMPAIGN_FAST_MATH_POINTS = 12;
 
 export type FastMathStatus = 'solving' | 'cleared' | 'shield-lost' | 'time-up';
 
@@ -39,6 +42,8 @@ export interface FastMathView {
   scores: FastMathScore[];
   finished: boolean;
   miss: FastMathMiss | null;
+  endsAt: number;
+  targetCount: number;
 }
 
 export function isMatchMode(value: unknown): value is MatchMode {

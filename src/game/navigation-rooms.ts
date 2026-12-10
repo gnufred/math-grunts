@@ -1,4 +1,5 @@
 import { BRANCH_SECONDS, MERGE_EXIT_SECONDS, PORTAL_AFTER_DECISION } from '../shared/flight-path.ts';
+import { campaignPassageGrade } from '../shared/campaign-plan.ts';
 import { wireText } from '../shared/i18n/wire-text.ts';
 import type { WireTextKey } from '../shared/i18n/wire-text.ts';
 import { REPO_CLAMP_KIND } from '../shared/model.ts';
@@ -152,8 +153,10 @@ function planPassage(fork: ForkStep, grade: Difficulty, route: Route, room: (typ
 export function planJunction(fork: ForkStep, current: Difficulty, previous: PassagePlan['layout'] | undefined,
   seed: number): Record<Route, PassagePlan> {
   const random = randomFor(seed, `navigation:${fork.id}:rooms`);
-  const bypass = difficultyAfterChoice(current, 'bypass');
-  const pressure = difficultyAfterChoice(current, 'pressure');
+  const gradeFor = (route: Route) => fork.campaign ?
+    campaignPassageGrade(fork.campaign.baseGrade, route) : difficultyAfterChoice(current, route);
+  const bypass = gradeFor('bypass');
+  const pressure = gradeFor('pressure');
   const rooms = ROOMS.filter(room => room.id !== previous);
   const easy = pick(random, rooms.filter(room => room.firstGrade <= bypass));
   const hard = pick(random, rooms.filter(room => room.firstGrade <= pressure && room !== easy));

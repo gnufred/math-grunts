@@ -11,6 +11,7 @@ export default defineConfig({
         junkYard: fileURLToPath(new URL('./junk-yard/index.html', import.meta.url)),
         legacyShipyard: fileURLToPath(new URL('./shipyard/index.html', import.meta.url)),
         musicGarage: fileURLToPath(new URL('./music-garage/index.html', import.meta.url)),
+        levelDesign: fileURLToPath(new URL('./docs/level-design.html', import.meta.url)),
       },
       output: {
         // The game and its galleries share Three.js core independently of the renderer.

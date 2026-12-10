@@ -121,11 +121,12 @@ export function planGateSnake(difficulty: Difficulty, random: Random): GateSnake
     radiansPerSecond, gapHalfArc };
 }
 
-export function planSprintLayout(station: number, grade: Difficulty, variant: SprintVariant, seed: number, index: number, orbit = false) {
+export function planSprintLayout(station: number, grade: Difficulty, variant: SprintVariant, seed: number, index: number,
+  orbit = false, obstacleGrade = grade) {
   const boss = orbit ? planGateSnake(grade, randomFor(seed, `gate-snake:${index}`)) :
     planSprintSpider(grade, randomFor(seed, `sprint-spider:${index}`));
   const cell = sprintBossCellDistance(boss);
-  const obstacles = magneticObstacles(grade, randomFor(seed, `magnetic-sprint:${index}`), variant)
+  const obstacles = magneticObstacles(obstacleGrade, randomFor(seed, `magnetic-sprint:${index}`), variant)
     .filter(obstacle => {
       if (boss.kind === 'gate-snake') {
         // Clear the steering approach after the first math gate and the
