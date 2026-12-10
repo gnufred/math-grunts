@@ -1,6 +1,6 @@
 # Math progression
 
-The [five-rank weapon plan](docs/WEAPON-SCALING.md) sets the proposed question bounds, gate caps and damage targets for future combat tuning. The rules below describe the current game.
+The [five-rank arithmetic plan](docs/WEAPON-SCALING.md) sets the proposed question bounds and clocks. The [weapon selection and repair-gate plan](docs/WEAPON-AND-REPAIR-PLAN.md) applies them to manual rank changes and the next combat balance pass. The rules below describe the current game.
 
 ## What we took from school math
 

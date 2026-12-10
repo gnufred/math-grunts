@@ -1,5 +1,7 @@
 # Weapon scaling plan
 
+The [weapon selection and repair-gate plan](WEAPON-AND-REPAIR-PLAN.md) uses the arithmetic and clocks below with manual rank changes. This document records the earlier gate caps and damage bonuses.
+
 Set the five weapon ranks now so enemy tuning has a stable reference. Both current campaigns start with Addition Lv. 1 and offer Lv. 2 as a gentle next step. The future third campaign can offer the full ladder. Every gate offers **Firepower +14 · Same questions**, so a pilot can keep familiar arithmetic through the finale.
 
 [Interactive five-rank table](weapon-scaling.html) · [Twelve-room campaign plan](LEVEL-DESIGN.md)

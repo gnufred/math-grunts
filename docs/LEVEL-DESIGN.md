@@ -38,7 +38,7 @@ Fork previews show the resulting grade and multiplier for both lanes. The pressu
 
 The five grade multipliers are ×1.00, ×1.25, ×1.50, ×1.75, and ×2.00. Each room applies its own multiplier once. The historical comparison in the interactive view shows how the old left and right choices carried their grades forward. The future Level 3 curve shows a grade-3 launch and caps the planned finish at grade 5. Its theme, rooms and story are future design work.
 
-For the planned weapon rebalance, use the [five-rank weapon and encounter targets](WEAPON-SCALING.md#balance-adversaries-against-basic-firepower). They set a basic-firepower reference at each gate so every math encounter can be balanced for the same twelve-room course.
+The [weapon selection and repair-gate plan](WEAPON-AND-REPAIR-PLAN.md) proposes four fly-through checkpoints on this course. Its encounter targets use a fixed Lv. 1 shot as the reference for tuning enemy shields and pacing between repairs.
 
 ## Fast Math in a campaign
 
