@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Launch navigation in 34.0.2
+
+The arrows follow the campaign column and the room row. Down from the last level selects Host, and Up from either room button returns to the last level. Focus can scroll a card into view. Using pointer movement for mouse selection keeps a stationary pointer from changing the highlight during that scroll.
+
+Chromium exercised both room actions and native code-field editing in a loopback build. The French menu fit the focused shortcut at 320 pixels, and a simulated gamepad followed the same directions. The standalone Pages build opened Level 2 with the vertical controls.
+
 ## Launch menu in 34.0.1
 
 The launch menu uses the playable campaign list. Chromium showed two cards in English on desktop and in French at 320 pixels. Enter opened the Salvage Run Crew Bay and selecting the second card opened the Orbital Collection Crew Bay.

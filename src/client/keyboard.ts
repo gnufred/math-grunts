@@ -79,8 +79,8 @@ type Axis = readonly [negative: KeyboardAction, positive: KeyboardAction];
 const horizontal: Axis = ['steerLeft', 'steerRight'];
 const vertical: Axis = ['steerDown', 'steerUp'];
 const roll: Axis = ['rollLeft', 'rollRight'];
-export const launchNavigation = horizontal;
 export const gameMenuNavigation = ['menuPrevious', 'menuNext'] as const satisfies Axis;
+export const launchNavigation = { levels: gameMenuNavigation, rooms: horizontal };
 
 interface FlightBindings {
   readonly horizontal: Axis;
@@ -112,6 +112,13 @@ export function bindingKeys(action: KeyboardAction): readonly KeyboardKey[] {
 
 export function matchesBinding(key: KeyboardKey, action: KeyboardAction): boolean {
   return bindingKeys(action).includes(key);
+}
+
+export function launchMenuDirection(key: KeyboardKey): Steering | undefined {
+  const { levels: [up, down], rooms: [left, right] } = launchNavigation;
+  const x = Number(matchesBinding(key, right)) - Number(matchesBinding(key, left));
+  const y = Number(matchesBinding(key, up)) - Number(matchesBinding(key, down));
+  if (x || y) return { x, y };
 }
 
 export function menuFocusStep(key: KeyboardKey): -1 | 1 | undefined {

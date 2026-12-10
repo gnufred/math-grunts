@@ -466,7 +466,13 @@ function sampleController(): void {
     x: pad.buttons.at(14)?.pressed || x < -0.33 ? -1 : pad.buttons.at(15)?.pressed || x > 0.33 ? 1 : 0,
     y: pad.buttons.at(13)?.pressed || y > 0.33 ? -1 : pad.buttons.at(12)?.pressed || y < -0.33 ? 1 : 0,
   };
-  if (ui.bayVisible && !ui.localModalOpen && next.x && next.x !== gamepadDirection.x) ui.shiftLane(next.x);
+  if (ui.bayVisible && !ui.localModalOpen) {
+    const move = {
+      x: next.x === gamepadDirection.x ? 0 : next.x,
+      y: next.y === gamepadDirection.y ? 0 : next.y,
+    };
+    if (move.x || move.y) ui.moveLaunchFocus(move);
+  }
   gamepadDirection = next;
   const rollLeft = pad.buttons.at(4)?.pressed ?? false;
   const rollRight = pad.buttons.at(5)?.pressed ?? false;

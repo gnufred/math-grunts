@@ -669,6 +669,8 @@ kbd {
   .bay { padding: 72px var(--edge) 13px; }
   .bay h1 { font-size: clamp(3.25rem, 15vw, 5rem); }
   .mode-card { padding-inline: 9px; font-size: .9rem; }
+  .mode-deck .mode-card { gap: 4px; }
+  .mode-deck kbd { padding-inline: 2px; }
   .bay-options { gap: 6px; }
   .bay-options .text-button { padding-inline: 9px; }
   .bay-footer { gap: 8px; }

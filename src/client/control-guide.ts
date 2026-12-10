@@ -4,6 +4,7 @@ import { bindingKeys, flightKeyboard, gameMenuNavigation, KEYBOARD_KEYS, launchN
 import type { KeyboardAction, KeyboardKey } from './keyboard.ts';
 import { t } from './locale.ts';
 import type { PlainMessageKey } from '../shared/i18n/translate.ts';
+import { CREW_ROOMS_AVAILABLE } from './site.ts';
 import { INVERTIBLE_MODES } from './vertical-controls.ts';
 import type { VerticalControls } from './vertical-controls.ts';
 
@@ -70,7 +71,10 @@ const guide: Readonly<Record<GuideSection, { title: PlainMessageKey; rows: reado
   menus: {
     title: 'controls.menus',
     rows: [
-      { actions: launchNavigation, label: 'common.select', detail: 'controls.launchNavigation' },
+      { actions: launchNavigation.levels, label: 'controls.launchLevels', detail: 'controls.launchLevelsDetail' },
+      ...(CREW_ROOMS_AVAILABLE ? [
+        { actions: launchNavigation.rooms, label: 'controls.launchRooms', detail: 'controls.launchRoomsDetail' },
+      ] as const : []),
       { actions: ['confirm'], label: 'common.confirm', detail: 'controls.confirmDetail' },
       { actions: gameMenuNavigation, label: 'controls.navigate', detail: 'controls.gameMenuNavigation' },
       { actions: ['focusNext', 'focusPrevious'], label: 'controls.moveFocus', detail: 'controls.moveFocusDetail' },

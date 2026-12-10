@@ -1,6 +1,6 @@
 import type { Snapshot } from '../shared/model.ts';
 import { supportsMathBomb } from '../shared/math-bomb.ts';
-import { isSteeringKey, KEYBOARD_KEYS, launchNavigation, matchesBinding, menuFocusStep, readKeyboardKey, upgradeChoiceForKey } from './keyboard.ts';
+import { isSteeringKey, KEYBOARD_KEYS, launchMenuDirection, matchesBinding, menuFocusStep, readKeyboardKey, upgradeChoiceForKey } from './keyboard.ts';
 import type { KeyboardKey } from './keyboard.ts';
 import type { CockpitUI } from './ui.ts';
 
@@ -68,9 +68,9 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
     }
     const control = event.target instanceof Element ?
       event.target.closest('button, input, textarea, a[href], summary, [contenteditable="true"]') : null;
-    const [left, right] = launchNavigation;
-    if (ui.bayVisible && (matchesBinding(key, left) || matchesBinding(key, right))) {
-      consume(event, () => { ui.shiftLane(matchesBinding(key, left) ? -1 : 1); });
+    const launchDirection = ui.bayVisible ? launchMenuDirection(key) : undefined;
+    if (launchDirection) {
+      consume(event, () => { ui.moveLaunchFocus(launchDirection); });
       return;
     }
     const mode = state?.flightMode ?? 'math-tunnel';

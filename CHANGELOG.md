@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 34.0.2
+
+- Use Up and Down for the stacked campaign cards and Left and Right for the room buttons in the launch menu.
+
 ## 34.0.1
 
 - Remove the Level 3 teaser from the launch menu.

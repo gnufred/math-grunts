@@ -6,7 +6,7 @@ import { FORWARD_SPEED } from '../shared/flight-path.ts';
 import { includesMathTunnel } from '../shared/contract-format.ts';
 import { CODE_PATTERN } from '../shared/protocol.ts';
 import { SPACESUIT_DAMAGE_SCALE, clamp, PILOTS, pilotCanFly, pilotDamageScale, REPO_CLAMP_KIND, RUN_LIMIT } from '../shared/model.ts';
-import type { FlightMode, GameEvent, PlayerView, Snapshot } from '../shared/model.ts';
+import type { FlightMode, GameEvent, PlayerView, Snapshot, Steering } from '../shared/model.ts';
 import { equippedWeapons, STARTING_LOADOUT, WEAPON_DETAILS, weaponDamage } from '../shared/weapons.ts';
 import type { EquippedWeapon } from '../shared/weapons.ts';
 import type { UpgradeChoice } from '../shared/upgrades.ts';
@@ -269,6 +269,7 @@ export class CockpitUI {
   private readonly verticalControls: VerticalControls;
   private readonly elements = new Map<string, HTMLElement>();
   private readonly launchCards: HTMLButtonElement[];
+  private readonly launchLevelCount: number;
   private readonly mathReview: MathReviewPanel;
   private readonly flightGuide: FlightGuide;
   private readonly fastMathHud: FastMathHud;
@@ -307,6 +308,7 @@ export class CockpitUI {
     root.innerHTML = uiTemplate();
     root.querySelectorAll<HTMLElement>('[id]').forEach(element => this.elements.set(element.id, element));
     this.launchCards = [...this.get('bay').querySelectorAll<HTMLButtonElement>('.mode-card')];
+    this.launchLevelCount = this.launchCards.filter(card => card.dataset.action === 'solo').length;
     const languagePicker = this.get('game-language', HTMLSelectElement);
     languagePicker.addEventListener('change', () => {
       if (this.bayVisible) chooseLanguage(languagePicker.value);
@@ -351,7 +353,10 @@ export class CockpitUI {
       this.math.restoreFocus();
     });
     this.launchCards.forEach((card, index) => {
-      card.addEventListener('pointerenter', () => { this.setLane(index); });
+      // Scrolling a keyboard-focused card into view can move another card under a stationary pointer.
+      card.addEventListener('pointermove', () => {
+        if (index !== this.selected) this.setLane(index);
+      });
       card.addEventListener('focus', () => { this.setLane(index); });
     });
     const code = this.get('crew-code', HTMLInputElement);
@@ -465,9 +470,16 @@ export class CockpitUI {
     this.actions.lane(this.selected);
   }
 
-  shiftLane(direction: number): void {
-    this.setLane(this.selected + direction);
-    this.launchCards[this.selected].focus({ preventScroll: true });
+  moveLaunchFocus({ x, y }: Steering): void {
+    const focused = this.launchCards.findIndex(card => card === document.activeElement);
+    const current = focused < 0 ? this.selected : focused;
+    const inRoomRow = current >= this.launchLevelCount;
+    let next = current;
+    if (y > 0) next = Math.min(current - 1, this.launchLevelCount - 1);
+    else if (y < 0 && !inRoomRow) next = current + 1;
+    else if (y === 0 && inRoomRow) next = Math.max(this.launchLevelCount, current + x);
+    this.setLane(next);
+    this.launchCards[this.selected].focus();
   }
   chooseLane(): void { this.launchCards[this.selected].click(); }
 

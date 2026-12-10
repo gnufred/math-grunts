@@ -18,7 +18,7 @@ To make Up dive and Down climb, enable **Invert vertical controls** on the **Mat
 - In Fast Math, steer with the arrows and roll with A or D while you solve. Type an answer or press the numbers printed on the tiles to fill the equation from left to right. Press a tile’s number again to remove it. Enter or Space fires when the equation is filled. Use Tab to focus a tile or the Fire button and activate it with Enter or Space. The round clock keeps running through the game menu. Use **Review last answer** in the results for the full solution to your last miss.
 - Press **Escape** to open or close the in-flight menu. Use **↑ / ↓** or **Tab / Shift+Tab** to move between options, and **Enter** or **Space** to choose one. The menu releases held flight inputs. Opening Controls from that menu keeps it underneath the guide. Only the current squad leader can pause or resume a crew.
 - In **Sound**, use Tab to choose a slider, the arrow keys to adjust its level, and Escape to close the panel. Closing Sound or the game menu returns the keyboard to the active answer, Continue, or flight. Any current answer draft is preserved.
-- In the launch bay, use the selection and confirm shortcuts or focus and activate the individual buttons. Use native text entry in the crew-code form. The back shortcut closes the join form and crew dossier, or returns from the crew bay to the launch bay. At debrief, the host can confirm to return the crew to the bay.
+- In the launch bay, use **Up** and **Down** to move between levels. Move down from the last level to reach the room buttons, then use **Left** and **Right** to switch between **Host a room** and **Join a room**. **Up** returns to the levels. Use **Enter** to choose, or use **Tab** to focus any button. The crew-code form uses native text entry. **Escape** closes the join form and crew dossier, or returns from the crew bay to the launch bay. At debrief, the host can confirm to return to the bay.
 - In **Meet the crew**, Tab to the comment and press Space or Enter to read the next one. Focusing the comment with the keyboard pauses its rotation. The Play button resumes it.
 - In the Junk Yard, use Tab to move between controls and Enter or Space to choose a model, camera view, or animation. The narrow layout uses a native model picker.
 
@@ -30,6 +30,8 @@ To make Up dive and Down climb, enable **Invert vertical controls** on the **Mat
 | Seizure Gallery | Stick or D-pad to steer, south button to fire or submit an answer, and west button to use a Math Bomb. | Arrows to steer, Fire for single or held shots, and Math Bomb when carried. |
 | Magnetic Sprint | Move the stick or D-pad left or right to orbit. Bumpers roll. | Orbit arrows and Roll buttons. |
 | Fast Math | Stick or D-pad to steer, bumpers to roll, south button to submit. | Arrows to steer, Roll buttons, and the cockpit's Fire button after filling an answer. |
+
+In the launch bay, move the stick or D-pad in the same directions as the arrow keys. Use the south button to choose.
 
 Use the same mode controls after ejecting into a spacesuit. Type math answers using the keyboard or your device's text input. Switching away from the game releases flight inputs. Release held controller action buttons before resuming with a fresh press.
 
