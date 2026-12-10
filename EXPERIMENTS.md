@@ -2,6 +2,10 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Launch menu in 34.0.1
+
+The launch menu uses the playable campaign list. Chromium showed two cards in English on desktop and in French at 320 pixels. Enter opened the Salvage Run Crew Bay and selecting the second card opened the Orbital Collection Crew Bay.
+
 ## Automatic Magnetic Sprint in 34.0.0
 
 The Sprint uses its original neutral cruise speed for humans and autopilots. Math gates award the temporary burst. Plates and Spider claws slow the pilot they hit, and mines retain their lethal contact. Removing the crew collision sweep lets pilots share a lane without changing each other’s speed or heading.

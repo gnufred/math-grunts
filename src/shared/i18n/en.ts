@@ -108,7 +108,6 @@ export const en = {
   'campaign.levels': 'Campaign levels',
   'campaign.level': 'Level {level}',
   'campaign.salvage': 'Salvage Run',
-  'campaign.upcoming': 'Upcoming',
   'contract.race': 'Race',
   'contract.sideShooter': 'Side shooter',
   'debrief.details': 'Run details',

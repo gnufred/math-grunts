@@ -4,17 +4,11 @@
   display: grid; grid-template-columns: 1fr; gap: 7px;
   padding: 0; margin: 0; list-style: none;
 }
-.campaign-playable .mode-card { width: 100%; min-height: 51px; }
+.campaign-levels .mode-card { width: 100%; min-height: 51px; }
 .campaign-name { display: grid; gap: 3px; }
 .campaign-number { font: 800 .72rem/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
 .campaign-name strong { font-size: clamp(1.02rem, 3.9vw, 1.28rem); line-height: 1.12; }
 .campaign-play { display: flex; align-items: center; gap: 7px; font-size: .88rem; }
-.campaign-upcoming {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap;
-  padding: 9px 13px; border: 1px solid var(--line); border-radius: 4px; background: #211b24eb;
-  color: var(--muted); font-size: .82rem;
-}
-.campaign-upcoming .campaign-number { color: var(--paper); }
 
 .cockpit[data-view="victory"] .screen-tone {
   background: linear-gradient(0deg, #130f19dc, transparent 33%, transparent 76%, #15111a9c);
@@ -40,7 +34,6 @@
 .dialogue[data-victory="true"] .talk-content button { margin: 0; white-space: nowrap; }
 
 @media (max-width: 530px) {
-  .campaign-upcoming { padding: 8px 9px; }
   .campaign-play { font-size: .79rem; }
   .dialogue[data-victory="true"] .talk-content { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 12px; }
   .dialogue[data-victory="true"] .talk-content button { justify-self: end; }

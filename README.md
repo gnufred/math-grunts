@@ -21,7 +21,7 @@ Every run launches all four pilots. Play solo with three autopilots, or bring fr
 
 ## Fly the contract
 
-The launch bay offers **Level 1 · Salvage Run** and **Level 2 · Orbital Collection**. Level 3 is marked **Upcoming**. Use **Mode** in the Crew Bay to choose a standalone mode. The host can switch to or from Fast Math. The squad leader can choose which salvage route to fly. A human flying Vesper leads when available, and the host leads the bay otherwise.
+The launch bay offers **Level 1 · Salvage Run** and **Level 2 · Orbital Collection**. Use **Mode** in the Crew Bay to choose a standalone mode. The host can switch to or from Fast Math. The squad leader can choose which salvage route to fly. A human flying Vesper leads when available, and the host leads the bay otherwise.
 
 | Mode | What you fly |
 |---|---|
