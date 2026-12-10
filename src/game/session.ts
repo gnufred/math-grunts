@@ -10,7 +10,7 @@ import type { GameInput } from '../shared/protocol.ts';
 import { includesMathTunnel } from '../shared/contract-format.ts';
 import type { ContractSelection } from '../shared/contract-format.ts';
 import { isEarthContract, LEVEL_ONE, LEVEL_ONE_OPENING_SECONDS } from '../shared/campaign.ts';
-import { EARTH_DEPARTURE_SECONDS, EARTH_VICTORY_LINE_SECONDS } from '../shared/earth-victory.ts';
+import { EARTH_DEPARTURE_SECONDS } from '../shared/earth-victory.ts';
 import type { EarthVictoryView } from '../shared/earth-victory.ts';
 import { EARTH_BRIEFING, EARTH_STATION, EARTH_VICTORY, ELON_CHALLENGE } from './story/earth.ts';
 import { OrbitalField } from './earth/debris.ts';
@@ -67,7 +67,7 @@ import type { MatchMode } from '../shared/fast-math.ts';
 import { MODE_RECAP_SECONDS } from '../shared/mode-recap.ts';
 import type { ModeRecapView } from '../shared/mode-recap.ts';
 
-const DIALOGUE_AUTO_ADVANCE = 18;
+const TUNNEL_DIALOGUE_SECONDS = 18;
 const MAX_EVENTS = 32;
 const NEUTRAL: Steering = { x: 0, y: 0 };
 const SIDE_TICK = 1 / 30;
@@ -83,7 +83,7 @@ interface Dialogue {
   waited: number;
   ready: Set<string>;
   opening: boolean;
-  timeout: number;
+  autoAdvanceAfter?: number;
 }
 
 interface ActiveBomb {
@@ -328,13 +328,15 @@ export class GameSession {
         return;
       }
     }
-    if (this.phase === 'dialogue' && this.dialogue) {
+    const dialogue = this.dialogue;
+    if (this.phase === 'dialogue' && dialogue) {
       this.revision++;
       // Radio leaves steering live on the held rail. The crew boards their
       // ships at the end of the opening, with launch formation intact.
-      if (!this.dialogue.opening && !victory) this.movePilots(delta);
-      this.dialogue.waited += delta;
-      if (this.dialogueReady() || this.dialogue.waited + 1e-8 >= this.dialogue.timeout) this.advanceDialogue();
+      if (!dialogue.opening && !victory) this.movePilots(delta);
+      dialogue.waited += delta;
+      const autoAdvance = dialogue.autoAdvanceAfter !== undefined && dialogue.waited + 1e-8 >= dialogue.autoAdvanceAfter;
+      if (this.dialogueReady() || autoAdvance) this.advanceDialogue();
       return;
     }
     if (this.phase !== 'flying') return;
@@ -717,22 +719,24 @@ export class GameSession {
     }
     if (next.kind === 'dialogue') {
       if (next.beat === 'earth-launch') {
-        this.beginDialogue(EARTH_BRIEFING, false, 4.25);
+        this.beginDialogue(EARTH_BRIEFING);
         return;
       }
       if (next.beat === 'earth-board') {
-        this.beginDialogue([bossArrival('elon', this.storyRandom)], false, 4.25);
+        this.beginDialogue([bossArrival('elon', this.storyRandom)]);
         return;
       }
       if (next.beat === 'earth-station') {
-        this.beginDialogue(EARTH_STATION, false, 3.65);
+        this.beginDialogue(EARTH_STATION);
         return;
       }
       const lines = next.beat === 'easter-egg' ? getEasterEgg(randomFor(this.course.seed, `easter-egg:${next.id}`)) :
         getExchange(next.beat, this.job, this.course.lastChoice, this.storyRandom);
       // Draw the launch exchange so the same seed still picks the later story cards.
       const opening = next.beat === 'launch' && this.contract.format === LEVEL_ONE.format;
-      this.beginDialogue(opening ? [LEVEL_ONE_BRIEFING] : lines, opening);
+      this.beginDialogue(opening ? [LEVEL_ONE_BRIEFING] : lines, {
+        opening, autoAdvanceAfter: opening ? LEVEL_ONE_OPENING_SECONDS : TUNNEL_DIALOGUE_SECONDS,
+      });
       return;
     }
     if (next.kind === 'departure') {
@@ -891,12 +895,13 @@ export class GameSession {
     if (contacts && this.bombDrop && this.time > previousTime) this.collectBombPod(this.bombDrop, previousTime, contacts);
   }
 
-  private beginDialogue(lines: readonly StoryLine[], opening: boolean, timeout = DIALOGUE_AUTO_ADVANCE): void {
+  private beginDialogue(lines: readonly StoryLine[],
+    { opening = false, autoAdvanceAfter }: { opening?: boolean; autoAdvanceAfter?: number } = {}): void {
     this.phase = 'dialogue';
     this.retireUnfiredShots();
     this.dialogue = {
       id: ++this.serial, lines,
-      index: 0, waited: 0, ready: new Set(), opening, timeout: opening ? LEVEL_ONE_OPENING_SECONDS : timeout,
+      index: 0, waited: 0, ready: new Set(), opening, autoAdvanceAfter,
     };
   }
 
@@ -1145,7 +1150,7 @@ export class GameSession {
     this.stage = { kind: 'travel', id: step.id, label: step.label, seconds: 0 };
     this.stageStarted = this.time;
     this.journal.scoring.open({ id: step.id, label: step.label, mode: 'math-tunnel', grade: this.course.grade }, this.time);
-    this.beginDialogue(EARTH_VICTORY, false, EARTH_VICTORY_LINE_SECONDS);
+    this.beginDialogue(EARTH_VICTORY);
   }
 
   private beginShieldRecovery(encounterId: string): void {

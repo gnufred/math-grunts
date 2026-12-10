@@ -31,10 +31,10 @@ import { ScoreHud, scoreHudMarkup } from './score-hud.ts';
 import { CrewBay, crewBayMarkup } from './crew-bay.ts';
 import { MagneticHud, magneticHudMarkup } from './magnetic-hud.ts';
 import { SideShooterHud, sideShooterHudMarkup } from './side-shooter-hud.ts';
-import { ControlGuide, controlsMarkup, flightKeyHints, keyShortcuts, primaryKey } from './control-guide.ts';
+import { ControlGuide, controlsMarkup, flightKeyHints, keycaps, keyShortcuts, primaryKey } from './control-guide.ts';
 import { bindSoundSettings, soundSettingsMarkup } from './sound-settings.ts';
 import type { SoundChannel } from './sound-preferences.ts';
-import { flightKeyboard, flightSteeringMode } from './keyboard.ts';
+import { flightKeyboard, flightSteeringMode, gameMenuNavigation } from './keyboard.ts';
 import type { VerticalControls } from './vertical-controls.ts';
 import { CREW_ROOMS_AVAILABLE, portraitUrl, SITE_BASE } from './site.ts';
 import {
@@ -236,7 +236,8 @@ function uiTemplate(): string {
       <strong>${t('pause.paused')}</strong>
       <p id="pause-note"></p>
     </aside>
-    <dialog id="game-menu" class="game-menu heavy-panel" aria-labelledby="game-menu-title" aria-describedby="game-menu-status">
+    <dialog id="game-menu" class="game-menu heavy-panel"
+      aria-labelledby="game-menu-title" aria-describedby="game-menu-status game-menu-keys">
       <h2 id="game-menu-title">${t('pause.menu')}</h2>
       <p id="game-menu-status" role="status" hidden></p>
       <button type="button" class="primary" id="game-menu-resume" data-action="close-game-menu" autofocus
@@ -245,6 +246,10 @@ function uiTemplate(): string {
       <button type="button" class="text-button" id="game-controls-help" data-action="show-controls"
         aria-haspopup="dialog" aria-controls="controls-dialog">${t('controls.title')}</button>
       <button type="button" class="text-button menu-exit" data-action="leave">${t('pause.returnToMenu')}</button>
+      <div id="game-menu-keys" class="game-menu-keys">
+        <span>${keycaps(gameMenuNavigation)} ${t('controls.navigate')}</span>
+        <span>${keycaps(['activate'])} ${t('common.select')}</span>
+      </div>
     </dialog>
     ${controlsMarkup}
     ${soundSettingsMarkup}
@@ -419,6 +424,16 @@ export class CockpitUI {
   }
 
   cycleAnswerFocus(step: -1 | 1): boolean { return this.math.cycleFocus(step); }
+
+  moveGameMenuFocus(step: -1 | 1): void {
+    const buttons = [...this.get('game-menu').querySelectorAll<HTMLButtonElement>('button:enabled:not([hidden])')];
+    const focused = buttons.findIndex(button => button === document.activeElement);
+    if (focused === -1) {
+      buttons.at(step === 1 ? 0 : -1)?.focus();
+      return;
+    }
+    buttons[(focused + step + buttons.length) % buttons.length]?.focus();
+  }
 
   showGameMenu(): void {
     if (!this.canOpenGameMenu || this.gameMenuVisible) return;
@@ -608,6 +623,7 @@ export class CockpitUI {
     const canPause = active && !state?.fastMath && Boolean(leader && leader.id === state?.selfId);
     const pause = this.get('game-menu-pause');
     const resume = this.get('game-menu-resume');
+    if (!canPause && document.activeElement === pause) resume.focus();
     pause.hidden = !canPause;
     const pauseIsPrimary = paused && canPause;
     pause.classList.toggle('primary', pauseIsPrimary);
@@ -847,7 +863,9 @@ export class CockpitUI {
     const text = dialogue.advanced ? t('comms.readyCount', { ready: dialogue.ready, total: dialogue.total }) :
       `${t(opening ? 'campaign.skip' : 'common.continue')} ${primaryKey('continue')}`;
     if (button.innerHTML !== text) button.innerHTML = text;
-    if (newCard && (opening || victory) && !dialogue.advanced && !this.flightFocusBlocked()) button.focus({ preventScroll: true });
+    if (newCard && (opening || state.track.orbit) && !dialogue.advanced && !this.flightFocusBlocked()) {
+      button.focus({ preventScroll: true });
+    }
   }
 
   private renderBossIntro(state: Snapshot | null): void {

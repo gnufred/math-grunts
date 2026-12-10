@@ -1,6 +1,6 @@
 import type { Snapshot } from '../shared/model.ts';
 import { supportsMathBomb } from '../shared/math-bomb.ts';
-import { isSteeringKey, KEYBOARD_KEYS, launchNavigation, matchesBinding, readKeyboardKey } from './keyboard.ts';
+import { gameMenuNavigation, isSteeringKey, KEYBOARD_KEYS, launchNavigation, matchesBinding, readKeyboardKey } from './keyboard.ts';
 import type { KeyboardKey } from './keyboard.ts';
 import type { CockpitUI } from './ui.ts';
 
@@ -34,6 +34,14 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
       else if (ui.gameMenuVisible || ui.canOpenGameMenu) {
         consume(event, () => { input.action(ui.gameMenuVisible ? 'close-game-menu' : 'open-game-menu'); });
       } else if (state?.phase === 'lobby') consume(event, () => { input.action('leave'); });
+      return;
+    }
+    if (ui.gameMenuVisible && !ui.controlsVisible) {
+      const [up, down] = gameMenuNavigation;
+      const previous = matchesBinding(key, up) || matchesBinding(key, 'focusPrevious');
+      const next = matchesBinding(key, down) || matchesBinding(key, 'focusNext');
+      if (previous || next) consume(event, () => { ui.moveGameMenuFocus(previous ? -1 : 1); });
+      else if (event.repeat && matchesBinding(key, 'activate')) event.preventDefault();
       return;
     }
     if (ui.localModalOpen || state?.paused) return;

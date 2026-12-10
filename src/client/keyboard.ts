@@ -56,6 +56,8 @@ export const keyboardBindings = {
   confirm: ['enter'],
   activate: ['enter', 'space'],
   back: ['escape'],
+  menuPrevious: ['up'],
+  menuNext: ['down'],
   focusNext: ['tab'],
   focusPrevious: ['shiftTab'],
 } as const satisfies Record<string, readonly KeyboardKey[]>;
@@ -66,6 +68,7 @@ const horizontal: Axis = ['steerLeft', 'steerRight'];
 const vertical: Axis = ['steerDown', 'steerUp'];
 const roll: Axis = ['rollLeft', 'rollRight'];
 export const launchNavigation = horizontal;
+export const gameMenuNavigation = ['menuPrevious', 'menuNext'] as const satisfies Axis;
 
 interface FlightBindings {
   readonly horizontal: Axis;

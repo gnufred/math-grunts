@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 31.1.0
+
+- Navigate the in-flight Escape menu with Up and Down or Tab and Shift+Tab. Use Enter or Space to activate the focused option.
+- Hold the Level 2 flight clock and story cards until each connected pilot presses Continue.
+
 ## 31.0.1
 
 - Rebuild the browser client on `npm start` so it uses the same checkout as the local room server.

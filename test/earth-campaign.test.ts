@@ -14,7 +14,7 @@ import { SessionPlaytest, solvePrompt } from '../scripts/playtest/session.ts';
 import { GameSession } from '../src/game/session.ts';
 import { planGallery } from '../src/game/side-shooter.ts';
 import { isMathBoss } from '../src/shared/boss-encounters.ts';
-import { EARTH_DEPARTURE_SECONDS, EARTH_VICTORY_LINE_SECONDS } from '../src/shared/earth-victory.ts';
+import { EARTH_DEPARTURE_SECONDS } from '../src/shared/earth-victory.ts';
 import type { Difficulty, Route, EnemyKind } from '../src/shared/model.ts';
 import { SALVAGE_POINTS } from '../src/shared/orbit-salvage.ts';
 import { roomPoints } from '../src/shared/course-score.ts';
@@ -84,17 +84,47 @@ void test('Earth opens the same briefing for both pilots and uses an open flight
   assert.equal(first.length, 4);
   assert.deepEqual(session.snapshot('guest').dialogue, first);
   session.command('host', { type: 'advance', dialogue: first.id });
-  session.tick(0.5);
-  assert.equal(expectPresent(session.snapshot('guest').dialogue).index, 0);
-  assert.equal(session.snapshot('guest').time, 0);
-  session.tick(17);
+  session.tick(25);
+  const waiting = session.snapshot('guest');
+  assert.deepEqual(waiting.dialogue, { ...first, ready: 1 });
+  assert.equal(waiting.time, 0);
+  assert.equal(waiting.stage, null);
+  session.command('guest', { type: 'advance', dialogue: first.id });
+  for (let index = 1; index < first.length; index++) {
+    const card = expectPresent(session.snapshot('host').dialogue);
+    assert.equal(card.index, index);
+    session.command('host', { type: 'advance', dialogue: card.id });
+    session.command('guest', { type: 'advance', dialogue: card.id });
+  }
   const entry = session.snapshot('host');
   assert.equal(entry.stage?.id, 'earth-arrival');
+  assert.equal(entry.time, 0);
   assert.equal(entry.score?.current?.grade, 2);
   assert.equal(entry.players[0].weapons.addition, 3);
   assert.equal(entry.track.orbit, true);
   assert.deepEqual(entry.orbitalSalvage, session.snapshot('guest').orbitalSalvage);
   assert.equal(constrainFlight({ x: 0, y: 0 }, { x: 20, y: 9 }, 0, 5, [], 0, 0, false, false, true).hit, false);
+});
+
+void test('Earth holds the station and board meeting stories before opening the next room', () => {
+  const orbit = new SessionPlaytest({ mode: 'earth', seed: 517, humanCount: 4, route: 'pressure' });
+  for (const [before, after] of [['earth-crossfire', 'earth-station-pass'], ['earth-harvester-line', 'earth-board-meeting']]) {
+    orbit.go(`stage:${before}`);
+    orbit.go('comms');
+    const story = orbit.status();
+    const card = expectPresent(story.dialogue);
+    assert.equal(card.total, 4);
+    orbit.send({ type: 'advance', dialogue: card.id });
+    orbit.step(25);
+    const held = orbit.status();
+    const heldCard = expectPresent(held.dialogue);
+    assert.equal(heldCard.id, card.id);
+    assert.equal(heldCard.ready, 1);
+    assert.deepEqual(held.stage, story.stage);
+    assert.deepEqual(held.score, story.score);
+    assert.equal(held.time, story.time);
+    orbit.go(`stage:${after}`);
+  }
 });
 
 void test('an orbit salvage sweep can bank a drifting tag once for the room', () => {
@@ -135,14 +165,14 @@ void test('Number Nerd grades only the chosen option and the finale alternates t
 });
 
 void test('defeating Elon on the pressure route holds course time through the exchange and scored exit', () => {
-  const orbit = new SessionPlaytest({ mode: 'earth', seed: 517, humanCount: 4, route: 'pressure' });
+  const orbit = new SessionPlaytest({ mode: 'earth', seed: 517, humanCount: 1, route: 'pressure' });
   orbit.go('stage:earth-exit');
   const defeat = orbit.status();
   const first = expectPresent(defeat.dialogue);
   assert.equal(first.voice, 'elon');
   assert.equal(first.text, 'Who are you guys?');
   assert.equal(first.textFr, 'Vous êtes qui, vous ?');
-  assert.equal(first.total, 4);
+  assert.equal(first.total, 1);
   const wreck = expectPresent(defeat.earthVictory).wreck;
   assert.ok(wreck.station > 0);
   assert.equal(defeat.enemies.length, 0);
@@ -153,18 +183,24 @@ void test('defeating Elon on the pressure route holds course time through the ex
   assert.equal(orbit.status().dialogue?.id, first.id);
   assert.equal(orbit.status().earthVictory?.age, defeat.earthVictory?.age);
   orbit.send({ type: 'set-paused', paused: false });
-  orbit.step(EARTH_VICTORY_LINE_SECONDS);
+  orbit.step(25);
+  assert.equal(orbit.status().dialogue?.id, first.id);
+  assert.equal(orbit.status().time, defeat.time);
+  orbit.send({ type: 'advance', dialogue: first.id });
   const reply = expectPresent(orbit.status().dialogue);
   assert.equal(reply.speaker, 'vesper');
   assert.equal(reply.text, 'We are Star Gunks!');
   assert.equal(reply.textFr, 'On est les Star Gunks !');
-  orbit.step(EARTH_VICTORY_LINE_SECONDS);
+  orbit.step(25);
+  assert.equal(orbit.status().dialogue?.id, reply.id);
+  assert.equal(orbit.status().earthVictory?.departureAt, undefined);
+  orbit.send({ type: 'advance', dialogue: reply.id });
   const flyout = orbit.status();
   assert.equal(flyout.dialogue, null);
   assert.equal(flyout.time, defeat.time);
   assert.equal(flyout.score?.completed, 12);
   const cueAt = expectPresent(flyout.earthVictory?.departureAt);
-  assert.ok(cueAt >= EARTH_VICTORY_LINE_SECONDS * 2 - 1e-8);
+  assert.equal(cueAt, flyout.earthVictory?.age);
   assert.deepEqual(flyout.players, defeat.players);
   orbit.step(EARTH_DEPARTURE_SECONDS - 0.1);
   assert.equal(orbit.status().result, null);

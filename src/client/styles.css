@@ -574,6 +574,8 @@ kbd {
 .game-menu p { font-size: 0.8rem; color: var(--muted); line-height: 1.35; margin-bottom: 4px; }
 .game-menu button { justify-content: space-between; min-height: 44px; }
 .game-menu .menu-exit { margin-top: 6px; color: #ffd0c7; }
+.game-menu-keys { display: flex; flex-wrap: wrap; gap: 5px 12px; color: var(--muted); font-size: 0.75rem; }
+.game-menu-keys span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 
 .sound-settings {
   width: min(360px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: clamp(14px, 4vw, 22px);

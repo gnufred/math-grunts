@@ -2,6 +2,16 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## In-flight overlays in 31.1.0
+
+### Escape menu
+
+Chromium verified focus wrapping, both activation keys, and focus returning from Controls and to an unfinished equation. In a loopback room, the French pilot could pause and resume as squad leader while the English host skipped the hidden Pause option. The focus ring and shortcut hints fit at 320 pixels.
+
+### Level 2 story
+
+The orbital briefing used to move on after 4.25 seconds per card. The briefing, station, board meeting, and victory exchanges now wait for Continue. Automated tests held these exchanges for 25 seconds at a time. Two Chromium pilots stayed on the same first card past the old timeout and opened Earth Arrival together after acknowledging all four cards.
+
 ## Local production startup in 31.0.1
 
 The checkout's existing `dist/` let Chromium load v0.11.1 while `npm start` reported a v31.0.0 server. Starting from that same directory of browser assets, the updated command rebuilt the client before opening the server. Chromium displayed v31.0.1 and opened the Earth solo lobby.

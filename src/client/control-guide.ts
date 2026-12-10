@@ -1,6 +1,6 @@
 import type { FlightMode, SteeringMode } from '../shared/model.ts';
 import { requireElement } from './dom.ts';
-import { bindingKeys, flightKeyboard, KEYBOARD_KEYS, launchNavigation } from './keyboard.ts';
+import { bindingKeys, flightKeyboard, gameMenuNavigation, KEYBOARD_KEYS, launchNavigation } from './keyboard.ts';
 import type { KeyboardAction, KeyboardKey } from './keyboard.ts';
 import { t } from './locale.ts';
 import type { PlainMessageKey } from '../shared/i18n/translate.ts';
@@ -75,6 +75,7 @@ const guide: Readonly<Record<GuideSection, { title: PlainMessageKey; rows: reado
     rows: [
       { actions: launchNavigation, label: 'common.select', detail: 'controls.launchNavigation' },
       { actions: ['confirm'], label: 'common.confirm', detail: 'controls.confirmDetail' },
+      { actions: gameMenuNavigation, label: 'controls.navigate', detail: 'controls.gameMenuNavigation' },
       { actions: ['focusNext', 'focusPrevious'], label: 'controls.moveFocus', detail: 'controls.moveFocusDetail' },
       { actions: ['activate'], label: 'controls.activateButton', detail: 'controls.activateButtonDetail' },
       { actions: ['back'], label: 'controls.back',
