@@ -33,6 +33,7 @@ import { MagneticHud, magneticHudMarkup } from './magnetic-hud.ts';
 import { SideShooterHud, sideShooterHudMarkup } from './side-shooter-hud.ts';
 import { ControlGuide, controlsMarkup, flightKeyHints, keycaps, keyShortcuts, primaryKey } from './control-guide.ts';
 import { bindSoundSettings, soundSettingsMarkup } from './sound-settings.ts';
+import { bindMultiplayerHelp, multiplayerHelpMarkup } from './multiplayer-help.ts';
 import type { SoundChannel } from './sound-preferences.ts';
 import { flightKeyboard, flightSteeringMode, gameMenuNavigation } from './keyboard.ts';
 import type { VerticalControls } from './vertical-controls.ts';
@@ -104,11 +105,15 @@ function uiTemplate(): string {
         </div>
         <div class="launch-deck">
           ${campaignMarkup}
-          ${CREW_ROOMS_AVAILABLE ? `<div class="mode-deck" role="group" aria-label="${t('launch.online')}">
-            ${onlineModes.map(({ action, name }) => `<button type="button" class="mode-card" data-action="${action}">
+          <div class="mode-deck" role="group" aria-label="${t('launch.online')}">
+            ${CREW_ROOMS_AVAILABLE ? onlineModes.map(({ action, name }) => `<button type="button" class="mode-card" data-action="${action}">
               <span>${name}</span>${primaryKey('confirm')}
-            </button>`).join('')}
-          </div>` : ''}
+            </button>`).join('') : `
+            <button type="button" class="mode-card" id="multiplayer-help-button" data-action="show-multiplayer-help"
+              aria-haspopup="dialog" aria-controls="multiplayer-help">
+              <span>${t('hosting.title')}</span>${primaryKey('confirm')}
+            </button>`}
+          </div>
         </div>
         ${contentWarning}
       </div>
@@ -253,6 +258,7 @@ function uiTemplate(): string {
     </dialog>
     ${controlsMarkup}
     ${soundSettingsMarkup}
+    ${CREW_ROOMS_AVAILABLE ? '' : multiplayerHelpMarkup}
 
     <p id="breakup-status" class="visually-hidden" role="status"></p>
     ${runDebriefMarkup}
@@ -279,6 +285,7 @@ export class CockpitUI {
   private readonly magneticHud: MagneticHud;
   private readonly sideHud: SideShooterHud;
   private readonly controls: ControlGuide;
+  private readonly multiplayerHelp?: HTMLDialogElement;
   private state: Snapshot | null = null;
   private updatedAt = 0;
   private shownTime = 0;
@@ -320,6 +327,10 @@ export class CockpitUI {
     this.sideHud = new SideShooterHud(this.get('side-hud'));
     this.controls = new ControlGuide(this.get('controls-dialog', HTMLDialogElement), verticalControls,
       () => { this.renderVerticalTouchControls(this.state?.flightMode ?? 'math-tunnel'); });
+    if (!CREW_ROOMS_AVAILABLE) {
+      this.multiplayerHelp = this.get('multiplayer-help', HTMLDialogElement);
+      bindMultiplayerHelp(this.multiplayerHelp);
+    }
     const soundSettings = this.get('sound-settings', HTMLDialogElement);
     bindSoundSettings(soundSettings, actions.soundVolume);
     soundSettings.addEventListener('cancel', event => {
@@ -407,7 +418,8 @@ export class CockpitUI {
   get soundSettingsVisible(): boolean { return this.get('sound-settings', HTMLDialogElement).open; }
   get crewDossierVisible(): boolean { return this.crewBay.dossierOpen; }
   get localModalOpen(): boolean {
-    return this.gameMenuVisible || this.controlsVisible || this.soundSettingsVisible || this.crewDossierVisible || this.joinVisible;
+    return Boolean(this.multiplayerHelp?.open) || this.gameMenuVisible || this.controlsVisible ||
+      this.soundSettingsVisible || this.crewDossierVisible || this.joinVisible;
   }
   get mathReviewVisible(): boolean { return this.mathReview.visible; }
   get resultVisible(): boolean { return !this.get('result').hidden || this.fastMathHud.resultVisible; }
@@ -422,6 +434,12 @@ export class CockpitUI {
   }
 
   hideControls(): void { this.controls.close(); }
+
+  showMultiplayerHelp(): void {
+    if (!this.multiplayerHelp || !this.bayVisible || this.localModalOpen) return;
+    this.get('multiplayer-help-button').focus({ preventScroll: true });
+    this.multiplayerHelp.showModal();
+  }
 
   showSoundSettings(): void {
     if (!this.soundSettingsVisible) this.get('sound-settings', HTMLDialogElement).showModal();
@@ -547,6 +565,7 @@ export class CockpitUI {
     this.get('lobby').hidden = view !== 'lobby';
     this.get('flight').hidden = view !== 'flight';
     if (view !== 'bay' && this.joinVisible) this.hideJoin();
+    if (view !== 'bay' && this.multiplayerHelp?.open) this.multiplayerHelp.close();
 
     if (view === 'bay') {
       const best = previousBest();

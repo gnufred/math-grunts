@@ -72,7 +72,8 @@ const guide: Readonly<Record<GuideSection, { title: PlainMessageKey; rows: reado
   menus: {
     title: 'controls.menus',
     rows: [
-      { actions: launchNavigation.levels, label: 'controls.launchLevels', detail: 'controls.launchLevelsDetail' },
+      { actions: launchNavigation.levels, label: 'controls.launchLevels',
+        detail: CREW_ROOMS_AVAILABLE ? 'controls.launchLevelsDetail' : 'controls.launchHostingDetail' },
       ...(CREW_ROOMS_AVAILABLE ? [
         { actions: launchNavigation.rooms, label: 'controls.launchRooms', detail: 'controls.launchRoomsDetail' },
       ] as const : []),

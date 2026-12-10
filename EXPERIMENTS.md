@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Multiplayer hosting guide in 41.1.0
+
+The static launch bay uses the existing build setting for room availability. Its hosting guide links to the latest release so the instructions still work when Pages builds and tagged archives publish on different schedules. The dialog focuses the launch button before opening so the browser restores focus immediately on close.
+
+Chromium verified the full-width button, arrow navigation, Escape, command copying and the French guide at 320 pixels. The documented npm command launched the packaged game. Two browsers shared a room using an HTTPS invite and WebSockets through a loopback proxy that preserved the public host header. The Quick Tunnel command follows Cloudflare’s documented syntax. [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+
 ## Number Nerd’s trivia in 41.0.0
 
 The manual weapon-rank rewrite in 38.0.0 removed the Earth trivia deck and gave Number Nerd regular arithmetic with numbered choices. The cockpit still showed the arithmetic example and a separate field for the choice number. Number Nerd now deals a twelve-card deck with its own seed stream per pilot. The shot uses the equipped rank’s damage and gives 17 seconds to read and choose. The quiz leaves the pilot’s arithmetic practice and family rotation in place.

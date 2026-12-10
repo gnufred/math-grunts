@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 41.1.0
+
+- Add **How to play in multiplayer** to the static launch bay, with English and French steps for running the game server, opening a Cloudflare Quick Tunnel, and inviting friends.
+
 ## 41.0.0
 
 - Restore Number Nerd’s bilingual pop quiz in Level 2. Choose directly with the answer buttons or the number keys 1–3.

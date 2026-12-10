@@ -265,6 +265,9 @@ function action(name: string, value?: string): void {
     case 'show-controls':
       ui.showControls();
       break;
+    case 'show-multiplayer-help':
+      ui.showMultiplayerHelp();
+      break;
     case 'open-game-menu':
       ui.showGameMenu();
       releaseFlightInput();

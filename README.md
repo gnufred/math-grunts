@@ -60,10 +60,16 @@ Grades 1 through 5 multiply the room’s points by **×1.00, ×1.25, ×1.50, ×1
 
 ## Play or host a crew
 
-For online crews, run the game server with Node.js 22.18 or newer. Download the release's `.tgz` archive. From the directory containing the download, replace `VERSION` with the version in the filename and run the following command. [GitHub releases](https://github.com/gnufred/math-grunts/releases)
+For online crews, run the game server with Node.js 22.18 or newer. Download the release's `.tgz` archive. From the directory containing the download, replace `VERSION` with the version in the filename and run this command. [Latest GitHub release](https://github.com/gnufred/math-grunts/releases/latest)
 
 ```sh
-npm exec --yes --package='./gnufred-math-grunts-VERSION.tgz' -- math-grunts
+npm exec --yes --package="./gnufred-math-grunts-VERSION.tgz" -- math-grunts
+```
+
+To play over the internet, install `cloudflared` and run this command in a second terminal on the same computer as the game server. Open the temporary `trycloudflare.com` address it prints and use that address to host the room. Keep both terminals open while you play. The Pages main menu also has these instructions under **How to play in multiplayer**. [Install cloudflared](https://developers.cloudflare.com/tunnel/downloads/) · [Cloudflare Quick Tunnel guide](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+
+```sh
+cloudflared tunnel --url http://127.0.0.1:5173
 ```
 
 Choose **Host a room** from the launch bay. Share a link with **Copy invite**, or tell your crew the six-character code for **Join a room**. The squad leader can select **Level 2 · Orbital Collection** in the Crew Bay. Each guest selects **Ready up** before the host selects **Start run**. [Local launch bay](http://127.0.0.1:5173)
