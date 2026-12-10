@@ -22,11 +22,11 @@ import { SPIDER_CELL_ID } from '../shared/sprint-spider.ts';
 import { targetRoll } from '../shared/ship-roll.ts';
 import { JUNCTION_SECONDS, trackDistance } from '../shared/flight-path.ts';
 import type { RoomConnections } from '../shared/flight-path.ts';
-import { FLIGHT_CENTER_Y, trackLandmarks } from '../shared/track-layout.ts';
+import { FLIGHT_CENTER_Y } from '../shared/track-layout.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
 import { ORBS_PER_PILOT, RECOVERY_SECONDS, SHIELD_PER_ORB, shieldOrbPosition } from '../shared/shield-orbs.ts';
-import { BOMB, bombDropPosition, supportsMathBomb } from '../shared/math-bomb.ts';
-import type { BombDrop, BombHit } from '../shared/math-bomb.ts';
+import { BOMB, supportsMathBomb } from '../shared/math-bomb.ts';
+import type { BombHit } from '../shared/math-bomb.ts';
 import { enemyFlightOffset, firesOrbitMissiles } from '../shared/enemy-flight.ts';
 import { countRooms, planContract } from './course.ts';
 import type { CombatStep, CourseStep, DepartureStep, ForkStep, GalleryStep, SprintStep } from './course.ts';
@@ -41,9 +41,10 @@ import { mathReviewCycle, mathTarget, openMathShot, rearmSolvedShot, resolveMath
 import { gradeShot, makeBombQuestion } from './math.ts';
 import { ORBIT_LOADOUT, weaponDamage, withUpgrade } from '../shared/weapons.ts';
 import type { FailedAnswer, Question } from './math.ts';
-import { weaponGateFor, weaponGatesFor, weaponRowFor } from './pickups.ts';
-import type { WeaponRow } from './pickups.ts';
-import { BOMB_DROP_MAX_AGE, bombPodContact, bombWreckStage, scatterBombPod } from './math-bomb.ts';
+import { nextWeaponUpgrade, UPGRADE_SECONDS } from '../shared/upgrades.ts';
+import type { UpgradeChoice, UpgradeView } from '../shared/upgrades.ts';
+import { upgradeGateFor } from './upgrade-gates.ts';
+import type { UpgradeGate } from './upgrade-gates.ts';
 import { scatterShieldOrbs, scatterSideShieldOrb, shieldOrbContact, ventBossShield } from './shield-recovery.ts';
 import { planGallery, SideShooter } from './side-shooter.ts';
 import type { GalleryDamageEvents, PilotSweep } from './side-shooter.ts';
@@ -72,7 +73,7 @@ const SIDE_TICK = 1 / 30;
 const ROLL_TICK = 1 / 60;
 const EJECTION_CLEARANCE_SECONDS = 0.65;
 type ActiveStage = Exclude<CourseStep, { kind: 'dialogue' | 'fork' | 'finish' | 'departure' }> | (ForkStep & { seconds: number }) |
-  { kind: 'recovery'; id: string; label: string; seconds: number; weaponRow?: WeaponRow };
+  { kind: 'recovery'; id: string; label: string; seconds: number; upgradeGate?: UpgradeGate };
 
 interface Dialogue {
   id: number;
@@ -87,6 +88,17 @@ interface ActiveBomb {
   pilot: CrewPilot;
   question: Question;
   remaining: number;
+}
+
+interface ActiveUpgrade {
+  id: number;
+  gate: UpgradeGate;
+  remaining: number;
+  choices: Map<string, UpgradeChoice>;
+}
+
+function canChooseUpgrade(pilot: CrewPilot): boolean {
+  return pilotCanFly(pilot) && (pilot.connected || !pilot.reserved);
 }
 
 interface SessionOptions {
@@ -141,8 +153,7 @@ export class GameSession {
   private enemies: Enemy[] = [];
   private wavePilots = 1;
   private shieldOrbs: ShieldOrb[] = [];
-  private bombDrop: BombDrop | null = null;
-  private bombWreck: string | null = null;
+  private upgrade: ActiveUpgrade | null = null;
   private bombChallenge: ActiveBomb | null = null;
   private debris: DebrisView[] = [];
   private orbitField?: OrbitalField;
@@ -164,6 +175,7 @@ export class GameSession {
   setConnected(id: string, connected: boolean): boolean {
     if (!this.crew.setConnected(id, connected)) return false;
     this.sideShooter?.releaseFire(id);
+    if (this.upgrade && this.upgradeReady(this.upgrade)) this.finishUpgrade(this.upgrade);
     this.revision++;
     return true;
   }
@@ -201,6 +213,11 @@ export class GameSession {
 
   private applyInput(player: CrewPilot, input: GameInput): RoomErrorKey | undefined {
     const { id } = player;
+    if (input.type === 'choose-upgrade') {
+      this.chooseUpgrade(player, input.gate, input.choice);
+      return;
+    }
+    if (this.upgrade) return;
     if (input.type === 'set-paused') return this.setPaused(player, input.paused);
     if (this.paused) return;
     this.revision++;
@@ -285,12 +302,13 @@ export class GameSession {
     if (this.paused === paused) return;
     this.paused = paused;
     this.revision++;
-    // Discard held axes so a released key cannot steer the ship after the menu closes.
-    if (paused) {
-      for (const member of this.crew.members) {
-        releasePilotInput(member);
-        this.sideShooter?.releaseFire(member.id);
-      }
+    if (paused) this.releaseCrewInput();
+  }
+
+  private releaseCrewInput(): void {
+    for (const member of this.crew.members) {
+      releasePilotInput(member);
+      this.sideShooter?.releaseFire(member.id);
     }
   }
 
@@ -354,6 +372,15 @@ export class GameSession {
 
   private advanceFlight(end: number): void {
     while (this.phase === 'flying' && this.time < end) {
+      if (this.upgrade) {
+        // Spend the selection time on its own clock, then use any remaining tick for flight.
+        const spent = Math.min(end - this.time, this.upgrade.remaining);
+        this.upgrade.remaining -= spent;
+        if (this.upgrade.remaining > 1e-8) return;
+        end -= spent;
+        this.finishUpgrade(this.upgrade);
+        continue;
+      }
       if (this.fastMath) {
         const previous = this.time;
         this.time = this.fastMath.advance(end);
@@ -395,28 +422,32 @@ export class GameSession {
   private flyTo(end: number): void {
     if (!this.stage || this.stage.kind === 'magnetic') return;
     const previousTime = this.time;
-    const before = previousTime - this.stageStarted;
-    this.time = end;
+    const gate = this.gateAhead;
+    const gateAt = gate ? this.stageStarted + gate.at : Infinity;
+    this.time = Math.min(end, gateAt);
     if (this.time >= RUN_LIMIT) {
       this.finish('limit');
       return;
     }
 
-    const age = this.time - this.stageStarted;
-    const row = 'weaponRow' in this.stage ? this.stage.weaponRow : undefined;
-    const previousX = row && before < row.at && age >= row.at ?
-      new Map(this.crew.flying().map(player => [player.id, player.x])) : null;
     this.surveyOrbitalField();
     this.movePilots(this.time - previousTime, previousTime);
     if (this.finishIfWiped()) return;
+    if (gate && this.time === gateAt && this.crew.flight.some(canChooseUpgrade)) {
+      this.upgrade = { id: ++this.serial, gate, remaining: UPGRADE_SECONDS, choices: new Map() };
+      this.releaseCrewInput();
+      return;
+    }
 
     if (this.stage.kind === 'combat') {
       const intro = this.bossIntro;
       // The mid-boss flies into view on the live rail. Open combat once its reveal finishes.
-      if (intro) this.bossIntro = this.time >= this.stageStarted + intro.duration ? undefined : { ...intro, age };
+      if (intro) {
+        this.bossIntro = this.time >= this.stageStarted + intro.duration ?
+          undefined : { ...intro, age: this.time - this.stageStarted };
+      }
       if (!this.bossIntro) this.combatTick();
     } else {
-      if (previousX && row) this.collectAtGateRow(this.stage.id, row, previousX, (row.at - before) / (age - before));
       if (this.time >= this.stageStarted + this.stage.seconds) {
         if (this.stage.kind === 'fork') {
           this.commitRoute();
@@ -544,7 +575,6 @@ export class GameSession {
         const wreck = { ...point, x: 0 };
         this.recordKill(enemy, actorId, wreck, source);
         this.shieldOrbs.push(scatterSideShieldOrb(enemy, wreck, this.time, ++this.serial, this.dropRandom));
-        this.releaseBombPod(wreck);
       },
       bossVent: (id, point) => {
         const position = { ...point, x: 0 };
@@ -572,13 +602,12 @@ export class GameSession {
       shield: fastMath?.scores.find(score => score.id === id)?.shield ?? shield,
     }));
     const stageAge = this.time - this.stageStarted;
-    const weaponRow = this.stage && 'weaponRow' in this.stage ? this.stage.weaponRow : undefined;
+    const gate = this.gateAhead;
     const stage: StageView | null = this.stage && {
       id: this.stage.id, label: this.stage.label,
       age: stageAge,
       duration: 'seconds' in this.stage ? this.stage.seconds : 0,
-      pickups: weaponRow && stageAge < weaponRow.at && player && pilotCanFly(player) ?
-        weaponGatesFor(weaponRow, player.weapons) : [],
+      ...(gate ? { upgradeGateAt: this.stageStarted + gate.at } : {}),
       ...(this.stage.kind === 'recovery' ? { kind: this.stage.kind, orbsCollected } : { kind: this.stage.kind }),
     };
     return {
@@ -594,7 +623,7 @@ export class GameSession {
       enemies: this.fastMath ? this.fastMath.targets(id) :
         this.enemies.filter(enemy => enemy.shield > 0).map(enemy => viewEnemy(enemy, targets, this.time)),
       shieldOrbs: player?.inSpacesuit || orbsCollected >= ORBS_PER_PILOT ? [] : this.shieldOrbs.filter(orb => !player?.collectedOrbs.has(orb.id)),
-      bombDrop: this.bombDrop, bombChallenge: bomb ? { pilotId: bomb.pilot.id, remaining: bomb.remaining } : null,
+      upgrade: this.upgradeFor(player), bombChallenge: bomb ? { pilotId: bomb.pilot.id, remaining: bomb.remaining } : null,
       question: this.fastMath ? this.fastMath.prompt(id) : bomb?.pilot.id === id ? bomb.question.prompt :
         weaponCycle?.mode === 'answering' ? weaponCycle.question.prompt : null,
       mathReview: this.fastMath ? this.fastMath.review(id) : weaponCycle?.mode === 'reviewing' ? weaponCycle.review : null,
@@ -629,8 +658,11 @@ export class GameSession {
     this.revision += this.crew.size - occupied;
     const crew = this.crew.flight;
     if (orbit) for (const pilot of crew) pilot.weapons = ORBIT_LOADOUT;
+    if (!fastMath && this.contract.format === 'side-shooter') {
+      const leader = this.crew.get(this.leaderId);
+      if (leader) leader.bomb = true;
+    }
     this.resetRun(new CourseRoute(seed, orbit), new RunJournal(crew, countRooms(plan)));
-    if (!fastMath) this.bombWreck = bombWreckStage(seed, this.contract.format);
     // Keep dialogue on its own stream so another math attempt can't change
     // the story we already committed to for this run.
     this.storyRandom = seededRandom(seed ^ 0x85ebca6b);
@@ -689,8 +721,7 @@ export class GameSession {
     this.result = null;
     this.enemies = [];
     this.shieldOrbs = [];
-    this.bombDrop = null;
-    this.bombWreck = null;
+    this.upgrade = null;
     this.bombChallenge = null;
     this.debris = [];
     this.orbitField = undefined;
@@ -703,7 +734,6 @@ export class GameSession {
       this.debris = [];
     }
     if (this.stage?.kind === 'recovery') this.shieldOrbs = [];
-    this.bombDrop = null;
     if (boundary === 'room') this.journal.scoring.close(this.time);
     const next = this.remaining.shift();
     if (!next || next.kind === 'finish') {
@@ -860,11 +890,10 @@ export class GameSession {
   }
 
   private movePilots(seconds: number, previousTime = this.time, sweeps?: Map<string, PilotSweep>): void {
-    const contacts = sweeps ?? (this.bombDrop && this.time > previousTime ? new Map<string, PilotSweep>() : undefined);
     const match = this.fastMath;
     const flying = match ? this.crew.flight.filter(pilot => match.canFly(pilot.id)) : this.crew.flying();
     this.debris = advanceRailCrew(flying, {
-      seconds, previousTime, sweeps: contacts, time: this.time, stageAge: this.time - this.stageStarted,
+      seconds, previousTime, sweeps, time: this.time, stageAge: this.time - this.stageStarted,
       track: this.course.track, grade: this.course.grade, gallery: this.sideShooter, debris: this.debris,
     }, match ? undefined : {
       damage: (pilot, amount, source, impact) => this.damagePilot(pilot, amount, source, impact ? { debrisImpact: impact } : {}),
@@ -878,7 +907,6 @@ export class GameSession {
         }
       },
     });
-    if (contacts && this.bombDrop && this.time > previousTime) this.collectBombPod(this.bombDrop, previousTime, contacts);
   }
 
   private beginDialogue(lines: readonly StoryLine[], autoAdvanceAfter?: number): void {
@@ -930,52 +958,53 @@ export class GameSession {
     this.emit({ type: 'route', route, text: `${wireText(ROUTE_NAME_KEYS[route])} locked` });
   }
 
-  private collectAtGateRow(stageId: string, row: WeaponRow, previousX: ReadonlyMap<string, number>,
-    progress: number): void {
-    // Sample the lateral lane when the gate crosses the ship. A tick can
-    // carry a pilot past the edge of a lane before or after that instant.
-    for (const player of this.crew.flying()) {
-      const startX = previousX.get(player.id) ?? player.x;
-      const crossingX = startX + (player.x - startX) * progress;
-      const gate = weaponGateFor(weaponGatesFor(row, player.weapons), crossingX);
-      if (!gate?.item) continue;
-      const { item } = gate;
-      player.weapons = withUpgrade(player.weapons, item);
-      player.nextWeapon = item.kind;
-      this.emit({
-        type: 'pickup', actorId: player.id,
-        pickup: { stageId, gate: { ...gate, item }, at: this.stageStarted + row.at },
-      });
-    }
+  private get gateAhead(): UpgradeGate | undefined {
+    const gate = this.stage && 'upgradeGate' in this.stage ? this.stage.upgradeGate : undefined;
+    return gate && this.time < this.stageStarted + gate.at ? gate : undefined;
   }
 
-  private releaseBombPod(wreck: RailPoint): void {
-    if (!this.bombWreck || this.stage?.id !== this.bombWreck) return;
-    const station = trackDistance(this.time, this.course.track);
-    this.bombDrop = scatterBombPod(++this.serial, wreck, this.time, station, this.sideShooter !== null);
-    this.bombWreck = null;
+  private chooseUpgrade(pilot: CrewPilot, gateId: number, choice: UpgradeChoice): void {
+    const upgrade = this.upgrade;
+    if (upgrade?.id !== gateId || upgrade.choices.has(pilot.id) || !canChooseUpgrade(pilot)) return;
+    if (choice === 'bomb') {
+      if (!pilot.connected || pilot.bomb) return;
+    } else if (choice !== 'skip' && !nextWeaponUpgrade(pilot.weapons, choice, upgrade.gate)) return;
+    upgrade.choices.set(pilot.id, choice);
+    this.revision++;
+    if (this.upgradeReady(upgrade)) this.finishUpgrade(upgrade);
   }
 
-  private collectBombPod(drop: BombDrop, start: number, sweeps: ReadonlyMap<string, PilotSweep>): void {
-    const marks = trackLandmarks(this.course.track);
-    let winner: CrewPilot | undefined;
-    let first = Infinity;
-    for (const pilot of this.crew.connected()) {
-      const sweep = sweeps.get(pilot.id);
-      if (!pilot.reserved || pilot.bomb || !sweep) continue;
-      const hit = bombPodContact(drop, sweep, start, this.time, marks);
-      if (hit === null || hit >= first) continue;
-      first = hit;
-      winner = pilot;
+  private upgradeReady(upgrade: ActiveUpgrade): boolean {
+    return this.crew.flight.every(pilot => !canChooseUpgrade(pilot) || upgrade.choices.has(pilot.id));
+  }
+
+  private finishUpgrade(upgrade: ActiveUpgrade): void {
+    for (const pilot of this.crew.flight) {
+      const choice = upgrade.choices.get(pilot.id);
+      if (!choice || choice === 'skip') continue;
+      const item = choice === 'bomb' ? choice : nextWeaponUpgrade(pilot.weapons, choice, upgrade.gate);
+      if (!item) continue;
+      if (item === 'bomb') pilot.bomb = true;
+      else {
+        pilot.weapons = withUpgrade(pilot.weapons, item);
+        pilot.nextWeapon = item.kind;
+      }
+      this.emit({ type: 'upgrade', actorId: pilot.id, upgrade: { at: this.time, item } });
     }
-    if (winner) {
-      this.bombDrop = null;
-      winner.bomb = true;
-      const at = start + (this.time - start) * first;
-      this.emit({ type: 'bomb-pickup', actorId: winner.id, bombPickup: { at, position: bombDropPosition(drop, at) } });
-    } else if (this.time - drop.releasedAt > BOMB_DROP_MAX_AGE) {
-      this.bombDrop = null;
-    }
+    this.upgrade = null;
+  }
+
+  private upgradeFor(pilot: CrewPilot | undefined): UpgradeView | null {
+    const upgrade = this.upgrade;
+    if (!upgrade) return null;
+    const humans = this.crew.connected().filter(pilotCanFly);
+    const canChoose = pilot !== undefined && canChooseUpgrade(pilot);
+    return {
+      id: upgrade.id, cap: upgrade.gate.cap, initialLevel: upgrade.gate.initialLevel, remaining: upgrade.remaining,
+      canChoose, canStockBomb: canChoose && pilot.connected && !pilot.bomb,
+      choice: pilot ? upgrade.choices.get(pilot.id) ?? null : null,
+      ready: humans.filter(human => upgrade.choices.has(human.id)).length, total: humans.length,
+    };
   }
 
   private collectShieldOrbs(player: CrewPilot, from: FlightPoint, to: FlightPoint, previousTime: number, marks: Landmarks): void {
@@ -1143,7 +1172,7 @@ export class GameSession {
     const id = `recovery-${encounterId}`;
     this.stage = {
       kind: 'recovery', id, label: wireText('stage.shieldRecovery'), seconds: RECOVERY_SECONDS,
-      weaponRow: weaponRowFor(this.course.seed, id),
+      upgradeGate: upgradeGateFor(id),
     };
     // The existing orbital field carries its visible salvage into this pass.
     this.stageStarted = this.time;
@@ -1216,7 +1245,6 @@ export class GameSession {
     this.journal.dealDamage(actorId, damage);
     if (enemy.shield === 0) {
       this.recordKill(enemy, actorId, undefined, source);
-      this.releaseBombPod(this.mathEnemyPosition(enemy));
       const anchor = trackDistance(this.time, this.course.track);
       this.shieldOrbs.push(...scatterShieldOrbs(enemy, this.time, anchor, this.wavePilots, this.dropRandom, () => ++this.serial));
       return damage;
@@ -1264,7 +1292,7 @@ export class GameSession {
     this.bossIntro = undefined;
     this.modeRecap = undefined;
     this.shieldOrbs = [];
-    this.bombDrop = null;
+    this.upgrade = null;
     this.bombChallenge = null;
     if (reason === 'wipe') for (const pilot of this.crew.members) pilot.inSpacesuit = false;
     this.retireUnfiredShots();

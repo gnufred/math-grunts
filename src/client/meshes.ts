@@ -8,10 +8,9 @@ import type { DebrisView, EnemyKind } from '../shared/model.ts';
 import { isMathBoss } from '../shared/boss-encounters.ts';
 import { OrbitalPatrol, satelliteWreck } from './earth/orbit-models.ts';
 import { BossHull } from './boss-meshes.ts';
-import { PICKUP_DETAILS, WEAPON_GATE_REACH } from '../game/pickups.ts';
-import type { PickupItem } from '../shared/model.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
 import { BOMB } from '../shared/math-bomb.ts';
+import { UPGRADE_GATE_COLOR } from '../shared/upgrades.ts';
 import { rollGatePanels } from '../shared/obstacles.ts';
 import { pickupIconTexture } from './pickup-icons.ts';
 import { MINE_RED, MineMesh } from './mine-mesh.ts';
@@ -26,6 +25,7 @@ const orbRing = new TorusGeometry(1, 0.04, 4, 16);
 const jewel = new OctahedronGeometry(1);
 const stone = new DodecahedronGeometry(1, 0);
 const bombRing = new TorusGeometry(1, 0.037, 4, 14);
+const gateRing = new TorusGeometry(1, 0.018, 5, 28);
 
 function matte(color: string | Color): MeshStandardMaterial {
   return new MeshStandardMaterial({ color, roughness: 0.95, flatShading: true });
@@ -95,45 +95,29 @@ export function enemyMesh(kind: EnemyKind): Group {
   return model;
 }
 
-export function pickupMesh(item: PickupItem, showMarkerThroughWingmates = false): Group {
-  const wire = glow(PICKUP_DETAILS[item].color);
+export function upgradeGateMesh(): Group {
   const frame = new Group();
-  if (item === 'bomb') frame.add(part(bombRing, wire, 0, 0, 0, 1.43, 1.47, 0.31));
-  else addUpgradeFrame(frame, wire, item === 'skip');
-  const icon = new Sprite(new SpriteMaterial({
-    map: pickupIconTexture(item), transparent: true, depthWrite: false, toneMapped: false, depthTest: !showMarkerThroughWingmates,
-  }));
-  icon.scale.set(2.18, 2.18, 1);
-  if (showMarkerThroughWingmates) icon.renderOrder = 2;
-  frame.add(icon);
+  const signal = glow(UPGRADE_GATE_COLOR);
+  const width = 8.15;
+  const height = 3.55;
+  frame.add(part(gateRing, signal, 0, 0, 0, width, height, 1.8),
+    part(gateRing, glow('#66846a'), 0, 0, -0.5, width + 0.18, height + 0.15, 2.2));
+  for (const x of [-width, width]) {
+    frame.add(part(box, matte('#444f4e'), x, 0, -0.15, 0.48, 0.95, 0.73),
+      part(box, signal, x, 0, 0.24, 0.18, 0.63, 0.045));
+  }
   return frame;
 }
 
-function addUpgradeFrame(frame: Group, material: MeshBasicMaterial, skip: boolean): void {
-  const halfWidth = WEAPON_GATE_REACH - 0.09;
-  const height = 2.12;
-  const thickness = skip ? 0.047 : 0.082;
-  for (const x of [-halfWidth, halfWidth]) {
-    frame.add(part(box, material, x, 0.65, 0, thickness, height * 2, thickness));
-  }
-  if (!skip) {
-    for (const y of [0.65 - height, 0.65 + height]) {
-      frame.add(part(box, material, 0, y, 0, halfWidth * 2, thickness, thickness));
-    }
-  }
-}
-
-export function bombPodMesh(): Group {
-  const pod = new Group();
-  const casing = part(pipe, matte('#523137'), 0, 0, 0, 0.57, 0.98, 0.57);
-  const collar = part(pipe, glow(BOMB.color), 0, 0, 0, 0.61, 0.14, 0.61);
-  const beacon = part(jewel, glow('#ffcf95'), 0, 0.57, 0, 0.27, 0.26, 0.27);
-  const markerStem = part(pipe, glow('#ffaf91'), 0, 0.96, 0, 0.055, 0.56, 0.055);
-  const marker = pickupMesh('bomb', true);
-  marker.position.y = 1.44;
-  marker.scale.setScalar(0.82);
-  pod.add(casing, collar, beacon, markerStem, marker);
-  return pod;
+export function armedBombMesh(): Group {
+  const frame = new Group();
+  frame.add(part(bombRing, glow(BOMB.color), 0, 0, 0, 1.43, 1.47, 0.31));
+  const icon = new Sprite(new SpriteMaterial({
+    map: pickupIconTexture('bomb'), transparent: true, depthWrite: false, toneMapped: false,
+  }));
+  icon.scale.set(2.18, 2.18, 1);
+  frame.add(icon);
+  return frame;
 }
 
 export function shieldOrbMesh(): Group {

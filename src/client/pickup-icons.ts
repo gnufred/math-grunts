@@ -1,15 +1,13 @@
 import { CanvasTexture, NearestFilter, SRGBColorSpace } from 'three';
-import { PICKUP_DETAILS } from '../game/pickups.ts';
-import type { PickupItem } from '../shared/model.ts';
-import type { EquippedWeapon } from '../shared/weapons.ts';
+import { BOMB } from '../shared/math-bomb.ts';
+import type { EquippedWeapon, WeaponKind } from '../shared/weapons.ts';
 import { WEAPON_DETAILS } from '../shared/weapons.ts';
 import { t } from './locale.ts';
 import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
 
-type PickupIcon = PickupItem | 'shield';
+type PickupIcon = WeaponKind | 'bomb' | 'shield';
 
-// Each silhouette is legible at HUD size. The cockpit and the WebGL gates
-// draw from the same pixels so the lane preview matches the item in flight.
+// The cockpit and the in-flight effects use the same pixel icons.
 const SHAPES: Record<PickupIcon, readonly string[]> = {
   addition: [
     '....##....',
@@ -64,10 +62,6 @@ const SHAPES: Record<PickupIcon, readonly string[]> = {
     '..##....##..',
     '...##..##...',
   ],
-  skip: [
-    '##..##..##',
-    '##..##..##',
-  ],
   bomb: [
     '.............#..',
     '...........#.#..',
@@ -111,7 +105,7 @@ function icon(item: PickupIcon): { url: string; texture: CanvasTexture } {
   canvas.width = canvas.height = 16;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Pickup icon canvas unavailable.');
-  const color = item === 'shield' ? SHIELD_ORB_COLOR : PICKUP_DETAILS[item].color;
+  const color = item === 'shield' ? SHIELD_ORB_COLOR : item === 'bomb' ? BOMB.color : WEAPON_DETAILS[item].color;
   const shape = SHAPES[item];
   const left = Math.floor((canvas.width - shape[0].length) / 2);
   const top = Math.floor((canvas.height - shape.length) / 2);

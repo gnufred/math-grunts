@@ -6,6 +6,8 @@ import { isFastMathTier, isMatchMode } from './fast-math.ts';
 import type { FastMathTier, MatchMode } from './fast-math.ts';
 import { isContractFormat } from './contract-format.ts';
 import type { ContractFormat } from './contract-format.ts';
+import { isUpgradeChoice } from './upgrades.ts';
+import type { UpgradeChoice } from './upgrades.ts';
 
 export interface FlightControls extends Steering {
   roll?: RollDirection;
@@ -23,6 +25,7 @@ export type GameInput =
   | ({ type: 'race-drive' } & MagneticControls)
   | { type: 'blaster'; firing: boolean }
   | { type: 'advance'; dialogue: number }
+  | { type: 'choose-upgrade'; gate: number; choice: UpgradeChoice }
   | { type: 'answer'; question: number; values: string[] }
   | { type: 'continue-math-review'; question: number }
   | { type: 'deploy-bomb' }
@@ -147,6 +150,11 @@ export function parseClientMessage(json: string): ClientMessage | null {
     case 'advance':
       if (typeof message.dialogue === 'number' && Number.isSafeInteger(message.dialogue)) {
         return { type: 'advance', dialogue: message.dialogue };
+      }
+      break;
+    case 'choose-upgrade':
+      if (typeof message.gate === 'number' && Number.isSafeInteger(message.gate) && message.gate > 0 && isUpgradeChoice(message.choice)) {
+        return { type: 'choose-upgrade', gate: message.gate, choice: message.choice };
       }
       break;
     case 'answer':

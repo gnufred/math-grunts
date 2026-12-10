@@ -3,11 +3,10 @@ import { test } from 'node:test';
 import { GameSession } from '../src/game/session.ts';
 import { countRooms, planContract } from '../src/game/course.ts';
 import type { ContractFormat } from '../src/shared/contract-format.ts';
-import { STARTING_LOADOUT, STARTING_WEAPON, weaponDamage, withUpgrade } from '../src/shared/weapons.ts';
-import { WEAPON_GATE_REACH } from '../src/game/pickups.ts';
+import { STARTING_LOADOUT, STARTING_WEAPON, weaponDamage } from '../src/shared/weapons.ts';
+import type { UpgradeChoice } from '../src/shared/upgrades.ts';
+import { UPGRADE_SECONDS } from '../src/shared/upgrades.ts';
 import { BOMB } from '../src/shared/math-bomb.ts';
-import { bombPodContact } from '../src/game/math-bomb.ts';
-import { flightPoint } from '../src/game/collision.ts';
 import { railOffsetAt, railX, trackLandmarks } from '../src/shared/track-layout.ts';
 import { DIFFICULTIES } from '../src/game/difficulty.ts';
 import { ENEMIES } from '../src/game/encounter.ts';
@@ -77,13 +76,18 @@ type FlightPose = Steering & { roll?: -1 | 0 | 1 };
 
 function until(game: GameSession, predicate: (snap: Snapshot) => boolean,
   options: { size?: number; x?: number; answer?: boolean; pace?: number; pose?: (snap: Snapshot) => FlightPose;
-    avoidSprintMines?: boolean } = {}): Snapshot {
+    avoidSprintMines?: boolean; upgrade?: UpgradeChoice } = {}): Snapshot {
   const size = options.size ?? 1;
   for (let step = 0; step < 6400; step++) {
     const snapshot = game.snapshot(crew[0]);
     if (predicate(snapshot)) return snapshot;
     if (snapshot.result) assert.fail(`Run ended in ${snapshot.stage?.id ?? 'flight'} (${snapshot.result.reason}).`);
     if (snapshot.dialogue) clearDialogue(game, size);
+    if (snapshot.upgrade) {
+      for (const id of crew.slice(0, size)) {
+        game.command(id, { type: 'choose-upgrade', gate: snapshot.upgrade.id, choice: options.upgrade ?? 'skip' });
+      }
+    }
     if (options.answer !== false) {
       for (const id of crew.slice(0, size)) {
         const question = game.snapshot(id).question;
@@ -115,13 +119,6 @@ function flyHardRoutes(state: Snapshot, choices = 'RRRR'): FlightPose {
     const mine = state.debris.find(item => item.kind === 'mine' && state.time > item.at - 1.0 && state.time < item.at + 0.6);
     return { x: 0, y: mine ? (mine.y > 0.3 ? -1.3 : 2.0) : 0 };
   }
-  const loadout = state.players[0].weapons;
-  const gear = stage?.pickups.reduce<typeof stage.pickups[number] | undefined>((best, gate) => {
-    if (!gate.item) return best;
-    return !best?.item || weaponDamage(gate.item, withUpgrade(loadout, gate.item)) >
-      weaponDamage(best.item, withUpgrade(loadout, best.item)) ? gate : best;
-  }, undefined);
-  if (stage && gear && gear.at - stage.age <= 1.45) return { x: gear.x, y: 0 };
   if (stage?.kind !== 'travel') return { x: 0, y: 0 };
   const obstacle = state.debris.find(item => state.time < item.at + (item.kind === 'roll-gate' ? 0.38 : 0.23));
   if (obstacle?.kind === 'mine') return { x: 0, y: obstacle.y < 0 ? 1.7 : 0 };
@@ -424,16 +421,13 @@ void test('leaving releases the seat immediately in the bay and after an active 
   assert.deepEqual(game.snapshot(crew[0]).players.map(player => player.id), [...crew.slice(0, 3), 'next']);
 });
 
-void test('collecting Division three times keeps Addition and strengthens only the Division shots', () => {
+void test('choosing Division three times keeps Addition and adds tougher Division problems', () => {
   const pilot = crew[0];
   const game = start(1, 42, 'math-challenges');
-  function flyToDivision(state: Snapshot): FlightPose {
-    const gate = state.stage?.pickups.find(offer => offer.item?.kind === 'division');
-    return gate ? { x: gate.x, y: 0 } : followBypass(state);
-  }
 
   for (const [level, stageId] of [[1, 'intake'], [2, 'recovery-canteen'], [3, 'recovery-arbitration']] as const) {
-    const collected = until(game, state => pilotIn(state, pilot).weapons.division === level, { pose: flyToDivision });
+    const collected = until(game, state => pilotIn(state, pilot).weapons.division === level,
+      { pose: followBypass, upgrade: 'division' });
     assert.equal(collected.stage?.id, stageId);
     assert.deepEqual(pilotIn(collected, pilot).weapons, { addition: 1, division: level });
     const division = until(game, state => state.question !== null, { pose: followBypass, answer: false });
@@ -779,12 +773,14 @@ void test('a human wall scrape is charged once until the pilot separates', () =>
   const game = start(2);
   clearDialogue(game, 2);
   game.command(crew[0], { type: 'drive', x: -1, y: 0 });
-  for (let i = 0; i < 21; i++) game.tick(0.1);
+  for (let i = 0; i < 20; i++) game.tick(0.1);
   const first = game.snapshot(crew[0]);
   assert.ok(first.debris.some(item => item.kind === 'scrap'));
   assert.equal(first.players[0].shield, 100 - WALL_DAMAGE);
   assert.equal(first.players[1].shield, 100);
   assert.equal(first.events.filter(event => event.source === 'wall').length, 1);
+  until(game, state => state.upgrade !== null, { size: 2 });
+  until(game, state => state.upgrade === null, { size: 2 });
   game.command(crew[0], { type: 'drive', x: 1, y: 0 });
   game.tick(0.22);
   game.command(crew[0], { type: 'drive', x: -1, y: 0 });
@@ -1002,112 +998,98 @@ void test('a late passage barrier stays at its boosted world station and still h
   assert.ok(passed.debris.some(item => item.id === obstacle.id));
 });
 
-void test('two pilots can take different opening upgrades while a third takes the center', () => {
+void test('a shared gate freezes flight while three pilots lock independent choices', () => {
+  const [host, guest, wing] = crew;
   const game = start(3);
   clearDialogue(game, 3);
-  const entry = game.snapshot(crew[0]);
-  const [left, center, right] = expectPresent(entry.stage).pickups;
-  assert.equal(center.item, null);
-  assert.ok(center.at <= 2.1);
-  const lanes = [left, center, right];
-  const expected = lanes.map(gate => gate.item ?
-    { ...STARTING_LOADOUT, [gate.item.kind]: gate.item.level } : STARTING_LOADOUT);
-  const after = until(game, state => {
-    if (state.time > center.at) return true;
-    for (const [index, id] of crew.slice(0, 3).entries()) steer(game, id, lanes[index].x);
-    return false;
-  }, { size: 3 });
+  const approach = game.snapshot(host);
+  const crossing = expectPresent(approach.stage?.upgradeGateAt);
+  game.tick(crossing + 0.2);
 
-  const pickups = after.events.filter(event => event.type === 'pickup');
-  assert.deepEqual(after.players.slice(0, 3).map(player => player.weapons), expected);
-  const humanPickups = pickups.filter(event => crew.slice(0, 3).includes(event.actorId ?? ''));
-  assert.deepEqual(humanPickups.map(event => [event.actorId, event.pickup]), [
-    [crew[0], { stageId: 'intake', at: left.at, gate: left }],
-    [crew[2], { stageId: 'intake', at: right.at, gate: right }],
+  const opened = game.snapshot(host);
+  const gate = expectPresent(opened.upgrade);
+  assert.equal(opened.time, crossing);
+  assert.equal(gate.total, 3);
+  assert.ok(Math.abs(gate.remaining - (UPGRADE_SECONDS - 0.2)) < 1e-8);
+  assert.equal(game.snapshot(guest).upgrade?.id, gate.id);
+  game.command(host, { type: 'choose-upgrade', gate: gate.id - 1, choice: 'priority' });
+  assert.equal(game.snapshot(host).upgrade?.choice, null);
+  game.command(host, { type: 'choose-upgrade', gate: gate.id, choice: 'division' });
+  game.command(host, { type: 'choose-upgrade', gate: gate.id, choice: 'priority' });
+  game.command(host, { type: 'drive', x: 1, y: 1 });
+  game.tick(0.5);
+
+  const held = game.snapshot(host);
+  assert.equal(held.time, crossing);
+  assert.deepEqual(held.debris, opened.debris);
+  assert.deepEqual(held.players, opened.players);
+  assert.deepEqual(held.score, opened.score);
+  assert.equal(held.upgrade?.choice, 'division');
+  assert.equal(game.snapshot(guest).upgrade?.choice, null);
+  assert.equal(game.snapshot(guest).upgrade?.ready, 1);
+
+  game.command(guest, { type: 'choose-upgrade', gate: gate.id, choice: 'multiplication' });
+  game.command(wing, { type: 'choose-upgrade', gate: gate.id, choice: 'skip' });
+  const resumed = game.snapshot(host);
+  assert.equal(resumed.upgrade, null);
+  assert.deepEqual(resumed.players.slice(0, 3).map(pilot => pilot.weapons),
+    [{ addition: 1, division: 1 }, { addition: 1, multiplication: 1 }, STARTING_LOADOUT]);
+  assert.deepEqual(resumed.events.filter(event => event.upgrade && crew.slice(0, 3).includes(event.actorId ?? ''))
+    .map(event => [event.actorId, event.upgrade]), [
+    [host, { at: crossing, item: { kind: 'division', level: 1 } }],
+    [guest, { at: crossing, item: { kind: 'multiplication', level: 1 } }],
   ]);
-  assert.deepEqual(after.stage?.pickups, []);
-  game.tick(0.2);
-  assert.deepEqual(game.snapshot(crew[0]).events.filter(event => event.type === 'pickup'), pickups);
+  game.tick(0.25);
+  assert.ok(game.snapshot(host).time > crossing);
 });
 
-void test('gate eligibility uses the lane at crossing rather than the end of the tick', () => {
+void test('a timeout applies locked choices and leaves the other pilots unchanged', () => {
+  const [host, guest] = crew;
   const game = start(2);
-  clearDialogue(game, 2);
-  const gate = expectPresent(game.snapshot(crew[0]).stage?.pickups[0]);
-  const side = Math.sign(gate.x);
-  const edge = Math.abs(gate.x) - WEAPON_GATE_REACH;
-  // Both positions cross the threshold during the last tick, after the gate.
-  const [first, second] = game.snapshot(crew[0]).players;
-  const placeFirst = side * (edge + 0.30) - first.x;
-  game.command(crew[0], { type: 'drive', x: Math.sign(placeFirst), y: 0 });
-  game.tick(Math.abs(placeFirst) / 8.5);
-  game.command(crew[0], { type: 'drive', x: 0, y: 0 });
-  const placeSecond = side * (edge - 0.27) - second.x;
-  game.command(crew[1], { type: 'drive', x: Math.sign(placeSecond), y: 0 });
-  game.tick(Math.abs(placeSecond) / 8.5);
-  game.command(crew[1], { type: 'drive', x: 0, y: 0 });
-  game.tick(gate.at - 0.025 - game.snapshot(crew[0]).time);
-  game.command(crew[0], { type: 'drive', x: -side, y: 0 });
-  game.command(crew[1], { type: 'drive', x: side, y: 0 });
-  game.tick(0.05);
+  const opened = until(game, state => state.upgrade !== null, { size: 2 });
+  const gate = expectPresent(opened.upgrade);
+  game.command(guest, { type: 'choose-upgrade', gate: gate.id, choice: 'compound' });
+  game.tick(gate.remaining - 0.02);
+  assert.equal(game.snapshot(host).time, opened.time);
+  assert.ok(game.snapshot(host).upgrade);
 
-  const after = game.snapshot(crew[0]);
-  assert.ok(after.players[0].x * side < edge && after.players[1].x * side > edge);
-  const item = expectPresent(gate.item);
-  assert.deepEqual(after.players.slice(0, 2).map(player => player.weapons),
-    [{ ...STARTING_LOADOUT, [item.kind]: item.level }, STARTING_LOADOUT]);
-  assert.deepEqual(after.events.filter(event => event.type === 'pickup' && crew.slice(0, 2).includes(event.actorId ?? ''))
-    .map(event => event.actorId), [crew[0]]);
+  // The portion of the tick after the deadline advances the flight.
+  game.tick(0.22);
+  const resumed = game.snapshot(host);
+  assert.ok(Math.abs(resumed.time - opened.time - 0.2) < 1e-8);
+  assert.equal(resumed.upgrade, null);
+  assert.deepEqual(pilotIn(resumed, host).weapons, STARTING_LOADOUT);
+  assert.deepEqual(pilotIn(resumed, guest).weapons, { addition: 1, compound: 1 });
+  game.command(host, { type: 'choose-upgrade', gate: gate.id, choice: 'division' });
+  assert.deepEqual(pilotIn(game.snapshot(host), host).weapons, STARTING_LOADOUT);
 });
 
-void test('upgrades during Warden recovery account for each cockpit’s previous choice', () => {
-  const game = start(4, 42, 'math-challenges');
-  clearDialogue(game, 4);
-  const [left, , right] = expectPresent(game.snapshot(crew[0]).stage).pickups;
-  const firstLanes = [right.x, 0, left.x, 0];
-  const equipped = until(game, state => {
-    if (state.time > right.at) return true;
-    for (const [index, id] of crew.entries()) steer(game, id, firstLanes[index]);
-    return false;
-  }, { size: 4 });
-  assert.deepEqual(equipped.players.map(player => player.weapons),
-    [{ addition: 1, division: 1 }, STARTING_LOADOUT, { addition: 2 }, STARTING_LOADOUT]);
-
-  const recovery = until(game, state => state.stage?.id === 'recovery-canteen', { size: 4, pose: followBypass });
-  assert.equal(recovery.stage?.duration, RECOVERY_SECONDS);
-  assert.ok(recovery.shieldOrbs.length > 0);
-  const choices = crew.map(id => expectPresent(game.snapshot(id).stage).pickups);
-  assert.deepEqual(choices[0][2].item, { kind: 'division', level: 2 });
-  assert.deepEqual(choices[1][2].item, { kind: 'division', level: 1 });
-  const gates = [choices[0][2], choices[1][2], choices[2][0], choices[3][1]];
-  const next = until(game, state => {
-    if ((state.stage?.age ?? 0) >= gates[0].at) return true;
-    for (const [index, id] of crew.entries()) steer(game, id, gates[index].x);
-    return false;
-  }, { size: 4 });
-  assert.equal(next.stage?.id, 'recovery-canteen');
-  assert.deepEqual(next.players.map(player => player.weapons),
-    [{ addition: 1, division: 2 }, { addition: 1, division: 1 }, { addition: 2, priority: 1 }, STARTING_LOADOUT]);
-  const receipts = next.events.filter(event => event.pickup?.stageId === 'recovery-canteen');
-  assert.deepEqual(receipts.map(event => [event.actorId, event.pickup?.gate]), [
-    [crew[0], gates[0]], [crew[1], gates[1]], [crew[2], gates[2]],
-  ]);
+void test('reconnecting restores a locked gate choice without autopilot replacing it', () => {
+  const [host, guest] = crew;
+  const game = start(2);
+  const gate = expectPresent(until(game, state => state.upgrade !== null, { size: 2 }).upgrade);
+  game.command(guest, { type: 'choose-upgrade', gate: gate.id, choice: 'subtraction' });
+  game.setConnected(guest, false);
+  game.tick(0.5);
+  assert.equal(game.snapshot(host).upgrade?.total, 1);
+  game.setConnected(guest, true);
+  assert.equal(game.snapshot(guest).upgrade?.choice, 'subtraction');
+  game.command(host, { type: 'choose-upgrade', gate: gate.id, choice: 'skip' });
+  assert.equal(game.snapshot(host).upgrade, null);
+  assert.deepEqual(pilotIn(game.snapshot(host), guest).weapons, { addition: 1, subtraction: 1 });
 });
 
-function recoverBomb(game: GameSession, size: number, stocked = (state: Snapshot) => state.players[0].bomb): Snapshot {
-  const drop = expectPresent(until(game, state => state.bombDrop !== null, { size }).bombDrop);
-  return until(game, state => {
-    if (stocked(state)) return true;
-    steer(game, crew[0], drop.landing.x, drop.landing.y);
-    return false;
-  }, { size });
+function stockBombAtGate(game: GameSession, size: number): Snapshot {
+  const gate = expectPresent(until(game, state => state.upgrade !== null, { size }).upgrade);
+  game.command(crew[0], { type: 'choose-upgrade', gate: gate.id, choice: 'bomb' });
+  for (const id of crew.slice(1, size)) game.command(id, { type: 'choose-upgrade', gate: gate.id, choice: 'skip' });
+  return until(game, state => state.upgrade === null, { size });
 }
 
 void test('the shared bomb interrupts regular math and a wrong answer backfires once', () => {
   const game = start(4);
-  const stocked = recoverBomb(game, 4);
-  assert.equal(stocked.bombDrop, null);
-  assert.equal(stocked.events.filter(event => event.bombPickup).length, 1);
+  const stocked = stockBombAtGate(game, 4);
+  assert.equal(stocked.events.filter(event => event.upgrade?.item === 'bomb').length, 1);
   assert.deepEqual(stocked.players.filter(player => player.bomb).map(player => player.id), [crew[0]]);
   const fight = until(game, state => state.stage?.id === 'canteen' && state.question !== null, { size: 4, pose: () => ({ x: 0, y: 0 }) });
   const original = expectPresent(fight.question);
@@ -1160,7 +1142,7 @@ void test('the shared bomb interrupts regular math and a wrong answer backfires 
 
 void test('the bomb fuse expires on its own clock and reconnect reuses its private prompt', () => {
   const game = start(4);
-  recoverBomb(game, 4);
+  stockBombAtGate(game, 4);
   game.command(crew[0], { type: 'deploy-bomb' });
   const opened = game.snapshot(crew[0]);
   const question = expectPresent(opened.question);
@@ -1197,7 +1179,7 @@ void test('the bomb fuse expires on its own clock and reconnect reuses its priva
 
 void test('a successful Math Bomb damages a tunnel boss and scores the damage once', () => {
   const game = start(1);
-  recoverBomb(game, 1);
+  stockBombAtGate(game, 1);
   const fight = until(game, state => state.stage?.id === 'canteen' && state.question !== null,
     { pose: () => ({ x: 0, y: 0 }) });
   const boss = expectPresent(fight.enemies.find(enemy => enemy.kind === 'warden'));
@@ -1221,9 +1203,9 @@ void test('a successful Math Bomb damages a tunnel boss and scores the damage on
 void test('the standalone Gallery suspends blasters and applies the bomb to live patrols and its boss', () => {
   const game = start(4, 517, 'side-shooter');
   game.command(crew[0], { type: 'blaster', firing: true });
-  const stocked = recoverBomb(game, 4, state => state.players.some(pilot => pilot.bomb));
-  const [bomber] = stocked.players.filter(pilot => pilot.bomb);
-  assert.equal(stocked.players.filter(pilot => pilot.bomb).length, 1);
+  const stocked = game.snapshot(crew[0]);
+  const bomber = pilotIn(stocked, stocked.leaderId);
+  assert.deepEqual(stocked.players.filter(pilot => pilot.bomb).map(pilot => pilot.id), [bomber.id]);
   game.command(crew[0], { type: 'blaster', firing: false });
   const fight = until(game, state => Boolean(state.sideShooter?.enemies.some(enemy => enemy.kind === 'repo-tug')) &&
     (state.sideShooter?.enemies.length ?? 0) > 1, { size: 4, pose: () => ({ x: 0, y: 0 }) });
@@ -1252,56 +1234,26 @@ void test('the standalone Gallery suspends blasters and applies the bomb to live
   assert.ok(game.snapshot(crew[0]).time > after.time);
 });
 
-void test('an autopilot crossing the dropped pod leaves it in play for humans', () => {
+void test('disconnected seats and autopilots leave the Math Bomb choice to connected human pilots', () => {
   const [host, guest] = crew;
-  const game = start(2, 1, 'side-shooter');
-  game.command(guest, { type: 'blaster', firing: true });
-  let before = until(game, state => {
-    if (state.bombDrop) return true;
-    steer(game, host, 0, -2.15);
-    return false;
-  }, { size: 2 });
-  game.command(guest, { type: 'blaster', firing: false });
-  const pod = expectPresent(before.bombDrop);
-  const marks = trackLandmarks(before.track);
-  const point = (state: Snapshot, time = state.time) => {
-    const lead = expectPresent(state.sideShooter?.pilots.find(pilot => pilot.id === guest)).lead;
-    return flightPoint(pilotIn(state, guest), trackDistance(time, state.track) + lead, marks);
-  };
-
-  const tick = 0.03;
-  for (let step = 0; step < 100; step++) {
-    steer(game, host, 0, -2.15);
-    const from = point(before);
-    const pilot = pilotIn(before, guest);
-    const near = before.time + tick * 2;
-    const projected = { from, to: point(before, near), inSpacesuit: pilot.inSpacesuit };
-    if (pilot.connected) {
-      // Hand the cockpit to autopilot just before its next pass through the pod.
-      if (bombPodContact(pod, projected, before.time, near, marks) !== null) assert.ok(game.setConnected(guest, false));
-      else steer(game, guest, 0, pod.landing.y);
-    }
-    game.tick(tick);
-    const after = game.snapshot(host);
-    const sweep = { from, to: point(after), inSpacesuit: pilot.inSpacesuit };
-    if (bombPodContact(pod, sweep, before.time, after.time, marks) !== null) {
-      const bot = pilotIn(after, guest);
-      assert.ok(bot.autopilot);
-      assert.equal(bot.bomb, false);
-      assert.equal(after.bombDrop?.id, pod.id);
-      return;
-    }
-    before = after;
-  }
-  assert.fail('Expected the disconnected pilot to cross the pod in the Gallery.');
+  const game = start(2);
+  const gate = expectPresent(until(game, state => state.upgrade !== null, { size: 2 }).upgrade);
+  game.setConnected(guest, false);
+  game.tick(0.5);
+  assert.equal(game.snapshot(guest).upgrade?.canChoose, false);
+  assert.equal(game.command(guest, { type: 'choose-upgrade', gate: gate.id, choice: 'bomb' }), 'room.error.pilotDisconnected');
+  game.command(host, { type: 'choose-upgrade', gate: gate.id, choice: 'bomb' });
+  const equipped = game.snapshot(host);
+  assert.equal(equipped.upgrade, null);
+  assert.deepEqual(equipped.players.filter(pilot => pilot.bomb).map(pilot => pilot.id), [host]);
+  assert.deepEqual(pilotIn(equipped, guest).weapons, STARTING_LOADOUT);
 });
 
 void test('a fatal backblast reports the actual shield loss and keeps the cause on the results screen', () => {
   const game = start(4);
-  recoverBomb(game, 4);
-  const low = until(game, snap => snap.stage?.kind === 'combat' && snap.players[0].shield > 0 &&
+  stockBombAtGate(game, 4);
+  const low = until(game, snap => snap.stage?.kind === 'combat' && snap.players[0].shield > 0 && snap.players[0].shield < BOMB.backblast &&
     snap.players.every(pilot => pilot.shield <= BOMB.backblast), { size: 4, answer: false });
-  assert.ok(low.players[0].shield > 0 && low.players[0].shield < BOMB.backblast);
   game.command(crew[0], { type: 'deploy-bomb' });
   const beforeBlast = game.snapshot(crew[0]);
   const armed = beforeBlast.question;
@@ -1347,7 +1299,7 @@ void test('a solo and four-pilot crew can finish a full course and reset run gea
       }
       return flyHardRoutes(state);
     };
-    const options = { size, pose, avoidSprintMines: true };
+    const options = { size, pose, avoidSprintMines: true, upgrade: 'priority' } as const;
     const sprintEntry = until(game, snap => snap.magneticRace?.phase === 'entry', options);
     const opening = expectPresent(sprintEntry.modeRecap);
     assert.equal(opening.mode, 'math-tunnel');
@@ -1501,7 +1453,7 @@ void test('a mine ejects its pilot in all three modes and the crew shares the ra
     const format = mode === 'math-tunnel' ? 'math-challenges' : mode === 'magnetic-sprint' ? 'race' : 'side-shooter';
     const game = start(2, 517, format);
     const entry = until(game, state => mode === 'math-tunnel' ? state.stage?.id === 'property-junction-pressure' :
-      state.score?.current?.grade === 5, { size: 2, pose: flyHardRoutes, avoidSprintMines: true });
+      state.score?.current?.grade === 5, { size: 2, pose: flyHardRoutes, avoidSprintMines: true, upgrade: 'priority' });
     const mine = mode === 'magnetic-sprint' ?
       expectPresent(entry.track.magneticSections?.at(-1)?.obstacles.find(obstacle => obstacle.kind === 'mine')) :
       expectPresent(entry.debris.find(obstacle => obstacle.kind === 'mine'));
@@ -1819,7 +1771,7 @@ void test('a crew shares its seeded layouts and a missed shot cannot reroll the 
         const debris = snap.debris.map(obstacle => ({
           ...obstacle, id: 0, station: 0, at: Number((obstacle.at - start).toFixed(6)),
         }));
-        layouts.set(stage.id, { debris, gear: stage.pickups });
+        layouts.set(stage.id, debris);
       }
       if (stage.id === 'impound' && snap.enemies.length) {
         layouts.set(stage.id, snap.enemies.map(({ kind, x, depth }) => ({ kind, x, depth })));
@@ -1877,12 +1829,12 @@ void test('easier choices remove accumulated hazards one step at a time', () => 
     [DIFFICULTIES[2].mouthWidth, DIFFICULTIES[3].mouthWidth, DIFFICULTIES[2].mouthWidth, DIFFICULTIES[1].mouthWidth]);
 });
 
-void test('the center lane can skip all three upgrades in either Math Tunnel contract', () => {
+void test('the crew can pass all three gates in either Math Tunnel contract', () => {
   for (const format of ['mixed', 'math-challenges'] as const) {
     const game = start(1, 517, format);
     const stops = new Set<string>();
     const done = until(game, state => {
-      if (state.stage?.pickups.length) stops.add(state.stage.id);
+      if (state.upgrade && state.stage) stops.add(state.stage.id);
       if (state.phase !== 'lobby') assert.deepEqual(pilotIn(state, crew[0]).weapons, STARTING_LOADOUT);
       return state.phase === 'won';
     }, { pose: followBypass });

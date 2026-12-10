@@ -273,9 +273,9 @@ kbd {
   flex: 0 0 min(210px, 42%); min-width: 0; display: grid; gap: 5px;
 }
 .loadout { padding: 6px 8px; }
-.loadout[data-pickup] { border-left-width: 3px; border-left-color: var(--pickup-color); }
-.pickup-feedback { color: var(--pickup-color); font-size: .84rem; font-weight: 750; line-height: 1.25; }
-.pickup-feedback:not(:empty) { margin-top: 4px; }
+.loadout[data-upgrade] { border-left-width: 3px; border-left-color: var(--upgrade-color); }
+.upgrade-feedback { color: var(--upgrade-color); font-size: .84rem; font-weight: 750; line-height: 1.25; }
+.upgrade-feedback:not(:empty) { margin-top: 4px; }
 .weapon-list { display: grid; gap: 2px; padding: 0; margin: 0; list-style: none; }
 .weapon-list li {
   display: flex; align-items: center; gap: 4px; padding: 1px 3px; border-left: 2px solid transparent;
@@ -291,11 +291,10 @@ kbd {
 }
 .bomb-control kbd { margin-left: 4px; }
 .bomb-risk { margin-top: 4px; color: #ffd1d5; font-size: .8rem; }
-.bomb-drop-cue { color: #ffb6bf; font-size: .83rem; font-weight: 720; line-height: 1.25; }
 .cockpit:has(#math:not([hidden]), #math-review:not([hidden])) #weapon-stats { display: none; }
 .cockpit:is([data-flight-mode="magnetic-sprint"], [data-flight-mode="fast-math"]) .loadout,
 .cockpit[data-flight-mode="side-shooter"]
-  .loadout:has(#bomb-control[hidden], #bomb-control:disabled):has(#pickup-feedback:empty):has(#bomb-drop-cue[hidden]) { display: none; }
+  .loadout:has(#bomb-control[hidden], #bomb-control:disabled):has(#upgrade-feedback:empty) { display: none; }
 .cockpit[data-flight-mode="side-shooter"] .loadout :is(#weapon-list, #weapon-stats) { display: none; }
 .flight-feedback { padding: 5px 7px; border-left: 2px solid currentColor; background: var(--panel); color: var(--lime); font-size: .84rem; }
 .flight-feedback:empty { display: none; }
@@ -311,13 +310,12 @@ kbd {
   position: absolute; left: 50%; bottom: var(--flight-bottom); transform: translateX(-50%); text-align: center;
   width: min(90%, 550px); display: grid; gap: 5px; padding: 7px; background: #241e28ba;
 }
-.stage-guide[data-guide="gates"] { background: var(--panel); }
-.stage-guide[data-guide="entry"] {
+.stage-guide:is([data-guide="entry"], [data-guide="upgrade"]) {
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 11px;
   width: max-content; max-width: 90%; padding: 8px 13px; border-left: 2px solid var(--lime); background: #241e28e5;
   font: 0.76rem/1.26 var(--mono);
 }
-.stage-guide[data-guide="entry"] strong { color: var(--lime); }
+.stage-guide:is([data-guide="entry"], [data-guide="upgrade"]) strong { color: var(--lime); }
 .stage-guide[data-guide="entry"] .entry-warning { color: #ffba97; }
 .guide-caption { color: var(--paper); font: 0.75rem/1.3 var(--mono); }
 .route-guide-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 10px; }
@@ -329,11 +327,6 @@ kbd {
   background: #342b36ef; border: 1px solid var(--line); border-top: 2px solid var(--rank, #bba8a9);
 }
 .guide-item[data-selected="true"] { background: #414731f0; border-top-color: var(--lime); }
-.guide-item[data-aligned="true"] {
-  background: color-mix(in srgb, var(--rank) 14%, #352b36);
-  border-color: var(--rank);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rank) 38%, transparent);
-}
 .guide-item i { color: var(--rank, var(--muted)); font: 710 0.63rem/1.1 var(--mono); font-style: normal; }
 .guide-item b { display: flex; justify-content: center; align-items: center; gap: 3px; font-size: 0.8rem; }
 .guide-item > span, .stage-guide > span:not(.guide-caption) { font-size: 0.72rem; color: var(--muted); }
@@ -460,7 +453,7 @@ kbd {
   padding: 6px 9px; font-size: 0.8rem; white-space: nowrap;
 }
 .math[data-bomb="true"] .math-guidance p { color: #ffc0c7; }
-.cockpit:has(#math[data-bomb="true"]:not([hidden])) #pickup-feedback { display: none; }
+.cockpit:has(#math[data-bomb="true"]:not([hidden])) #upgrade-feedback { display: none; }
 
 @media (min-width: 800px) {
   .math[data-bomb="true"] { width: min(720px, 74vw); }
@@ -569,6 +562,36 @@ kbd {
 .game-menu .menu-exit { margin-top: 6px; color: #ffd0c7; }
 .game-menu-keys { display: flex; flex-wrap: wrap; gap: 5px 12px; color: var(--muted); font-size: 0.75rem; }
 .game-menu-keys span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+
+.upgrade-menu { width: 445px; max-width: calc(100% - 24px); max-height: calc(100dvh - 24px); padding: 14px; }
+.upgrade-menu[open] { gap: 6px; }
+.upgrade-header, .upgrade-footer { display: flex; justify-content: space-between; align-items: center; gap: 6px 12px; }
+.upgrade-header h2 { font-size: clamp(1.22rem, 5vw, 1.65rem); }
+.upgrade-header strong { color: var(--lime); font: 800 0.9rem/1 var(--mono); white-space: nowrap; }
+.upgrade-menu progress { width: 100%; height: 5px; accent-color: var(--lime); }
+.upgrade-menu p { margin: 0; }
+#upgrade-options { display: grid; gap: 4px; }
+.upgrade-menu .upgrade-option {
+  display: grid; grid-template-columns: max-content 19px minmax(0, 1fr) max-content;
+  grid-template-areas: "key icon name note" "key icon detail detail";
+  align-content: center; gap: 1px 6px; padding: 4px 8px; text-align: start;
+}
+.upgrade-option kbd { grid-area: key; }
+.upgrade-option .pickup-icon { grid-area: icon; width: 17px; height: 17px; }
+.upgrade-name { grid-area: name; font-size: .83rem; line-height: 1.15; }
+.upgrade-detail { grid-area: detail; color: var(--muted); font-size: .68rem; line-height: 1.15; }
+.upgrade-note { grid-area: note; color: var(--lime); font: .71rem/1.1 var(--mono); white-space: nowrap; }
+.upgrade-option:focus { border-color: var(--lime); outline-offset: -2px; }
+.upgrade-option[data-chosen="true"] { border-color: var(--lime); opacity: 1; }
+.upgrade-footer { flex-wrap: wrap; color: var(--muted); }
+.upgrade-footer small { margin-inline-start: auto; }
+
+@media (max-width: 400px), (max-height: 580px) {
+  .upgrade-menu { padding: 10px; }
+  .upgrade-menu[open] { gap: 4px; }
+  .upgrade-menu .upgrade-option { padding-inline: 5px; }
+  .upgrade-menu .game-menu-keys { gap: 4px 8px; }
+}
 
 .sound-settings {
   width: min(360px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: clamp(14px, 4vw, 22px);
@@ -716,12 +739,9 @@ kbd {
   .review-dot-group { gap: 2px; padding: 3px; }
   .equation { grid-template-columns: minmax(0, 1fr) auto minmax(52px, 68px); }
   .stage-guide { padding: 3px; }
-  .flight:has(.stage-guide[data-guide="gates"]:not([hidden]))
-    :is(.bomb-risk, #flight-feedback:not([data-bad="true"])) { display: none; }
   .guide-grid { gap: 3px; }
   .guide-item { padding: 5px 3px; }
   .guide-item b { font-size: 0.7rem; }
-  .stage-guide[data-guide="gates"] .guide-item b { display: grid; justify-items: center; overflow-wrap: anywhere; }
   .cockpit[data-flight-mode="math-tunnel"] .flight-reports:has(.weapon-list li:nth-child(2)) { flex-wrap: wrap; }
   .cockpit[data-flight-mode="math-tunnel"] .left-stack:has(.weapon-list li:nth-child(2)) { flex-basis: 100%; }
   .weapon-list:has(li:nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 5px; }

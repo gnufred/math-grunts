@@ -62,7 +62,6 @@ function cockpit(state: Snapshot) {
     paused: state.paused || undefined,
     route: state.route ?? undefined,
     recap: state.modeRecap?.mode,
-    bombDrop: state.bombDrop ?? undefined,
     bombChallenge: bomb ?? undefined,
     score: score ? {
       total: score.total, cleared: score.completed, rooms: score.roomCount, current: score.current,
@@ -73,7 +72,8 @@ function cockpit(state: Snapshot) {
       points: state.fastMath?.scores.find(score => score.id === pilot.id)?.points,
     })),
     dialogue: state.dialogue ? { id: state.dialogue.id, speaker: state.dialogue.speaker } : undefined,
-    upgradeGates: state.stage?.pickups.length ? state.stage.pickups : undefined,
+    upgradeGateAt: state.stage?.upgradeGateAt,
+    upgrade: state.upgrade ?? undefined,
     prompt: prompt ? { id: prompt.id, weapon: prompt.weapon, expressions: prompt.expressions.length ? prompt.expressions : undefined,
       target: prompt.numberTarget, secondsLeft: rounded(prompt.weapon === 'bomb' && bomb ? bomb.remaining :
         Math.max(0, prompt.deadline - state.time)) } : undefined,

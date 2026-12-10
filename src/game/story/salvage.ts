@@ -1,8 +1,8 @@
 import { line } from './exchange.ts';
 import type { Exchange } from './exchange.ts';
 
-// Every version uncovers the same job fact. The crew may have missed or used
-// the bomb pod, so the exchange can refer to the hardware without assuming it is aboard.
+// Every version uncovers the same job fact. Mentions of the Math Bomb also work
+// when nobody took one at a gate.
 export const salvage: readonly Exchange[] = [
   (job, route) => [
     line('molt', `I found paperwork for the ${job.cargo}. ${job.fraud}`,
@@ -133,8 +133,8 @@ export const salvage: readonly Exchange[] = [
       'Je peux conserver l’erreur.'),
   ],
   job => [
-    line('molt', 'The label on those bomb pods says to show your work. I scraped it off one to see if that counted.',
-      'L’étiquette de ces capsules dit de détailler les calculs. J’en ai gratté une pour voir si ça comptait.'),
+    line('molt', 'The Math Bomb label says to show your work. I spent ten minutes scraping it off to see if that counted.',
+      'L’étiquette de la bombe mathématique dit de détailler les calculs. J’ai passé dix minutes à la gratter pour voir si ça comptait.'),
     line('general', job.fraud,
       job.fr.fraud),
     line('molt', 'I meant on the bomb. You can’t just show me this shit every time I read a warning label.',

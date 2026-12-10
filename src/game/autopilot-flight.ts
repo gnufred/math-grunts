@@ -79,13 +79,10 @@ export function tunnelAutopilot(state: Snapshot, pilot: PlayerView, profile: Fli
       .sort((a, b) => a.station - b.station).at(0);
     if (nearby) aim = nearby;
   }
-  const offers = stage?.pickups.filter(gate => gate.item !== null && gate.at > stage.age && gate.at - stage.age <= 1.45) ?? [];
-  const pickup = offers.find(gate => Math.sign(gate.x) === Math.sign(FORMATION[pilot.pilot].x)) ?? offers.at(0);
   // Choose a steady lane even when the nearest repair orb changes sides.
   const scrap = pilot.shield > 74 && state.orbitalSalvage?.find(target => target.station > station &&
     target.station - station < 27 && Math.abs(target.x - aim.x) < 2.25);
   if (scrap) aim = scrap;
-  if (pickup) aim = { x: pickup.x, y: aim.y };
   return steerAroundDebris(state, pilot, aim, station, speed, profile);
 }
 

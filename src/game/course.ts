@@ -8,7 +8,7 @@ import { SIDE_SECONDS } from '../shared/side-shooter.ts';
 import { GALLERY_VARIANTS } from './gallery-layouts.ts';
 import type { GalleryVariant } from './gallery-layouts.ts';
 import { planIntake } from './navigation-rooms.ts';
-import type { WeaponRow } from './pickups.ts';
+import type { UpgradeGate } from './upgrade-gates.ts';
 import { integer, randomFor } from './random.ts';
 import { SPRINT_VARIANTS } from './sprint-layouts.ts';
 import type { SprintVariant } from './sprint-layouts.ts';
@@ -19,7 +19,7 @@ export interface TravelStep {
   id: string;
   label: string;
   seconds: number;
-  weaponRow?: WeaponRow;
+  upgradeGate?: UpgradeGate;
   debris?: DebrisPlacement[];
 }
 export interface ForkStep { kind: 'fork'; id: string; label: string }
@@ -38,8 +38,8 @@ export type CourseStep = TravelStep | ForkStep | SprintStep | GalleryStep | Comb
   | { kind: 'dialogue'; beat: 'easter-egg'; id: string }
   | { kind: 'finish' };
 
-// Fixed Gallery blaster damage changes the combat balance in Normal.
-export const COURSE_RECORD_VERSION = 24;
+// Full weapon selection and Math Bomb access change the combat balance in Normal.
+export const COURSE_RECORD_VERSION = 25;
 
 function layoutOrder<T>(seed: number, stream: string, variants: readonly T[]): T[] {
   const random = randomFor(seed, stream);

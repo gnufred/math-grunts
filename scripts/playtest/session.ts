@@ -12,6 +12,8 @@ import { clamp, MAX_PILOTS, RUN_LIMIT } from '../../src/shared/model.ts';
 import { parseClientMessage } from '../../src/shared/protocol.ts';
 import type { GameInput } from '../../src/shared/protocol.ts';
 import { railX, ROUTE_SIDES, trackLandmarks } from '../../src/shared/track-layout.ts';
+import { nextWeaponUpgrade } from '../../src/shared/upgrades.ts';
+import { WEAPON_ORDER } from '../../src/shared/weapons.ts';
 
 export const MODES = {
   normal: 'mixed',
@@ -28,7 +30,7 @@ const MARKERS = {
   lobby: (state: Snapshot) => state.phase === 'lobby',
   comms: (state: Snapshot) => Boolean(state.dialogue),
   shot: (state: Snapshot) => Boolean(state.question),
-  'bomb-drop': (state: Snapshot) => Boolean(state.bombDrop),
+  upgrade: (state: Snapshot) => Boolean(state.upgrade),
   tiles: (state: Snapshot) => Boolean(state.question?.numberTarget),
   fork: (state: Snapshot) => state.stage?.kind === 'fork',
   warden: (state: Snapshot) => state.bossIntro?.kind === 'warden',
@@ -161,6 +163,14 @@ export class SessionPlaytest {
     if (!pilot) return;
     if (state.dialogue) {
       this.command(id, { type: 'advance', dialogue: state.dialogue.id });
+      return;
+    }
+    const upgrade = state.upgrade;
+    if (upgrade) {
+      if (upgrade.canChoose && !upgrade.choice) {
+        const choice = WEAPON_ORDER.find(kind => nextWeaponUpgrade(pilot.weapons, kind, upgrade));
+        this.command(id, { type: 'choose-upgrade', gate: upgrade.id, choice: choice ?? 'skip' });
+      }
       return;
     }
     if (state.bombChallenge && state.bombChallenge.pilotId !== id) return;

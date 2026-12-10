@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Shared upgrade gates in 33.0.0
+
+The two steering offers and center lane became one gate and a five-second selection hold. The flight clock stops at the surveyed gate, each pilot locks their own choice, and the session grants those choices together. Math Bomb charges moved into the gate menu. Combat wrecks now provide shield orbs and debris.
+
+Chromium verified a solo selection with arrows and Enter, a five-second idle timeout, and independent number-key and mouse selections in a two-pilot WebSocket room. The first French layout clipped its last choice at 320 pixels. Letting each description span the level column kept every choice visible at 320 × 568. Seeded playtests cleared both campaigns and all five standalone Gallery rooms. The suite covers repeated upgrades, timeout, and reconnect during selection.
+
 ## Gallery blaster in 32.0.0
 
 The floating equation cells supplied the Gallery's five blaster power levels. The Gallery now uses its original starting damage of 18 for ships and 4.5 for spacesuits. Autopilots steer toward patrols and nearby repairs. Protocol 37 sends the same Gallery patrol and projectile data to every pilot. Normal uses a fresh best-time record for the changed combat.

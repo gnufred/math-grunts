@@ -6,7 +6,7 @@ import type { CourseStep, ForkStep } from '../course.ts';
 import { difficultyAfterChoice } from '../difficulty.ts';
 import { GALLERY_VARIANTS } from '../gallery-layouts.ts';
 import type { PassagePlan } from '../navigation-rooms.ts';
-import { weaponRowFor } from '../pickups.ts';
+import { upgradeGateFor } from '../upgrade-gates.ts';
 import { pick, randomFor } from '../random.ts';
 import { SPRINT_VARIANTS } from '../sprint-layouts.ts';
 
@@ -28,14 +28,14 @@ export function planEarthCourse(seed: number): CourseStep[] {
   return [
     { kind: 'dialogue', beat: 'earth-launch' },
     { kind: 'travel', id: 'earth-arrival', label: wireText('orbit.stage.arrival'), seconds: 6.5,
-      weaponRow: weaponRowFor(seed, 'earth-arrival') },
+      upgradeGate: upgradeGateFor('earth-arrival') },
     { kind: 'combat', id: 'earth-relay', label: wireText('orbit.stage.relay'), enemy: screen },
     { kind: 'fork', id: 'earth-wake-junction', label: wireText('orbit.stage.wake') },
     { kind: 'magnetic', id: 'earth-air-sprint', label: wireText('orbit.stage.air'), layout: sprint },
     { kind: 'side', id: 'earth-crossfire', label: wireText('orbit.stage.crossfire'), layout: gallery, seconds: SIDE_SECONDS },
     { kind: 'dialogue', beat: 'earth-station' },
     { kind: 'travel', id: 'earth-station-pass', label: wireText('orbit.stage.station'), seconds: 5.8,
-      weaponRow: weaponRowFor(seed, 'earth-station-pass') },
+      upgradeGate: upgradeGateFor('earth-station-pass') },
     { kind: 'combat', id: 'earth-nerd', label: wireText('orbit.stage.exam'), enemy: 'number-nerd' },
     { kind: 'fork', id: 'earth-constellation-junction', label: wireText('orbit.stage.constellation') },
     { kind: 'combat', id: 'earth-array', label: wireText('orbit.stage.array'), enemy: 'array-marshal',

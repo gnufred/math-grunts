@@ -67,6 +67,7 @@ const ui = new CockpitUI(root, {
   action,
   answer: (question, values) => send({ type: 'answer', question, values }),
   continueMathReview: question => send({ type: 'continue-math-review', question }),
+  chooseUpgrade: (gate, choice) => { send({ type: 'choose-upgrade', gate, choice }); },
   lane: index => scene?.setLane(index),
   soundVolume: (channel, level) => {
     if (channel === 'music') music.setVolume(level);
@@ -89,7 +90,7 @@ function score(snapshot: Snapshot | null): void {
     currentCue = cue;
   }
   // Lower the bed under the dialogue and leave the departure cue room to land.
-  const focus = snapshot?.paused ? .28 : snapshot?.dialogue ? .43 : snapshot?.question || snapshot?.mathReview ? .71 : 1;
+  const focus = snapshot?.paused || snapshot?.upgrade ? .28 : snapshot?.dialogue ? .43 : snapshot?.question || snapshot?.mathReview ? .71 : 1;
   music.setDuck(.48 * focus);
 }
 
@@ -110,7 +111,7 @@ try {
 
 function update(snapshot: Snapshot): void {
   const received = performance.now();
-  flightClock.setPaused(snapshot.paused, received);
+  flightClock.setPaused(snapshot.paused || Boolean(snapshot.upgrade), received);
   const now = flightClock.time(received);
   const losses = newShipLosses(state, snapshot);
   const localLoss = losses.find(loss => loss.id === snapshot.selfId);
@@ -128,7 +129,7 @@ function update(snapshot: Snapshot): void {
       firingPointers.clear();
     }
   }
-  if (snapshot.paused && !state?.paused) {
+  if (snapshot.paused && !state?.paused || snapshot.upgrade && snapshot.upgrade.id !== state?.upgrade?.id) {
     clearFlightInput();
     lastControlMode = 'idle';
   }
@@ -157,7 +158,7 @@ function update(snapshot: Snapshot): void {
   for (const event of snapshot.events) {
     if (event.id > lastCueEvent) {
       lastCueEvent = event.id;
-      const pickupAt = event.pickup?.at ?? event.bombPickup?.at ?? event.shieldPickup?.at ?? event.orbitalSalvage?.at;
+      const pickupAt = event.upgrade?.at ?? event.shieldPickup?.at ?? event.orbitalSalvage?.at;
       if (pickupAt !== undefined && (snapshot.phase !== 'flying' || snapshot.time - pickupAt > PICKUP_CUE_MAX_AGE)) continue;
       if (event.bombBlast && snapshot.time - event.bombBlast.at > 0.8) continue;
       if (samePilot && !localLoss && !reduceMotion.matches && event.type === 'impact' && event.targetId === snapshot.selfId && (event.amount ?? 0) > 0) {

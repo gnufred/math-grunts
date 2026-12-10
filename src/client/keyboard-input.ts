@@ -1,6 +1,6 @@
 import type { Snapshot } from '../shared/model.ts';
 import { supportsMathBomb } from '../shared/math-bomb.ts';
-import { gameMenuNavigation, isSteeringKey, KEYBOARD_KEYS, launchNavigation, matchesBinding, readKeyboardKey } from './keyboard.ts';
+import { isSteeringKey, KEYBOARD_KEYS, launchNavigation, matchesBinding, menuFocusStep, readKeyboardKey, upgradeChoiceForKey } from './keyboard.ts';
 import type { KeyboardKey } from './keyboard.ts';
 import type { CockpitUI } from './ui.ts';
 
@@ -24,6 +24,14 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
     if (event.ctrlKey || event.metaKey || event.altKey || event.target instanceof HTMLSelectElement) return;
     input.unlockAudio();
     const key = readKeyboardKey(event);
+    if (ui.upgradeVisible) {
+      const choice = upgradeChoiceForKey(event);
+      const step = key && menuFocusStep(key);
+      if (choice) consume(event, () => { ui.selectUpgrade(choice); });
+      else if (step) consume(event, () => { ui.moveUpgradeFocus(step); });
+      else if (key && event.repeat && matchesBinding(key, 'activate')) event.preventDefault();
+      return;
+    }
     if (!key) return;
     const state = input.state();
     if (matchesBinding(key, 'back')) {
@@ -37,10 +45,8 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
       return;
     }
     if (ui.gameMenuVisible && !ui.controlsVisible) {
-      const [up, down] = gameMenuNavigation;
-      const previous = matchesBinding(key, up) || matchesBinding(key, 'focusPrevious');
-      const next = matchesBinding(key, down) || matchesBinding(key, 'focusNext');
-      if (previous || next) consume(event, () => { ui.moveGameMenuFocus(previous ? -1 : 1); });
+      const step = menuFocusStep(key);
+      if (step) consume(event, () => { ui.moveGameMenuFocus(step); });
       else if (event.repeat && matchesBinding(key, 'activate')) event.preventDefault();
       return;
     }

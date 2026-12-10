@@ -1,5 +1,7 @@
 import type { FlightMode, Steering, SteeringMode } from '../shared/model.ts';
 import type { PlainMessageKey } from '../shared/i18n/translate.ts';
+import { UPGRADE_CHOICES } from '../shared/upgrades.ts';
+import type { UpgradeChoice } from '../shared/upgrades.ts';
 
 interface Key {
   key: string;
@@ -22,6 +24,7 @@ const numberTileKeys = {
 
 export const KEYBOARD_KEYS = {
   ...numberTileKeys,
+  digit0: { key: '0' },
   left: { key: 'ArrowLeft', label: 'key.arrowLeft', symbol: '←' },
   right: { key: 'ArrowRight', label: 'key.arrowRight', symbol: '→' },
   up: { key: 'ArrowUp', label: 'key.arrowUp', symbol: '↑' },
@@ -39,6 +42,18 @@ export const KEYBOARD_KEYS = {
 } as const satisfies Record<string, Key>;
 
 export type KeyboardKey = keyof typeof KEYBOARD_KEYS;
+export const UPGRADE_SHORTCUTS = {
+  addition: 'digit1', subtraction: 'digit2', multiplication: 'digit3', division: 'digit4',
+  compound: 'digit5', priority: 'digit6', bomb: 'digit7', skip: 'digit0',
+} as const satisfies Record<UpgradeChoice, KeyboardKey>;
+
+export function upgradeChoiceForKey(event: Pick<KeyboardEvent, 'key' | 'code'>): UpgradeChoice | undefined {
+  return UPGRADE_CHOICES.find(choice => {
+    const { key } = KEYBOARD_KEYS[UPGRADE_SHORTCUTS[choice]];
+    return event.key === key || event.code === `Digit${key}`;
+  });
+}
+
 export const keyboardBindings = {
   steerLeft: ['left'],
   steerRight: ['right'],
@@ -52,6 +67,7 @@ export const keyboardBindings = {
   bomb: ['b'],
   submitMath: ['space', 'enter'],
   numberTile: Object.keys(numberTileKeys) as (keyof typeof numberTileKeys)[],
+  upgradeChoice: UPGRADE_CHOICES.map(choice => UPGRADE_SHORTCUTS[choice]),
   continue: ['space', 'enter'],
   confirm: ['enter'],
   activate: ['enter', 'space'],
@@ -100,6 +116,12 @@ export function bindingKeys(action: KeyboardAction): readonly KeyboardKey[] {
 
 export function matchesBinding(key: KeyboardKey, action: KeyboardAction): boolean {
   return bindingKeys(action).includes(key);
+}
+
+export function menuFocusStep(key: KeyboardKey): -1 | 1 | undefined {
+  const [up, down] = gameMenuNavigation;
+  if (matchesBinding(key, up) || matchesBinding(key, 'focusPrevious')) return -1;
+  if (matchesBinding(key, down) || matchesBinding(key, 'focusNext')) return 1;
 }
 
 export function bindingHeld(held: ReadonlySet<KeyboardKey>, action: KeyboardAction): boolean {

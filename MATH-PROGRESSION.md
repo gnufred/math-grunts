@@ -17,13 +17,13 @@ The What Works Clearinghouse recommends systematic practice, clear math language
 | Compound | `8 + 4 − 2` | `15 + 8 − 4 + 12` | `70 + 25 − 12 + 30 − 6` |
 | Priority | `(2 + 3) × 4` | `5 × (11 − 4)` | `(23 + 16) × 8` |
 
-In Level 1 and Math Challenges, every pilot starts with Addition level 1. Level 1 and Math Challenges have three upgrade stops, in the intake and during shield recovery after the Write-Off Warden and Compounding Error. The left and right gates each offer a different weapon family, drawn from the run seed. Stay in the **No upgrade** lane in the center to keep your current arsenal. A family at its cap gives way to another eligible offer.
+In Level 1 and Math Challenges, every pilot starts with Addition level 1. Three squad gates open the full weapon menu, in the intake and during shield recovery after the Write-Off Warden and Compounding Error. Each pilot has five seconds to choose one upgrade. The menu shows the next level for each family and marks any family at its cap.
 
-Each pilot collects their own equipment for the run. The first pickup of a family unlocks it at level 1, and repeats increase that family's level. The cockpit lists your current arsenal in the order above. The most recent pickup fires first, then questions cycle through all installed weapons. Reconnecting restores your loadout and practice.
+Each pilot chooses their own equipment for the run. The first choice of a family unlocks it at level 1, and choosing it at a later gate raises its level by one. The cockpit lists your current arsenal in the order above. The most recent upgrade fires first, then questions cycle through all installed weapons. Reconnecting restores your loadout and practice.
 
 A weapon's level sets its numbers, problem length, and time limit. Compound has three, four, or five terms and runs left to right. Priority asks the pilot to work out the parentheses before multiplying. Divisors are nonzero and the quotient is always a whole number. Each new family and level gets a separate worked example and five more seconds on the timer until the pilot lands two correct shots with it.
 
-A correct answer deals more damage for higher levels and harder families. Every pickup adds 14 damage to all installed weapons, so taking another family strengthens the full rotation. For example, taking Addition level 2 brings Addition from 18 to 37 damage. Adding Division level 1 next raises Addition to 51 damage and gives Division 50 damage.
+A correct answer deals more damage for higher levels and harder families. Every acquired weapon level adds 14 damage to all installed weapons, so taking another family strengthens the full rotation. Taking Addition level 2 brings Addition from 18 to 37 damage. Adding Division level 1 next raises Addition to 51 damage and gives Division 50 damage.
 
 The Math Bomb draws three review problems from the pilot's practiced weapons, with Addition level 1 filling any extra slots. It holds the fight while its 18-second fuse runs. A correct set deals 70 damage to every live enemy, and a failure can cost each ship up to 25 shield. Enemy fire stays live during regular shots and reviews. Fly through shield orbs to repair.
 
@@ -56,6 +56,6 @@ The last enemy of each six-target Fast Math wave asks for a target total. Basic 
 ## Where to tune it
 
 - Add or rebalance number ranges, example text, and timers in the family curriculum. Fast Math keeps its own three practice tiers. [Weapon curriculum](src/game/weapon-curriculum.ts) · [Fast Math lessons](src/game/math-curriculum.ts)
-- The shared weapon table owns family order, display keys, per-level damage, and the damage added by each pickup. The stop table caps Level 1 offers at weapon level 3. Earth enables levels 4 and 5 through its own stop caps. [Weapon data](src/shared/weapons.ts) · [Upgrade stops](src/game/pickups.ts)
+- The shared weapon table owns family order, display keys, and damage per level. The gate table caps Level 1 weapons at level 3. Earth enables levels 4 and 5 through its own gate caps. [Weapon data](src/shared/weapons.ts) · [Upgrade gates](src/game/upgrade-gates.ts)
 - Add future operations such as remainders or equations only to the campaign pools that teach them. Grading and review use the same expression. Give each new operation a worked example and a visual model. [Arithmetic](src/game/math-solution.ts) · [Worked answers](src/client/math-review.ts)
 - Keep the gate preview, gate crossing, and firing cycle in sync. The session owns pickups and sends each pilot their own live question and worked answer. [Session](src/game/session.ts) · [Firing cycle](src/game/math-tunnel.ts)

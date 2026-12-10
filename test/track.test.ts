@@ -95,6 +95,10 @@ void test('the wire version identifies joins and flight controls validate steeri
   assert.equal(parseClientMessage('{"type":"contract-format","format":"fast-math"}'), null);
   assert.equal(parseClientMessage('{"type":"contract-grade","grade":5}'), null);
   assert.deepEqual(parseClientMessage('{"type":"deploy-bomb"}'), { type: 'deploy-bomb' });
+  assert.deepEqual(parseClientMessage('{"type":"choose-upgrade","gate":7,"choice":"division"}'),
+    { type: 'choose-upgrade', gate: 7, choice: 'division' });
+  assert.equal(parseClientMessage('{"type":"choose-upgrade","gate":0,"choice":"division"}'), null);
+  assert.equal(parseClientMessage('{"type":"choose-upgrade","gate":7,"choice":"shield"}'), null);
   assert.deepEqual(parseClientMessage('{"type":"drive","x":-1,"y":1}'), { type: 'drive', x: -1, y: 1 });
   assert.equal(parseClientMessage('{"type":"drive","direction":1}'), null);
   assert.equal(parseClientMessage('{"type":"drive","x":-1,"y":1.1}'), null);

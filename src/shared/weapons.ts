@@ -1,5 +1,4 @@
-export const LEVEL_ONE_WEAPONS = ['addition', 'subtraction', 'multiplication', 'division', 'compound', 'priority'] as const;
-export const WEAPON_ORDER = [...LEVEL_ONE_WEAPONS] as const;
+export const WEAPON_ORDER = ['addition', 'subtraction', 'multiplication', 'division', 'compound', 'priority'] as const;
 export type WeaponKind = typeof WEAPON_ORDER[number];
 
 export const WEAPON_LEVELS = [1, 2, 3, 4, 5] as const;
@@ -16,7 +15,6 @@ export type WeaponLoadout = Readonly<{ addition: WeaponLevel } & Partial<Record<
 export const STARTING_WEAPON = { kind: 'addition', level: 1 } as const satisfies EquippedWeapon;
 export const STARTING_LOADOUT = { addition: STARTING_WEAPON.level } as const satisfies WeaponLoadout;
 export const ORBIT_LOADOUT = { addition: 3 } as const satisfies WeaponLoadout;
-export const SKIP_GATE_COLOR = '#a4b7c7';
 
 export const WEAPON_DETAILS = {
   addition: { nameKey: 'weapon.name.addition', detailKey: 'weapon.detail.addition', color: '#caeb77', damage: { 1: 18, 2: 23, 3: 28, 4: 34, 5: 41 } },
@@ -41,7 +39,7 @@ export function withUpgrade(loadout: WeaponLoadout, { kind, level }: EquippedWea
 }
 
 export function weaponDamage({ kind, level }: EquippedWeapon, loadout: WeaponLoadout): number {
-  // Every pickup helps the full rotation. Unlocking a weapon should add firepower even if it opens at level 1.
+  // Every upgrade helps the full rotation, including unlocking a weapon at level 1.
   const upgrades = WEAPON_ORDER.reduce((total, type) => total + (loadout[type] ?? 0), -STARTING_WEAPON.level);
   return WEAPON_DETAILS[kind].damage[level] + upgrades * DAMAGE_PER_UPGRADE;
 }

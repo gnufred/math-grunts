@@ -10,7 +10,8 @@ import type { ContractSelection } from './contract-format.ts';
 import type { OrbitSalvage } from './orbit-salvage.ts';
 import type { EarthVictoryView } from './earth-victory.ts';
 import type { EquippedWeapon, WeaponKind, WeaponLevel, WeaponLoadout } from './weapons.ts';
-import type { BombBlast, BombChallengeView, BombDrop, BombPickup } from './math-bomb.ts';
+import type { BombBlast, BombChallengeView } from './math-bomb.ts';
+import type { UpgradeResult, UpgradeView } from './upgrades.ts';
 
 export const MAX_PILOTS = 4;
 export const MAX_SHIELD = 100;
@@ -27,7 +28,6 @@ export const PILOTS = {
 
 export type PilotId = keyof typeof PILOTS;
 export type WeaponPlatform = 'ship' | 'spacesuit' | 'enemy';
-export type PickupItem = WeaponKind | 'bomb' | 'skip';
 export type MathSkill = 'addition' | 'subtraction' | 'division' | 'compound' | 'two-numbers' | 'three-numbers' | 'multiply' | 'multiply-first' | 'parentheses' | 'distribution' | 'difference-of-squares' | 'remainder' | 'linear-equation';
 export type ArithmeticOperator = '+' | '−' | '×' | '÷';
 export type Route = 'bypass' | 'pressure';
@@ -147,20 +147,6 @@ export interface DialogueView extends Omit<StoryLine, 'textFr'> {
   advanced: boolean;
 }
 
-export interface PickupView {
-  x: number;
-  /** Seconds into the course step. */
-  at: number;
-  item: EquippedWeapon | null;
-}
-
-export interface PickupResult {
-  stageId: string;
-  gate: PickupView & { item: EquippedWeapon };
-  /** Absolute race time at the gate plane. */
-  at: number;
-}
-
 export interface FlightDrop {
   id: number;
   releasedAt: number;
@@ -267,12 +253,13 @@ export type StageView = {
   label: string;
   age: number;
   duration: number;
-  pickups: PickupView[];
+  /** Absolute flight time at the approaching upgrade gate. */
+  upgradeGateAt?: number;
 } & ({ kind: 'travel' | 'fork' | 'combat' | 'magnetic' | 'side' } | { kind: 'recovery'; orbsCollected: number });
 
 export interface GameEvent {
   id: number;
-  type: 'shot' | 'blaster' | 'patrol-fire' | 'blaster-hit' | 'impact' | 'destroy' | 'bomb' | 'bomb-pickup' | 'misfire' | 'pickup' | 'shield-pickup' | 'route' | 'timeout' |
+  type: 'shot' | 'blaster' | 'patrol-fire' | 'blaster-hit' | 'impact' | 'destroy' | 'bomb' | 'misfire' | 'upgrade' | 'shield-pickup' | 'route' | 'timeout' |
     'down' | 'spacesuit-down' | 'race-bump' | 'boss-cue' | 'boss-phase' | 'orbital-salvage';
   actorId?: string;
   targetId?: string;
@@ -283,8 +270,7 @@ export interface GameEvent {
   source?: ImpactSource;
   fire?: WeaponFire;
   failure?: { reason: MathFailureReason; at: number };
-  pickup?: PickupResult;
-  bombPickup?: BombPickup;
+  upgrade?: UpgradeResult;
   bombBlast?: BombBlast;
   shieldPickup?: ShieldPickup;
   orbitalSalvage?: OrbitSalvage & { at: number };
@@ -337,7 +323,7 @@ export interface Snapshot {
   orbitalSalvage?: readonly OrbitSalvage[];
   enemies: EnemyView[];
   shieldOrbs: ShieldOrb[];
-  bombDrop: BombDrop | null;
+  upgrade: UpgradeView | null;
   bombChallenge: BombChallengeView | null;
   question: QuestionView | null;
   mathReview: MathReview | null;

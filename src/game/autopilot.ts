@@ -3,6 +3,8 @@ import { bossIntroHoldsRail } from '../shared/boss-encounters.ts';
 import { pilotCanFly } from '../shared/model.ts';
 import type { AutopilotCompetency, QuestionView, Snapshot } from '../shared/model.ts';
 import type { GameInput } from '../shared/protocol.ts';
+import { nextWeaponUpgrade } from '../shared/upgrades.ts';
+import { WEAPON_ORDER } from '../shared/weapons.ts';
 import { galleryAutopilot, sprintAutopilot, tunnelAutopilot } from './autopilot-flight.ts';
 import { quizAnswer } from './earth/math.ts';
 import { chooseNumberTiles, trySolve } from './autopilot-math.ts';
@@ -50,6 +52,12 @@ export class Autopilot {
       return [{ type: 'drive', ...tunnelAutopilot(state, pilot, this.profile) }];
     }
     if (state.phase !== 'flying' || bossIntroHoldsRail(state.bossIntro?.kind)) return [];
+    const upgrade = state.upgrade;
+    if (upgrade) {
+      if (!upgrade.canChoose || upgrade.choice) return [];
+      const choice = WEAPON_ORDER.find(kind => nextWeaponUpgrade(pilot.weapons, kind, upgrade));
+      return [{ type: 'choose-upgrade', gate: upgrade.id, choice: choice ?? 'skip' }];
+    }
     if (state.bombChallenge) return [{ type: 'drive', x: 0, y: 0 }];
     if (state.flightMode === 'magnetic-sprint') {
       return [{ type: 'race-drive', ...sprintAutopilot(state, pilot, this.profile, this.sprintLane(state)) }];

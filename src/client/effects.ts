@@ -125,10 +125,6 @@ export class FlightEffects {
     if (this.sparks.length > MAX_SPARKS) this.sparks.splice(0, this.sparks.length - MAX_SPARKS);
   }
 
-  pickupBurst(position: Vector3, color: string, time: number, seed: number): void {
-    this.burst(position, 2.10, ['#fff6dc', color, color, '#a79183'], time, seed);
-  }
-
   bombShockwave(origin: Vector3, end: Vector3, time: number, railAt: number, backfire: boolean): void {
     const color = backfire ? '#ff8b79' : '#cda3ff';
     const echo = backfire ? '#f65b71' : '#f5b2ff';
@@ -179,15 +175,6 @@ export class FlightEffects {
     icon.position.copy(origin);
     this.group.add(icon, trail);
     this.transfers.push({ icon, trail, origin, ship, color, at: time });
-  }
-
-  cancelPickupTransfer(texture: Texture): void {
-    for (let index = this.transfers.length - 1; index >= 0; index--) {
-      const transfer = this.transfers[index];
-      if (transfer.icon.material.map !== texture) continue;
-      this.disposeTransfer(transfer);
-      this.transfers.splice(index, 1);
-    }
   }
 
   draw(time: number, distance: number): void {

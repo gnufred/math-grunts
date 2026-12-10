@@ -1,41 +1,28 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { approachingGates } from '../src/client/flight-guide.ts';
-import { isSteeringKey, keyboardSteering, matchesBinding, readKeyboardKey } from '../src/client/keyboard.ts';
+import { approachingUpgradeGate } from '../src/client/flight-guide.ts';
+import { isSteeringKey, keyboardSteering, matchesBinding, readKeyboardKey, upgradeChoiceForKey } from '../src/client/keyboard.ts';
 import type { KeyboardKey } from '../src/client/keyboard.ts';
-import { WEAPON_GATE_REACH, weaponGateFor, weaponGatesFor, weaponRowFor } from '../src/game/pickups.ts';
-import { STARTING_LOADOUT, WEAPON_ORDER } from '../src/shared/weapons.ts';
-import { expectPresent } from './expect-present.ts';
+import { nextWeaponUpgrade } from '../src/shared/upgrades.ts';
+import { STARTING_LOADOUT } from '../src/shared/weapons.ts';
 
-void test('a row previews two upgrades and a forgiving center skip with time to steer', () => {
-  const row = { at: 2.1, order: WEAPON_ORDER, cap: 3 } as const;
-  const lane = 2 * WEAPON_GATE_REACH;
-  const pickups = weaponGatesFor(row, STARTING_LOADOUT);
-  assert.deepEqual(pickups, [
-    { at: 2.1, x: -lane, item: { kind: 'addition', level: 2 } },
-    { at: 2.1, x: 0, item: null },
-    { at: 2.1, x: lane, item: { kind: 'subtraction', level: 1 } },
-  ]);
-  assert.deepEqual(approachingGates({ age: 0, pickups }), pickups);
-  assert.deepEqual(approachingGates({ age: 2.1, pickups }), []);
-  assert.deepEqual(approachingGates({ age: 1, pickups: [] }), []);
-  assert.equal(weaponGateFor(pickups, -lane), pickups[0]);
-  assert.equal(weaponGateFor(pickups, -WEAPON_GATE_REACH), pickups[1]);
-  assert.equal(weaponGateFor(pickups, WEAPON_GATE_REACH), pickups[1]);
-  assert.equal(weaponGateFor(pickups, lane), pickups[2]);
+void test('the gate warning begins shortly before the crossing and clears at the gate', () => {
+  assert.equal(approachingUpgradeGate(1, 4), undefined);
+  assert.equal(approachingUpgradeGate(2, 4), 2);
+  assert.equal(approachingUpgradeGate(4, 4), undefined);
+  assert.equal(approachingUpgradeGate(2, undefined), undefined);
 });
 
-void test('seeded offers replace mastered families without duplicating either choice', () => {
-  const row = expectPresent(weaponRowFor(42, 'intake'));
-  assert.deepEqual(weaponRowFor(42, 'intake'), row);
-  assert.notDeepEqual(weaponRowFor(42, 'recovery-canteen')?.order, row.order);
-  assert.notDeepEqual(weaponRowFor(517, 'intake')?.order, row.order);
-  const capped = { addition: 3 } as const;
-  const advanced = weaponGatesFor(row, capped).flatMap(gate => gate.item ?? []);
-  assert.equal(advanced.length, 2);
-  assert.equal(new Set(advanced.map(item => item.kind)).size, 2);
-  assert.ok(advanced.every(item => item.kind !== 'addition' && item.level === 1));
-  assert.deepEqual(capped, { addition: 3 });
+void test('the gate previews a new family, a level gain, and an unavailable capped family', () => {
+  const normal = { cap: 3, initialLevel: 1 } as const;
+  const orbit = { cap: 5, initialLevel: 2 } as const;
+  assert.deepEqual(nextWeaponUpgrade(STARTING_LOADOUT, 'division', normal), { kind: 'division', level: 1 });
+  assert.deepEqual(nextWeaponUpgrade(STARTING_LOADOUT, 'division', orbit), { kind: 'division', level: 2 });
+  assert.deepEqual(nextWeaponUpgrade(STARTING_LOADOUT, 'addition', normal), { kind: 'addition', level: 2 });
+  assert.equal(nextWeaponUpgrade({ addition: 3 }, 'addition', normal), undefined);
+  assert.equal(nextWeaponUpgrade({ addition: 5 }, 'addition', orbit), undefined);
+  assert.equal(upgradeChoiceForKey({ key: 'é', code: 'Digit2' }), 'subtraction');
+  assert.equal(upgradeChoiceForKey({ key: '0', code: 'Numpad0' }), 'skip');
 });
 
 void test('held keys use the current flight axes and opposite keys keep keyboard priority', () => {

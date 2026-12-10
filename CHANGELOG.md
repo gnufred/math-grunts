@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 33.0.0
+
+- Fly through shared upgrade gates and pick from all six weapon families in a five-second cockpit menu. Use the arrow keys, numbers, or a mouse. Repeat a family to raise its level, and pass or time out to keep your current gear.
+- Take a Math Bomb as a gate choice. The standalone Gallery starts its leader with one charge. Shield orbs are the only combat drops.
+- Use room protocol 38 and a fresh Normal time record for the changed weapon progression.
+
 ## 32.0.0
 
 - Remove floating equation pickups and their power levels from the Seizure Gallery. Ship blaster shots deal 18 damage and spacesuit shots deal one quarter of that.
