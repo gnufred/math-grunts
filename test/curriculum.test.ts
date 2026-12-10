@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LESSONS } from '../src/game/math-curriculum.ts';
 import { weaponLesson } from '../src/game/weapon-curriculum.ts';
-import { STARTING_LOADOUT, STARTING_WEAPON, WEAPON_LEVELS, WEAPON_ORDER, weaponDamage, withUpgrade } from '../src/shared/weapons.ts';
+import { STARTING_LOADOUT, STARTING_WEAPON, WEAPON_LEVELS, WEAPON_ORDER, weaponDamage } from '../src/shared/weapons.ts';
 import type { EquippedWeapon } from '../src/shared/weapons.ts';
 import { gradeShot, makeBombQuestion, makeQuestion } from '../src/game/math.ts';
 import { BOMB } from '../src/shared/math-bomb.ts';
@@ -13,7 +13,7 @@ import { solve } from './solve.ts';
 void test('every lesson produces valid whole-number work and a separate worked example', () => {
   const random = seededRandom(726);
   const weapons = WEAPON_ORDER.flatMap(kind => WEAPON_LEVELS.map(level => weaponLesson({ kind, level })));
-  const bosses = (['compound', 'moon'] as const).map(boss => weaponLesson({ kind: 'priority', level: 2 }, boss));
+  const bosses = (['compound', 'moon'] as const).map(boss => weaponLesson({ kind: 'priority', level: boss === 'moon' ? 4 : 2 }, boss));
   for (const lesson of [...LESSONS, ...weapons, ...bosses]) {
     for (let trial = 0; trial < 80; trial++) {
       const correct = trial % 4;
@@ -51,52 +51,50 @@ void test('worked solutions choose parentheses, multiplication, and then additio
   ]);
 });
 
-void test('weapon levels scale operands and damage while preserving each family', () => {
+void test('each rank adds the intended math constraint and damage increases by one step', () => {
   const random = seededRandom(517);
   for (const level of WEAPON_LEVELS) {
-    for (let trial = 0; trial < 20; trial++) {
-      const expected = new RegExp(`^\\d{${level}} \\+ \\d{${level}}$`, 'u');
-      assert.match(weaponLesson({ kind: 'addition', level }).generate(random, trial).solution.expression, expected);
-      const difference = weaponLesson({ kind: 'subtraction', level }).generate(random, trial).solution;
-      assert.match(difference.expression, /^\d+ − \d+$/u);
-      if (level <= 3) assert.ok(difference.answer >= 0);
-      const product = weaponLesson({ kind: 'multiplication', level }).generate(random, trial).solution;
-      const quotient = weaponLesson({ kind: 'division', level }).generate(random, trial).solution;
+    for (let trial = 0; trial < 120; trial++) {
+      const problem = (kind: EquippedWeapon['kind']) => weaponLesson({ kind, level }).generate(random, trial).solution;
+      const add = problem('addition');
+      const [a, b] = add.expression.split(' + ').map(Number);
+      const carry = a % 10 + b % 10 >= 10;
+      if (level === 1) assert.ok(a < 10 && b < 10);
+      if (level === 2 || level === 3) assert.ok(a >= 10 && a <= 29 && b < 10 && carry === (level === 3));
+      if (level === 4) assert.ok(a >= 12 && b >= 12 && carry && add.answer < 100);
+      if (level === 5) assert.ok(a >= 100 && b >= 100 && carry && Math.floor(a / 10) % 10 + Math.floor(b / 10) % 10 >= 9);
+
+      const difference = problem('subtraction');
+      const [left, right] = difference.expression.split(' − ').map(Number);
+      const borrow = left % 10 < right % 10;
+      assert.ok(difference.answer >= 0);
+      if (level === 2) assert.ok(left >= 10 && left <= 29 && right < 10 && !borrow);
+      if (level === 3 || level === 4 || level === 5) assert.ok(borrow);
+      if (level === 5) assert.ok(Math.floor(left / 10) % 10 - 1 < Math.floor(right / 10) % 10);
+
+      const product = problem('multiplication');
+      const quotient = problem('division');
       assert.match(product.expression, /^\d+ × \d+$/u);
       assert.match(quotient.expression, /^\d+ ÷ \d+$/u);
-      assert.equal(product.steps[0].operation.left >= 10, level >= 2);
-      assert.equal(quotient.steps[0].operation.right >= 10, level >= 3);
-      const compound = weaponLesson({ kind: 'compound', level }).generate(random, trial).solution;
-      assert.equal(compound.steps.length, level + 1);
+      assert.ok(Number.isInteger(quotient.answer));
+      assert.equal(product.steps[0].operation.right >= 10, level === 5);
+      if (level === 4) assert.ok(quotient.answer >= 11 && quotient.answer <= 24);
+
+      const compound = problem('compound');
+      assert.equal(compound.steps.length, level <= 2 ? 2 : level === 5 ? 4 : 3);
+      assert.ok(compound.steps.every(step => step.operation.result >= 0 && step.operation.result <= (level <= 3 ? 20 : 35)));
       assert.doesNotMatch(compound.expression, /[()×÷]/u);
-      const priority = weaponLesson({ kind: 'priority', level }).generate(random, trial).solution;
-      assert.equal(priority.steps[0].rule, 'parentheses');
-      if (level <= 3) assert.equal(priority.steps.at(-1)?.operation.operator, '×');
-      else assert.equal(priority.steps.length, 5);
+      const priority = problem('priority');
+      assert.equal(priority.steps[0].rule, level === 3 ? 'multiply-first' : 'parentheses');
+      assert.equal(priority.steps.length, level >= 4 ? 3 : 2);
     }
   }
-  for (const kind of WEAPON_ORDER) {
-    const damage = WEAPON_LEVELS.map(level => {
-      const weapon = { kind, level };
-      return weaponDamage(weapon, withUpgrade(STARTING_LOADOUT, weapon));
-    });
-    assert.ok(damage.slice(1).every((next, index) => next > damage[index]));
-  }
-});
-
-void test('adding a family strengthens the full rotation without changing an existing weapon level', () => {
-  const loadout = { addition: 2 } as const;
-  const addition = { kind: 'addition', level: 2 } as const;
-  const division = { kind: 'division', level: 1 } as const;
-  const upgraded = withUpgrade(loadout, division);
-  assert.equal(upgraded.addition, addition.level);
-  assert.ok(weaponDamage(addition, upgraded) > weaponDamage(addition, loadout));
-  assert.ok(weaponDamage(division, upgraded) > weaponDamage(addition, loadout));
+  assert.deepEqual(WEAPON_LEVELS.map(weaponDamage), [20, 24, 28, 32, 36]);
 });
 
 void test('a new family or level gets its own examples and timer', () => {
   const random = seededRandom(517);
-  const practice = { addition: { 1: 2 } };
+  const practice = { addition: { 1: { offered: 3, correct: 3 } } };
   const regular = makeQuestion(1, 1, STARTING_WEAPON, 10, random, practice).prompt;
   assert.equal(regular.lesson?.example, undefined);
   for (const weapon of [{ kind: 'addition', level: 2 }, { kind: 'subtraction', level: 1 }] as const) {
@@ -105,14 +103,28 @@ void test('a new family or level gets its own examples and timer', () => {
     const { prompt } = question;
     assert.deepEqual(prompt.weapon, weapon);
     assert.ok(prompt.lesson?.example);
-    assert.equal(prompt.deadline - prompt.openedAt, lesson.practiceSeconds + 5);
+    assert.equal(prompt.deadline - prompt.openedAt, lesson.practiceSeconds + 8);
     assert.equal(gradeShot(question, prompt.expressions.map(solve)).reason, 'correct');
     assert.deepEqual(gradeShot(question, ['']), { reason: 'wrong-answer', submitted: [null] });
     assert.ok(!Object.hasOwn(prompt, 'solutions'));
   }
 });
 
-void test('the Math Bomb reviews the highest familiar level of each owned family', () => {
+void test('familiar review draws keep the equipped rank and only new patterns credit practice', () => {
+  const random = seededRandom(517);
+  const weapon = { kind: 'addition', level: 2 } as const;
+  const previous = makeQuestion(1, 1, weapon, 0, random, { addition: { 2: { offered: 5, correct: 2 } } });
+  assert.match(previous.prompt.expressions[0], /^\d \+ \d$/u);
+  assert.deepEqual(previous.prompt.weapon, weapon);
+  assert.equal(previous.prompt.deadline, 28);
+  assert.equal(previous.practicedWeapon, undefined);
+  const current = makeQuestion(2, 1, weapon, 0, random, { addition: { 2: { offered: 6, correct: 3 } } });
+  assert.match(current.prompt.expressions[0], /^\d{2} \+ \d$/u);
+  assert.deepEqual(current.practicedWeapon, weapon);
+  assert.equal(current.prompt.deadline, 20);
+});
+
+void test('the Math Bomb uses basic questions from the selected families', () => {
   const random = seededRandom(517);
   const starter = makeBombQuestion(1, STARTING_LOADOUT, 0, random, {}, []).prompt;
   assert.equal(starter.lesson, null);
@@ -120,12 +132,10 @@ void test('the Math Bomb reviews the highest familiar level of each owned family
   assert.equal(starter.expressions.length, 3);
   assert.ok(starter.expressions.every(expression => /^\d \+ \d$/u.test(expression)));
 
-  const review = makeBombQuestion(2, { addition: 3, multiplication: 1, division: 3, priority: 2 }, 0, random, {
-    addition: { 1: 2, 2: 2 }, subtraction: { 2: 2 }, multiplication: { 1: 2 }, division: { 2: 2 },
-  }, []);
-  assert.match(review.prompt.expressions[0], /^\d{2} \+ \d{2}$/u);
-  assert.match(review.prompt.expressions[1], /^\d × \d$/u);
-  assert.match(review.prompt.expressions[2], /^\d{2,3} ÷ \d$/u);
+  const review = makeBombQuestion(2, { families: ['subtraction', 'division'], rank: 5 }, 0, random, {}, []);
+  assert.match(review.prompt.expressions[0], /^\d{1,2} − \d$/u);
+  assert.match(review.prompt.expressions[1], /^\d{1,2} ÷ \d{1,2}$/u);
+  assert.match(review.prompt.expressions[2], /^\d{1,2} − \d$/u);
   assert.equal(gradeShot(review, review.prompt.expressions.map(solve)).reason, 'correct');
 });
 
@@ -135,7 +145,7 @@ void test('boss proofs preserve Priority and use the same grader as other shots'
   assert.equal(makeQuestion(1, 1, STARTING_WEAPON, 0, random, {}, [], 'compound').prompt.lesson?.skill, 'addition');
   assert.equal(makeQuestion(1, 1, beginner, 0, random, {}, [], 'moon').prompt.lesson?.skill, 'parentheses');
   for (const [boss, skill] of [['compound', 'distribution'], ['moon', 'difference-of-squares']] as const) {
-    const question = makeQuestion(1, 1, { kind: 'priority', level: 2 }, 0, random, {}, [], boss);
+    const question = makeQuestion(1, 1, { kind: 'priority', level: boss === 'moon' ? 4 : 2 }, 0, random, {}, [], boss);
     assert.equal(question.prompt.lesson?.skill, skill);
     assert.equal(gradeShot(question, question.prompt.expressions.map(solve)).reason, 'correct');
   }

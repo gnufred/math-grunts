@@ -49,14 +49,14 @@ export const BOSS_ARRIVALS: Record<BossId, readonly StoryLine[]> = {
 };
 
 export const BOSS_VENTS: readonly StoryLine[] = [
-  { speaker: 'molt', text: 'Blue cell loose. Put it in the ship before it hits the goddamn floor.',
-    textFr: 'Cellule bleue en liberté. Ramassez-la avant qu’elle se mange ce foutu plancher.' },
-  { speaker: 'vesper', text: 'The armor cracked. Go get that shield, then finish the job.',
-    textFr: 'Le blindage a cédé. Récupérez ce bouclier, puis terminez le boulot.' },
-  { speaker: 'tali', text: 'It coughed up a refund. Grab it before they add a fee.',
-    textFr: 'Il a craché un remboursement. Attrapez-le avant qu’ils y collent des frais.' },
-  { speaker: 'general', text: 'Reserve power is outside the chassis. I suggest a hostile transfer.',
-    textFr: 'L’énergie de réserve est sortie du châssis. Je suggère un transfert hostile.' },
+  { speaker: 'molt', text: 'That crack’s the good kind. The one in their ship.',
+    textFr: 'Ça, c’est le bon genre de craquement. Celui dans leur vaisseau.' },
+  { speaker: 'vesper', text: 'Their armor cracked. Keep firing before that bastard finds the trigger.',
+    textFr: 'Leur blindage a cédé. Continuez de tirer avant que ce salaud trouve la gâchette.' },
+  { speaker: 'tali', text: 'There goes the premium coverage. I used to sell that shit.',
+    textFr: 'Et voilà la couverture haut de gamme qui fout le camp. Je vendais cette merde, autrefois.' },
+  { speaker: 'general', text: 'Armor failure confirmed. Their complaint will be considered after the funeral.',
+    textFr: 'Défaillance du blindage confirmée. Leur plainte sera examinée après les funérailles.' },
 ];
 
 export function bossArrival(boss: BossId, random: Random): StoryLine {

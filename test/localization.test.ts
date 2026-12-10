@@ -35,7 +35,7 @@ void test('named interpolation uses the selected locale, including braces in val
   const french = createTranslator(catalogs.fr);
   assert.equal(english('debrief.difficultyGrade', { grade: 4 }), 'Difficulty 4 of 5');
   assert.equal(french('debrief.difficultyGrade', { grade: 4 }), 'Difficulté 4 sur 5');
-  assert.equal(french('shield.gained', { points: 0 }), '+0 bouclier');
+  assert.equal(french('repair.rebuiltMany', { count: 0 }), '0 vaisseaux réparés');
   assert.equal(french('review.submitted', { answer: '{answer}' }), 'Vous avez saisi {answer}.');
 });
 
@@ -53,7 +53,7 @@ void test('wire text maps back to one message ID and covers every generated rout
   for (const { hazardLabel } of Object.values(DIFFICULTIES)) assert.ok(keyForWireText(hazardLabel), hazardLabel);
 
   const weapons = WEAPON_ORDER.flatMap(kind => WEAPON_LEVELS.map(level => weaponLesson({ kind, level })));
-  const bossLessons = (['compound', 'moon'] as const).map(boss => weaponLesson({ kind: 'priority', level: 2 }, boss));
+  const bossLessons = (['compound', 'moon'] as const).map(boss => weaponLesson({ kind: 'priority', level: boss === 'moon' ? 4 : 2 }, boss));
   const french = createTranslator(catalogs.fr);
   for (const lesson of [...LESSONS, ...weapons, ...bossLessons]) {
     assert.ok(keyForWireText(lesson.label), lesson.label);

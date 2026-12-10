@@ -11,7 +11,7 @@ import { FLIGHT_CENTER_Y, passageProfile, railX } from '../../shared/track-layou
 import type { JunctionLandmark, Landmarks } from '../../shared/track-layout.ts';
 import { seededRandom } from '../../game/random.ts';
 import { releaseModel } from '../release-model.ts';
-import { placeShieldOrb } from '../shield-orb-layer.ts';
+import { placeRailPoint } from '../place-rail-point.ts';
 import { OrbitRubble } from './orbit-rubble.ts';
 import { salvageTag, stationModel } from './orbit-models.ts';
 
@@ -225,7 +225,7 @@ export class OrbitScene {
         this.tagged.set(pickup.id, model);
         this.group.add(model);
       }
-      placeShieldOrb(model.position, pickup, distance, marks);
+      placeRailPoint(model.position, pickup, distance, marks);
       model.position.y += 0.02;
       model.rotation.set(0.19 * Math.sin(elapsed * 1.9), elapsed * 0.82, 0.19);
     }

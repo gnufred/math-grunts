@@ -1,28 +1,31 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { approachingUpgradeGate } from '../src/client/flight-guide.ts';
-import { isSteeringKey, keyboardSteering, matchesBinding, readKeyboardKey, upgradeChoiceForKey } from '../src/client/keyboard.ts';
+import { approachingRepairGate } from '../src/client/flight-guide.ts';
+import { isSteeringKey, keyboardSteering, matchesBinding, readKeyboardKey } from '../src/client/keyboard.ts';
 import type { KeyboardKey } from '../src/client/keyboard.ts';
-import { nextWeaponUpgrade } from '../src/shared/upgrades.ts';
-import { STARTING_LOADOUT } from '../src/shared/weapons.ts';
+import { nextWeaponRank } from '../src/shared/weapons.ts';
+import { parseClientMessage } from '../src/shared/protocol.ts';
 
 void test('the gate warning begins shortly before the crossing and clears at the gate', () => {
-  assert.equal(approachingUpgradeGate(1, 4), undefined);
-  assert.equal(approachingUpgradeGate(2, 4), 2);
-  assert.equal(approachingUpgradeGate(4, 4), undefined);
-  assert.equal(approachingUpgradeGate(2, undefined), undefined);
+  assert.equal(approachingRepairGate(1, 4), undefined);
+  assert.equal(approachingRepairGate(2, 4), 2);
+  assert.equal(approachingRepairGate(4, 4), undefined);
+  assert.equal(approachingRepairGate(2, undefined), undefined);
 });
 
-void test('the gate previews a new family, a level gain, and an unavailable capped family', () => {
-  const normal = { cap: 3, initialLevel: 1 } as const;
-  const orbit = { cap: 5, initialLevel: 2 } as const;
-  assert.deepEqual(nextWeaponUpgrade(STARTING_LOADOUT, 'division', normal), { kind: 'division', level: 1 });
-  assert.deepEqual(nextWeaponUpgrade(STARTING_LOADOUT, 'division', orbit), { kind: 'division', level: 2 });
-  assert.deepEqual(nextWeaponUpgrade(STARTING_LOADOUT, 'addition', normal), { kind: 'addition', level: 2 });
-  assert.equal(nextWeaponUpgrade({ addition: 3 }, 'addition', normal), undefined);
-  assert.equal(nextWeaponUpgrade({ addition: 5 }, 'addition', orbit), undefined);
-  assert.equal(upgradeChoiceForKey({ key: 'é', code: 'Digit2' }), 'subtraction');
-  assert.equal(upgradeChoiceForKey({ key: '0', code: 'Numpad0' }), 'skip');
+void test('main and keypad rank controls share the five-rank limits', () => {
+  assert.equal(nextWeaponRank(1, -1), 1);
+  assert.equal(nextWeaponRank(2, 1), 3);
+  assert.equal(nextWeaponRank(5, 1), 5);
+  assert.equal(readKeyboardKey({ key: '+', code: 'Equal', shiftKey: true }), 'plus');
+  assert.equal(readKeyboardKey({ key: 'Add', code: 'NumpadAdd', shiftKey: false }), 'plus');
+  assert.equal(readKeyboardKey({ key: 'Subtract', code: 'NumpadSubtract', shiftKey: false }), 'minus');
+  assert.deepEqual(parseClientMessage('{"type":"math-loadout","families":["division","addition"],"rank":5}'),
+    { type: 'math-loadout', families: ['addition', 'division'], rank: 5 });
+  for (const families of [[], ['addition', 'addition'], ['unknown']]) {
+    assert.equal(parseClientMessage(JSON.stringify({ type: 'math-loadout', families, rank: 1 })), null);
+  }
+  assert.equal(parseClientMessage('{"type":"weapon-rank","step":2}'), null);
 });
 
 void test('held keys use the current flight axes and opposite keys keep keyboard priority', () => {

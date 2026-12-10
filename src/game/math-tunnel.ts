@@ -2,9 +2,9 @@ import type { MathReview, Steering } from '../shared/model.ts';
 import type { Enemy } from './encounter.ts';
 import { createMathReview, gradeShot, makeQuestion } from './math.ts';
 import type { FailedAnswer, Question } from './math.ts';
-import { equippedWeapons } from '../shared/weapons.ts';
-import type { WeaponKind, WeaponLoadout } from '../shared/weapons.ts';
-import { practicedShots } from './weapon-curriculum.ts';
+import { nextWeaponRank } from '../shared/weapons.ts';
+import type { WeaponKind, WeaponLevel, WeaponLoadout } from '../shared/weapons.ts';
+import { recordPractice } from './weapon-curriculum.ts';
 import type { WeaponPractice } from './weapon-curriculum.ts';
 import type { Random } from './random.ts';
 import type { MathBossKind } from '../shared/boss-encounters.ts';
@@ -16,7 +16,7 @@ const REARM_AFTER_HIT = 0.85;
 const REARM_AFTER_MISS = 1.05;
 
 export type WeaponCycle =
-  | { mode: 'rearming'; readyAt: number }
+  | { mode: 'rearming'; readyAt: number; downshift?: WeaponLevel }
   | { mode: 'answering'; question: Question }
   | { mode: 'reviewing'; review: MathReview; readyAt: number };
 
@@ -33,7 +33,7 @@ interface MathLoadout {
 }
 
 type MathShot =
-  | { kind: 'solved'; prompt: Question['prompt'] }
+  | { kind: 'solved'; question: Question }
   | { kind: 'review'; question: Question; failure: FailedAnswer };
 
 export function steerMathTunnel(position: Steering, axes: Steering, delta: number): Steering {
@@ -47,12 +47,34 @@ export function mathTarget(enemies: readonly Enemy[], pilotId: string): Enemy | 
 
 export function openMathShot(loadout: MathLoadout, id: number, targetId: number, now: number, source: QuestionSource,
   boss?: MathBossKind): void {
-  const installed = equippedWeapons(loadout.weapons);
-  const index = Math.max(0, installed.findIndex(weapon => weapon.kind === loadout.nextWeapon));
-  const question = makeQuestion(id, targetId, installed[index], now, source.random, loadout.practice, source.previous, boss);
-  loadout.nextWeapon = installed[(index + 1) % installed.length].kind;
+  const { families, rank } = loadout.weapons;
+  const cycle = loadout.weaponCycle;
+  const index = Math.max(0, families.indexOf(loadout.nextWeapon));
+  const weapon = { kind: families[index], level: cycle.mode === 'rearming' ? cycle.downshift ?? rank : rank };
+  const question = makeQuestion(id, targetId, weapon, now, source.random, loadout.practice, source.previous, boss);
+  loadout.nextWeapon = families[(index + 1) % families.length];
+  recordPractice(loadout.practice, weapon, 'offered');
   source.previous = question.prompt.expressions;
   loadout.weaponCycle = { mode: 'answering', question };
+}
+
+export function stepWeaponRank(loadout: MathLoadout, step: -1 | 1, now: number): void {
+  const rank = nextWeaponRank(loadout.weapons.rank, step);
+  if (rank === loadout.weapons.rank) return;
+  loadout.weapons = { ...loadout.weapons, rank };
+  if (step === 1) return;
+  const cycle = loadout.weaponCycle;
+  if (cycle.mode === 'answering') {
+    const { weapon } = cycle.question.prompt;
+    if (typeof weapon === 'object' && rank < weapon.level) {
+      loadout.nextWeapon = weapon.kind;
+      loadout.weaponCycle = { mode: 'rearming', readyAt: now + REARM_AFTER_MISS, downshift: rank };
+    }
+  } else if (cycle.mode === 'rearming' && cycle.downshift && rank < cycle.downshift) {
+    // Let the player lower several ranks during rearm. An increase can only
+    // affect a later shot after the promised easier shot has been offered.
+    loadout.weaponCycle = { ...cycle, downshift: rank };
+  }
 }
 
 export function resolveMathShot(cycle: WeaponCycle, questionId: number, values: string[], now: number): MathShot | null {
@@ -60,16 +82,13 @@ export function resolveMathShot(cycle: WeaponCycle, questionId: number, values: 
   const { question } = cycle;
   if (now >= question.prompt.deadline) return { kind: 'review', question, failure: { reason: 'timeout' } };
   const grade = gradeShot(question, values);
-  if (grade.reason === 'correct') return { kind: 'solved', prompt: question.prompt };
+  if (grade.reason === 'correct') return { kind: 'solved', question };
   return { kind: 'review', question, failure: grade };
 }
 
-export function rearmSolvedShot(loadout: MathLoadout, prompt: Question['prompt'], now: number): void {
+export function rearmSolvedShot(loadout: MathLoadout, question: Question, now: number): void {
   loadout.weaponCycle = { mode: 'rearming', readyAt: now + REARM_AFTER_HIT };
-  const { weapon } = prompt;
-  if (typeof weapon === 'object') {
-    loadout.practice[weapon.kind] = { ...loadout.practice[weapon.kind], [weapon.level]: practicedShots(loadout.practice, weapon) + 1 };
-  }
+  if (question.practicedWeapon) recordPractice(loadout.practice, question.practicedWeapon, 'correct');
 }
 
 export function mathReviewCycle(question: Question, failure: FailedAnswer, shieldLost: number, now: number): Extract<WeaponCycle, { mode: 'reviewing' }> {

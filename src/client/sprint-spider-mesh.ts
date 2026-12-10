@@ -1,9 +1,8 @@
 import { BoxGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from 'three';
 import { MAGNETIC_CENTER_Y, MAGNETIC_RADIUS, MAGNETIC_SHIP_RADIUS, magneticPoint } from '../shared/magnetic-track.ts';
-import { SPIDER_LEG_HALF_DEPTH, SPIDER_LEG_INNER_RADIUS, spiderCellTravel, spiderLegAngle } from '../shared/sprint-spider.ts';
+import { SPIDER_LEG_HALF_DEPTH, SPIDER_LEG_INNER_RADIUS, spiderLegAngle } from '../shared/sprint-spider.ts';
 import type { SprintSpider } from '../shared/sprint-spider.ts';
 import { magneticSector } from './magnetic-sector.ts';
-import { shieldOrbMesh } from './meshes.ts';
 
 const FACET = new IcosahedronGeometry(1, 0);
 const BEAM = new CylinderGeometry(0.75, 1, 1, 6);
@@ -20,7 +19,6 @@ function link(mesh: Mesh, from: Vector3, to: Vector3, radius: number, span: Vect
 export class SprintSpiderMesh extends Group {
   private readonly plan: SprintSpider;
   private readonly body = new Group();
-  private readonly cell = shieldOrbMesh();
   private readonly arms: { thigh: Mesh; shin: Mesh; knee: Mesh; toe: Group; shoulder: Vector3 }[];
   private readonly tip = new Vector3();
   private readonly bend = new Vector3();
@@ -41,7 +39,7 @@ export class SprintSpiderMesh extends Group {
     this.body.position.set(x, y, 0);
     this.body.rotation.z = plan.angle - Math.PI;
     this.body.scale.setScalar(1.17);
-    this.add(this.body, this.cell);
+    this.add(this.body);
     const abdomen = new Mesh(FACET, shell);
     abdomen.position.z = -2.35;
     abdomen.scale.set(1.86, 1.26, 3.64);
@@ -92,7 +90,7 @@ export class SprintSpiderMesh extends Group {
     });
   }
 
-  draw(distance: number, elapsed: number, reducedMotion: boolean, showCell = true): void {
+  draw(distance: number, elapsed: number): void {
     this.position.z = distance - this.plan.distance;
     this.visible = this.position.z > -115 && this.position.z < 24;
     if (!this.visible) return;
@@ -112,12 +110,5 @@ export class SprintSpiderMesh extends Group {
       link(thigh, shoulder, this.bend, 0.28, this.span);
       link(shin, this.bend, this.tip, 0.21, this.span);
     }
-    const travel = showCell ? spiderCellTravel(elapsed) : 0;
-    this.cell.visible = travel > 0;
-    if (!this.cell.visible) return;
-    const { x, y } = magneticPoint(this.plan.cell.angle, MAGNETIC_SHIP_RADIUS);
-    this.cell.position.copy(this.body.position).lerp(this.tip.set(x, y, this.plan.distance - this.plan.cell.distance), travel);
-    this.cell.scale.setScalar(0.55 + travel * 0.52);
-    if (!reducedMotion) this.cell.rotation.y = elapsed * 1.4;
   }
 }

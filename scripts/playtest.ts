@@ -15,6 +15,7 @@ Options
   --seed N        Run seed (default 517)
   --pilots N      Scripted human seats (1–4, default 1)
   --route NAME    Fork choice for the leader (bypass or pressure)
+  --think SECONDS Delay scripted regular math answers (default 0)
   --until NAME    Advance to a checkpoint (default result)
   --interactive   Read playtest commands from the terminal or stdin
   --json          Emit one JSON line per response
@@ -38,6 +39,7 @@ const args = {
   seed: { type: 'string' },
   pilots: { type: 'string' },
   route: { type: 'string' },
+  think: { type: 'string' },
   until: { type: 'string' },
   interactive: { type: 'boolean', short: 'i' },
   json: { type: 'boolean' },
@@ -72,8 +74,7 @@ function cockpit(state: Snapshot) {
       points: state.fastMath?.scores.find(score => score.id === pilot.id)?.points,
     })),
     dialogue: state.dialogue ? { id: state.dialogue.id, speaker: state.dialogue.speaker } : undefined,
-    upgradeGateAt: state.stage?.upgradeGateAt,
-    upgrade: state.upgrade ?? undefined,
+    repairAt: state.stage?.repairAt,
     prompt: prompt ? { id: prompt.id, weapon: prompt.weapon, expressions: prompt.expressions.length ? prompt.expressions : undefined,
       target: prompt.numberTarget, secondsLeft: rounded(prompt.weapon === 'bomb' && bomb ? bomb.remaining :
         Math.max(0, prompt.deadline - state.time)) } : undefined,
@@ -91,7 +92,7 @@ function recentEvents(state: Snapshot) {
   return state.events.slice(-6).map(event => ({
     id: event.id, type: event.type, pilot: event.actorId ?? event.targetId, amount: event.amount,
     source: event.source, obstacle: event.debrisImpact?.obstacle.kind, boss: event.boss,
-    bombHits: event.bombBlast?.hits, failure: event.failure?.reason,
+    bombHits: event.bombBlast?.hits, failure: event.failure?.reason, repair: event.repair,
   }));
 }
 
@@ -157,7 +158,9 @@ try {
     if (!validCrewSize(humanCount)) throw new Error('Pilots takes an integer from 1 to 4.');
     const route = values.route ?? 'bypass';
     if (route !== 'bypass' && route !== 'pressure') throw new Error('Route takes bypass or pressure.');
-    const game = new SessionPlaytest({ mode, seed, humanCount, route });
+    const answerDelay = Number(values.think ?? 0);
+    if (!Number.isFinite(answerDelay) || answerDelay < 0 || answerDelay > 60) throw new Error('Think takes 0 to 60 seconds.');
+    const game = new SessionPlaytest({ mode, seed, humanCount, route, answerDelay });
     if (values.until || !values.interactive) game.go(values.until ?? 'result');
     if (values.interactive) await interact(game, Boolean(values.json));
     else write(cockpit(game.status()), Boolean(values.json));

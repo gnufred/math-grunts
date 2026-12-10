@@ -1,5 +1,4 @@
-import { equippedWeapons, STARTING_LOADOUT, WEAPON_DETAILS, weaponDamage } from '../shared/weapons.ts';
-import type { EquippedWeapon, WeaponLoadout } from '../shared/weapons.ts';
+import { WEAPON_DETAILS, weaponDamage } from '../shared/weapons.ts';
 import { BOMB } from '../shared/math-bomb.ts';
 import type { FastMathTier } from '../shared/fast-math.ts';
 import { clamp, pilotDamageScale } from '../shared/model.ts';
@@ -43,9 +42,6 @@ function setText(element: HTMLElement, value: string): void {
   if (element.textContent !== value) element.textContent = value;
 }
 
-function allowsNegativeAnswer(weapon: EquippedWeapon): boolean {
-  return weapon.kind === 'subtraction' && weapon.level >= 4 || weapon.kind === 'priority' && weapon.level === 5;
-}
 
 type SendAnswer = (question: number, values: string[]) => boolean;
 
@@ -164,7 +160,7 @@ export class MathConsole {
     this.fire.disabled = this.pending || Boolean(this.numberTarget && !this.numberTarget.values);
   }
 
-  render(question: QuestionView | null, inSpacesuit: boolean, loadout: WeaponLoadout = STARTING_LOADOUT,
+  render(question: QuestionView | null, inSpacesuit: boolean,
     fastMath?: { tier: FastMathTier; pointsPerTarget: number }, heldByCrew = false): void {
     const box = this.root;
     const wasHidden = box.hidden;
@@ -181,7 +177,7 @@ export class MathConsole {
     const isBomb = question.weapon === 'bomb';
     const weapon = typeof question.weapon === 'object' ? question.weapon : undefined;
     const scale = pilotDamageScale(inSpacesuit);
-    const damage = weapon ? weaponDamage(weapon, loadout) : BOMB.damage;
+    const damage = weapon ? weaponDamage(weapon.level) : BOMB.damage;
     const tier = fastMath?.tier;
     setText(this.damage, fastMath ? fastMathPoints(fastMath.pointsPerTarget) :
       t(isBomb ? 'weapon.bombDamage' : 'weapon.hitDamage', { damage: numberLabel(damage * scale) }));
@@ -231,11 +227,9 @@ export class MathConsole {
         });
       }
     } else this.equations.innerHTML = question.expressions.map((expression, index) => {
-      const signed = isBomb ? equippedWeapons(loadout).some(allowsNegativeAnswer) : weapon && allowsNegativeAnswer(weapon);
-      const inputMode = signed ? 'text' : 'numeric';
       const label = isBomb ? t('math.numberedAnswer', { number: index + 1 }) : t('math.answer');
       return `<label class="equation"><span id="expression-${index}" class="expression">${escapeHtml(expression)}</span>
-        <span class="equals" aria-hidden="true">${question.lesson?.skill === 'linear-equation' ? '→ x =' : '='}</span><input aria-label="${label}" aria-describedby="expression-${index} hint" type="text" inputmode="${inputMode}" maxlength="10" autocomplete="off" spellcheck="false" required placeholder="?"></label>`;
+        <span class="equals" aria-hidden="true">${question.lesson?.skill === 'linear-equation' ? '→ x =' : '='}</span><input aria-label="${label}" aria-describedby="expression-${index} hint" type="text" inputmode="numeric" maxlength="10" autocomplete="off" spellcheck="false" required placeholder="?"></label>`;
     }).join('');
     this.lastAnswer = this.equations.querySelector('input');
     this.updateMathSubmit();

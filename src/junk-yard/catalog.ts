@@ -29,8 +29,6 @@ export const ANIMATIONS = {
   barrage: 'junkYard.animation.barrage',
   sweep: 'junkYard.animation.sweep',
   rotateGate: 'junkYard.animation.rotateGate',
-  cell: 'junkYard.animation.cell',
-  gateOrb: 'junkYard.animation.gateOrb',
   clamp: 'junkYard.animation.clamp',
   deploy: 'junkYard.animation.deploy',
   exam: 'junkYard.animation.exam',
@@ -148,7 +146,7 @@ export const EXHIBITS: readonly Exhibit[] = [
     name: { key: BOSS_NAME_KEYS.spider },
     description: 'junkYard.description.spider',
     color: '#ffa17f',
-    clips: ['sweep', 'cell'],
+    clips: ['sweep'],
   },
   {
     id: 'gate-snake',
@@ -158,7 +156,7 @@ export const EXHIBITS: readonly Exhibit[] = [
     name: { key: BOSS_NAME_KEYS['gate-snake'] },
     description: 'junkYard.description.gateSnake',
     color: '#a4ffcf',
-    clips: ['rotateGate', 'gateOrb'],
+    clips: ['rotateGate'],
   },
 ];
 

@@ -2,10 +2,8 @@ import { DoubleSide, Group, Mesh, TorusGeometry } from 'three';
 import type { Material } from 'three';
 import { GATE_SNAKE_HALF_DEPTH, GATE_SNAKE_NOTICE_DISTANCE, gateSnakeAngle } from '../../shared/gate-snake.ts';
 import type { GateSnake } from '../../shared/gate-snake.ts';
-import { MAGNETIC_CENTER_Y, MAGNETIC_RADIUS, MAGNETIC_SHIP_RADIUS, magneticPoint } from '../../shared/magnetic-track.ts';
-import { sprintBossCellDistance } from '../../shared/sprint-boss.ts';
+import { MAGNETIC_CENTER_Y, MAGNETIC_RADIUS, magneticPoint } from '../../shared/magnetic-track.ts';
 import { magneticSector } from '../magnetic-sector.ts';
-import { shieldOrbMesh } from '../meshes.ts';
 import { box, light, matte, piece, shell, tuft } from '../model-geometry.ts';
 
 const OUTER = MAGNETIC_RADIUS - 0.21;
@@ -101,7 +99,6 @@ export class GateSnakeMesh extends Group {
   readonly body = new Group();
   private readonly coil = new Group();
   private readonly guidance = new Group();
-  private readonly cell = shieldOrbMesh();
   private readonly plan: GateSnake;
 
   constructor(plan: GateSnake) {
@@ -109,7 +106,7 @@ export class GateSnakeMesh extends Group {
     this.name = 'Customs Serpent';
     this.plan = plan;
     this.position.y = MAGNETIC_CENTER_Y;
-    this.add(this.body, this.guidance, this.cell);
+    this.add(this.body, this.guidance);
     this.body.add(this.coil);
     const gapLight = light(JADE);
     gapLight.side = DoubleSide;
@@ -126,21 +123,13 @@ export class GateSnakeMesh extends Group {
     }
   }
 
-  draw(distance: number, elapsed: number, reducedMotion: boolean,
-    { guidance = true, showCell = true }: { guidance?: boolean; showCell?: boolean } = {}): void {
+  draw(distance: number, elapsed: number, guidance = true): void {
     this.position.z = distance - this.plan.distance;
     this.visible = this.position.z > -GATE_SNAKE_NOTICE_DISTANCE - 22 && this.position.z < 24;
     if (!this.visible) return;
     const angle = gateSnakeAngle(this.plan, elapsed);
-    // Rotation is part of the race rules and stays in step with collision
-    // under reduced motion. The decorative shield spin may be disabled.
+    // The rotating opening stays aligned with the collision shape.
     this.coil.rotation.z = this.guidance.rotation.z = angle;
     this.guidance.visible = guidance;
-    this.cell.visible = showCell;
-    if (showCell) {
-      const { x, y } = magneticPoint(angle, MAGNETIC_SHIP_RADIUS);
-      this.cell.position.set(x, y - MAGNETIC_CENTER_Y, this.plan.distance - sprintBossCellDistance(this.plan));
-      this.cell.rotation.y = reducedMotion ? 0 : elapsed * 1.4;
-    }
   }
 }

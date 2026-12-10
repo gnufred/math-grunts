@@ -11,27 +11,26 @@ import { OrbitalPatrol } from './earth/orbit-models.ts';
 import { SALVAGE_GOLD } from '../shared/orbit-salvage.ts';
 import { enemyFlightOffset, firesOrbitMissiles } from '../shared/enemy-flight.ts';
 import { clamp, PILOTS, pilotCanFly } from '../shared/model.ts';
-import type { DebrisImpact, EnemyKind, GameEvent, PilotId, ShieldPickup, Snapshot, WeaponFire } from '../shared/model.ts';
+import type { DebrisImpact, EnemyKind, GameEvent, PilotId, RepairCrossing, Snapshot, WeaponFire } from '../shared/model.ts';
 import { angleBetween, MAGNETIC_ENTRY_SECONDS, MAGNETIC_SHIP_RADIUS, magneticBendX, magneticHullRadius, magneticPoint, magneticRoundness } from '../shared/magnetic-track.ts';
 import type { MagneticRacerView, MagneticSection } from '../shared/magnetic-track.ts';
 import { BOMB } from '../shared/math-bomb.ts';
 import type { BombBlast } from '../shared/math-bomb.ts';
 import { FlightEffects } from './effects.ts';
-import { armedBombMesh, debrisMesh, enemyMesh, upgradeGateMesh } from './meshes.ts';
+import { armedBombMesh, debrisMesh, enemyMesh, repairGateMesh } from './meshes.ts';
 import { releaseModel } from './release-model.ts';
 import { shipMesh } from './ships/models.ts';
 import { Spacesuit, SPACESUIT_MUZZLE } from './ships/spacesuits.ts';
 import { FORWARD_SPEED, trackDistance, trackSpeed } from '../shared/flight-path.ts';
 import { flightSection, FLIGHT_CENTER_Y, railX, trackLandmarks } from '../shared/track-layout.ts';
 import type { Landmarks } from '../shared/track-layout.ts';
-import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
+import { REPAIR_GATE_COLOR } from '../shared/repair-gates.ts';
 import { sideTurnBlend } from '../shared/side-shooter.ts';
 import { TunnelTrack } from './tunnel.ts';
 import { lightColor, TunnelScenery } from './tunnel-scenery.ts';
 import { WingmateLayer } from './wingmate-layer.ts';
 import { PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
-import { pickupIconTexture } from './pickup-icons.ts';
-import { placeShieldOrb, ShieldOrbLayer } from './shield-orb-layer.ts';
+import { placeRailPoint } from './place-rail-point.ts';
 import { MagneticMotion } from './magnetic-motion.ts';
 import { MagneticField } from './magnetic-field.ts';
 import { MagneticScenery } from './magnetic-scenery.ts';
@@ -43,7 +42,6 @@ import { mathBoostThrust } from './sprint-propulsion.ts';
 import type { SprintPropulsion } from './sprint-propulsion.ts';
 import { BOSS_INTRO_SECONDS, bossIntroHoldsRail, isGalleryBoss, isMathBoss } from '../shared/boss-encounters.ts';
 import { BossHull } from './boss-meshes.ts';
-import { SPRINT_BOSS_CELL_ID } from '../shared/sprint-boss.ts';
 import { shipBreakupSeconds } from './ship-loss.ts';
 import type { ShipLoss } from './ship-loss.ts';
 import {
@@ -115,9 +113,8 @@ export class TunnelScene {
   private readonly courseObjects = new Group();
   private readonly ships = new Map<string, Ship>();
   private readonly enemies = new Map<number, Hostile>();
-  private readonly upgradeGate = upgradeGateMesh();
+  private readonly repairGate = repairGateMesh();
   private readonly bombCharge = armedBombMesh();
-  private readonly shieldOrbs = new ShieldOrbLayer();
   private readonly obstacles = new Map<number, Group>();
   private readonly effects = new FlightEffects();
   private readonly wingmates: WingmateLayer;
@@ -167,8 +164,8 @@ export class TunnelScene {
     this.wingmates = new WingmateLayer(this.scene.fog, lights);
     this.hangar.add(shipMesh('vesper'));
     this.fastMathTarget.visible = false;
-    this.upgradeGate.visible = this.bombCharge.visible = false;
-    this.courseObjects.add(this.shieldOrbs.group, this.sideScene.group, this.fastMathTarget, this.upgradeGate, this.bombCharge);
+    this.repairGate.visible = this.bombCharge.visible = false;
+    this.courseObjects.add(this.sideScene.group, this.fastMathTarget, this.repairGate, this.bombCharge);
     this.scene.add(this.hangar, this.track.group, this.coastingTrack.group, this.courseObjects,
       this.magneticScenery.group, this.magneticPreview.group, this.effects.group);
     this.makeDust();
@@ -242,7 +239,7 @@ export class TunnelScene {
       this.coastingTrack.clearCells();
     }
     if (this.state?.time !== state?.time || this.state?.phase !== state?.phase || this.state?.paused !== state?.paused ||
-        this.state?.upgrade?.id !== state?.upgrade?.id || wasHeld !== held) {
+        wasHeld !== held) {
       this.receivedAt = now;
     }
     if (this.state?.bossIntro?.age !== state?.bossIntro?.age || this.state?.paused !== state?.paused) this.introReceivedAt = now;
@@ -275,8 +272,6 @@ export class TunnelScene {
     }
     if (state) for (const loss of losses) this.breakShip(state, loss, now, loss.id === focusId);
     this.syncShips(state);
-    this.shieldOrbs.sync(state?.shieldOrbs ?? []);
-    this.canvas.dataset.shieldOrbs = String(state?.shieldOrbs.length ?? 0);
     this.syncDebris(state);
   }
 
@@ -284,7 +279,7 @@ export class TunnelScene {
     const state = this.state;
     // The preview canvas owns the motion in the crew bay. During a team pause
     // the same world frame can stay on screen until state or size changes.
-    const still = state ? state.paused || Boolean(state.upgrade) || state.phase === 'lobby' : this.reduceMotion.matches;
+    const still = state ? state.paused || state.phase === 'lobby' : this.reduceMotion.matches;
     if (still && !this.needsDraw) return;
     this.needsDraw = false;
     const now = milliseconds / 1000;
@@ -381,8 +376,7 @@ export class TunnelScene {
       if (cinematic > 0) this.poseSquad(cinematic);
       if (!held) {
         this.drawEnemies(state, distance, flightTime, now, introAge, reel);
-        this.drawUpgradeGate(state, distance);
-        this.shieldOrbs.draw(state, flightTime, distance, this.marks);
+        this.drawRepairGate(state, distance);
         this.drawMathBomb(state, now);
         this.drawDebris(state, distance, flightTime);
         if (side) this.sideScene.draw(side, distance, center, flightTime, state.time, now, this.reduceMotion.matches);
@@ -396,7 +390,7 @@ export class TunnelScene {
   private flightTime(now: number, dt: number): number {
     if (!this.state) return 0;
     if (this.state.paused) return this.renderedTime;
-    if (this.state.upgrade || this.state.bombChallenge || bossIntroHoldsRail(this.state.bossIntro?.kind)) {
+    if (this.state.bombChallenge || bossIntroHoldsRail(this.state.bossIntro?.kind)) {
       this.renderedTime = this.state.time;
       return this.renderedTime;
     }
@@ -412,7 +406,7 @@ export class TunnelScene {
     // out, anchor the regular camera to the exact shared turnout station.
     const exit = this.state.track.magneticSections?.at(-1)?.exitAt;
     if (!this.state.magneticRace && exit != null) this.renderedTime = Math.max(exit, this.renderedTime);
-    const estimate = Math.min(lock, this.state.stage?.upgradeGateAt ?? Infinity,
+    const estimate = Math.min(lock,
       this.state.time + clamp(now - this.receivedAt, 0, 0.085) - FEED_DELAY);
     const gap = Math.max(0, estimate - this.renderedTime);
     this.renderedTime += Math.min(gap, dt * clamp(1 + (gap - dt) * 8, 0.65, 2.2));
@@ -715,12 +709,12 @@ export class TunnelScene {
     }
   }
 
-  private drawUpgradeGate(state: Snapshot, distance: number): void {
-    const at = state.upgrade ? state.time : state.stage?.upgradeGateAt;
-    this.upgradeGate.visible = at !== undefined;
+  private drawRepairGate(state: Snapshot, distance: number): void {
+    const at = state.stage?.repairAt;
+    this.repairGate.visible = at !== undefined;
     if (at === undefined) return;
     const station = trackDistance(at, state.track);
-    this.upgradeGate.position.set(railX(station, this.marks), 1.2, distance - station);
+    this.repairGate.position.set(railX(station, this.marks), 1.2, distance - station);
   }
 
   private drawMathBomb({ bombChallenge }: Snapshot, now: number): void {
@@ -804,12 +798,11 @@ export class TunnelScene {
     }
     const state = this.state;
     const hostile = event.enemyId === undefined ? undefined : this.enemies.get(event.enemyId);
-    const ship = event.actorId ? this.ships.get(event.actorId)?.group.position : undefined;
     const target = event.targetId ? this.ships.get(event.targetId)?.group.position : undefined;
-    if (event.shieldPickup) this.playShieldPickup(event.shieldPickup, ship, time, event.id);
+    if (event.repair && state) this.playRepair(state, event.repair, time);
     if (event.orbitalSalvage && state && state.time - event.orbitalSalvage.at < PICKUP_CUE_MAX_AGE) {
       const rail = trackDistance(this.renderedTime, state.track);
-      const contact = placeShieldOrb(new Vector3(), event.orbitalSalvage, rail, this.marks);
+      const contact = placeRailPoint(new Vector3(), event.orbitalSalvage, rail, this.marks);
       this.effects.burst(contact, 1.26, ['#fff0c1', SALVAGE_GOLD, '#b87544'], time, event.id, rail);
     }
     if (event.debrisImpact) this.playDebrisImpact(event.debrisImpact, time, event.id);
@@ -830,7 +823,7 @@ export class TunnelScene {
       const wreck = event.wreckPosition;
       if (wreck && this.state) {
         const railAt = trackDistance(this.renderedTime, this.state.track);
-        const destroyAt = placeShieldOrb(new Vector3(), wreck, railAt, this.marks);
+        const destroyAt = placeRailPoint(new Vector3(), wreck, railAt, this.marks);
         this.explodeEnemy(destroyAt, event.enemyKind, time, event.id, railAt);
       } else if (hostile) {
         this.explodeEnemy(hostile.group.position, hostile.kind, time, event.id);
@@ -838,8 +831,8 @@ export class TunnelScene {
     }
     if (event.type === 'boss-phase' && event.reaction && state && state.time - event.reaction.at < 0.58) {
       const railAt = trackDistance(this.renderedTime, state.track);
-      const origin = event.hitPosition ? placeShieldOrb(new Vector3(), event.hitPosition, railAt, this.marks) : hostile?.group.position;
-      if (origin) this.effects.burst(origin, 2.28, ['#ebffff', SHIELD_ORB_COLOR, '#3e95a9'], time, event.id,
+      const origin = event.hitPosition ? placeRailPoint(new Vector3(), event.hitPosition, railAt, this.marks) : hostile?.group.position;
+      if (origin) this.effects.burst(origin, 2.28, ['#ebffff', REPAIR_GATE_COLOR, '#3e95a9'], time, event.id,
         event.hitPosition ? railAt : undefined);
     }
     if (event.bombBlast) this.playBombBlast(event.bombBlast, event, time);
@@ -849,7 +842,7 @@ export class TunnelScene {
     const state = this.state;
     if (!state || state.time - blast.at > 0.8) return;
     const rail = trackDistance(this.renderedTime, state.track);
-    const origin = placeShieldOrb(new Vector3(), blast.origin, rail, this.marks);
+    const origin = placeRailPoint(new Vector3(), blast.origin, rail, this.marks);
     origin.y += 0.55;
     const backfire = Boolean(event.failure);
     this.effects.burst(origin, backfire ? 3.9 : 3.15, backfire ? 'backblast' : 'math', time, event.id, rail);
@@ -861,7 +854,7 @@ export class TunnelScene {
       this.effects.bombShockwave(origin, end, time, rail, backfire);
     }
     for (const hit of blast.hits) {
-      const position = placeShieldOrb(new Vector3(), hit.position, rail, this.marks);
+      const position = placeRailPoint(new Vector3(), hit.position, rail, this.marks);
       const boss = isGalleryBoss(hit.kind) || isMathBoss(hit.kind);
       this.effects.burst(position, boss ? 4.5 : 2.85, 'math', time, hit.id + event.id, rail);
       if (hit.destroyed) this.explodeEnemy(position, hit.kind, time, event.id + hit.id * 3, rail);
@@ -902,12 +895,12 @@ export class TunnelScene {
     if (fire.origin) {
       // Use the bolt's published launch pose, even if a patrol or pilot model
       // disappeared in the same packet.
-      const muzzle = placeShieldOrb(new Vector3(), fire.origin, frame.railAt, this.marks);
+      const muzzle = placeRailPoint(new Vector3(), fire.origin, frame.railAt, this.marks);
       this.effects.weapons.muzzle(muzzle, direction, style, frame);
       if (actor) actor.recoil = { at: now, distance: style.recoil };
       if (event.type === 'patrol-fire' && event.enemyId !== undefined) this.sideScene.patrolFired(event.enemyId, now);
     } else if (event.hitPosition) {
-      const contact = placeShieldOrb(new Vector3(), event.hitPosition, frame.railAt, this.marks);
+      const contact = placeRailPoint(new Vector3(), event.hitPosition, frame.railAt, this.marks);
       this.effects.weaponImpact(contact, direction, style, frame, event.id);
     } else if (event.type === 'impact' && hostile && event.targetId) {
       const target = this.ships.get(event.targetId)?.hull;
@@ -945,7 +938,7 @@ export class TunnelScene {
       this.effects.burst(enemy, 2.2, 'fire', time, seed, railAt);
       this.effects.burst(enemy.clone().add(new Vector3(0.36, 0.34, 0.9)), 1.3, 'fire', time + 0.16, seed + 1, railAt);
     }
-    this.effects.burst(enemy, 0.95, ['#ebffff', SHIELD_ORB_COLOR, '#2799ad'], time + 0.05, seed + 3, railAt);
+    this.effects.burst(enemy, 0.95, ['#ebffff', REPAIR_GATE_COLOR, '#2799ad'], time + 0.05, seed + 3, railAt);
   }
 
   private playDebrisImpact(impact: DebrisImpact, time: number, seed: number): void {
@@ -958,17 +951,20 @@ export class TunnelScene {
     this.effects.hitDebris(impact, centerX, contact, time, seed);
   }
 
-  private playShieldPickup(pickup: ShieldPickup, ship: Vector3 | undefined, time: number, seed: number): void {
-    const state = this.state;
-    if (state?.phase !== 'flying' || state.time - pickup.at > PICKUP_CUE_MAX_AGE) return;
+  private playRepair(state: Snapshot, repair: RepairCrossing, time: number): void {
+    if (state.phase !== 'flying' || state.time - repair.at > PICKUP_CUE_MAX_AGE) return;
     const distance = trackDistance(this.renderedTime, state.track);
-    const racePickup = pickup.orbId === SPRINT_BOSS_CELL_ID;
-    if (racePickup && !ship) return;
-    const origin = racePickup && ship ? ship.clone().add(new Vector3(0, 0.1, 0)) :
-      placeShieldOrb(new Vector3(), pickup.position, distance, this.marks);
-    this.effects.burst(origin, 1.05, ['#e5ffff', SHIELD_ORB_COLOR, '#53adc5'], time, seed);
-    if (ship && pickup.restored > 0) {
-      this.effects.transferPickup(origin, ship, pickupIconTexture('shield'), SHIELD_ORB_COLOR, time);
+    const station = trackDistance(repair.at, state.track);
+    if (state.stage?.repairAt === repair.at) {
+      const gate = placeRailPoint(new Vector3(), { x: 0, y: 1.2 - FLIGHT_CENTER_Y, station }, distance, this.marks);
+      this.effects.repairPulse(gate, 7.6, time, { railAt: distance });
+    }
+    for (const { id, rebuilt } of repair.pilots) {
+      const mounted = rebuilt ? undefined : this.ships.get(id)?.group.position;
+      const pilot = state.players.find(member => member.id === id);
+      if (!pilot) continue;
+      const position = mounted ?? placeRailPoint(new Vector3(), { x: pilot.x, y: pilot.y, station }, distance, this.marks);
+      this.effects.repairPulse(position, rebuilt ? 2.4 : 1.8, time, { mount: mounted, railAt: mounted ? undefined : distance });
     }
   }
 

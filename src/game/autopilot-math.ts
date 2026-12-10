@@ -1,4 +1,5 @@
 import type { NumberTarget } from '../shared/number-target.ts';
+import type { QuestionView } from '../shared/model.ts';
 import { gradeNumberTarget } from './fast-math-target.ts';
 
 // Work from the displayed expression. A controller needs no access to the weapon's answer key.
@@ -55,6 +56,13 @@ export function trySolve(expression: string): string | undefined {
     // Unknown formats can time out or pass by while the autopilot keeps flying.
     if (!(error instanceof SyntaxError)) throw error;
   }
+}
+
+export function quizAnswer({ quiz, expressions }: Pick<QuestionView, 'quiz' | 'expressions'>): string | undefined {
+  if (!quiz) return;
+  const answer = trySolve(expressions[0]);
+  const index = quiz.choices.findIndex(choice => choice === answer);
+  if (index >= 0) return String(index + 1);
 }
 
 export function chooseNumberTiles(target: NumberTarget, correct: boolean, selected: readonly string[] = []): string[] | undefined {

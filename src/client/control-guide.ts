@@ -43,7 +43,7 @@ const guide: Readonly<Record<GuideSection, { title: PlainMessageKey; rows: reado
       { actions: ['focusNext', 'focusPrevious'], label: 'controls.answerFocus',
         detail: 'controls.answerFocusDetail' },
       { actions: ['continue'], label: 'common.continue', detail: 'controls.continueDetail' },
-      { actions: ['upgradeChoice'], label: 'upgrade.title', detail: 'upgrade.controlDetail' },
+      { actions: ['rankDown', 'rankUp'], label: 'weapon.adjustRank', detail: 'controls.adjustRankDetail' },
       { actions: ['bomb'], label: 'weapon.deployBomb', detail: 'controls.deployBombDetail' },
       { actions: flightKeyboard['math-tunnel'].horizontal, label: 'controls.chooseRoute',
         detail: 'controls.chooseRouteDetail' },
@@ -104,7 +104,6 @@ export function primaryKey(action: KeyboardAction): string {
 export function keycaps(actions: readonly KeyboardAction[]): string {
   const keys = [...new Set(actions.flatMap(bindingKeys))];
   if (actions.length === 1 && actions[0] === 'numberTile') return `${keycap(keys[0])}–${keycap(keys[keys.length - 1])}`;
-  if (actions.length === 1 && actions[0] === 'upgradeChoice') return `${keycap(keys[0])}–${keycap(keys[keys.length - 2])}${keycap(keys[keys.length - 1])}`;
   return keys.map(keycap).join('');
 }
 
@@ -112,6 +111,7 @@ export function keyShortcuts(action: KeyboardAction): string {
   return bindingKeys(action).map(key => {
     const definition = KEYBOARD_KEYS[key];
     const value = definition.key.length === 1 ? definition.key.toUpperCase() : definition.key;
+    if (key === 'plus') return 'Plus';
     const name = value === ' ' ? 'Space' : value;
     return 'shift' in definition && definition.shift ? `Shift+${name}` : name;
   }).join(' ');

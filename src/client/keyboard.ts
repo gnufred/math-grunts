@@ -1,7 +1,5 @@
 import type { FlightMode, Steering, SteeringMode } from '../shared/model.ts';
 import type { PlainMessageKey } from '../shared/i18n/translate.ts';
-import { UPGRADE_CHOICES } from '../shared/upgrades.ts';
-import type { UpgradeChoice } from '../shared/upgrades.ts';
 
 interface Key {
   key: string;
@@ -24,7 +22,8 @@ const numberTileKeys = {
 
 export const KEYBOARD_KEYS = {
   ...numberTileKeys,
-  digit0: { key: '0' },
+  minus: { key: '-', symbol: '−', label: 'key.minus' },
+  plus: { key: '+', symbol: '+', label: 'key.plus' },
   left: { key: 'ArrowLeft', label: 'key.arrowLeft', symbol: '←' },
   right: { key: 'ArrowRight', label: 'key.arrowRight', symbol: '→' },
   up: { key: 'ArrowUp', label: 'key.arrowUp', symbol: '↑' },
@@ -40,18 +39,6 @@ export const KEYBOARD_KEYS = {
 } as const satisfies Record<string, Key>;
 
 export type KeyboardKey = keyof typeof KEYBOARD_KEYS;
-export const UPGRADE_SHORTCUTS = {
-  addition: 'digit1', subtraction: 'digit2', multiplication: 'digit3', division: 'digit4',
-  compound: 'digit5', priority: 'digit6', bomb: 'digit7', skip: 'digit0',
-} as const satisfies Record<UpgradeChoice, KeyboardKey>;
-
-export function upgradeChoiceForKey(event: Pick<KeyboardEvent, 'key' | 'code'>): UpgradeChoice | undefined {
-  return UPGRADE_CHOICES.find(choice => {
-    const { key } = KEYBOARD_KEYS[UPGRADE_SHORTCUTS[choice]];
-    return event.key === key || event.code === `Digit${key}`;
-  });
-}
-
 export const keyboardBindings = {
   steerLeft: ['left'],
   steerRight: ['right'],
@@ -63,7 +50,8 @@ export const keyboardBindings = {
   bomb: ['b'],
   submitMath: ['space', 'enter'],
   numberTile: Object.keys(numberTileKeys) as (keyof typeof numberTileKeys)[],
-  upgradeChoice: UPGRADE_CHOICES.map(choice => UPGRADE_SHORTCUTS[choice]),
+  rankDown: ['minus'],
+  rankUp: ['plus'],
   continue: ['space', 'enter'],
   confirm: ['enter'],
   activate: ['enter', 'space'],
@@ -101,7 +89,9 @@ export function flightSteeringMode(mode: FlightMode): SteeringMode {
 
 const keys = Object.entries<Key>(KEYBOARD_KEYS) as [KeyboardKey, Key][];
 
-export function readKeyboardKey(event: Pick<KeyboardEvent, 'key' | 'shiftKey'>): KeyboardKey | undefined {
+export function readKeyboardKey(event: Pick<KeyboardEvent, 'key' | 'shiftKey'> & Partial<Pick<KeyboardEvent, 'code'>>): KeyboardKey | undefined {
+  if (event.code === 'NumpadAdd') return 'plus';
+  if (event.code === 'NumpadSubtract') return 'minus';
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   return keys.find(([, binding]) => binding.key === key &&
     (binding.shift === undefined || binding.shift === event.shiftKey))?.[0];

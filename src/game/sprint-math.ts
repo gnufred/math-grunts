@@ -1,4 +1,4 @@
-import { sprintBossCellDistance } from '../shared/sprint-boss.ts';
+import { sprintBossSpan } from '../shared/sprint-boss.ts';
 import type { SprintBoss } from '../shared/sprint-boss.ts';
 import type { SprintMathGate } from '../shared/sprint-math.ts';
 import { integer, pick } from './random.ts';
@@ -32,7 +32,7 @@ export function planSprintMath(random: Random, orbit = false, boss?: SprintBoss)
     values.splice(integer(random, 0, values.length), 0, answer);
     if (random() < 0.5) values.reverse();
     const previewFrom = index === 1 && boss?.kind === 'gate-snake' ?
-      Math.max(row.previewFrom, sprintBossCellDistance(boss) + 5) : row.previewFrom;
+      Math.max(row.previewFrom, sprintBossSpan(boss)[1] + 12) : row.previewFrom;
     return {
       gate: { ...row, previewFrom, lanes: lanes.map((angle, lane) => ({ angle, value: values[lane] })) },
       expression: `${left} ${addition ? '+' : '−'} ${right}`,

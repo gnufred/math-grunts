@@ -8,8 +8,6 @@ import { SIDE_SECONDS } from '../shared/side-shooter.ts';
 import { GALLERY_VARIANTS } from './gallery-layouts.ts';
 import type { GalleryVariant } from './gallery-layouts.ts';
 import { planIntake } from './navigation-rooms.ts';
-import type { UpgradeGate } from './upgrade-gates.ts';
-import type { UpgradeLimits } from '../shared/upgrades.ts';
 import { planCampaign } from './campaign-course.ts';
 import { integer, randomFor } from './random.ts';
 import { SPRINT_VARIANTS } from './sprint-layouts.ts';
@@ -21,18 +19,18 @@ interface RoomStep {
   id: string;
   label: string;
   campaign?: CampaignRoom;
+  repairAfter?: true;
 }
 export interface TravelStep extends RoomStep {
   kind: 'travel';
   seconds: number;
-  upgradeGate?: UpgradeGate;
+  repairAt?: number;
   hazardSeconds?: number;
   debris?: DebrisPlacement[];
   flightAside?: StoryLine;
 }
 export interface ForkStep extends RoomStep {
   kind: 'fork';
-  mergeUpgrade?: UpgradeLimits;
   landmark?: 'iss';
   nextRoom?: { label: string; kind: 'magnetic' | 'side' | 'combat' | 'fast-math' };
 }
@@ -53,7 +51,7 @@ export type CourseStep = CourseRoomStep | DepartureStep | DialogueStep
   | { kind: 'dialogue'; beat: 'easter-egg'; id: string }
   | { kind: 'finish' };
 
-export const COURSE_RECORD_VERSION = 27;
+export const COURSE_RECORD_VERSION = 28;
 
 function layoutOrder<T>(seed: number, stream: string, variants: readonly T[]): T[] {
   const random = randomFor(seed, stream);
@@ -98,16 +96,16 @@ export function planContract(seed: number, format: ContractFormat = 'mixed'): Co
     { kind: 'dialogue', beat: 'launch' },
     planIntake(seed),
     ...(earlyEasterEgg ? [{ kind: 'dialogue', beat: 'easter-egg', id: 'intake' } as const] : []),
-    { kind: 'combat', id: 'inspection', label: wireText('stage.inspection'), enemy: 'auditor' },
+    { kind: 'combat', id: 'inspection', label: wireText('stage.inspection'), enemy: 'auditor', repairAfter: true },
     { kind: 'fork', id: 'junction', label: wireText('stage.overflowJunction') },
-    { kind: 'combat', id: 'canteen', label: wireText('stage.foodCourt'), enemy: 'warden' },
+    { kind: 'combat', id: 'canteen', label: wireText('stage.foodCourt'), enemy: 'warden', repairAfter: true },
     { kind: 'dialogue', beat: 'salvage' },
     { kind: 'fork', id: 'salvage-junction', label: wireText('stage.salvageJunction') },
     ...(!earlyEasterEgg ? [{ kind: 'dialogue', beat: 'easter-egg', id: 'impound' } as const] : []),
     { kind: 'combat', id: 'impound', label: wireText('stage.impound'), enemy: impound,
       escort: { kind: 'printer', from: 3, reinforcement: 'cutlet' } },
     { kind: 'fork', id: 'maintenance-junction', label: wireText('stage.maintenanceJunction') },
-    { kind: 'combat', id: 'arbitration', label: wireText('stage.arbitration'), enemy: 'compound',
+    { kind: 'combat', id: 'arbitration', label: wireText('stage.arbitration'), enemy: 'compound', repairAfter: true,
       escort: { kind: arbitration, from: 3 } },
     { kind: 'dialogue', beat: 'boss' },
     { kind: 'fork', id: 'property-junction', label: wireText('stage.propertyJunction') },

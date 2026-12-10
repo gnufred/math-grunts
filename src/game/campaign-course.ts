@@ -11,7 +11,6 @@ import { planIntake } from './navigation-rooms.ts';
 import { pick, randomFor } from './random.ts';
 import { SPRINT_VARIANTS } from './sprint-layouts.ts';
 import { flightAside } from './story/easter-eggs.ts';
-import { campaignUpgradeLimits } from './upgrade-gates.ts';
 
 export interface CampaignRooms {
   intake: TravelStep;
@@ -80,16 +79,15 @@ export function planCampaign(seed: number, level: CampaignLevelNumber): CourseSt
       baseGrade: campaignGrade(level, slot.grade),
       ...('pressureFrom' in slot ? { pressureFrom: bySlot[slot.pressureFrom].id } : {}),
     };
-    const limits = 'gate' in slot ? campaignUpgradeLimits(level, slot.gate) : undefined;
+    const planned = { campaign, ...('repairAfter' in slot ? { repairAfter: slot.repairAfter } : {}) };
     if (room.kind === 'fork') {
       const { kind, label } = bySlot[CAMPAIGN_ROOMS[index + 1].slot];
       if (kind === 'travel' || kind === 'fork') throw new Error('A campaign fork must lead into an encounter.');
-      steps.push({ ...room, campaign, mergeUpgrade: limits, nextRoom: { kind, label } });
-    } else if (room.kind === 'travel' && limits) {
-      steps.push({ ...room, campaign, upgradeGate: { ...limits, at: room.upgradeGate?.at ?? 2.45 },
-        flightAside: flightAside(randomFor(seed, 'campaign:flight-aside')) });
+      steps.push({ ...room, ...planned, nextRoom: { kind, label } });
+    } else if (room.kind === 'travel') {
+      steps.push({ ...room, ...planned, flightAside: flightAside(randomFor(seed, 'campaign:flight-aside')) });
     } else {
-      steps.push({ ...room, campaign });
+      steps.push({ ...room, ...planned });
     }
     if (slot.slot === 'miniboss') steps.push(rooms.midpoint);
   }

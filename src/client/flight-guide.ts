@@ -2,11 +2,9 @@ import { ORBIT_ROUTES } from '../game/earth/course.ts';
 import { constrainToTunnel } from '../game/collision.ts';
 import { ROUTE_NAME_KEYS } from '../game/navigation-rooms.ts';
 import { trackDistance } from '../shared/flight-path.ts';
-import { MAX_SHIELD, PILOTS } from '../shared/model.ts';
+import { PILOTS, pilotCanFly } from '../shared/model.ts';
 import type { JunctionView, PlayerView, Route, Snapshot, StageView } from '../shared/model.ts';
-import { ORBS_PER_PILOT, SHIELD_ORB_COLOR, SHIELD_PER_ORB } from '../shared/shield-orbs.ts';
 import { railOffsetAt, routeFromSteering, trackLandmarks } from '../shared/track-layout.ts';
-import { pickupIconMarkup } from './pickup-icons.ts';
 import { escapeHtml, requireElement } from './dom.ts';
 import { wireLabel, secondsLabel, t } from './locale.ts';
 import { scoreGradeLabel } from './score-hud.ts';
@@ -18,7 +16,7 @@ function setLabel(element: Element, label: string): void {
   if (element.textContent !== label) element.textContent = label;
 }
 
-export function approachingUpgradeGate(time: number, at: number | undefined): number | undefined {
+export function approachingRepairGate(time: number, at: number | undefined): number | undefined {
   if (at === undefined) return;
   const remaining = at - time;
   return remaining > 0 && remaining <= GATE_NOTICE_SECONDS ? remaining : undefined;
@@ -40,18 +38,14 @@ export class FlightGuide {
   render(state: Snapshot, self: PlayerView): void {
     const stage = state.stage;
     if (state.phase !== 'flying' || !stage) { this.hide(); return; }
-    const gate = approachingUpgradeGate(state.time, stage.upgradeGateAt);
+    const gate = approachingRepairGate(state.time, stage.repairAt);
     if (gate !== undefined) {
-      this.show('upgrade', `upgrade:${stage.id}`, () => `<strong>${t('upgrade.title')}</strong>
+      this.show('repair', `repair:${stage.id}`, () => `<strong>${t('repair.ahead')}</strong>
         <span role="timer" data-countdown></span>`);
       this.countdown(gate);
       return;
     }
-    if (stage.kind === 'recovery') {
-      if (self.inSpacesuit) this.hide();
-      else this.recovery(stage, self);
-      return;
-    }
+    if (!pilotCanFly(self)) { this.hide(); return; }
 
     const junction = state.track.junctions.at(-1);
     if (stage.kind === 'fork' && junction?.id === stage.id) {
@@ -119,13 +113,4 @@ export class FlightGuide {
     hint.classList.toggle('entry-warning', fit.hit);
   }
 
-  private recovery(stage: Extract<StageView, { kind: 'recovery' }>, self: PlayerView): void {
-    const full = self.shield >= MAX_SHIELD;
-    const limit = stage.orbsCollected >= ORBS_PER_PILOT;
-    const caption = full ? t('shield.full') : limit ? t('shield.pickupLimit') : t('shield.flyNearOrbs');
-    this.show('recovery', `recovery:${stage.orbsCollected}:${caption}`, () => `<div class="recovery-guide" style="--orb:${SHIELD_ORB_COLOR}">
-      ${pickupIconMarkup('shield')}<div><strong>${caption}</strong>${!full && !limit ? `<span>${t('shield.perOrb', { points: SHIELD_PER_ORB })}</span>` : ''}</div>
-      <b aria-label="${t('shield.orbsCollected')}">${stage.orbsCollected}/${ORBS_PER_PILOT}</b><span role="timer" data-recovery-time data-countdown></span></div>`);
-    this.countdown(stage.duration - stage.age);
-  }
 }

@@ -8,7 +8,6 @@ import type { MagneticLayout, MagneticSection } from '../shared/magnetic-track.t
 import type { SideGallery } from '../shared/side-shooter.ts';
 import { routeFromSteering } from '../shared/track-layout.ts';
 import type { CourseRoomStep, ForkStep } from './course.ts';
-import type { UpgradeLimits } from '../shared/upgrades.ts';
 import { STARTING_DIFFICULTY } from './difficulty.ts';
 import { ORBIT_START_GRADE, planOrbitJunction } from './earth/course.ts';
 import { planJunction } from './navigation-rooms.ts';
@@ -85,7 +84,7 @@ export class CourseRoute {
     }] };
   }
 
-  lockFork(leaderX: number, mergeUpgrade?: UpgradeLimits): { route: Route; passage: PassagePlan } {
+  lockFork(leaderX: number, repairAfter?: true): { route: Route; passage: PassagePlan } {
     const junction = this.survey.junctions.at(-1);
     if (!junction || !this.choices) throw new Error('Expected two planned passages at the junction.');
     const route = routeFromSteering(leaderX);
@@ -95,14 +94,14 @@ export class CourseRoute {
     this.choice = route;
     this.choices = null;
     this.survey = { ...this.survey, junctions: [...this.survey.junctions.slice(0, -1), { ...junction, route }] };
-    if (!mergeUpgrade) return { route, passage };
+    if (!repairAfter) return { route, passage };
     // Both branches end at the same merge. Extend their shared rail only
-    // after the survey so the upgrade never shifts the split or merge.
+    // after the survey so repair never shifts the split or merge.
     const travel = {
       ...passage.travel,
       seconds: passage.travel.seconds + MERGE_GATE_RUNOUT,
       hazardSeconds: passage.travel.seconds - MERGE_EXIT_SECONDS,
-      upgradeGate: { ...mergeUpgrade, at: passage.travel.seconds + MERGE_GATE_APPROACH },
+      repairAt: passage.travel.seconds + MERGE_GATE_APPROACH,
     };
     return { route, passage: { ...passage, travel } };
   }

@@ -1,6 +1,6 @@
 import {
   BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DodecahedronGeometry,
-  Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, OctahedronGeometry, SphereGeometry, Sprite,
+  Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Sprite,
   SpriteMaterial, TorusGeometry,
 } from 'three';
 import { REPO_CLAMP_KIND } from '../shared/model.ts';
@@ -8,21 +8,17 @@ import type { DebrisView, EnemyKind } from '../shared/model.ts';
 import { isGalleryBoss, isMathBoss } from '../shared/boss-encounters.ts';
 import { OrbitalPatrol, satelliteWreck } from './earth/orbit-models.ts';
 import { BossHull } from './boss-meshes.ts';
-import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
+import { REPAIR_GATE_COLOR } from '../shared/repair-gates.ts';
 import { BOMB } from '../shared/math-bomb.ts';
-import { UPGRADE_GATE_COLOR } from '../shared/upgrades.ts';
 import { rollGatePanels } from '../shared/obstacles.ts';
 import { pickupIconTexture } from './pickup-icons.ts';
 import { MINE_RED, MineMesh } from './mine-mesh.ts';
 import { RepoClampMesh, SawMesh } from './navigation-hazard-meshes.ts';
 
 const box = new BoxGeometry(1, 1, 1);
-const sphere = new SphereGeometry(1, 8, 5);
 const cone = new ConeGeometry(1, 1, 5);
 const pipe = new CylinderGeometry(1, 1, 1, 8);
 const ring = new TorusGeometry(1, 0.12, 4, 18);
-const orbRing = new TorusGeometry(1, 0.04, 4, 16);
-const jewel = new OctahedronGeometry(1);
 const stone = new DodecahedronGeometry(1, 0);
 const bombRing = new TorusGeometry(1, 0.037, 4, 14);
 const gateRing = new TorusGeometry(1, 0.018, 5, 28);
@@ -95,16 +91,17 @@ export function enemyMesh(kind: EnemyKind): Group {
   return model;
 }
 
-export function upgradeGateMesh(): Group {
+export function repairGateMesh(): Group {
   const frame = new Group();
-  const signal = glow(UPGRADE_GATE_COLOR);
+  const signal = glow(REPAIR_GATE_COLOR);
   const width = 8.15;
   const height = 3.55;
   frame.add(part(gateRing, signal, 0, 0, 0, width, height, 1.8),
-    part(gateRing, glow('#66846a'), 0, 0, -0.5, width + 0.18, height + 0.15, 2.2));
+    part(gateRing, glow('#276b78'), 0, 0, -0.5, width + 0.18, height + 0.15, 2.2));
   for (const x of [-width, width]) {
-    frame.add(part(box, matte('#444f4e'), x, 0, -0.15, 0.48, 0.95, 0.73),
-      part(box, signal, x, 0, 0.24, 0.18, 0.63, 0.045));
+    frame.add(part(box, matte('#304d59'), x, 0, -0.15, 0.85, 0.95, 0.73),
+      part(box, signal, x, 0, 0.24, 0.69, 0.14, 0.045),
+      part(box, signal, x, 0, 0.27, 0.14, 0.69, 0.045));
   }
   return frame;
 }
@@ -118,17 +115,6 @@ export function armedBombMesh(): Group {
   icon.scale.set(2.18, 2.18, 1);
   frame.add(icon);
   return frame;
-}
-
-export function shieldOrbMesh(): Group {
-  const orb = new Group();
-  const core = part(jewel, glow('#bdfcff'), 0, 0, 0, 0.37, 0.37, 0.37);
-  const shell = part(sphere, new MeshBasicMaterial({ color: SHIELD_ORB_COLOR, wireframe: true, transparent: true,
-    opacity: 0.46, depthWrite: false }), 0, 0, 0, 0.66, 0.66, 0.66);
-  const orbit = part(orbRing, glow(SHIELD_ORB_COLOR), 0, 0, 0, 0.82, 0.82, 0.82);
-  orbit.rotation.set(0.7, 0.3, 0.21);
-  orb.add(core, shell, orbit);
-  return orb;
 }
 
 export const DEBRIS_STRIPE = '#eab453';

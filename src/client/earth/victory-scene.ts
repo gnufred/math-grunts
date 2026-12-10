@@ -13,7 +13,7 @@ import type { Landmarks } from '../../shared/track-layout.ts';
 import { BossHull } from '../boss-meshes.ts';
 import { FlightEffects } from '../effects.ts';
 import { releaseModel } from '../release-model.ts';
-import { placeShieldOrb } from '../shield-orb-layer.ts';
+import { placeRailPoint } from '../place-rail-point.ts';
 import { flightHull } from '../ships/flight-hull.ts';
 import { MATH_BOOST_THRUST } from '../sprint-propulsion.ts';
 import type { OrbitScene } from './orbit-scene.ts';
@@ -141,7 +141,7 @@ export class EarthVictoryScene {
     this.center = railX(this.rail, marks);
     this.rocket = new BossHull('elon');
     this.rocket.scale.setScalar(1.67);
-    placeShieldOrb(this.wreckPosition, victory.wreck, this.rail, marks);
+    placeRailPoint(this.wreckPosition, victory.wreck, this.rail, marks);
     this.rocket.position.copy(this.wreckPosition);
     this.scene.add(this.rocket);
     for (const player of state.players.filter(pilotCanFly)) {

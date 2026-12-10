@@ -508,7 +508,7 @@ export const EASTER_EGGS: readonly EasterEggDeck[] = [
   },
 ];
 
-// These one-card riffs fit between the first upgrade gate and the patrol.
+// These one-card riffs fit on the intake before the first patrol.
 const FLIGHT_ASIDES = [
   line('vesper', 'The simulator bills for crashes. At least it finally feels real.',
     'Le simulateur facture les crashs. Enfin un truc réaliste.'),

@@ -123,12 +123,11 @@ function enemyPreview(kind: EnemyKind): Preview {
 function spiderPreview(): Preview {
   const coursePose = planSprintSpider(4, seededRandom(42));
   // Bring the feet along the race corridor into frame together. Their arc
-  // angles, movement, geometry, and shield recovery still come from the race.
+  // angles, movement and geometry still come from the race.
   const displayStation = (distance: number) => coursePose.distance + (distance - coursePose.distance) * 0.25;
   const pose = {
     ...coursePose,
     legs: coursePose.legs.map(leg => ({ ...leg, distance: displayStation(leg.distance) })),
-    cell: { ...coursePose.cell, distance: displayStation(coursePose.cell.distance) },
   };
   const hull = new SprintSpiderMesh(pose);
   const rig = new Group().add(hull);
@@ -136,10 +135,7 @@ function spiderPreview(): Preview {
   return {
     rig,
     body: hull,
-    draw(clip, time) {
-      const showCell = clip === 'cell';
-      hull.draw(pose.distance, showCell ? time % 3.2 : time, false, showCell);
-    },
+    draw(_clip, time) { hull.draw(pose.distance, time); },
   };
 }
 
@@ -151,7 +147,7 @@ function gateSnakePreview(): Preview {
   return {
     rig,
     body: hull.body,
-    draw(clip, time) { hull.draw(plan.distance, time, false, { guidance: false, showCell: clip === 'gateOrb' }); },
+    draw(_clip, time) { hull.draw(plan.distance, time, false); },
   };
 }
 

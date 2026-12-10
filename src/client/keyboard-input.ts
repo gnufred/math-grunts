@@ -1,6 +1,6 @@
 import type { Snapshot } from '../shared/model.ts';
 import { supportsMathBomb } from '../shared/math-bomb.ts';
-import { crewPilotNavigation, isSteeringKey, KEYBOARD_KEYS, launchMenuDirection, matchesBinding, menuFocusStep, readKeyboardKey, upgradeChoiceForKey } from './keyboard.ts';
+import { crewPilotNavigation, isSteeringKey, KEYBOARD_KEYS, launchMenuDirection, matchesBinding, menuFocusStep, readKeyboardKey } from './keyboard.ts';
 import type { KeyboardKey } from './keyboard.ts';
 import type { CockpitUI } from './ui.ts';
 
@@ -24,14 +24,6 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
     if (event.ctrlKey || event.metaKey || event.altKey || event.target instanceof HTMLSelectElement) return;
     input.unlockAudio();
     const key = readKeyboardKey(event);
-    if (ui.upgradeVisible) {
-      const choice = upgradeChoiceForKey(event);
-      const step = key && menuFocusStep(key);
-      if (choice) consume(event, () => { ui.selectUpgrade(choice); });
-      else if (step) consume(event, () => { ui.moveUpgradeFocus(step); });
-      else if (key && event.repeat && matchesBinding(key, 'activate')) event.preventDefault();
-      return;
-    }
     if (!key) return;
     const state = input.state();
     if (matchesBinding(key, 'back')) {
@@ -62,6 +54,12 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
       return;
     }
     const field = event.target instanceof HTMLInputElement ? event.target : null;
+    const rankKey = matchesBinding(key, 'rankDown') || matchesBinding(key, 'rankUp');
+    if (rankKey && ui.canChangeWeaponRank && !event.isComposing &&
+      (!field || field.form?.id === 'math-form' && typeof state?.question?.weapon === 'object')) {
+      consume(event, () => { input.action(matchesBinding(key, 'rankDown') ? 'rank-down' : 'rank-up'); });
+      return;
+    }
     if (matchesBinding(key, 'submitMath') && field?.form?.id === 'math-form' && !event.isComposing) {
       consume(event, () => { ui.submitAnswer(); });
       return;
@@ -70,7 +68,7 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
       event.target.closest('button, input, textarea, a[href], summary, [contenteditable="true"]') : null;
     if (state?.phase === 'lobby') {
       const [previous, next] = crewPilotNavigation;
-      if (matchesBinding(key, previous) || matchesBinding(key, next)) {
+      if ((!control || control.matches('.pilot-card')) && (matchesBinding(key, previous) || matchesBinding(key, next))) {
         consume(event, () => { ui.moveCrewPilot(matchesBinding(key, previous) ? -1 : 1); });
       } else if (matchesBinding(key, 'confirm') && (!control || control.matches('.pilot-card, #lobby-action'))) {
         consume(event, input.confirm);

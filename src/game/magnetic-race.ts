@@ -14,7 +14,7 @@ import type { PlayerView } from '../shared/model.ts';
 import { MINE_RADIUS } from '../shared/obstacles.ts';
 import { advanceRoll, FLIGHT_HULL, hullRadius, pilotHull, ROLL_GATE_HULL, sweptHull } from '../shared/ship-roll.ts';
 import type { RollDirection } from '../shared/ship-roll.ts';
-import { sprintBossCellAngle, sprintBossCellDistance, sprintBossSpan } from '../shared/sprint-boss.ts';
+import { sprintBossSpan } from '../shared/sprint-boss.ts';
 import type { SprintBoss } from '../shared/sprint-boss.ts';
 import { SPRINT_MATH_SECONDS, SPRINT_MATH_SPEED, sprintMathLane } from '../shared/sprint-math.ts';
 import type { SprintMathCue } from '../shared/sprint-math.ts';
@@ -36,7 +36,6 @@ const WRONG_LANE_CUE_SECONDS = 0.9;
 type ReportImpact = (pilot: string, boss?: SprintBossKind) => void;
 // Returning true keeps the racer on the cylinder in their jetpack suit.
 type ReportMine = (pilot: string, raceAge: number) => boolean;
-type ReportBossCell = (pilot: string, raceAge: number, distance: number, angle: number) => void;
 type BossProgress = 'reached' | 'passed';
 type ReportBoss = (progress: BossProgress, raceAge: number) => void;
 
@@ -224,7 +223,7 @@ export class MagneticRace {
   }
 
   advance(delta: number, drivers: ReadonlyMap<string, MagneticControls>, hit: ReportImpact, hitMine?: ReportMine,
-    catchBossCell?: ReportBossCell): number {
+  ): number {
     const active = new Map([...drivers].filter(([id]) => !this.mineLosses.has(id)));
     let remaining = delta;
     while (remaining > 0 && !this.done) {
@@ -236,7 +235,7 @@ export class MagneticRace {
       const hadDrivers = active.size > 0;
       const hadShips = this.racers.some(racer => !racer.inSpacesuit && active.has(racer.id));
       if (phase === 'racing') {
-        ({ advanced, finished } = this.flyTogether(step, active, hit, hitMine, catchBossCell));
+        ({ advanced, finished } = this.flyTogether(step, active, hit, hitMine));
         this.elapsed += advanced;
       }
       this.age += advanced;
@@ -263,7 +262,7 @@ export class MagneticRace {
   }
 
   private flyTogether(delta: number, drivers: Map<string, MagneticControls>, hit: ReportImpact, hitMine?: ReportMine,
-    catchBossCell?: ReportBossCell) {
+  ) {
     const moves: RaceMove[] = this.racers.flatMap(racer => {
       const controls = drivers.get(racer.id);
       if (!controls) return [];
@@ -302,7 +301,6 @@ export class MagneticRace {
         hit(racer.id, boss);
       }
       if (!strikes.has(racer)) {
-        if (catchBossCell && !racer.inSpacesuit) this.crossBossCell(racer, sweep, catchBossCell);
         this.crossMathGate(racer, sweep);
       }
       racer.angle += turn * fraction;
@@ -330,18 +328,6 @@ export class MagneticRace {
       return boss.legs.find(leg => !impacts.has(leg.distance) && clipsSpiderLeg(leg, sweep, this.elapsed))?.distance;
     }
     return !impacts.has(boss.distance) && clipsGateSnake(boss, sweep, this.elapsed) ? boss.distance : undefined;
-  }
-
-  private crossBossCell(racer: Racer, sweep: RaceSweep, collect: ReportBossCell): void {
-    if (!this.boss) return;
-    const cell = sprintBossCellDistance(this.boss);
-    if (cell <= sweep.distance || cell > racer.distance) return;
-    const crossing = (cell - sweep.distance) / sweep.forward;
-    const offset = sweep.delta * crossing;
-    const angle = sprintBossCellAngle(this.boss, this.elapsed + offset);
-    if (angle !== undefined && Math.abs(angleBetween(angle, sweep.angle + sweep.turn * crossing)) < 0.31) {
-      collect(racer.id, this.age + offset, cell, angle);
-    }
   }
 
   private crossMathGate(racer: Racer, sweep: RaceSweep): void {

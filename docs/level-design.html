@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="MATH GRUNTS campaign rooms, upgrades, seeded order and route grades">
+  <meta name="description" content="MATH GRUNTS campaign rooms, repair gates, seeded order and route grades">
   <title>MATH GRUNTS · Campaign level design</title>
   <style>
     :root {
@@ -45,7 +45,7 @@
 <body>
 <main>
   <h1>MATH GRUNTS campaign design</h1>
-  <p class="intro">Try the four seeded orders and compare route choices. Both campaigns use twelve scored rooms and four shared upgrade gates.</p>
+  <p class="intro">Try the four seeded orders and compare route choices. Both campaigns use twelve scored rooms and four fly-through repair gates.</p>
 <section id="mg-campaign-map" aria-labelledby="mg-campaign-map-title">
   <h3 id="mg-campaign-map-title">Campaign map · 12 rooms</h3>
   <div class="viz-controls">
@@ -62,8 +62,8 @@
   <div class="mg-map-leg">
     <div class="mg-map-leg-name">Launch</div>
     <ol class="mg-map-row mg-map-row-two" aria-label="Launch">
-      <li class="mg-map-room mg-map-nav"><span class="mg-map-num text-small">01</span><span>Intake tunnel</span><span class="mg-map-gate text-small">Upgrade 1</span></li>
-      <li class="mg-map-room mg-map-math"><span class="mg-map-num text-small">02</span><span>Math patrol</span></li>
+      <li class="mg-map-room mg-map-nav"><span class="mg-map-num text-small">01</span><span>Intake tunnel</span></li>
+      <li class="mg-map-room mg-map-math"><span class="mg-map-num text-small">02</span><span>Math patrol</span><span class="mg-map-gate text-small">Repair 1</span></li>
     </ol>
   </div>
   <div class="mg-map-leg">
@@ -71,15 +71,15 @@
     <ol class="mg-map-row" start="3" aria-label="Race and shooter">
       <li class="mg-map-room mg-map-nav"><span class="mg-map-num text-small">03</span><span>Tunnel A</span><span class="mg-map-fork text-small">Left / Right</span></li>
       <li class="mg-map-room mg-map-action"><span class="mg-map-num text-small">04</span><span data-seeded-room="4">Speed race</span></li>
-      <li class="mg-map-room mg-map-nav"><span class="mg-map-num text-small">05</span><span>Tunnel B</span><span class="mg-map-fork text-small">Left / Right</span><span class="mg-map-gate text-small">Upgrade 2</span></li>
+      <li class="mg-map-room mg-map-nav"><span class="mg-map-num text-small">05</span><span>Tunnel B</span><span class="mg-map-fork text-small">Left / Right</span><span class="mg-map-gate text-small">Repair 2</span></li>
       <li class="mg-map-room mg-map-action"><span class="mg-map-num text-small">06</span><span data-seeded-room="6">Side shooter</span></li>
     </ol>
   </div>
   <div class="mg-map-leg">
     <div class="mg-map-leg-name">Midpoint</div>
     <ol class="mg-map-row" start="7" aria-label="Midpoint">
-      <li class="mg-map-room mg-map-boss"><span class="mg-map-num text-small">07</span><span>Math miniboss</span><span class="mg-map-note text-small">◇ Crew chat after</span></li>
-      <li class="mg-map-room mg-map-nav"><span class="mg-map-num text-small">08</span><span>Tunnel C</span><span class="mg-map-fork text-small">Left / Right</span><span class="mg-map-gate text-small">Upgrade 3</span></li>
+      <li class="mg-map-room mg-map-boss"><span class="mg-map-num text-small">07</span><span>Math miniboss</span><span class="mg-map-gate text-small">Repair 3</span><span class="mg-map-note text-small">◇ Crew chat after</span></li>
+      <li class="mg-map-room mg-map-nav"><span class="mg-map-num text-small">08</span><span>Tunnel C</span><span class="mg-map-fork text-small">Left / Right</span></li>
       <li class="mg-map-room mg-map-math"><span class="mg-map-num text-small">09</span><span data-seeded-room="9">Fast Math</span></li>
       <li class="mg-map-room mg-map-math"><span class="mg-map-num text-small">10</span><span data-seeded-room="10">Math patrol</span></li>
     </ol>
@@ -87,11 +87,12 @@
   <div class="mg-map-leg">
     <div class="mg-map-leg-name">Final approach</div>
     <ol class="mg-map-row mg-map-row-two" start="11" aria-label="Final approach">
-      <li class="mg-map-room mg-map-nav"><span class="mg-map-num text-small">11</span><span>Tunnel D</span><span class="mg-map-fork text-small">Left / Right</span><span class="mg-map-gate text-small">Upgrade 4</span></li>
+      <li class="mg-map-room mg-map-nav"><span class="mg-map-num text-small">11</span><span>Tunnel D</span><span class="mg-map-fork text-small">Left / Right</span><span class="mg-map-gate text-small">Repair 4</span></li>
       <li class="mg-map-room mg-map-boss"><span class="mg-map-num text-small">12</span><span>Final boss</span></li>
     </ol>
   </div>
   <div class="mg-map-story mg-map-exit"><span aria-hidden="true">◇</span> Closing scene and debrief</div>
+  <p class="text-small">Fly through a repair gate with one intact ship to refill the squad’s shields and rebuild lost ships.</p>
   <div id="mg-map-order-status" class="sr-only" aria-live="polite"></div>
 </section>
 <style>

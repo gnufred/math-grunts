@@ -8,7 +8,6 @@ import { REPO_CLAMP_HALF_SIZE, MINE_RADIUS, SAW_RADIUS } from '../shared/obstacl
 import { TUNNEL_HALF_WIDTH } from '../shared/track-layout.ts';
 import type { ForkStep, TravelStep } from './course.ts';
 import { DIFFICULTIES, difficultyAfterChoice } from './difficulty.ts';
-import { upgradeGateFor } from './upgrade-gates.ts';
 import { integer, pick, randomFor } from './random.ts';
 import type { Random } from './random.ts';
 
@@ -93,7 +92,6 @@ export function planIntake(seed: number): TravelStep {
   const mirror = placement() < 0.5 ? -1 : 1;
   return {
     kind: 'travel', id: 'intake', label: wireText('stage.intake'), seconds: 4.9,
-    upgradeGate: upgradeGateFor('intake'),
     debris: looseRows(INTAKE_SCRAP, 0, mirror, 1, placement, randomFor(seed, `navigation:intake:${REPO_CLAMP_STREAM}`)),
   };
 }

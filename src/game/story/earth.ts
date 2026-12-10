@@ -88,8 +88,8 @@ export const EARTH_BOSS_ARRIVALS = {
       'C’est des fusées de désorbitation. Les déchets, ça s’envoie vers le bas, espèce de gros con.'),
   ],
   'number-nerd': [
-    line('general', 'Number Nerd wants trivia. The bastard has a buzzer and a short fuse.',
-      'Le Matheux veut vous faire réciter des trucs. Ce salaud a un buzzer et la mèche courte.'),
+    line('general', 'Number Nerd brought a multiple-choice test. The bastard’s got a buzzer and a short fuse.',
+      'Le Matheux a sorti son QCM. Ce salaud a un buzzer et la mèche courte.'),
     line('tali', 'Pop quiz. I left my cheat sheet in a tax haven.',
       'Interro surprise. Mon antisèche est restée dans un paradis fiscal.'),
   ],

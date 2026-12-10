@@ -5,7 +5,7 @@ import { constrainFlight, flightPoint } from '../src/game/collision.ts';
 import { countRooms, planContract } from '../src/game/course.ts';
 import { CourseRoute } from '../src/game/course-route.ts';
 import { OrbitalField } from '../src/game/earth/debris.ts';
-import { quizAnswer } from '../src/game/earth/math.ts';
+import { quizAnswer } from '../src/game/autopilot-math.ts';
 import { ISS_FLYBY } from '../src/game/story/earth.ts';
 import { issStationAlongTrack, withinIssFlyby } from '../src/shared/earth-station.ts';
 import { trackDistance } from '../src/shared/flight-path.ts';
@@ -37,7 +37,7 @@ function campaignPatrols(seed: number, format: 'mixed' | 'earth-orbit', pilots: 
     const baseGrade = step.campaign?.baseGrade ?? grade;
     if (step.kind === 'fork') {
       course.openFork(step, fork * 25);
-      course.lockFork(choices[fork++] === 'pressure' ? 6.4 : -6.4, step.mergeUpgrade);
+      course.lockFork(choices[fork++] === 'pressure' ? 6.4 : -6.4, step.repairAfter);
     }
     if (step.kind === 'side') {
       const { patrols: gallery } = planGallery(baseGrade, pilots.length, seededRandom(seed), step.layout, orbit);
@@ -106,7 +106,7 @@ void test('Earth opens the same briefing for both pilots and uses an open flight
   assert.equal(entry.stage?.id, 'earth-arrival');
   assert.equal(entry.time, 0);
   assert.equal(entry.score?.current?.grade, 2);
-  assert.equal(entry.players[0].weapons.addition, 3);
+  assert.equal(entry.players[0].weapons.rank, 1);
   assert.equal(entry.track.orbit, true);
   assert.deepEqual(entry.orbitalSalvage, session.snapshot('guest').orbitalSalvage);
   assert.equal(constrainFlight({ x: 0, y: 0 }, { x: 20, y: 9 }, 0, 5, [], 0, 0, false, false, true).hit, false);
@@ -153,9 +153,6 @@ void test('Earth holds the evidence scene after either miniboss and calls the IS
     orbit.step(0.55);
     assert.ok(orbit.status().time > flyby.time);
     assert.deepEqual(orbit.status().radio, ISS_FLYBY);
-    orbit.go('upgrade');
-    assert.equal(orbit.status().score?.current?.number, 8);
-    assert.equal(orbit.status().radio, undefined);
     orbit.go('room:9');
     assert.equal(orbit.status().radio, undefined);
   }
@@ -175,7 +172,7 @@ void test('an orbit salvage sweep can bank a drifting tag once for the room', ()
   assert.equal(roomPoints({ kind: 'damage', dealt: 36, taken: 4, salvage: SALVAGE_POINTS }, 5), 112);
 });
 
-void test('Number Nerd grades only the chosen option and the finale alternates the two worked skills', () => {
+void test('Number Nerd wraps the selected arithmetic in multiple choice and the finale keeps the chosen math', () => {
   const random = seededRandom(905);
   const popQuiz = makeQuestion(1, 21, STARTING_WEAPON, 0, random, {}, [], 'number-nerd');
   assert.ok(popQuiz.prompt.quiz);
@@ -184,18 +181,14 @@ void test('Number Nerd grades only the chosen option and the finale alternates t
   const wrong = gradeShot(popQuiz, [String(Number(correct) % 3 + 1)]);
   assert.equal(wrong.reason, 'wrong-answer');
   assert.ok(!Object.hasOwn(popQuiz.prompt, 'solutions'));
-  const clue = createMathReview(popQuiz, wrong, 0).problems[0].solution.annotation;
-  assert.equal(clue?.answerText, popQuiz.prompt.quiz.choices[Number(correct) - 1]);
+  const worked = createMathReview(popQuiz, wrong, 0).problems[0];
+  assert.ok(worked.solution.steps.length > 0);
+  assert.equal(String(worked.solution.answer), popQuiz.prompt.quiz.choices[Number(correct) - 1]);
 
-  const remainder = makeQuestion(2, 22, STARTING_WEAPON, 0, random, {}, popQuiz.prompt.expressions, 'elon');
-  const equation = makeQuestion(3, 22, STARTING_WEAPON, 0, random, {}, remainder.prompt.expressions, 'elon');
-  assert.equal(remainder.prompt.lesson?.skill, 'remainder');
-  assert.equal(equation.prompt.lesson?.skill, 'linear-equation');
-  for (const problem of [remainder, equation]) {
-    const worked = expectPresent(problem.solutions[0].annotation?.working);
-    assert.equal(worked.length, 2);
-    assert.equal(gradeShot(problem, solvePrompt(problem.prompt)).reason, 'correct');
-  }
+  const final = makeQuestion(2, 22, { kind: 'division', level: 2 }, 0, random, {}, [], 'elon');
+  assert.match(final.prompt.expressions[0], / ÷ /u);
+  assert.equal(final.prompt.lesson?.skill, 'division');
+  assert.equal(gradeShot(final, solvePrompt(final.prompt)).reason, 'correct');
 });
 
 void test('defeating Elon banks the twelfth room before the exchange and untimed exit', () => {

@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Manual weapon ranks and repair gates in 38.0.0
+
+The crew now chooses math types and a starting rank in the Crew Bay. Each regular shot locks its math type, clock, and damage when it opens. The first prototype let the captain target the boss before the assigned escort. That left a drone firing while the captain worked on the boss and made Earth's finale consistently wipe a crew using eight-second answers. The finale now lets pilots clear their own escorts first and uses longer intervals between missile volleys. Math Tunnel armor breaks give the crew a short gap to answer. Repairs refill all four seats and rebuild grounded pilots at the crossing. They carry score, practice, and ammo through the gate.
+
+Seeded solo checks used seeds 1, 3, 4, 5, 28 and 517 with three autopilots, no bomb, and the Addition Lv. 1 loadout. At eight seconds per correct regular answer, both campaigns cleared every seed on both sets of forks with the human ship intact. The slowest run took about 270 seconds. At twelve seconds on the left route, Salvage cleared five of six seeds and Earth cleared six. On the right route, Salvage cleared five and Earth cleared four. One wrong answer in the finale at eight-second pace still let all twelve crews clear the left route, with the human pilot ejected in one Earth run. These checks use scripted steering and answer times.
+
+Chromium exercised the checkbox rotation, printed examples, keyboard and number-pad rank changes, continuous flight through a repair, and a 320-pixel French Crew Bay. Two loopback WebSocket clients kept separate math types, ranks, and question clocks and shared the repair through a seat reconnect. The maintained room check also covered Fast Math. Seed 517 cleared both campaigns and each standalone flight contract with one and four scripted human seats.
+
 ## Campaign chatter in 37.1.0
 
 Seed 28 played a food court joke after Compounding Error in arbitration. The midpoint now draws a cargo fraud exchange that works after either Level 1 miniboss. The Moon’s existing reveal names the cargo from the briefing. Earth’s two miniboss variants find different evidence of the same command source, Elon’s ship. His challenge works for both remainders and equations.

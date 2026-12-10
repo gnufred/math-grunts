@@ -1,16 +1,16 @@
 # Weapon selection and repair gates
 
-Choose a math weapon in the Crew Bay. During the run, use **−** and **+** to trade question difficulty for damage. At route forks, the squad can take on more hazards and enemy pressure for a higher score. Between stretches, fly through repair gates to refill shields and recover lost ships.
+Check the math types you want to practise in the Crew Bay and pick a starting weapon rank. During the run, use **−** and **+** to trade question difficulty for damage. At route forks, the squad can take on more hazards and enemy pressure for a higher score. Between stretches, fly through repair gates to refill shields and recover lost ships.
 
-The [five-rank arithmetic plan](WEAPON-SCALING.md#five-ranks-across-all-six-weapons) supplies the six question families, number ranges, worked examples and shot clocks. The damage, controls and checkpoints below are the starting design for a flight test.
+The six question types use the number ranges, worked examples and answer clocks from the [five-rank arithmetic plan](WEAPON-SCALING.md#five-ranks-across-all-six-weapons).
 
 ## What this solves
 
-The live game already adds 14 damage to the whole loadout for every weapon purchase. The same choice also puts harder or unfamiliar questions into the firing rotation. A player can gain damage per correct shot and clear the fight more slowly. During the choice window, the gate holds the squad on the rail. Shield drops give players another task during combat. [Current firepower](../src/shared/weapons.ts) · [Automatic question rotation](../src/game/math-tunnel.ts) · [Flight and gate behaviour](../src/game/session.ts)
+The old gate tied a damage bonus to adding new or harder questions and held the squad on the rail for selections. Manual ranks put that trade-off in each cockpit. Repairs now happen on the shared rail, leaving pilots free to fly and answer during combat. [Firepower](../src/shared/weapons.ts) · [Question rotation](../src/game/math-tunnel.ts) · [Flight and repairs](../src/game/session.ts)
 
 ## Choose the weapon before takeoff
 
-Use the existing pilot selection screen. Show one active weapon family per pilot, with an example and its damage. Addition at Lv. 1 is the default. Subtraction is available from the start, alongside Multiplication, Division, Compound and Priority. Any family can start at any of the five ranks by explicit choice. The default Lv. 1 keeps the arithmetic gentle in both campaigns.
+The Crew Bay shows six checkboxes with example questions. Select at least one of Addition, Subtraction, Multiplication, Division, Compound and Priority. The Math Tunnel rotates through only those selections, including during boss fights. Every checked type uses the same rank. Addition at Lv. 1 is the default in both campaigns. A pilot can choose any starting rank from 1 to 5. The separate Fast Math board and Sprint boosts keep their own rules.
 
 Each rank has a fixed amount of damage per correct regular shot. Every family uses the same scale in both campaigns. A pilot picking a different family can compare the questions directly. Gates repair the ship and have no firepower effect.
 
@@ -26,7 +26,7 @@ These are nominal hit values before capping damage at the target's remaining shi
 
 ## Adjust one rank at a time
 
-Show **Addition · Lv. 2 · 24 damage** beside the existing question HUD with clickable **−** and **+** buttons. The family stays selected for the run. Each cockpit changes its own rank independently. At Lv. 1 or Lv. 5, the control pointing past the end is disabled.
+The question HUD shows the current math type and damage beside clickable **−** and **+** buttons. The selected math types stay with the pilot for the run. Each cockpit changes its own rank independently. At Lv. 1 or Lv. 5, the control pointing past the end is disabled.
 
 - **+** queues the harder question at the higher damage. The current question finishes at its original damage and deadline.
 - **−** can trade an unanswered shot for an easier one. Spend the current shot, use the normal rearm delay, then offer a lower-rank question at its lower damage. The flight and combat clocks keep running. A subsequent increase waits until that lower-rank shot resolves. This gives a pilot a way out of a stuck question while making the easier shot carry the lower damage.
@@ -39,18 +39,18 @@ Keep the [12-room route grade rule](LEVEL-DESIGN.md#planned-grade-and-pressure).
 
 ## Fly through a gate and get the crew back
 
-| Proposed checkpoint | What it prepares the crew for |
+| Checkpoint | What it prepares the crew for |
 | --- | --- |
 | After room 2 · opening patrol | The first fork and flight room. This gives the first repair a purpose after launch at full shields. |
 | After room 5 · second fork merge | The second flight room and miniboss. |
 | After room 7 · miniboss | The crew reforms before the next navigation stretch. |
 | After room 11 · final fork merge | The final boss starts with a repaired crew. |
 
-The checkpoint triggers for the squad at the shared crossing, on either branch where applicable. Crossing at normal flight speed refills each intact ship to 100 and returns destroyed ships to the formation at 100. Place rebuilt ships in safe formation slots. The gate can pulse through the squad and show **Crew repaired** or **2 ships rebuilt** in the HUD. Steering and the course clock continue throughout.
+The checkpoint triggers for the squad at the shared crossing, on either branch where applicable. Crossing at normal flight speed refills each intact ship to 100 and returns destroyed ships to the formation at 100. Place rebuilt ships in safe formation slots. A pulse passes through the squad and the HUD confirms the repair or gives a count of the rebuilt ships. Steering and the course clock continue throughout.
 
 At least one intact ship has to reach the checkpoint. Resolve damage up to the crossing before the repair. Losing the last intact ship ends the run. Defeating the final boss with a survivor earns a shared crew victory, even if some pilots are still out of their ships. Rebuilds restore the hull and shield while preserving the player's weapon, rank, practice and run stats. A checkpoint resolves once in the shared simulation, including when a player reconnects or an autopilot is flying a seat.
 
-In the campaigns, repair gates replace shield pickups from normal enemies, side-shooter kills and boss phases. Shorten any recovery stretch whose purpose was collecting orbs and keep enough flight distance to show a readable gate crossing. In Math Challenges, use the same repair rule at the recovery stretches after the opening patrol and minibosses. The Side Shooter and Magnetic Sprint can use it at existing between-room breaks in their standalone runs. Fast Math keeps its own board shield. For the B-button Math Bomb, try one charge issued to the squad leader at launch in a supported mode. This preserves the existing bomb puzzle as a separate resource.
+Repair gates are the source of ship repairs in both campaigns and in Math Challenges. Standalone Side Shooter and Magnetic Sprint apply the same repair at the existing room joins. Fast Math keeps its own board shield. The squad leader starts with one Math Bomb charge in a Math Tunnel contract or the standalone Gallery, and uses the selected math types for its fuse puzzles.
 
 ## Balance the distance between repairs
 
@@ -63,7 +63,7 @@ Tune Math Tunnel enemies around a **20-damage Lv. 1 shot** in each campaign. Gra
 | Late patrol | Two to three landed hits across the targets assigned to each pilot. |
 | Finale | Four to five landed hits per intact pilot against the shared boss. |
 
-For example, at a four-ship final boss with **400 effective shield** after grade and squad scaling, the same crew needs 20 Lv. 1 hits or 12 Lv. 5 hits. A higher rank pays off when the crew solves its questions fast enough. The present Earth fights were tuned with a much stronger opening gun and mid-fight pickups, so changing the damage formula and repair rules calls for an encounter pass together.
+For example, at a four-ship final boss with **400 effective shield** after grade and squad scaling, the same crew needs 20 Lv. 1 hits or 12 Lv. 5 hits. A higher rank pays off when the crew solves its questions fast enough. Earth’s finale uses slower and less damaging salvos under this repair budget. Boss armor breaks delay the next volley, and pilots can clear their assigned escorts before focusing the boss.
 
 Race and side-shooter flight allow pilots to avoid hazards or projectiles with steering. The current Math Tunnel applies enemy damage directly to the target on its attack tick. In that mode the player's defenses are clearing threats before they fire, choosing a workable rank, and reaching the next checkpoint. Give the first volley and each boss phase enough warning and room to solve a problem. The final boss is the clearest test because the crew is spending its last shield budget. [Current enemy attack resolution](../src/game/session.ts)
 

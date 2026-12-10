@@ -5,7 +5,7 @@ From a checkout with dependencies installed, use the playtest CLI to reach a gam
 ```sh
 npm run --silent qa -- normal --until sprint --json
 npm run --silent qa -- normal --seed 9 --until gallery --json
-npm run --silent qa -- earth --until room:7 --json
+npm run --silent qa -- earth --think 8 --until result --json
 npm run --silent qa -- earth --pilots 4 --route pressure --until stage:fast-math-burst --json
 npm run --silent qa -- earth --route pressure --until stage:earth-board-meeting --json
 npm run --silent qa -- earth --until stage:earth-exit --interactive
@@ -14,7 +14,7 @@ npm run --silent qa -- race --pilots 2 --until room:5 --json
 npm run --silent qa -- fast-math --until tiles --json
 ```
 
-The default seed is 517. The CLI calls Level 2 `earth`. Use `--seed` and share the seed, mode, pilot count, and checkpoint when recording a repro. `--pilots` selects scripted human seats, with autopilots flying the rest of the crew. Use `room:N` to reach a room by its number. The CLI calls Level 1 `normal`. In the campaigns, rooms 4 and 6 are the Sprint and Gallery in seeded order. Room 7 is the seeded math miniboss. Standalone Gallery and Race advance one grade per room. Use `--route pressure` to take every right branch. Each campaign right branch affects its own room and the next encounter. In Math Challenges, the grade carries forward. Run `npm run --silent qa -- --help` for marker names and options.
+The default seed is 517. The CLI calls Level 2 `earth`. Use `--seed` and share the seed, mode, pilot count, and checkpoint when recording a repro. `--pilots` selects scripted human seats, with autopilots flying the rest of the crew. Use `--think SECONDS` to delay regular Math Tunnel answers when comparing survival and time. Use `room:N` to reach a room by its number. The CLI calls Level 1 `normal`. In the campaigns, rooms 4 and 6 are the Sprint and Gallery in seeded order. Room 7 is the seeded math miniboss. Standalone Gallery and Race advance one grade per room. Use `--route pressure` to take every right branch. Each campaign right branch affects its own room and the next encounter. In Math Challenges, the grade carries forward. Run `npm run --silent qa -- --help` for marker names and options.
 
 ## Check scoring in each mode
 
@@ -38,9 +38,9 @@ printf '%s\n' 'go shot' 'answer -999' 'events' 'go shot' 'answer correct' 'quit'
 
 - `go NAME` advances the clock and scripts steering, comms, and correct answers up to that marker. Use `stage:ID` for an exact route or combat stage.
 - `go` steers the scripted human pilots through bends. To check a neutral approach, use `go stage:junction`, send `{"type":"drive","x":0,"y":0}`, then enter `step 4` to cross the first mouth with the current heading.
-- Use `go upgrade` to stop inside the five-second upgrade window. `status` shows the gate ID, remaining time, weapon cap, and loadout. Send a command such as `send {"type":"choose-upgrade","gate":4,"choice":"division"}` with the actual gate ID. The scripted pilots choose eligible weapon upgrades when advancing to later checkpoints.
-- Choose `"bomb"` at a gate to stock a charge, or start the standalone Gallery with the charge in the leader’s cockpit. Send `{"type":"deploy-bomb"}`, then use `answer correct`, wrong values, or `step 18` to exercise all three outcomes.
-- `step 0.5` advances the clock with the current controls and the normal in-game autopilots. To reproduce a timeout, launch with `--pilots 4`, enter `go shot`, then step just past `prompt.secondsLeft` in 0.05-second increments. The timer depends on the equipped weapon, its level, and the pilot's practice.
+- Use `go repair` to reach the approach to a repair gate, then `step 3` to fly through it. `events` includes the shared repair with each affected pilot’s restored shields and rebuild status. Check that the run clock moves forward and the rank stays the same.
+- The leader starts with one Math Bomb in either campaign, Math Challenges or the standalone Gallery. Send `{"type":"deploy-bomb"}`, then use `answer correct`, wrong values, or `step 18` to exercise all three outcomes.
+- `step 0.5` advances the clock with the current controls and the normal in-game autopilots. To reproduce a timeout, launch with `--pilots 4`, enter `go shot`, then step just past `prompt.secondsLeft` in 0.05-second increments. The timer depends on the current math type, its rank and the pilot's practice. Send `send {"type":"weapon-rank","step":1}` to queue a stronger shot, or use `-1` to rearm below the open shot’s rank.
 - `answer 9` submits a value through the normal answer command. Separate multiple answers or tile choices with spaces. `answer correct` solves the displayed prompt.
 - `send {"type":"set-paused","paused":true}` or `send {"type":"drive","x":0.5,"y":0}` sends a validated game command for the first seat. `status` shows the current cockpit, and `events` lists the last six events.
 - For a WebSocket check, use `npm run --silent qa -- room --json`. It starts the real room listener on an ephemeral loopback port, joins two clients, verifies private prompts and shared points, then drops and resumes a seat. The process closes the room and its sockets on exit.

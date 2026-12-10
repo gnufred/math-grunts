@@ -1,11 +1,12 @@
 import { MAX_PILOTS, MAX_SHIELD, PILOTS, pilotCanFly } from '../shared/model.ts';
-import type { PilotId, PlayerView } from '../shared/model.ts';
+import type { PilotId, PlayerView, RepairCrossing } from '../shared/model.ts';
 import type { FastMathTier } from '../shared/fast-math.ts';
 import type { MagneticControls } from '../shared/magnetic-track.ts';
 import type { FlightControls } from '../shared/protocol.ts';
 import { Autopilot } from './autopilot.ts';
 import { rollCompetency } from './autopilot-profile.ts';
 import { STARTING_LOADOUT, STARTING_WEAPON } from '../shared/weapons.ts';
+import type { WeaponLoadout } from '../shared/weapons.ts';
 import type { WeaponPractice } from './weapon-curriculum.ts';
 import type { QuestionSource, WeaponCycle } from './math-tunnel.ts';
 import { randomFor, seededRandom } from './random.ts';
@@ -19,6 +20,7 @@ export interface CrewPilot extends Omit<PlayerView, 'autopilot'> {
   reserved: boolean;
   controller?: Autopilot;
   fastMathTier: FastMathTier;
+  launchWeapons: WeaponLoadout;
   spacesuitSafeUntil: number;
   steering: FlightControls;
   raceControls: MagneticControls;
@@ -28,7 +30,6 @@ export interface CrewPilot extends Omit<PlayerView, 'autopilot'> {
   touchingWall: boolean;
   wallReadyAt: number;
   debrisHits: Set<number>;
-  collectedOrbs: Set<number>;
 }
 
 export function releasePilotInput(pilot: CrewPilot): void {
@@ -39,15 +40,14 @@ export function releasePilotInput(pilot: CrewPilot): void {
 function resetLoadout(pilot: CrewPilot): void {
   releasePilotInput(pilot);
   pilot.shield = MAX_SHIELD;
-  pilot.weapons = STARTING_LOADOUT;
-  pilot.nextWeapon = STARTING_WEAPON.kind;
+  pilot.weapons = pilot.launchWeapons;
+  pilot.nextWeapon = pilot.weapons.families[0];
   pilot.roll = 0;
   pilot.inSpacesuit = false;
   pilot.spacesuitSafeUntil = 0;
   pilot.bomb = false;
   pilot.practice = {};
   pilot.weaponCycle = { mode: 'rearming', readyAt: 0 };
-  pilot.collectedOrbs.clear();
 }
 
 // Reservations belong to a room. Formation and autopilot intent belong to a
@@ -66,6 +66,23 @@ export class CrewRoster {
   connected(): CrewPilot[] { return [...this.members].filter(pilot => pilot.connected); }
   flying(): CrewPilot[] { return this.formation.filter(pilotCanFly); }
   ships(): CrewPilot[] { return this.formation.filter(pilot => pilot.shield > 0); }
+
+  repair(at: number): RepairCrossing {
+    const pilots = this.formation.flatMap((pilot, index) => {
+      const restored = MAX_SHIELD - pilot.shield;
+      if (restored <= 0) return [];
+      const rebuilt = pilot.shield <= 0;
+      pilot.shield = MAX_SHIELD;
+      if (rebuilt) {
+        Object.assign(pilot, { x: FORMATION_X[index], y: 0, roll: 0, inSpacesuit: false, spacesuitSafeUntil: 0,
+          touchingWall: false, wallReadyAt: at });
+        releasePilotInput(pilot);
+        pilot.controller?.resetIntent();
+      }
+      return [{ id: pilot.id, restored, rebuilt }];
+    });
+    return { at, pilots };
+  }
 
   leaderId(inBay: boolean): string {
     const humans = this.connected();
@@ -148,11 +165,11 @@ export class CrewRoster {
   private addSeat(id: string, pilot: PilotId, ready: boolean, reserved: boolean): CrewPilot {
     const seat: CrewPilot = {
       id, pilot, reserved, x: 0, y: 0, roll: 0, shield: MAX_SHIELD, inSpacesuit: false, spacesuitSafeUntil: 0,
-      weapons: STARTING_LOADOUT, nextWeapon: STARTING_WEAPON.kind, bomb: false,
+      weapons: STARTING_LOADOUT, launchWeapons: STARTING_LOADOUT, nextWeapon: STARTING_WEAPON.kind, bomb: false,
       connected: reserved, ready, fastMathTier: 'basic', steering: NEUTRAL, raceControls: NEUTRAL_RACE,
       weaponCycle: { mode: 'rearming', readyAt: 0 },
       practice: {}, questions: { random: seededRandom(0), previous: [] },
-      touchingWall: false, wallReadyAt: 0, debrisHits: new Set(), collectedOrbs: new Set(),
+      touchingWall: false, wallReadyAt: 0, debrisHits: new Set(),
     };
     this.seats.set(id, seat);
     return seat;

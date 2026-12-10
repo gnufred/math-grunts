@@ -8,13 +8,12 @@ import { includesMathTunnel } from '../shared/contract-format.ts';
 import { CODE_PATTERN } from '../shared/protocol.ts';
 import { SPACESUIT_DAMAGE_SCALE, clamp, PILOTS, pilotCanFly, pilotDamageScale, REPO_CLAMP_KIND, RUN_LIMIT } from '../shared/model.ts';
 import type { FlightMode, GameEvent, PlayerView, Snapshot, Steering } from '../shared/model.ts';
-import { equippedWeapons, STARTING_LOADOUT, WEAPON_DETAILS, weaponDamage } from '../shared/weapons.ts';
-import type { EquippedWeapon } from '../shared/weapons.ts';
-import type { UpgradeChoice } from '../shared/upgrades.ts';
+import { WEAPON_DETAILS, weaponDamage, WEAPON_LEVELS } from '../shared/weapons.ts';
+import type { WeaponLoadout } from '../shared/weapons.ts';
 import { BOMB, supportsMathBomb } from '../shared/math-bomb.ts';
 import { obstacleHalfSize } from '../shared/obstacles.ts';
 import { BOSS_NAME_KEYS, bossIntroHoldsRail, isMathBoss } from '../shared/boss-encounters.ts';
-import { SHIELD_ORB_COLOR } from '../shared/shield-orbs.ts';
+import { REPAIR_GATE_COLOR } from '../shared/repair-gates.ts';
 import { pilotHull } from '../shared/ship-roll.ts';
 import { APP_VERSION, REPOSITORY_URL } from '../shared/version.ts';
 import { LANGUAGES } from '../shared/language.ts';
@@ -22,7 +21,7 @@ import { catalogs, createTranslator } from '../shared/i18n/translate.ts';
 import { CrewShields } from './crew-shields.ts';
 import { CrewReactions, crewReactionMarkup } from './crew-reactions.ts';
 import { bombBackblastFor, PICKUP_CUE_MAX_AGE } from './weapon-feedback.ts';
-import { pickupIconMarkup, weaponLabel } from './pickup-icons.ts';
+import { pickupIconMarkup } from './pickup-icons.ts';
 import { MathReviewPanel } from './math-review.ts';
 import { MathConsole, mathConsoleMarkup } from './math-console.ts';
 import { FlightGuide } from './flight-guide.ts';
@@ -44,13 +43,12 @@ import {
 import { cycleButtonFocus, escapeHtml } from './dom.ts';
 import { renderRunDebrief, runDebriefMarkup } from './run-debrief.ts';
 import { campaignMarkup } from './campaign.ts';
-import { UpgradeMenu, upgradeMenuMarkup } from './upgrade-menu.ts';
 
 export interface UiActions {
   action: (name: string, value?: string) => void;
   answer: (question: number, values: string[]) => boolean;
   continueMathReview: (question: number) => void;
-  chooseUpgrade: (gate: number, choice: UpgradeChoice) => void;
+  selectMathLoadout: (loadout: WeaponLoadout) => void;
   lane: (index: number) => void;
   soundVolume: (channel: SoundChannel, level: number) => void;
 }
@@ -165,7 +163,7 @@ function uiTemplate(): string {
           ${scoreHudMarkup}
           <span id="race-route" class="race-route" hidden></span>
         </div>
-        <section id="crew-panel" class="crew-panel heavy-panel" style="--repair:${SHIELD_ORB_COLOR}" aria-label="${t('roster.title')}">
+        <section id="crew-panel" class="crew-panel heavy-panel" style="--repair:${REPAIR_GATE_COLOR}" aria-label="${t('roster.title')}">
           <div id="crew-shields" class="crew-shields"></div>
           <p id="shield-feedback" class="shield-feedback" role="status"></p>
         </section>
@@ -179,7 +177,13 @@ function uiTemplate(): string {
             <div id="loadout" class="loadout heavy-panel" aria-label="${t('weapon.yourWeapons')}">
               <ul id="weapon-list" class="weapon-list" aria-label="${t('weapon.yourWeapons')}"></ul>
               <p id="weapon-stats" class="weapon-stats"></p>
-              <p id="upgrade-feedback" class="upgrade-feedback" role="status"></p>
+              <div id="weapon-rank-controls" class="weapon-rank-controls" role="group" aria-label="${t('weapon.adjustRank')}">
+                <button id="rank-down" type="button" class="icon-button" data-action="rank-down"
+                  aria-label="${t('weapon.lowerRank')}" aria-keyshortcuts="${keyShortcuts('rankDown')}">−</button>
+                <span id="rank-setting" role="status"></span>
+                <button id="rank-up" type="button" class="icon-button" data-action="rank-up"
+                  aria-label="${t('weapon.raiseRank')}" aria-keyshortcuts="${keyShortcuts('rankUp')}">+</button>
+              </div>
               <button id="bomb-control" class="bomb-control" type="button" data-action="deploy-bomb" aria-describedby="bomb-risk"
                 aria-keyshortcuts="${keyShortcuts('bomb')}" hidden>${pickupIconMarkup('bomb')}<span>${t('weapon.deployBomb')}</span> ${primaryKey('bomb')}</button>
               <p id="bomb-risk" class="bomb-risk" hidden></p>
@@ -255,7 +259,6 @@ function uiTemplate(): string {
     </dialog>
     ${controlsMarkup}
     ${soundSettingsMarkup}
-    ${upgradeMenuMarkup}
 
     <p id="breakup-status" class="visually-hidden" role="status"></p>
     ${runDebriefMarkup}
@@ -282,7 +285,6 @@ export class CockpitUI {
   private readonly magneticHud: MagneticHud;
   private readonly sideHud: SideShooterHud;
   private readonly controls: ControlGuide;
-  private readonly upgrades: UpgradeMenu;
   private state: Snapshot | null = null;
   private updatedAt = 0;
   private shownTime = 0;
@@ -294,8 +296,7 @@ export class CockpitUI {
   private previousRun: string | null = null;
   private lastEvent = 0;
   private feedbackUntil = 0;
-  private upgradeUntil = 0;
-  private shieldPickupUntil = 0;
+  private repairUntil = 0;
   private weaponListKey = '';
   private backblastUntil = 0;
   private backfireReviewAt = 0;
@@ -320,14 +321,13 @@ export class CockpitUI {
     this.fastMathHud = new FastMathHud(this.get('fast-math-live'), this.get('fast-math-result'));
     this.modeRecapHud = new ModeRecapHud(this.get('mode-recap'), this.get('mode-recap-content'), this.root);
     this.scoreHud = new ScoreHud(this.get('flight-score'));
-    this.crewBay = new CrewBay(this.get('lobby'), actions.action);
+    this.crewBay = new CrewBay(this.get('lobby'), actions.action, actions.selectMathLoadout);
     this.crewShields = new CrewShields(this.get('crew-shields'));
     this.crewReactions = new CrewReactions(this.get('crew-reaction'));
     this.magneticHud = new MagneticHud(this.get('magnetic-hud'));
     this.sideHud = new SideShooterHud(this.get('side-hud'));
     this.controls = new ControlGuide(this.get('controls-dialog', HTMLDialogElement), verticalControls,
       () => { this.renderVerticalTouchControls(this.state?.flightMode ?? 'math-tunnel'); });
-    this.upgrades = new UpgradeMenu(this.get('upgrade-menu', HTMLDialogElement), actions.chooseUpgrade);
     const soundSettings = this.get('sound-settings', HTMLDialogElement);
     bindSoundSettings(soundSettings, actions.soundVolume);
     soundSettings.addEventListener('cancel', event => {
@@ -405,12 +405,17 @@ export class CockpitUI {
   get joinVisible(): boolean { return this.get('join-box', HTMLDialogElement).open; }
   get canOpenGameMenu(): boolean { return this.state?.phase === 'flying' || this.state?.phase === 'dialogue'; }
   get gameMenuVisible(): boolean { return this.get('game-menu', HTMLDialogElement).open; }
-  get upgradeVisible(): boolean { return this.upgrades.open; }
+  get canChangeWeaponRank(): boolean {
+    const state = this.state;
+    return Boolean(state && this.canOpenGameMenu && !this.localModalOpen && !state.paused && !state.earthVictory &&
+      state.matchMode === 'salvage' && includesMathTunnel(state.contract.format) &&
+      state.players.some(player => player.id === state.selfId && pilotCanFly(player)));
+  }
   get controlsVisible(): boolean { return this.controls.open; }
   get soundSettingsVisible(): boolean { return this.get('sound-settings', HTMLDialogElement).open; }
   get crewDossierVisible(): boolean { return this.crewBay.dossierOpen; }
   get localModalOpen(): boolean {
-    return this.upgradeVisible || this.gameMenuVisible || this.controlsVisible || this.soundSettingsVisible || this.crewDossierVisible || this.joinVisible;
+    return this.gameMenuVisible || this.controlsVisible || this.soundSettingsVisible || this.crewDossierVisible || this.joinVisible;
   }
   get mathReviewVisible(): boolean { return this.mathReview.visible; }
   get resultVisible(): boolean { return !this.get('result').hidden || this.fastMathHud.resultVisible; }
@@ -439,11 +444,9 @@ export class CockpitUI {
   cycleAnswerFocus(step: -1 | 1): boolean { return this.math.cycleFocus(step); }
 
   moveGameMenuFocus(step: -1 | 1): void { cycleButtonFocus(this.get('game-menu'), step); }
-  moveUpgradeFocus(step: -1 | 1): void { this.upgrades.moveFocus(step); }
-  selectUpgrade(choice: UpgradeChoice): void { this.upgrades.select(choice); }
 
   showGameMenu(): void {
-    if (!this.canOpenGameMenu || this.gameMenuVisible || this.upgradeVisible) return;
+    if (!this.canOpenGameMenu || this.gameMenuVisible) return;
     this.get('game-menu', HTMLDialogElement).showModal();
     this.get('pause-indicator').hidden = true;
     const pause = this.get('game-menu-pause');
@@ -523,17 +526,13 @@ export class CockpitUI {
     const wasPaused = previous?.paused;
     const enteringCrewBay = state?.phase === 'lobby' && (previous?.phase !== 'lobby' || previous.code !== state.code);
     const clockChanged = previous?.runId !== state?.runId || previous?.phase !== state?.phase ||
-      wasPaused !== state?.paused || Boolean(previous?.upgrade) !== Boolean(state?.upgrade);
+      wasPaused !== state?.paused;
     if (clockChanged || previous?.time !== state?.time) this.updatedAt = performance.now();
     if (clockChanged) this.shownTime = state?.time ?? 0;
     if (previous?.runId !== state?.runId || !state?.mathReview) this.resultReviewOpen = false;
     const self = state?.players.find(player => player.id === state.selfId);
-    if (self?.inSpacesuit && !previous?.players.some(player => player.id === self.id && player.inSpacesuit)) this.clearPickup();
     const bomb = state?.bombChallenge;
-    if (state && bomb?.pilotId === state.selfId && !previous?.bombChallenge) this.clearPickup();
     this.state = state;
-    const upgrade = state?.upgrade ?? null;
-    this.upgrades.render(upgrade, self?.weapons ?? STARTING_LOADOUT, Boolean(self?.bomb));
     const phase = state?.phase ?? 'bay';
     const victory = Boolean(state?.earthVictory);
     let view = phase === 'lobby' ? 'lobby' : 'bay';
@@ -580,7 +579,7 @@ export class CockpitUI {
       tier: state.fastMathTier,
       pointsPerTarget: state.matchMode === 'fast-math' ? FAST_MATH_TIERS[state.fastMathTier].points : CAMPAIGN_FAST_MATH_POINTS,
     } : undefined;
-    this.math.render(question, self?.inSpacesuit ?? false, self?.weapons, fastMath, Boolean(bomber));
+    this.math.render(question, self?.inSpacesuit ?? false, fastMath, Boolean(bomber));
     this.get('bomb-hold').hidden = !bomber;
     if (bomber) this.setText('bomb-hold-speaker', t('bomb.heldBy', { name: PILOTS[bomber.pilot].name }));
     this.renderDialogue(view === 'flight' || victory ? state : null);
@@ -596,7 +595,7 @@ export class CockpitUI {
     this.fastMathHud.render(state, view === 'flight', showResults);
     this.modeRecapHud.render(view === 'flight' ? state : null);
     if (revealResult) resultPanel.focus({ preventScroll: true });
-    if (view === 'flight' && (wasPaused && !state?.paused || previous?.upgrade && !upgrade)) this.restoreFlightFocus();
+    if (view === 'flight' && wasPaused && !state?.paused) this.restoreFlightFocus();
   }
 
   private placeCrewReaction(inFlight: boolean, inWipeDebrief: boolean): void {
@@ -666,7 +665,7 @@ export class CockpitUI {
       this.crewBay.draw(now);
       return;
     }
-    const advancing = state.phase === 'flying' && !state.paused && !state.upgrade && !state.bombChallenge && !bossIntroHoldsRail(state.bossIntro?.kind);
+    const advancing = state.phase === 'flying' && !state.paused && !state.bombChallenge && !bossIntroHoldsRail(state.bossIntro?.kind);
     const estimate = state.time + clamp((now - this.updatedAt) / 1000, 0, 0.1);
     // Steering and answer acknowledgements can repeat a simulation timestamp.
     // Interpolate between ticks without stepping the visible clock backward.
@@ -681,8 +680,7 @@ export class CockpitUI {
       this.get('flight-feedback').textContent = '';
       this.feedbackUntil = 0;
     }
-    if (this.upgradeUntil && now >= this.upgradeUntil) this.clearUpgradeNotice();
-    if (this.shieldPickupUntil && now >= this.shieldPickupUntil) this.clearShieldPickup();
+    if (this.repairUntil && now >= this.repairUntil) this.clearRepair();
     if (this.backblastUntil && now >= this.backblastUntil) this.clearBackblast();
     if (this.backfireReviewAt && now >= this.backfireReviewAt) {
       this.backfireReviewAt = 0;
@@ -702,7 +700,7 @@ export class CockpitUI {
     const canFly = pilotCanFly(self);
     const side = state.flightMode === 'side-shooter';
     this.setText('stage-label', stage);
-    this.scoreHud.render(state.score, state.phase === 'dialogue' || state.paused || Boolean(state.upgrade ?? state.bombChallenge));
+    this.scoreHud.render(state.score, state.phase === 'dialogue' || state.paused || Boolean(state.bombChallenge));
     const contractTimer = includesMathTunnel(state.contract.format);
     this.get('race-clock').hidden = !contractTimer && state.flightMode !== 'math-tunnel';
     let routeInfo = contractTimer && state.time >= RUN_LIMIT - 15 ?
@@ -727,14 +725,14 @@ export class CockpitUI {
     this.renderWeaponList(state, self, scale);
     const bomb = this.get('bomb-control', HTMLButtonElement);
     bomb.hidden = !self.bomb || !supportsMathBomb(state.flightMode);
-    bomb.disabled = !canFly || state.phase !== 'flying' || state.paused || Boolean(state.upgrade ?? state.bossIntro ?? state.bombChallenge);
+    bomb.disabled = !canFly || state.phase !== 'flying' || state.paused || Boolean(state.bossIntro ?? state.bombChallenge);
     this.get('bomb-risk').hidden = bomb.hidden;
     if (!bomb.hidden) this.setText('bomb-risk', t('weapon.bombStats', {
       damage: numberLabel(BOMB.damage * scale), backblast: numberLabel(BOMB.backblast * scale),
     }));
     this.crewShields.render(state);
     this.renderTarget(state, self);
-    if (state.flightMode !== 'math-tunnel' || !canFly || state.upgrade || state.bombChallenge) this.flightGuide.hide();
+    if (state.flightMode !== 'math-tunnel' || state.bombChallenge) this.flightGuide.hide();
     else this.flightGuide.render(state, self);
   }
 
@@ -751,17 +749,22 @@ export class CockpitUI {
   private renderWeaponList(state: Snapshot, self: PlayerView, scale: number): void {
     const displayed = state.question?.weapon ?? state.mathReview?.weapon;
     const active = typeof displayed === 'object' ? displayed.kind : self.nextWeapon;
-    const key = JSON.stringify([self.weapons, active, scale]);
+    const rank = self.weapons.rank;
+    const currentRank = typeof displayed === 'object' ? displayed.level : rank;
+    const controls = this.get('weapon-rank-controls');
+    controls.hidden = !includesMathTunnel(state.contract.format) || !pilotCanFly(self);
+    this.get('rank-down', HTMLButtonElement).disabled = state.paused || rank === WEAPON_LEVELS[0];
+    this.get('rank-up', HTMLButtonElement).disabled = state.paused || rank === WEAPON_LEVELS.at(-1);
+    const key = JSON.stringify([self.weapons, active, currentRank, scale]);
     if (key === this.weaponListKey) return;
     this.weaponListKey = key;
-    const installed = equippedWeapons(self.weapons);
-    this.get('weapon-list').innerHTML = installed.map(weapon => {
-      const current = weapon.kind === active;
-      return `<li data-current="${String(current)}" data-weapon="${weapon.kind}" style="--rank:${WEAPON_DETAILS[weapon.kind].color}">
-        ${pickupIconMarkup(weapon.kind)}<span>${weaponLabel(weapon)}</span></li>`;
+    this.get('weapon-list').innerHTML = self.weapons.families.map(kind => {
+      const current = kind === active;
+      return `<li data-current="${String(current)}" data-weapon="${kind}" style="--rank:${WEAPON_DETAILS[kind].color}">
+        ${pickupIconMarkup(kind)}<span>${t(WEAPON_DETAILS[kind].nameKey)}</span></li>`;
     }).join('');
-    const current = installed.find(weapon => weapon.kind === active) ?? installed[0];
-    this.setText('weapon-stats', t('weapon.hitDamage', { damage: numberLabel(weaponDamage(current, self.weapons) * scale) }));
+    this.setText('rank-setting', t(rank === currentRank ? 'weapon.rank' : 'weapon.nextRank', { rank }));
+    this.setText('weapon-stats', t('weapon.hitDamage', { damage: numberLabel(weaponDamage(currentRank) * scale) }));
   }
 
   private renderTarget(state: Snapshot, self: PlayerView): void {
@@ -926,14 +929,13 @@ export class CockpitUI {
       this.lastEvent = 0;
       this.get('flight-feedback').textContent = '';
       this.feedbackUntil = 0;
-      this.clearPickup();
+      this.clearRepair();
       this.clearBackblast();
       this.backfireReviewAt = 0;
       this.crewReactions.clear();
     }
     if (this.backblastUntil && state?.phase !== 'flying') this.clearBackblast();
     if (!state) return;
-    const hasShip = state.players.some(player => player.id === state.selfId && player.shield > 0);
     for (const [index, event] of state.events.entries()) {
       if (event.id > this.lastEvent) {
         this.lastEvent = event.id;
@@ -953,48 +955,23 @@ export class CockpitUI {
         }
         if (state.phase === 'flying') {
           this.renderCrewBackblast(state, index);
-          if (event.actorId === state.selfId && event.upgrade && state.time - event.upgrade.at <= PICKUP_CUE_MAX_AGE) {
-            this.renderUpgradeNotice(event.upgrade.item);
-          }
-          if (hasShip && event.actorId === state.selfId && event.shieldPickup && state.time - event.shieldPickup.at <= PICKUP_CUE_MAX_AGE) {
-            this.renderShieldPickup(event.shieldPickup.restored);
-          }
+          if (event.repair && state.time - event.repair.at <= PICKUP_CUE_MAX_AGE) this.renderRepair(event.repair);
         }
         this.feedback(event, state);
       }
     }
   }
 
-  private renderUpgradeNotice(item: EquippedWeapon | 'bomb'): void {
-    this.upgradeUntil = this.updatedAt + 2200;
-    const gear = item === 'bomb' ? BOMB : WEAPON_DETAILS[item.kind];
-    const panel = this.get('loadout');
-    panel.toggleAttribute('data-upgrade', true);
-    panel.style.setProperty('--upgrade-color', gear.color);
-    // Keep this receipt with the loadout. An impact in the same snapshot
-    // still gets its own warning below the shield gauges.
-    this.setText('upgrade-feedback', item === 'bomb' ? t('upgrade.bombStowed') : t('upgrade.equipped', { gear: weaponLabel(item) }));
+  private renderRepair(repair: NonNullable<GameEvent['repair']>): void {
+    this.repairUntil = this.updatedAt + 2200;
+    this.get('crew-panel').toggleAttribute('data-repair', true);
+    const rebuilt = repair.pilots.filter(pilot => pilot.rebuilt).length;
+    this.setText('shield-feedback', rebuilt === 1 ? t('repair.rebuiltOne') : rebuilt > 1 ?
+      t('repair.rebuiltMany', { count: numberLabel(rebuilt) }) : t('repair.complete'));
   }
 
-  private renderShieldPickup(restored: number): void {
-    this.shieldPickupUntil = this.updatedAt + 2200;
-    this.get('crew-panel').toggleAttribute('data-repair', restored > 0);
-    this.get('shield-feedback').textContent = restored ? t('shield.gained', { points: numberLabel(restored) }) : t('shield.full');
-  }
-
-  private clearPickup(): void {
-    this.clearUpgradeNotice();
-    this.clearShieldPickup();
-  }
-
-  private clearUpgradeNotice(): void {
-    this.upgradeUntil = 0;
-    this.get('loadout').removeAttribute('data-upgrade');
-    this.get('upgrade-feedback').textContent = '';
-  }
-
-  private clearShieldPickup(): void {
-    this.shieldPickupUntil = 0;
+  private clearRepair(): void {
+    this.repairUntil = 0;
     delete this.get('crew-panel').dataset.repair;
     this.get('shield-feedback').textContent = '';
   }

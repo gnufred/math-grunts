@@ -1,5 +1,4 @@
 export const GATE_SNAKE_HALF_DEPTH = 1.16;
-export const GATE_SNAKE_CELL_OFFSET = 8;
 export const GATE_SNAKE_NOTICE_DISTANCE = 112;
 
 export interface GateSnake {

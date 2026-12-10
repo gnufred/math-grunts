@@ -282,8 +282,8 @@ export class SideShooter {
       events.fire(id, bolt.platform, bolt.origin);
     }
 
-    // The swept test is shared with debris and shield drops. A bolt can cross
-    // an entire enemy between packets, so point-in-time overlap loses hits.
+    // A bolt can cross an entire enemy between ticks, so point-in-time
+    // overlap can miss a hit.
     this.bolts = this.bolts.filter(bolt => {
       const before = onFlightPlane(boltPoint(bolt, previousAge));
       const after = onFlightPlane(boltPoint(bolt, age));

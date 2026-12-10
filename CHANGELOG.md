@@ -2,6 +2,13 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 38.0.0
+
+- Check the math types you want to practise in the Crew Bay. Each pilot chooses a starting rank from 1 to 5 and can use **−** and **+** in flight to change the difficulty and damage of their shots.
+- Fly through repair gates after campaign rooms 2, 5, 7 and 11. The squad stays in motion as shields refill and destroyed ships rejoin. One intact ship carries the crew to a repair or a shared win.
+- Shield pickups give way to checkpoints. Math Tunnel enemies have new shield and attack budgets, including a longer opening before the first volley and more time between Earth finale salvos.
+- Use room protocol 43 and a fresh Normal time record for the new loadout and course rules.
+
 ## 37.1.0
 
 - Bring the salvaged cargo back into the Divorced Moon’s reveal, with a different call from each pilot.

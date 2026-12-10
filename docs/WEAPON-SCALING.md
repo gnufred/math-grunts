@@ -2,17 +2,17 @@
 
 The [weapon selection and repair-gate plan](WEAPON-AND-REPAIR-PLAN.md) uses the arithmetic and clocks below with manual rank changes. This document records the earlier gate caps and damage bonuses.
 
-Set the five weapon ranks now so enemy tuning has a stable reference. Both current campaigns start with Addition Lv. 1 and offer Lv. 2 as a gentle next step. The future third campaign can offer the full ladder. Every gate offers **Firepower +14 · Same questions**, so a pilot can keep familiar arithmetic through the finale.
+This earlier proposal paired an accessible Lv. 2 with a separate firepower upgrade. It remains a reference for the arithmetic ranges, examples and clocks used by the manual ranks.
 
 [Interactive five-rank table](weapon-scaling.html) · [Twelve-room campaign plan](LEVEL-DESIGN.md)
 
 ## Why the first upgrade feels steep
 
-Addition currently goes from two single digits with a maximum answer of 18 to two double digits with answers from 22 to 168. At Lv. 2, **2,513 of 5,460 operand pairs carry out of the ones column**, and **2,415 pairs reach 100 or more**. The regular timer goes from 12 to 14 seconds, with a five-second example allowance until two correct shots. The starter gun goes from 18 to 37 damage when upgraded. Orbital Collection begins at Addition Lv. 3 before the first gate, and newly learned Earth weapons start at Lv. 2. Compound Lv. 2 increases the numbers and the number of terms together. Priority Lv. 2 can introduce a second group at the Moon. [Current generator](../src/game/weapon-curriculum.ts) · [Shot timer](../src/game/math.ts) · [Current damage](../src/shared/weapons.ts) · [Gate rules](../src/game/upgrade-gates.ts)
+Before the manual ranks, Addition went from two single digits with a maximum answer of 18 to two double digits with answers from 22 to 168. At Lv. 2, **2,513 of 5,460 operand pairs carry out of the ones column**, and **2,415 pairs reach 100 or more**. The regular timer went from 12 to 14 seconds, with a five-second example allowance until two correct shots. The starter gun went from 18 to 37 damage when upgraded. Orbital Collection began at Addition Lv. 3 before the first gate, and newly learned Earth weapons started at Lv. 2. Compound Lv. 2 increased the numbers and the number of terms together. Priority Lv. 2 could introduce a second group at the Moon. [Previous gate rules](https://github.com/gnufred/math-grunts/blob/adf474fa67685317b19f32eb3cc8c9eacc2912f0/src/game/upgrade-gates.ts)
 
-The current combat check used seeds 1, 3, 4, 5, 28 and 517 in each campaign, one scripted human seat with three autopilots, all left turns and the playtest’s default upgrades. Delayed runs attempted correct regular shots eight seconds after each prompt opened. Steering, autopilots and the Fast Math board used the same rules in both runs.
+The original combat check used seeds 1, 3, 4, 5, 28 and 517 in each campaign, one scripted human seat with three autopilots, all left turns and the playtest’s default upgrades. Delayed runs attempted correct regular shots eight seconds after each prompt opened. Steering, autopilots and the Fast Math board used the same rules in both runs.
 
-| Current campaign | Immediate answers · crew cleared | Eight-second answers · crew cleared | Eight-second answers · human ship intact at clear |
+| Campaign | Immediate answers · crew cleared | Eight-second answers · crew cleared | Eight-second answers · human ship intact at clear |
 | --- | ---: | ---: | ---: |
 | Salvage Run | 6 of 6 | 4 of 6 | 3 of 6 |
 | Orbital Collection | 6 of 6 | 0 of 6 | 0 of 6 |

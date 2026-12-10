@@ -6,8 +6,8 @@ import { isFastMathTier, isMatchMode } from './fast-math.ts';
 import type { FastMathTier, MatchMode } from './fast-math.ts';
 import { isContractFormat } from './contract-format.ts';
 import type { ContractFormat } from './contract-format.ts';
-import { isUpgradeChoice } from './upgrades.ts';
-import type { UpgradeChoice } from './upgrades.ts';
+import { isWeaponLevel, weaponFamilies } from './weapons.ts';
+import type { WeaponLoadout } from './weapons.ts';
 
 export interface FlightControls extends Steering {
   roll?: RollDirection;
@@ -18,6 +18,8 @@ export type GameInput =
   | { type: 'match-mode'; mode: MatchMode }
   | { type: 'contract-format'; format: ContractFormat }
   | { type: 'fast-math-tier'; tier: FastMathTier }
+  | ({ type: 'math-loadout' } & WeaponLoadout)
+  | { type: 'weapon-rank'; step: -1 | 1 }
   | { type: 'ready' }
   | { type: 'start' }
   | { type: 'set-paused'; paused: boolean }
@@ -25,7 +27,6 @@ export type GameInput =
   | ({ type: 'race-drive' } & MagneticControls)
   | { type: 'blaster'; firing: boolean }
   | { type: 'advance'; dialogue: number }
-  | { type: 'choose-upgrade'; gate: number; choice: UpgradeChoice }
   | { type: 'answer'; question: number; values: string[] }
   | { type: 'continue-math-review'; question: number }
   | { type: 'deploy-bomb' }
@@ -137,6 +138,14 @@ export function parseClientMessage(json: string): ClientMessage | null {
     case 'fast-math-tier':
       if (isFastMathTier(message.tier)) return { type: 'fast-math-tier', tier: message.tier };
       break;
+    case 'math-loadout': {
+      const families = weaponFamilies(message.families);
+      if (families && isWeaponLevel(message.rank)) return { type: 'math-loadout', families, rank: message.rank };
+      break;
+    }
+    case 'weapon-rank':
+      if (message.step === -1 || message.step === 1) return { type: 'weapon-rank', step: message.step };
+      break;
     case 'drive':
       if (axis(message.x) && axis(message.y) && rollDirection(message.roll)) {
         return { type: 'drive', x: message.x, y: message.y, ...(message.roll === undefined ? {} : { roll: message.roll }) };
@@ -150,11 +159,6 @@ export function parseClientMessage(json: string): ClientMessage | null {
     case 'advance':
       if (typeof message.dialogue === 'number' && Number.isSafeInteger(message.dialogue)) {
         return { type: 'advance', dialogue: message.dialogue };
-      }
-      break;
-    case 'choose-upgrade':
-      if (typeof message.gate === 'number' && Number.isSafeInteger(message.gate) && message.gate > 0 && isUpgradeChoice(message.choice)) {
-        return { type: 'choose-upgrade', gate: message.gate, choice: message.choice };
       }
       break;
     case 'answer':

@@ -1,4 +1,4 @@
-import { MAX_SHIELD, pilotCanFly } from '../shared/model.ts';
+import { pilotCanFly } from '../shared/model.ts';
 import type { Snapshot } from '../shared/model.ts';
 import { SIDE_SECONDS, SIDE_TURN_SECONDS } from '../shared/side-shooter.ts';
 import type { SideEnemyView } from '../shared/side-shooter.ts';
@@ -23,7 +23,6 @@ export const sideShooterHudMarkup = `
     <p id="side-barrage" class="side-barrage" role="status" hidden>${t('gallery.missileGap')}</p>
     <div class="side-controls">
       ${flightKeyHints('side-shooter')}
-      <span id="side-repair">${t('gallery.shieldOrbs')}</span>
     </div>
   </section>`;
 
@@ -37,7 +36,6 @@ export class SideShooterHud {
   private readonly kills: HTMLElement;
   private readonly time: HTMLElement;
   private readonly progress: HTMLProgressElement;
-  private readonly repair: HTMLElement;
   private readonly boss: HTMLElement;
   private readonly bossName: HTMLElement;
   private readonly bossShield: HTMLProgressElement;
@@ -49,7 +47,6 @@ export class SideShooterHud {
     this.kills = requireElement(root, '#side-kills');
     this.time = requireElement(root, '#side-time');
     this.progress = requireElement(root, '#side-progress', HTMLProgressElement);
-    this.repair = requireElement(root, '#side-repair');
     this.boss = requireElement(root, '#side-boss');
     this.bossName = requireElement(root, '#side-boss-name');
     this.bossShield = requireElement(root, '#side-boss-shield', HTMLProgressElement);
@@ -63,7 +60,6 @@ export class SideShooterHud {
     const { age } = state.stage;
     const self = state.players.find(pilot => pilot.id === state.selfId);
     const alive = Boolean(self && pilotCanFly(self));
-    this.repair.hidden = !self || self.shield <= 0 || self.shield >= MAX_SHIELD || !state.shieldOrbs.length;
     const closing = age >= SIDE_SECONDS - SIDE_TURN_SECONDS;
     const moreRooms = state.score && state.score.completed + 1 < state.score.roomCount;
     const exitCue = state.contract.format === 'side-shooter' ?

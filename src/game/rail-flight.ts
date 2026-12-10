@@ -29,7 +29,7 @@ interface RailTick {
 
 interface RailContacts {
   damage: (pilot: CrewPilot, amount: number, source: 'wall' | 'debris' | 'mine', impact?: DebrisImpact) => boolean;
-  collectShields: (pilot: CrewPilot, from: FlightPoint, to: FlightPoint, marks: Landmarks) => void;
+  collectSalvage: (pilot: CrewPilot, from: FlightPoint, to: FlightPoint, marks: Landmarks) => void;
 }
 
 export function advanceRailCrew(pilots: readonly CrewPilot[], tick: RailTick, contacts?: RailContacts): DebrisView[] {
@@ -81,7 +81,7 @@ export function advanceRailCrew(pilots: readonly CrewPilot[], tick: RailTick, co
       if (struck && shatters) shattered.add(obstacle.id);
     }
     if (pilotCanFly(pilot)) {
-      if (pilot.shield > 0) contacts.collectShields(pilot, from, to, marks);
+      if (pilot.shield > 0) contacts.collectSalvage(pilot, from, to, marks);
       sweeps?.set(pilot.id, { from, to, inSpacesuit: pilot.inSpacesuit });
     }
   }

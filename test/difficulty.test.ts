@@ -55,7 +55,7 @@ void test('junctions offer distinct layouts and avoid repeating the previous pas
       assert.equal(debris.length, [4, 6, 7, 9, 12][index]);
       assert.ok(debris[0].at - PORTAL_AFTER_DECISION < 1.15);
       assert.ok((debris.at(-1)?.at ?? Infinity) < plan.travel.seconds - MERGE_EXIT_SECONDS - 0.65);
-      assert.equal(plan.travel.upgradeGate, undefined);
+      assert.equal(plan.travel.repairAt, undefined);
       assert.equal(debris.some(item => item.kind === 'saw'), index >= 1);
       if (debris.some(item => item.kind === REPO_CLAMP_KIND)) clamps[index]++;
     }

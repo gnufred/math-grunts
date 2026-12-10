@@ -2,14 +2,13 @@ import { FORWARD_SPEED, trackDistance, trackSpeed } from '../shared/flight-path.
 import { GATE_SNAKE_NOTICE_DISTANCE, gateSnakeIntercept } from '../shared/gate-snake.ts';
 import { angleBetween, magneticTurnRate } from '../shared/magnetic-track.ts';
 import type { MagneticControls, MagneticObstacle } from '../shared/magnetic-track.ts';
-import { clamp, MAX_SHIELD, REPO_CLAMP_KIND } from '../shared/model.ts';
+import { clamp, REPO_CLAMP_KIND } from '../shared/model.ts';
 import type { DebrisView, PilotId, PlayerView, Snapshot, Steering } from '../shared/model.ts';
 import { obstacleHalfSize } from '../shared/obstacles.ts';
 import type { FlightControls } from '../shared/protocol.ts';
 import { RECALL_LANES, RECALL_MISSILE_REACH, RECALL_MISSILE_SPEED, recallMissileAltitude } from '../shared/recall-relay.ts';
-import { shieldOrbPosition } from '../shared/shield-orbs.ts';
 import type { SideBoltView } from '../shared/side-shooter.ts';
-import { sprintBossCellDistance } from '../shared/sprint-boss.ts';
+import { sprintBossSpan } from '../shared/sprint-boss.ts';
 import { spiderLegAngle } from '../shared/sprint-spider.ts';
 import { trackLandmarks } from '../shared/track-layout.ts';
 import { constrainToOrbit, constrainToTunnel } from './collision.ts';
@@ -71,19 +70,10 @@ function steerAroundDebris(state: Snapshot, pilot: PlayerView, aim: Steering, st
 }
 
 export function tunnelAutopilot(state: Snapshot, pilot: PlayerView, profile: FlightProfile): FlightControls {
-  const { stage, track, time } = state;
+  const { track, time } = state;
   const station = trackDistance(time, track);
   const speed = trackSpeed(time, track);
   let aim: Steering = FORMATION[pilot.pilot];
-  if ((stage?.kind === 'combat' || stage?.kind === 'recovery') && pilot.shield > 0 && pilot.shield < MAX_SHIELD - 8) {
-    const recoveryAt = stage.kind === 'recovery' ? time - stage.age : null;
-    const nearby = state.shieldOrbs.filter(orb => orb.anchor !== undefined || recoveryAt !== null)
-      .map(orb => shieldOrbPosition(orb, time + 0.5, track, recoveryAt))
-      .filter(orb => orb.station >= station && orb.station - station < 32)
-      .sort((a, b) => a.station - b.station).at(0);
-    if (nearby) aim = nearby;
-  }
-  // Choose a steady lane even when the nearest repair orb changes sides.
   const scrap = pilot.shield > 74 && state.orbitalSalvage?.find(target => target.station > station &&
     target.station - station < 27 && Math.abs(target.x - aim.x) < 2.25);
   if (scrap) aim = scrap;
@@ -98,11 +88,8 @@ export function galleryAutopilot(state: Snapshot, pilot: PlayerView, profile: Fl
   const target = gallery?.enemies.filter(enemy => enemy.station > station)
     .sort((a, b) => Math.abs(a.y - lane) + (a.station - station) * 0.07 -
       Math.abs(b.y - lane) - (b.station - station) * 0.07).at(0);
-  const cell = pilot.shield > 0 && pilot.shield < 55 ?
-    state.shieldOrbs.map(orb => shieldOrbPosition(orb, state.time + 0.3, state.track, null))
-      .find(orb => orb.station > station && orb.station - station < 18) : undefined;
   const firing = Boolean(target && Math.abs(target.y - pilot.y) < 0.8);
-  const y = avoidRecallMissiles(cell?.y ?? target?.y ?? lane, pilot.y, station, gallery?.bolts ?? [], profile.lookAhead * 0.55);
+  const y = avoidRecallMissiles(target?.y ?? lane, pilot.y, station, gallery?.bolts ?? [], profile.lookAhead * 0.55);
   const drive = steerAroundDebris(state, pilot, { x: 0, y },
     station, FORWARD_SPEED, profile, true);
   return { drive, firing };
@@ -129,7 +116,7 @@ export function sprintAutopilot(state: Snapshot, pilot: PlayerView, profile: Fli
   const nativeAngle = FORMATION[pilot.pilot].angle;
   const look = racer.speed * profile.lookAhead;
   const boss = track.boss;
-  if (boss?.kind === 'gate-snake' && equationAngle === undefined && racer.distance < sprintBossCellDistance(boss) &&
+  if (boss?.kind === 'gate-snake' && equationAngle === undefined && racer.distance < sprintBossSpan(boss)[1] + 1 &&
       boss.distance - racer.distance < Math.min(GATE_SNAKE_NOTICE_DISTANCE, Math.max(72, look))) {
     const opening = gateSnakeIntercept(boss, race.elapsed, racer.distance, racer.speed);
     const followRotation = boss.radiansPerSecond / magneticTurnRate(racer.speed);

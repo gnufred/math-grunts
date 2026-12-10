@@ -1,6 +1,5 @@
 import { galleryAutopilot, sprintAutopilot, tunnelAutopilot } from '../../src/game/autopilot-flight.ts';
-import { quizAnswer } from '../../src/game/earth/math.ts';
-import { chooseNumberTiles, solve } from '../../src/game/autopilot-math.ts';
+import { chooseNumberTiles, quizAnswer, solve } from '../../src/game/autopilot-math.ts';
 import { autopilotProfile } from '../../src/game/autopilot-profile.ts';
 import { GameSession } from '../../src/game/session.ts';
 import { SESSION_STEP_MS, SessionLoop } from '../../src/game/session-loop.ts';
@@ -12,8 +11,6 @@ import { clamp, MAX_PILOTS, RUN_LIMIT } from '../../src/shared/model.ts';
 import { parseClientMessage } from '../../src/shared/protocol.ts';
 import type { GameInput } from '../../src/shared/protocol.ts';
 import { railX, ROUTE_SIDES, trackLandmarks } from '../../src/shared/track-layout.ts';
-import { nextWeaponUpgrade } from '../../src/shared/upgrades.ts';
-import { WEAPON_ORDER } from '../../src/shared/weapons.ts';
 
 export const MODES = {
   normal: 'mixed',
@@ -30,7 +27,7 @@ const MARKERS = {
   lobby: (state: Snapshot) => state.phase === 'lobby',
   comms: (state: Snapshot) => Boolean(state.dialogue),
   shot: (state: Snapshot) => Boolean(state.question),
-  upgrade: (state: Snapshot) => Boolean(state.upgrade),
+  repair: (state: Snapshot) => state.stage?.repairAt !== undefined && state.time < state.stage.repairAt,
   tiles: (state: Snapshot) => Boolean(state.question?.numberTarget),
   fork: (state: Snapshot) => state.stage?.kind === 'fork',
   warden: (state: Snapshot) => state.bossIntro?.kind === 'warden',
@@ -53,7 +50,7 @@ interface PlaytestSelection {
   seed: number;
   humanCount: number;
   route: Route | readonly [Route, Route, Route, Route];
-  keepStarterGear?: boolean;
+  answerDelay?: number;
 }
 
 function isMarker(name: string): name is keyof typeof MARKERS {
@@ -87,15 +84,15 @@ export class SessionPlaytest {
   private readonly loop: SessionLoop;
   private readonly seats: string[];
   private readonly route: PlaytestSelection['route'];
-  private readonly keepStarterGear: boolean;
+  private readonly answerDelay: number;
   private now = 0;
 
-  constructor({ mode, seed, humanCount, route, keepStarterGear = false }: PlaytestSelection) {
+  constructor({ mode, seed, humanCount, route, answerDelay = 0 }: PlaytestSelection) {
     this.game = new GameSession({ seed: () => seed, code: humanCount > 1 ? 'QA2345' : undefined });
     this.loop = new SessionLoop(this.game, this.now);
     this.seats = Array.from({ length: humanCount }, (_, index) => `seat-${index + 1}`);
     this.route = route;
-    this.keepStarterGear = keepStarterGear;
+    this.answerDelay = answerDelay;
     for (const seat of this.seats) {
       if (!this.game.addPlayer(seat)) throw new Error(`Could not open ${seat}.`);
     }
@@ -168,17 +165,12 @@ export class SessionPlaytest {
       this.command(id, { type: 'advance', dialogue: state.dialogue.id });
       return;
     }
-    const upgrade = state.upgrade;
-    if (upgrade) {
-      if (upgrade.canChoose && !upgrade.choice) {
-        const choice = this.keepStarterGear ? undefined : WEAPON_ORDER.find(kind => nextWeaponUpgrade(pilot.weapons, kind, upgrade));
-        this.command(id, { type: 'choose-upgrade', gate: upgrade.id, choice: choice ?? 'skip' });
-      }
-      return;
-    }
     if (state.bombChallenge && state.bombChallenge.pilotId !== id) return;
     if (state.mathReview) this.command(id, { type: 'continue-math-review', question: state.mathReview.questionId });
-    if (state.question) this.command(id, { type: 'answer', question: state.question.id, values: solvePrompt(state.question) });
+    const prompt = state.question;
+    if (prompt && (typeof prompt.weapon !== 'object' || state.time - prompt.openedAt >= this.answerDelay)) {
+      this.command(id, { type: 'answer', question: prompt.id, values: solvePrompt(prompt) });
+    }
     if (state.flightMode === 'fast-math') return;
     if (state.flightMode === 'magnetic-sprint') {
       this.command(id, { type: 'race-drive', ...sprintAutopilot(state, pilot, PROFILE) });

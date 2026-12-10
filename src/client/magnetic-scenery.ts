@@ -137,7 +137,7 @@ export class MagneticScenery {
     flight?: { elapsed: number; mathCue: SprintMathCue | null; angle?: number }): void {
     if (this.station === undefined) return;
     const local = distance - this.station;
-    this.boss?.draw(local, flight?.elapsed ?? 0, reducedMotion);
+    this.boss?.draw(local, flight?.elapsed ?? 0);
     this.math.draw(local, flight?.mathCue ?? null, flight?.angle);
     for (const fixture of this.fixtures) {
       const z = local - fixture.distance;

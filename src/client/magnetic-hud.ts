@@ -5,7 +5,6 @@ import {
   magneticProgress, magneticSlotHullArc,
 } from '../shared/magnetic-track.ts';
 import type { MagneticRacerView } from '../shared/magnetic-track.ts';
-import { sprintBossCellDistance } from '../shared/sprint-boss.ts';
 import { SPRINT_MATH_ACCENT, sprintMathLane } from '../shared/sprint-math.ts';
 import type { SprintMathCue } from '../shared/sprint-math.ts';
 import { pilotHull, ROLL_GATE_HULL } from '../shared/ship-roll.ts';
@@ -135,21 +134,14 @@ export class MagneticHud {
     if (distance > start.distance - 50 && distance < end.distance + 1.5) {
       label.hidden = false;
       this.text('magnetic-boss', t('boss.spiderClaws'));
-    } else if (!inSpacesuit && distance >= end.distance + 1.5 && distance < boss.cell.distance + 1.1) {
-      label.hidden = false;
-      this.text('magnetic-boss', t('boss.spiderCell'));
     }
   }
 
   private showGateSnake(label: HTMLElement, snake: GateSnake, racer: MagneticRacerView, elapsed: number, inSpacesuit: boolean): void {
     const ahead = snake.distance - racer.distance;
     const clearDepth = GATE_SNAKE_HALF_DEPTH + pilotHull(inSpacesuit, ROLL_GATE_HULL).z;
-    if (ahead > GATE_SNAKE_NOTICE_DISTANCE || (ahead < -clearDepth && (inSpacesuit || racer.distance > sprintBossCellDistance(snake)))) return;
+    if (ahead > GATE_SNAKE_NOTICE_DISTANCE || ahead < -clearDepth) return;
     label.hidden = false;
-    if (ahead < -clearDepth) {
-      this.text('magnetic-boss', t('boss.gateSnakeCell'));
-      return;
-    }
     const offset = angleBetween(racer.angle, gateSnakeIntercept(snake, elapsed, racer.distance, racer.speed));
     const fits = Math.abs(offset) + magneticSlotHullArc(racer.roll, inSpacesuit) < snake.gapHalfArc;
     const hint = ahead > 64 ? 'boss.gateSnakeAhead' : fits ? 'boss.gateSnakeAligned' :

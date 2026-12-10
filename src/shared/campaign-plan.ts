@@ -4,17 +4,17 @@ import type { Difficulty, Route } from './model.ts';
 export type PlannedCampaignLevel = 1 | 2 | 3;
 
 export const CAMPAIGN_ROOMS = [
-  { slot: 'intake', grade: 1, gate: 1 },
-  { slot: 'opening-patrol', grade: 1 },
+  { slot: 'intake', grade: 1 },
+  { slot: 'opening-patrol', grade: 1, repairAfter: true },
   { slot: 'fork-a', grade: 1 },
   { slot: 'flight-a', grade: 1, pressureFrom: 'fork-a' },
-  { slot: 'fork-b', grade: 2, gate: 2 },
+  { slot: 'fork-b', grade: 2, repairAfter: true },
   { slot: 'flight-b', grade: 2, pressureFrom: 'fork-b' },
-  { slot: 'miniboss', grade: 2 },
-  { slot: 'fork-c', grade: 2, gate: 3 },
+  { slot: 'miniboss', grade: 2, repairAfter: true },
+  { slot: 'fork-c', grade: 2 },
   { slot: 'math-a', grade: 2, pressureFrom: 'fork-c' },
   { slot: 'math-b', grade: 2 },
-  { slot: 'fork-d', grade: 3, gate: 4 },
+  { slot: 'fork-d', grade: 3, repairAfter: true },
   { slot: 'final', grade: 3, pressureFrom: 'fork-d' },
 ] as const;
 

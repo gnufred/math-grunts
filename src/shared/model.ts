@@ -11,7 +11,6 @@ import type { OrbitSalvage } from './orbit-salvage.ts';
 import type { EarthVictoryView } from './earth-victory.ts';
 import type { EquippedWeapon, WeaponKind, WeaponLevel, WeaponLoadout } from './weapons.ts';
 import type { BombBlast, BombChallengeView } from './math-bomb.ts';
-import type { UpgradeResult, UpgradeView } from './upgrades.ts';
 
 export const MAX_PILOTS = 4;
 export const MAX_SHIELD = 100;
@@ -119,7 +118,7 @@ export interface EnemyView {
 export interface QuestionView {
   id: number;
   numberTarget?: NumberTarget;
-  quiz?: { id: string; choices: readonly string[] };
+  quiz?: { choices: readonly string[] };
   expressions: string[];
   hint: string;
   lesson: {
@@ -157,23 +156,13 @@ export interface FlightDrop {
   landing: Steering & { depth: number };
 }
 
-export interface ShieldOrb extends FlightDrop {
-  enemyId: number;
-  /** Fixed rail station at release. Older rooms may omit it for tunnel wrecks. */
-  anchor?: number;
-}
-
 export interface RailPoint extends Steering {
   station: number;
 }
 
-export type ShieldOrbPosition = RailPoint;
-
-export interface ShieldPickup {
-  orbId: number;
-  at: number;
-  position: ShieldOrbPosition;
-  restored: number;
+export interface RepairCrossing {
+  readonly at: number;
+  readonly pilots: readonly { readonly id: string; readonly restored: number; readonly rebuilt: boolean }[];
 }
 
 export interface ObstacleHalfSize extends Steering {
@@ -220,7 +209,7 @@ export interface WeaponFire {
   missile?: true;
   rank?: WeaponLevel;
   weapon?: WeaponKind;
-  origin?: ShieldOrbPosition;
+  origin?: RailPoint;
 }
 
 export interface MathExpressionPart {
@@ -251,18 +240,19 @@ export interface MathReview {
   problems: { solution: WorkedSolution; submitted: number | null }[];
 }
 
-export type StageView = {
+export interface StageView {
   id: string;
   label: string;
   age: number;
   duration: number;
-  /** Absolute flight time at the approaching upgrade gate. */
-  upgradeGateAt?: number;
-} & ({ kind: 'travel' | 'fork' | 'combat' | 'magnetic' | 'side' | 'fast-math' } | { kind: 'recovery'; orbsCollected: number });
+  kind: 'travel' | 'fork' | 'combat' | 'magnetic' | 'side' | 'fast-math';
+  /** Absolute flight time of the repair gate on this stretch. */
+  repairAt?: number;
+}
 
 export interface GameEvent {
   id: number;
-  type: 'shot' | 'blaster' | 'patrol-fire' | 'blaster-hit' | 'impact' | 'destroy' | 'bomb' | 'misfire' | 'upgrade' | 'shield-pickup' | 'route' | 'timeout' |
+  type: 'shot' | 'blaster' | 'patrol-fire' | 'blaster-hit' | 'impact' | 'destroy' | 'bomb' | 'misfire' | 'repair' | 'route' | 'timeout' |
     'down' | 'spacesuit-down' | 'race-impact' | 'boss-cue' | 'boss-phase' | 'orbital-salvage';
   actorId?: string;
   targetId?: string;
@@ -273,12 +263,11 @@ export interface GameEvent {
   source?: ImpactSource;
   fire?: WeaponFire;
   failure?: { reason: MathFailureReason; at: number };
-  upgrade?: UpgradeResult;
+  repair?: RepairCrossing;
   bombBlast?: BombBlast;
-  shieldPickup?: ShieldPickup;
   orbitalSalvage?: OrbitSalvage & { at: number };
-  hitPosition?: ShieldOrbPosition;
-  wreckPosition?: ShieldOrbPosition;
+  hitPosition?: RailPoint;
+  wreckPosition?: RailPoint;
   debrisImpact?: DebrisImpact;
   reaction?: { at: number; line: StoryLine };
   boss?: BossId;
@@ -325,8 +314,6 @@ export interface Snapshot {
   debris: DebrisView[];
   orbitalSalvage?: readonly OrbitSalvage[];
   enemies: EnemyView[];
-  shieldOrbs: ShieldOrb[];
-  upgrade: UpgradeView | null;
   bombChallenge: BombChallengeView | null;
   question: QuestionView | null;
   mathReview: MathReview | null;

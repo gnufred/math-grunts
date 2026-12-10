@@ -13,8 +13,6 @@ export function flightChatter(step: TravelStep, age: number, time: number, track
     if (station !== undefined && withinIssFlyby(station - trackDistance(time, track))) return ISS_FLYBY;
   }
 
-  if (!step.flightAside || !step.upgradeGate) return;
-  const sinceGate = age - step.upgradeGate.at;
-  if (sinceGate > 0 && sinceGate < FLIGHT_ASIDE_SECONDS) return step.flightAside;
+  if (step.flightAside && age > 0.6 && age < FLIGHT_ASIDE_SECONDS) return step.flightAside;
   return undefined;
 }

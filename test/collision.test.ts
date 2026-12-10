@@ -2,11 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { avoidObstacle } from '../src/game/autopilot-flight.ts';
 import { constrainFlight, constrainToTunnel, debrisContact, flightPoint } from '../src/game/collision.ts';
-import { shieldOrbContact } from '../src/game/shield-recovery.ts';
 import { DIFFICULTIES } from '../src/game/difficulty.ts';
 import { planJunction } from '../src/game/navigation-rooms.ts';
 import { REPO_CLAMP_KIND } from '../src/shared/model.ts';
-import type { DebrisView, ShieldOrb } from '../src/shared/model.ts';
+import type { DebrisView } from '../src/shared/model.ts';
 import { BRANCH_SECONDS, FORWARD_SPEED, PORTAL_AFTER_DECISION, trackDistance } from '../src/shared/flight-path.ts';
 import { hazardSweepProgress } from '../src/shared/obstacles.ts';
 import { trackLandmarks } from '../src/shared/track-layout.ts';
@@ -109,16 +108,6 @@ void test('a swept debris hit survives a tick that starts and ends past the surf
   assert.equal(contact.station, obstacle.station);
   const above = { x: obstacle.x, y: obstacle.y + 2.8 };
   assert.equal(debrisContact(flightPoint(above, start, marks), flightPoint(above, end, marks), obstacle, marks), null);
-});
-
-void test('a fast pass can gather an orb between samples and a parallel pass below it misses', () => {
-  const landing = { x: 0, y: 1.65, depth: 22 };
-  const orb: ShieldOrb = { id: 8, enemyId: 7, releasedAt: 0, origin: landing, landing };
-  const track = { junctions: [] };
-  const from = flightPoint({ x: -3.1, y: landing.y }, 18.15, marks);
-  const to = flightPoint({ x: 3.1, y: landing.y }, 25.85, marks);
-  assert.equal(shieldOrbContact(orb, from, to, 1.65, 2.35, 0, track, marks), 0.5);
-  assert.equal(shieldOrbContact(orb, { ...from, y: 0 }, { ...to, y: 0 }, 1.65, 2.35, 0, track, marks), null);
 });
 
 void test('an autopilot climbs for an upcoming object and returns to its lane afterwards', () => {

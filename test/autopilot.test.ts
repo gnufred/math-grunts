@@ -137,10 +137,10 @@ void test('local and socket-style loops share combat and comms when a human flie
   assert.equal(combat.enemies.length, 4);
   assert.ok(botIds.every(id => combat.enemies.some(enemy => enemy.targetIds.includes(id))));
   assert.ok(combat.question);
-  advance(140);
+  advance(200);
   const fired = local.session.snapshot(host);
   assert.ok(fired.events.some(event => event.type === 'shot' && event.actorId && botIds.includes(event.actorId)));
-  assert.ok(fired.events.some(event => event.type === 'impact' && event.targetId && botIds.includes(event.targetId)));
+  assert.ok(fired.events.some(event => event.type === 'impact' && event.targetId === host && event.source === 'enemy'));
   checkParity();
 
   local.session.setConnected(host, false);

@@ -20,8 +20,7 @@ void test('both campaigns deal exactly the fixed room budget while independently
       assert.equal(new Set(rooms.map(({ step }) => step.id)).size, 12);
       assert.deepEqual(rooms.filter(({ step }) => step.kind === 'travel' || step.kind === 'fork').map(({ spec }) => spec.number),
         [1, 3, 5, 8, 11]);
-      assert.deepEqual(rooms.filter(({ step }) => step.kind === 'fork' ? step.mergeUpgrade :
-        step.kind === 'travel' && step.upgradeGate).map(({ spec }) => spec.number), [1, 5, 8, 11]);
+      assert.deepEqual(rooms.filter(({ step }) => step.repairAfter).map(({ spec }) => spec.number), [2, 5, 7, 11]);
       assert.deepEqual(rooms.filter(({ step }) => step.kind === 'combat' && isMathBoss(step.enemy)).map(({ spec }) => spec.number),
         [7, 12]);
       assert.deepEqual([rooms[3].step.kind, rooms[5].step.kind].sort(), ['magnetic', 'side']);
@@ -54,14 +53,14 @@ void test('all fork combinations have the advertised two-room grade and keep eac
       const choice: Route = mask & (1 << forkSlots.indexOf(room)) ? 'pressure' : 'bypass';
       course.openFork(step, room * 25);
       const preview = expectPresent(course.track.junctions.at(-1));
-      const { passage } = course.lockFork(choice === 'pressure' ? 6.4 : -6.4, step.mergeUpgrade);
+      const { passage } = course.lockFork(choice === 'pressure' ? 6.4 : -6.4, step.repairAfter);
       const chosenGrade = baseGrade + Number(choice === 'pressure');
       assert.equal(preview.grades?.[choice], chosenGrade);
       assert.equal(passage.difficulty, chosenGrade);
       assert.equal(course.grade, chosenGrade);
-      if (step.mergeUpgrade) {
-        const gate = expectPresent(passage.travel.upgradeGate);
-        assert.ok(preview.lockAt + gate.at > preview.mergeAt && gate.at < passage.travel.seconds);
+      if (step.repairAfter) {
+        const gate = expectPresent(passage.travel.repairAt);
+        assert.ok(preview.lockAt + gate > preview.mergeAt && gate < passage.travel.seconds);
       }
     }
     const final = plan.find(step => step.kind === 'combat' && step.campaign?.slot === 'final');

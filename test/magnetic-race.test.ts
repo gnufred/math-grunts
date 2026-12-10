@@ -9,6 +9,7 @@ import { SPRINT_MATH_LANE_HALF_ARC, SPRINT_MATH_SPEED } from '../src/shared/spri
 import { angleBetween, MAGNETIC_CRUISE_SPEED, MAGNETIC_ENTRY_SECONDS, MAGNETIC_FINISH, MAGNETIC_START, magneticBendX } from '../src/shared/magnetic-track.ts';
 import type { MagneticControls } from '../src/shared/magnetic-track.ts';
 import { clamp } from '../src/shared/model.ts';
+import { sprintBossSpan } from '../src/shared/sprint-boss.ts';
 import type { SprintSpider } from '../src/shared/sprint-spider.ts';
 
 const lineUp = (...ids: string[]) => ids.map(id => ({ id, roll: 0, inSpacesuit: false }));
@@ -89,7 +90,7 @@ void test('the route grades keep earlier magnetic plates and make later layouts 
     const { bends, obstacles, boss } = planSprintLayout(0, 1, variant, 517, 0);
     assert.equal(obstacles.filter(plate => plate.distance > MAGNETIC_START + 320).length, 3);
     assert.equal(boss.kind, 'spider');
-    assert.ok(bends.length >= 2 && bends[0][0] > boss.cell.distance + 4);
+    assert.ok(bends.length >= 2 && bends[0][0] > sprintBossSpan(boss)[1] + 17);
     assert.equal(magneticBendX(bends, MAGNETIC_START), 0);
     assert.equal(magneticBendX(bends, MAGNETIC_FINISH), 0);
     for (const [start, apex, end, offset] of bends) {
@@ -149,9 +150,9 @@ void test('a swept magnetic impact catches the wrapped angle once and slows only
   assert.equal(race.view().racers[0].penalty, 0);
 });
 
-void test('a moving spider claw slows one racer while the clear lane can collect its cell in the same sprint', () => {
+void test('a moving spider claw slows one racer while the clear lane finishes first', () => {
   const spider: SprintSpider = {
-    kind: 'spider', distance: 134, angle: Math.PI, cell: { distance: 180, angle: -0.51 },
+    kind: 'spider', distance: 134, angle: Math.PI,
     legs: [{ distance: 132, angle: 0.08, swing: 0.11, halfArc: 0.17, offset: 0 }],
   };
   const race = new MagneticRace(lineUp('clipped', 'clear'), [], spider);
@@ -160,13 +161,11 @@ void test('a moving spider claw slows one racer while the clear lane can collect
     ['clear', { turn: 0 }],
   ]);
   const strikes: string[] = [];
-  const cells: string[] = [];
   race.advance(16, drivers, (id, boss) => {
     assert.equal(boss, 'spider');
     strikes.push(id);
-  }, () => assert.fail('A claw is a slowdown.'), id => cells.push(id));
+  }, () => assert.fail('A claw is a slowdown.'));
   assert.deepEqual(strikes, ['clipped']);
-  assert.deepEqual(cells, ['clear']);
   assert.equal(race.phase, 'regroup');
   assert.equal(race.view().standings[0].id, 'clear');
 });

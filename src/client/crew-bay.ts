@@ -1,6 +1,6 @@
 import './crew-dossier.css';
 import { MAX_PILOTS, PILOTS, RUN_LIMIT } from '../shared/model.ts';
-import { CONTRACT_GRADES } from '../shared/contract-format.ts';
+import { CONTRACT_GRADES, includesMathTunnel } from '../shared/contract-format.ts';
 import { CREW_MODES, crewModeInputs, currentCrewMode } from './crew-mode.ts';
 import type { CrewMode } from './crew-mode.ts';
 import type { PilotId, Snapshot } from '../shared/model.ts';
@@ -16,6 +16,8 @@ import { t } from './locale.ts';
 import { FAST_MATH_MISS_DAMAGE, FAST_MATH_SECONDS, FAST_MATH_TARGETS, FAST_MATH_TIERS } from '../shared/fast-math.ts';
 import type { FastMathTier } from '../shared/fast-math.ts';
 import { fastMathTierName } from './fast-math-hud.ts';
+import { MathLoadoutPicker, mathLoadoutMarkup } from './math-loadout-picker.ts';
+import type { WeaponLoadout } from '../shared/weapons.ts';
 
 const PILOT_IDS = Object.keys(PILOTS) as PilotId[];
 const MODE_LABELS = {
@@ -90,6 +92,7 @@ export const crewBayMarkup = `
         <canvas class="pilot-previews" aria-hidden="true"></canvas>
       </div>
     </div>
+    ${mathLoadoutMarkup}
     <div class="lobby-footer">
       <button type="button" class="text-button" id="lobby-leave" data-action="leave">${t('bay.backToMenu')}</button>
       <p id="lobby-status" role="status" hidden></p>
@@ -110,6 +113,7 @@ export class CrewBay {
   private readonly tier: HTMLSelectElement;
   private readonly launch: HTMLButtonElement;
   private readonly dossier: CrewDossier;
+  private readonly loadout: MathLoadoutPicker;
   private readonly cards: {
     pilot: PilotId; button: HTMLButtonElement; status: HTMLElement; element: HTMLElement;
   }[];
@@ -117,7 +121,7 @@ export class CrewBay {
   private previews?: ShipPreviews | null;
   private selected?: PilotId;
 
-  constructor(root: HTMLElement, onOption: (name: string, value: string) => void) {
+  constructor(root: HTMLElement, onOption: (name: string, value: string) => void, onLoadout: (loadout: WeaponLoadout) => void) {
     this.root = root;
     this.picker = requireElement(root, '.pilot-picker');
     this.pilotList = requireElement(root, '#pilot-list');
@@ -125,6 +129,7 @@ export class CrewBay {
     this.mode = requireElement(root, '#lobby-match-mode', HTMLSelectElement);
     this.tier = requireElement(root, '#lobby-fast-math-tier', HTMLSelectElement);
     this.launch = requireElement(root, '#lobby-action', HTMLButtonElement);
+    this.loadout = new MathLoadoutPicker(requireElement(root, '#lobby-math-loadout', HTMLFieldSetElement), onLoadout);
     this.mode.addEventListener('change', () => { onOption('crew-mode', this.mode.value); });
     this.tier.addEventListener('change', () => { onOption('fast-math-tier', this.tier.value); });
     const footer = requireElement(root, '.lobby-footer');
@@ -154,6 +159,7 @@ export class CrewBay {
     this.get('room-code').textContent = state.code ?? '';
     const fastMath = state.matchMode === 'fast-math';
     const choice = currentCrewMode(state);
+    this.loadout.render(!fastMath && includesMathTunnel(state.contract.format), self?.weapons);
     let canChangeMode = false;
     for (const option of this.mode.options) {
       const editable = crewModeInputs(state, option.value).length > 0;
