@@ -508,6 +508,38 @@ export const EASTER_EGGS: readonly EasterEggDeck[] = [
   },
 ];
 
+// These one-card riffs fit between the first upgrade gate and the patrol.
+const FLIGHT_ASIDES = [
+  line('vesper', 'The simulator bills for crashes. At least it finally feels real.',
+    'Le simulateur facture les crashs. Enfin un truc réaliste.'),
+  line('vesper', 'They sold the gate and the remote separately. Of course they did.',
+    'Ils ont vendu la porte et la télécommande à part. Évidemment.'),
+  line('vesper', 'If the autopilot aims at the sun again, invoice it for heating.',
+    'Si le pilote auto vise encore le Soleil, facture-lui le chauffage.'),
+  line('tali', 'My navigation software bills by the turn. Curves were a fucking gold mine.',
+    'Mon logiciel facturait au virage. Les courbes, c’était une putain de mine d’or.'),
+  line('tali', 'Round up when they pay us. Keep the decimals when I pay them.',
+    'Arrondis quand ils nous paient. Garde les virgules quand c’est moi qui raque.'),
+  line('tali', 'Excel changed the cargo into a date. Can I charge rent by the month?',
+    'Excel a changé la cargaison en date. Je peux facturer au mois ?'),
+  line('molt', 'Round port. Square plug. Same goddamn connector family, says the box.',
+    'Prise ronde. Fiche carrée. Même putain de gamme, d’après la boîte.'),
+  line('molt', 'Null coffee means I took the pot out. Zero coffee means you owe me.',
+    'Café introuvable, j’ai pris la cafetière. Zéro café, tu m’en dois un.'),
+  line('molt', 'The debug duck has a lanyard. It’s management now.',
+    'Le canard en plastique a un badge. Il est passé cadre.'),
+  line('general', 'The flight log opens in Vim. We live here now.',
+    'Le journal s’ouvre dans Vim. Nous habitons ici désormais.'),
+  line('general', 'Two processes booked one dock. Both have receipts. Neither has a berth.',
+    'Deux réservations, un quai. Deux reçus. Toujours pas de place.'),
+  line('general', 'The flight computer passed its own audit. It was also the auditor.',
+    'L’ordinateur de bord a réussi son audit. Il s’est audité lui-même.'),
+];
+
+export function flightAside(random: Random): StoryLine | undefined {
+  return random() < 0.6 ? pick(random, FLIGHT_ASIDES) : undefined;
+}
+
 export function getEasterEgg(random: Random): StoryLine[] {
   const { speakers, en, fr } = pick(random, EASTER_EGGS);
   const english = pick(random, Object.values(en));

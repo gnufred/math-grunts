@@ -12,7 +12,7 @@ import type { ContractSelection } from '../shared/contract-format.ts';
 import { isEarthContract } from '../shared/campaign.ts';
 import { EARTH_DEPARTURE_SECONDS } from '../shared/earth-victory.ts';
 import type { EarthVictoryView } from '../shared/earth-victory.ts';
-import { EARTH_BRIEFING, EARTH_STATION, EARTH_VICTORY, ELON_CHALLENGE } from './story/earth.ts';
+import { earthBriefing, earthMidpoint, EARTH_VICTORY, ELON_CHALLENGE } from './story/earth.ts';
 import { OrbitalField } from './earth/debris.ts';
 import { SALVAGE_POINTS } from '../shared/orbit-salvage.ts';
 import { BOSS_INTRO_SECONDS, bossIntroHoldsRail, isGalleryBoss, isMathBoss } from '../shared/boss-encounters.ts';
@@ -55,6 +55,8 @@ import type { Job } from './story.ts';
 import { crewLossReaction } from './story/crew-loss.ts';
 import { bombReaction } from './story/math-bomb.ts';
 import { getEasterEgg } from './story/easter-eggs.ts';
+import { moonCargoCallback } from './story/boss.ts';
+import { flightChatter } from './story/flight-chatter.ts';
 import { bossArrival, bossVent } from './story/encounter-bosses.ts';
 import { RunJournal } from './run-journal.ts';
 import { AUTOPILOT_UPDATE_SECONDS } from './autopilot.ts';
@@ -607,6 +609,8 @@ export class GameSession {
       shield: this.matchMode === 'fast-math' ? fastMath?.scores.find(score => score.id === id)?.shield ?? shield : shield,
     }));
     const stageAge = this.time - this.stageStarted;
+    const radio = this.phase === 'flying' && this.stage?.kind === 'travel' && !this.upgrade && !this.bombChallenge ?
+      flightChatter(this.stage, stageAge, this.time, this.course.track) : undefined;
     const gate = this.gateAhead;
     const stage: StageView | null = this.stage && {
       id: this.stage.id, label: this.stage.label,
@@ -632,7 +636,7 @@ export class GameSession {
       question: this.fastMath ? this.fastMath.prompt(id) : bomb?.pilot.id === id ? bomb.question.prompt :
         weaponCycle?.mode === 'answering' ? weaponCycle.question.prompt : null,
       mathReview: this.fastMath ? this.fastMath.review(id) : weaponCycle?.mode === 'reviewing' ? weaponCycle.review : null,
-      dialogue: this.dialogueFor(id), bossIntro: this.bossIntro, result: this.result,
+      dialogue: this.dialogueFor(id), radio, bossIntro: this.bossIntro, result: this.result,
       ...(this.earthVictory ? { earthVictory: { ...this.earthVictory } } : {}),
       events: this.eventsFor(id),
     };
@@ -761,17 +765,16 @@ export class GameSession {
     }
     if (next.kind === 'dialogue') {
       if (next.beat === 'earth-launch') {
-        this.beginDialogue(EARTH_BRIEFING);
+        this.beginDialogue(earthBriefing(randomFor(this.course.seed, 'earth:briefing')));
         return;
       }
-      if (next.beat === 'earth-station') {
-        this.beginDialogue(EARTH_STATION);
+      if (next.beat === 'earth-midpoint') {
+        this.beginDialogue(earthMidpoint(next.miniboss, randomFor(this.course.seed, 'earth:midpoint')));
         return;
       }
       const lines = next.beat === 'easter-egg' ? getEasterEgg(randomFor(this.course.seed, `easter-egg:${next.id}`)) :
         getExchange(next.beat, this.job, this.course.lastChoice, this.storyRandom);
-      this.beginDialogue('includeAside' in next && next.includeAside ?
-        [...lines, ...getEasterEgg(randomFor(this.course.seed, 'easter-egg:campaign-midpoint'))] : lines, TUNNEL_DIALOGUE_SECONDS);
+      this.beginDialogue(lines, TUNNEL_DIALOGUE_SECONDS);
       return;
     }
     if (next.kind === 'departure') {
@@ -843,10 +846,12 @@ export class GameSession {
     let readyAt = this.time + 0.45;
     if (boss && isMathBoss(boss.kind)) {
       this.journal.reachBoss(boss.kind, this.time, this.course.grade);
-      this.bossIntro = {
-        age: 0, duration: BOSS_INTRO_SECONDS, enemyId: boss.id, kind: boss.kind,
-        line: boss.kind === 'elon' ? ELON_CHALLENGE : bossArrival(boss.kind, randomFor(this.course.seed, `boss:${boss.kind}:arrival`)),
-      };
+      const arrival = randomFor(this.course.seed, `boss:${boss.kind}:arrival`);
+      let line: StoryLine;
+      if (boss.kind === 'elon') line = ELON_CHALLENGE;
+      else if (boss.kind === 'moon' && next.campaign?.slot === 'final') line = moonCargoCallback(this.job, arrival);
+      else line = bossArrival(boss.kind, arrival);
+      this.bossIntro = { age: 0, duration: BOSS_INTRO_SECONDS, enemyId: boss.id, kind: boss.kind, line };
       if (!bossIntroHoldsRail(boss.kind)) {
         // Keep the original warning and weapon timing measured from the end of the moving reveal.
         readyAt += BOSS_INTRO_SECONDS;
@@ -1129,7 +1134,7 @@ export class GameSession {
       pilot.weaponCycle = mathReviewCycle(question, failed, Math.min(pilot.shield, damage), at);
       this.emit({
         type: 'bomb', actorId: pilot.id, failure: { reason: failed.reason, at },
-        bombBlast: { at, origin, hits: [] }, reaction: { at, line: bombReaction(pilot.pilot, true, random) },
+        bombBlast: { at, origin, hits: [] }, reaction: { at, line: bombReaction(pilot.pilot, 'backfire', random) },
       });
       for (const member of this.crew.ships()) this.damagePilot(member, damage, 'bomb');
       this.finishIfWiped(failed.reason);
@@ -1139,9 +1144,10 @@ export class GameSession {
     rearmSolvedShot(pilot, question.prompt, at);
     const hits = this.sideShooter ? this.sideShooter.detonateMathBomb(pilot.id, BOMB.damage * scale, this.galleryDamageEvents('bomb')) :
       this.bombMathWave(pilot.id, BOMB.damage * scale);
+    const outcome = hits.every(hit => hit.destroyed) ? 'destroyed' : 'hit';
     this.emit({
       type: 'bomb', actorId: pilot.id, bombBlast: { at, origin, hits },
-      reaction: hits.length ? { at, line: bombReaction(pilot.pilot, false, random) } : undefined,
+      reaction: hits.length ? { at, line: bombReaction(pilot.pilot, outcome, random) } : undefined,
     });
     this.finishClearedMathWave();
   }
@@ -1264,7 +1270,7 @@ export class GameSession {
       this.stopPilot(player, at);
     }
     const survivors = this.crew.flying().filter(member => member !== player).map(member => member.pilot);
-    const line = crewLossReaction(player.pilot, survivors, this.lastReaction, this.reactionRandom);
+    const line = crewLossReaction(player.pilot, player.inSpacesuit ? 'ejected' : 'lost', survivors, this.lastReaction, this.reactionRandom);
     this.lastReaction = line;
     this.emit({ type: 'down', targetId: player.id, source, reaction: { at, line } });
     return true;

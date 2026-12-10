@@ -1,5 +1,23 @@
+import type { StoryLine } from '../../shared/model.ts';
+import { pick } from '../random.ts';
+import type { Random } from '../random.ts';
 import { line } from './exchange.ts';
-import type { Exchange } from './exchange.ts';
+import type { Exchange, Job } from './exchange.ts';
+
+const MOON_CARGO_CALLS: readonly ((job: Job) => StoryLine)[] = [
+  job => line('general', `Both halves claim the ${job.cargo}. Both brought guns.`,
+    `Les deux moitiés réclament ${job.fr.cargo}. Elles sont toutes les deux armées.`),
+  job => line('vesper', `Both halves want the ${job.cargo}. Let them fight over the receipt.`,
+    `Les deux moitiés veulent ${job.fr.cargo}. Qu’elles se battent pour le reçu.`),
+  job => line('tali', `Both halves want the ${job.cargo}. Joint custody, my ass.`,
+    `Les deux moitiés veulent ${job.fr.cargo}. La garde partagée, mon cul.`),
+  job => line('molt', `Two claims on the ${job.cargo}. One grabber. Get clear, assholes.`,
+    `Deux saisies pour ${job.fr.cargo}. Une seule pince. Dégagez, connards.`),
+];
+
+export function moonCargoCallback(job: Job, random: Random): StoryLine {
+  return pick(random, MOON_CARGO_CALLS)(job);
+}
 
 export const boss: readonly Exchange[] = [
   job => [

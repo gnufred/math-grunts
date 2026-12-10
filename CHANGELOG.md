@@ -2,6 +2,13 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 37.1.0
+
+- Bring the salvaged cargo back into the Divorced Moon’s reveal, with a different call from each pilot.
+- The crew traces the fleet’s commands to Elon after either Earth miniboss. Hear Wrench call out the ISS during the live flyby after the route decision.
+- Look for short seeded asides on the intake in both campaigns. The crew reacts differently when a pilot ejects and when a Math Bomb destroys its targets.
+- Share the story cards, their acknowledgement and the flyby cue across English and French cockpits.
+
 ## 37.0.0
 
 - Both campaigns use a shared twelve-room plan with four upgrade gates, a race, a shooter room, a short Fast Math board, and two dedicated math boss rooms.

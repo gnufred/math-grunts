@@ -27,7 +27,7 @@ export function orbitCampaignRooms(seed: number): CampaignRooms {
       { kind: 'fork', id: 'earth-reentry-junction', label: wireText('orbit.stage.reentry') },
     ],
     miniboss,
-    midpoint: { kind: 'dialogue', beat: 'earth-station' },
+    midpoint: { kind: 'dialogue', beat: 'earth-midpoint', miniboss: miniboss.enemy },
     latePatrol: { kind: 'combat', id: 'earth-harvester-line', label: wireText('orbit.stage.harvesters'),
       enemy: screen === 'sun-harvester' ? 'scrap-tug' : 'sun-harvester',
       escort: { kind: 'relay-skimmer', from: 3 } },

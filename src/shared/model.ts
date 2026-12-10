@@ -331,6 +331,7 @@ export interface Snapshot {
   question: QuestionView | null;
   mathReview: MathReview | null;
   dialogue: DialogueView | null;
+  radio?: StoryLine;
   bossIntro?: BossIntro;
   earthVictory?: EarthVictoryView;
   result: RunResult | null;

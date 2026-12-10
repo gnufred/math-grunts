@@ -3,7 +3,7 @@ import type { CampaignRoom, PlannedCampaignLevel } from '../shared/campaign-plan
 import { wireText } from '../shared/i18n/wire-text.ts';
 import { CONTRACT_GRADES } from '../shared/contract-format.ts';
 import type { ContractFormat } from '../shared/contract-format.ts';
-import type { DebrisPlacement, Difficulty, EnemyKind } from '../shared/model.ts';
+import type { DebrisPlacement, Difficulty, EnemyKind, StoryLine } from '../shared/model.ts';
 import { SIDE_SECONDS } from '../shared/side-shooter.ts';
 import { GALLERY_VARIANTS } from './gallery-layouts.ts';
 import type { GalleryVariant } from './gallery-layouts.ts';
@@ -15,6 +15,7 @@ import { integer, randomFor } from './random.ts';
 import { SPRINT_VARIANTS } from './sprint-layouts.ts';
 import type { SprintVariant } from './sprint-layouts.ts';
 import type { StoryBeat } from './story.ts';
+import type { EarthMiniboss } from './story/earth.ts';
 
 interface RoomStep {
   id: string;
@@ -27,6 +28,7 @@ export interface TravelStep extends RoomStep {
   upgradeGate?: UpgradeGate;
   hazardSeconds?: number;
   debris?: DebrisPlacement[];
+  flightAside?: StoryLine;
 }
 export interface ForkStep extends RoomStep {
   kind: 'fork';
@@ -44,7 +46,9 @@ export interface CombatStep extends RoomStep {
   escort?: { kind: EnemyKind; from: Difficulty; reinforcement?: EnemyKind };
 }
 export type CourseRoomStep = TravelStep | ForkStep | SprintStep | GalleryStep | CombatStep | FastMathStep;
-export interface DialogueStep { kind: 'dialogue'; beat: StoryBeat | 'earth-launch' | 'earth-station'; includeAside?: boolean }
+export type DialogueStep =
+  | { kind: 'dialogue'; beat: StoryBeat | 'earth-launch' }
+  | { kind: 'dialogue'; beat: 'earth-midpoint'; miniboss: EarthMiniboss };
 export type CourseStep = CourseRoomStep | DepartureStep | DialogueStep
   | { kind: 'dialogue'; beat: 'easter-egg'; id: string }
   | { kind: 'finish' };

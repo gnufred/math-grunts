@@ -1,9 +1,24 @@
-import { line } from './exchange.ts';
 import type { StoryLine } from '../../shared/model.ts';
+import { pick } from '../random.ts';
+import type { Random } from '../random.ts';
+import { line } from './exchange.ts';
 
-export const EARTH_BRIEFING: readonly StoryLine[] = [
+export type EarthMiniboss = 'number-nerd' | 'array-marshal';
+
+const EARTH_APPROACH_REMARKS = [
   line('molt', 'Why the hell are we on Earth? These apes barely have working space travel.',
     'Pourquoi on est sur Terre, bordel ? Ces singes savent à peine aller dans l’espace.'),
+  line('molt', 'Why Earth, of all places? They throw half the damn rocket away to get upstairs.',
+    'Pourquoi la Terre, de tous les endroits ? Pour monter d’un étage, ils jettent la moitié de leur putain de fusée.'),
+  line('molt', 'Earth? The engines are primitive and the extended warranty is already in orbit.',
+    'La Terre ? Leurs moteurs datent de la préhistoire et l’extension de garantie est déjà en orbite.'),
+];
+
+export function earthBriefing(random: Random): readonly StoryLine[] {
+  return [pick(random, EARTH_APPROACH_REMARKS), ...EARTH_BRIEFING];
+}
+
+const EARTH_BRIEFING: readonly StoryLine[] = [
   line('tali', 'Elon Musk. Trillionaire “philanthropist.” He launched a million solar harvesters.',
     'Elon Musk. « Philanthrope » aux mille milliards. Il a lancé un million de capteurs solaires.'),
   line('general', 'The fleet ran amok. Earth now has a ring made of broken shit.',
@@ -12,10 +27,37 @@ export const EARTH_BRIEFING: readonly StoryLine[] = [
     'La banque paie pour la ferraille balisée en or. Frôlez-la pour la ramasser. Évitez les débris rouges.'),
 ];
 
-export const EARTH_STATION = [
-  line('molt', 'That’s the ISS. They got it working with a wrench and a very long extension cord.',
-    'C’est l’ISS. Ils ont fait marcher ce truc avec une clé à molette et une sacrée rallonge.'),
+export const ISS_FLYBY = line('molt', 'That’s the ISS. They got it working with a wrench and a very long extension cord.',
+  'C’est l’ISS. Ils ont fait marcher ce truc avec une clé à molette et une sacrée rallonge.');
+
+const EARTH_EVIDENCE: Record<EarthMiniboss, readonly StoryLine[]> = {
+  'number-nerd': [
+    line('tali', 'The quiz had an answer key. The command log was filed under “extra credit.”',
+      'Y avait un corrigé. Ils avaient rangé le journal des commandes sous « points bonus ».'),
+    line('molt', 'That buzzer had two sockets. One for wrong answers, one for the fleet’s command log.',
+      'Son buzzer avait deux prises. Une pour les mauvaises réponses, l’autre pour le journal des commandes de la flotte.'),
+  ],
+  'array-marshal': [
+    line('molt', 'I pulled the log off the panel controller. They left the damn service port open.',
+      'J’ai tiré le journal du contrôleur des panneaux. Ils avaient laissé ce foutu port de maintenance ouvert.'),
+    line('tali', 'The panels came with a service log. I know where they hide the name of the paying customer.',
+      'Les panneaux avaient un carnet d’entretien. Je sais où ils planquent le nom du client qui paie.'),
+  ],
+};
+
+const FLEET_COMMAND = line('general', 'The harvesters are still taking orders. Every command comes from Elon’s ship.',
+  'Les capteurs reçoivent toujours des ordres. Ils viennent tous du vaisseau d’Elon.');
+
+const EARTH_COLLECTION_ORDERS = [
+  line('vesper', 'Keep the log. I want him to see what a fucking service call costs.',
+    'Garde le journal. Je veux qu’il voie combien ça coûte, une putain d’intervention.'),
+  line('vesper', 'Put his ship on the invoice. We’re collecting in person.',
+    'Mets son vaisseau sur la facture. On va encaisser en personne.'),
 ];
+
+export function earthMidpoint(miniboss: EarthMiniboss, random: Random): readonly StoryLine[] {
+  return [pick(random, EARTH_EVIDENCE[miniboss]), FLEET_COMMAND, pick(random, EARTH_COLLECTION_ORDERS)];
+}
 
 export const EARTH_VICTORY: readonly StoryLine[] = [
   { ...line('tali', 'Who are you guys?', 'Vous êtes qui, vous ?'), voice: 'elon' },
@@ -23,8 +65,8 @@ export const EARTH_VICTORY: readonly StoryLine[] = [
 ];
 
 export const ELON_CHALLENGE: StoryLine = {
-  ...line('tali', 'My Grok board says this is fine. Solve for x if you’re so fucking smart.',
-    'Mon conseil Grok dit que tout va bien. Trouvez x, bande de putains de génies.'),
+  ...line('tali', 'My Grok board says this is fine. Check the fucking numbers yourself.',
+    'Mon conseil Grok dit que tout va bien. Vérifiez les putains de chiffres vous-mêmes.'),
   voice: 'elon',
 };
 
@@ -48,8 +90,8 @@ export const EARTH_BOSS_ARRIVALS = {
   'number-nerd': [
     line('general', 'Number Nerd wants trivia. The bastard has a buzzer and a short fuse.',
       'Le Matheux veut vous faire réciter des trucs. Ce salaud a un buzzer et la mèche courte.'),
-    line('tali', 'Pop quiz outside the ISS. I left my cheat sheet in a tax haven.',
-      'Interro surprise devant l’ISS. J’ai laissé mon antisèche dans un paradis fiscal.'),
+    line('tali', 'Pop quiz. I left my cheat sheet in a tax haven.',
+      'Interro surprise. Mon antisèche est restée dans un paradis fiscal.'),
   ],
   'array-marshal': [
     line('molt', 'The Array Marshal has twelve solar panels and no fucking off switch.',
@@ -62,8 +104,8 @@ export const EARTH_BOSS_ARRIVALS = {
   elon: [
     line('tali', 'That’s Elon Musk. The little Grok drones are here to tell him he’s winning.',
       'C’est Elon Musk. Ses petits drones Grok sont là pour lui dire qu’il est en train de gagner.'),
-    line('vesper', 'The billionaire’s dog rocket is charging us a cleanup fee. Shoot the fucking invoice.',
-      'Le chien à mille milliards nous facture le nettoyage. Descendez-moi cette putain de facture.'),
+    line('vesper', 'The trillionaire’s dog rocket is charging us a cleanup fee. Shoot the fucking invoice.',
+      'La fusée-chien du type aux mille milliards nous facture le nettoyage. Descendez-moi cette putain de facture.'),
     line('general', 'Elon has deployed the Grok board of directors. They are all the same bot.',
       'Elon a déployé le conseil d’administration Grok. C’est le même robot à chaque siège.'),
   ],

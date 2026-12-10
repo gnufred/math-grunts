@@ -26,9 +26,24 @@ export const CREW_LOSS_REACTIONS = [
     'Balise de détresse enregistrée. La banque peut aller se faire foutre.'),
 ] satisfies readonly StoryLine[];
 
-export function crewLossReaction(lost: PilotId, survivors: readonly PilotId[], previous: StoryLine | undefined, random: Random): StoryLine {
-  const eligible = CREW_LOSS_REACTIONS.filter(reaction => reaction.speaker !== lost && reaction !== previous);
+export const EJECTION_REACTIONS = [
+  line('vesper', 'Suit on the scope. Give them some fucking room.',
+    'Combinaison au radar. Faites-lui de la place, putain.'),
+  line('tali', 'Suit confirmed. Tell the insurer the pilot outlived the fucking policy.',
+    'Combinaison confirmée. Dites à l’assureur que le pilote a survécu à son putain de contrat.'),
+  line('molt', 'Beacon’s loud. That harness finally did one damn thing right.',
+    'La balise gueule. Ce putain de harnais a enfin servi à quelque chose.'),
+  line('general', 'Hull gone. Suit beacon confirmed. Crew count unchanged.',
+    'Coque perdue. Balise de combinaison confirmée. Effectif inchangé.'),
+] satisfies readonly StoryLine[];
+
+export function crewLossReaction(lost: PilotId, outcome: 'ejected' | 'lost', survivors: readonly PilotId[],
+  previous: StoryLine | undefined, random: Random): StoryLine {
+  const pool = outcome === 'ejected' ? EJECTION_REACTIONS : CREW_LOSS_REACTIONS;
+  const eligible = pool.filter(reaction => reaction.speaker !== lost);
   const liveVoices = eligible.filter(reaction => survivors.includes(reaction.speaker));
-  // Solo and a total wipe still have fictional crew voices on the radio.
-  return pick(random, liveVoices.length ? liveVoices : eligible);
+  // A total wipe can still leave a fictional crew voice on the debrief.
+  const available = liveVoices.length ? liveVoices : eligible;
+  const fresh = available.filter(reaction => reaction !== previous);
+  return pick(random, fresh.length ? fresh : available);
 }

@@ -17,6 +17,8 @@ import { planGallery, SideShooter } from '../src/game/side-shooter.ts';
 import { randomFor } from '../src/game/random.ts';
 import { SPRINT_VARIANTS } from '../src/game/sprint-layouts.ts';
 import { getEasterEgg } from '../src/game/story/easter-eggs.ts';
+import { EJECTION_REACTIONS } from '../src/game/story/crew-loss.ts';
+import { JOBS } from '../src/game/story.ts';
 import { MAX_SHIELD, REPO_CLAMP_KIND, SPACESUIT_DAMAGE_SCALE, clamp } from '../src/shared/model.ts';
 import type { ShieldOrb, Snapshot, Steering } from '../src/shared/model.ts';
 import { DEBRIS_DAMAGE, WALL_DAMAGE } from '../src/game/collision.ts';
@@ -584,43 +586,76 @@ void test('the Level 1 portrait briefing holds the clock while the crew steers a
   assert.ok(different.size >= 3);
 });
 
-void test('the campaign midpoint and Math Challenges play seeded bilingual asides on the shared comms clock', () => {
+void test('Salvage Run shares the midpoint evidence and the same cargo returns on the Moon reveal', () => {
   const [host, guest] = crew;
-  const cases = [
-    { seed: 517, moment: 'campaign-midpoint', before: 'recovery-canteen', after: 'maintenance-junction', format: 'mixed' },
-    { seed: 11, moment: 'impound', before: 'salvage-junction-bypass', after: 'impound', format: 'math-challenges' },
-  ] as const;
-  for (const { seed, moment, before, after, format } of cases) {
-    const game = start(2, seed, format);
-    const lines = getEasterEgg(randomFor(seed, `easter-egg:${moment}`));
-    const aside = until(game, state => state.dialogue !== null && state.stage?.id === before, { size: 2, x: 0 });
-    assert.equal(aside.phase, 'dialogue');
-    assert.equal(aside.stage?.id, before);
-    assert.equal(aside.enemies.length, 0);
-
-    const earlierLines = expectPresent(aside.dialogue).length - lines.length;
-    for (let index = 0; index < earlierLines; index++) {
-      const dialogue = expectPresent(game.snapshot(host).dialogue);
-      game.command(host, { type: 'advance', dialogue: dialogue.id });
-      game.command(guest, { type: 'advance', dialogue: dialogue.id });
-    }
-    for (const [index, line] of lines.entries()) {
-      const dialogue = expectPresent(game.snapshot(host).dialogue);
-      assert.deepEqual(game.snapshot(guest).dialogue, dialogue);
-      assert.deepEqual({ speaker: dialogue.speaker, text: dialogue.text, textFr: dialogue.textFr }, line);
-      assert.equal(dialogue.index, earlierLines + index);
-      game.command(host, { type: 'advance', dialogue: dialogue.id });
-      game.tick(0.35);
-      assert.equal(game.snapshot(guest).dialogue?.id, dialogue.id);
-      assert.equal(game.snapshot(guest).time, aside.time);
-      game.command(guest, { type: 'advance', dialogue: dialogue.id });
-    }
-
-    const resumed = game.snapshot(host);
-    assert.equal(resumed.stage?.id, after);
-    assert.equal(resumed.phase, 'flying');
-    assert.equal(resumed.time, aside.time);
+  const game = start(2, 28);
+  const briefing = expectPresent(game.snapshot(host).dialogue);
+  const job = expectPresent(JOBS.find(candidate => briefing.text.includes(candidate.cargo)));
+  const controls = { size: 2, pose: (state: Snapshot) => flyHardRoutes(state, 'LLLL') };
+  const intake = until(game, state => Boolean(state.radio), controls);
+  assert.equal(intake.stage?.id, 'intake');
+  assert.equal(intake.phase, 'flying');
+  assert.equal(intake.dialogue, null);
+  assert.equal(intake.upgrade, null);
+  assert.deepEqual(intake.radio, game.snapshot(guest).radio);
+  game.tick(0.35);
+  assert.ok(game.snapshot(guest).time > intake.time);
+  assert.deepEqual(game.snapshot(guest).radio, intake.radio);
+  const midpoint = until(game, state => Boolean(state.dialogue), controls);
+  assert.equal(midpoint.stage?.id, 'recovery-arbitration');
+  assert.equal(midpoint.score?.completed, 7);
+  assert.equal(midpoint.radio, undefined);
+  const cards = expectPresent(midpoint.dialogue).length;
+  assert.ok(cards >= 2 && cards <= 3);
+  const lines: string[] = [];
+  const french: string[] = [];
+  for (let index = 0; index < cards; index++) {
+    const card = expectPresent(game.snapshot(host).dialogue);
+    assert.deepEqual(card, game.snapshot(guest).dialogue);
+    lines.push(card.text);
+    french.push(expectPresent(card.textFr));
+    game.command(host, { type: 'advance', dialogue: card.id });
+    game.tick(0.35);
+    assert.equal(game.snapshot(guest).dialogue?.id, card.id);
+    assert.equal(game.snapshot(guest).time, midpoint.time);
+    game.command(guest, { type: 'advance', dialogue: card.id });
   }
+  assert.ok(lines.some(line => line.includes(job.fraud)));
+  assert.ok(french.some(line => line.includes(job.fr.fraud)));
+  assert.ok(lines.every(line => !line.includes('food court')));
+  const finale = until(game, state => state.bossIntro?.kind === 'moon', controls);
+  assert.equal(finale.score?.current?.number, 12);
+  assert.equal(finale.dialogue, null);
+  assert.deepEqual(finale.bossIntro, game.snapshot(guest).bossIntro);
+  assert.ok(finale.bossIntro?.line.text.includes(job.cargo));
+  assert.ok(finale.bossIntro?.line.textFr.includes(job.fr.cargo));
+});
+
+void test('Math Challenges shares a complete seeded bilingual aside on the comms clock', () => {
+  const [host, guest] = crew;
+  const game = start(2, 11, 'math-challenges');
+  const lines = getEasterEgg(randomFor(11, 'easter-egg:impound'));
+  const aside = until(game, state => state.dialogue !== null && state.stage?.id === 'salvage-junction-bypass', { size: 2, x: 0 });
+  assert.equal(aside.phase, 'dialogue');
+  assert.equal(aside.enemies.length, 0);
+  assert.equal(aside.dialogue?.length, lines.length);
+
+  for (const [index, line] of lines.entries()) {
+    const dialogue = expectPresent(game.snapshot(host).dialogue);
+    assert.deepEqual(game.snapshot(guest).dialogue, dialogue);
+    assert.deepEqual({ speaker: dialogue.speaker, text: dialogue.text, textFr: dialogue.textFr }, line);
+    assert.equal(dialogue.index, index);
+    game.command(host, { type: 'advance', dialogue: dialogue.id });
+    game.tick(0.35);
+    assert.equal(game.snapshot(guest).dialogue?.id, dialogue.id);
+    assert.equal(game.snapshot(guest).time, aside.time);
+    game.command(guest, { type: 'advance', dialogue: dialogue.id });
+  }
+
+  const resumed = game.snapshot(host);
+  assert.equal(resumed.stage?.id, 'impound');
+  assert.equal(resumed.phase, 'flying');
+  assert.equal(resumed.time, aside.time);
 });
 
 void test('reconnecting to the same dialogue card keeps Continue and an offline pilot can catch up', () => {
@@ -1488,6 +1523,7 @@ void test('a mine ejects its pilot in all three modes and the crew shares the ra
     assert.equal(impact.targetId, pilot);
     const down = expectPresent(struck.events.find(event => event.type === 'down' && event.targetId === pilot));
     const { line } = expectPresent(down.reaction);
+    assert.ok(EJECTION_REACTIONS.includes(line));
     assert.ok(struck.players.some(member => member.id !== pilot && member.pilot === line.speaker &&
       (member.shield > 0 || member.inSpacesuit)));
     assert.notEqual(line.text, line.textFr);

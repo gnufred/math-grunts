@@ -6,6 +6,9 @@ import { countRooms, planContract } from '../src/game/course.ts';
 import { CourseRoute } from '../src/game/course-route.ts';
 import { OrbitalField } from '../src/game/earth/debris.ts';
 import { quizAnswer } from '../src/game/earth/math.ts';
+import { ISS_FLYBY } from '../src/game/story/earth.ts';
+import { issStationAlongTrack, withinIssFlyby } from '../src/shared/earth-station.ts';
+import { trackDistance } from '../src/shared/flight-path.ts';
 import { hitEnemy, makeWave, tickEnemies } from '../src/game/encounter.ts';
 import { gradeShot, createMathReview, makeQuestion } from '../src/game/math.ts';
 import { seededRandom } from '../src/game/random.ts';
@@ -109,25 +112,53 @@ void test('Earth opens the same briefing for both pilots and uses an open flight
   assert.equal(constrainFlight({ x: 0, y: 0 }, { x: 20, y: 9 }, 0, 5, [], 0, 0, false, false, true).hit, false);
 });
 
-void test('Earth holds the midpoint station story before opening the shared ISS fork', () => {
-  const orbit = new SessionPlaytest({ mode: 'earth', seed: 517, humanCount: 4, route: 'pressure' });
-  orbit.go('room:7');
-  orbit.go('comms');
-  const story = orbit.status();
-  const card = expectPresent(story.dialogue);
-  assert.equal(card.total, 4);
-  assert.equal(story.score?.completed, 7);
-  orbit.send({ type: 'advance', dialogue: card.id });
-  orbit.step(25);
-  const held = orbit.status();
-  const heldCard = expectPresent(held.dialogue);
-  assert.equal(heldCard.id, card.id);
-  assert.equal(heldCard.ready, 1);
-  assert.deepEqual(held.stage, story.stage);
-  assert.deepEqual(held.score, story.score);
-  assert.equal(held.time, story.time);
-  orbit.go('room:8');
-  assert.equal(orbit.status().track.junctions.at(-1)?.landmark, 'iss');
+void test('Earth holds the evidence scene after either miniboss and calls the ISS over live flight on both routes', () => {
+  const cases = [
+    { seed: 1, boss: 'array-marshal', route: 'bypass' },
+    { seed: 517, boss: 'number-nerd', route: 'pressure' },
+  ] as const;
+  for (const { seed, boss, route } of cases) {
+    const orbit = new SessionPlaytest({ mode: 'earth', seed, humanCount: 4, route });
+    orbit.go('room:7');
+    assert.equal(orbit.status().bossIntro?.kind, boss);
+    orbit.go('comms');
+    const story = orbit.status();
+    const card = expectPresent(story.dialogue);
+    assert.equal(card.total, 4);
+    assert.equal(card.length, 3);
+    assert.equal(story.score?.completed, 7);
+    assert.equal(issStationAlongTrack(story.track), undefined);
+    assert.equal(story.radio, undefined);
+    orbit.send({ type: 'advance', dialogue: card.id });
+    orbit.step(25);
+    const held = orbit.status();
+    const heldCard = expectPresent(held.dialogue);
+    assert.equal(heldCard.id, card.id);
+    assert.equal(heldCard.ready, 1);
+    assert.deepEqual(held.stage, story.stage);
+    assert.deepEqual(held.score, story.score);
+    assert.equal(held.time, story.time);
+
+    orbit.go('room:8');
+    const choosing = orbit.status();
+    assert.equal(choosing.track.junctions.at(-1)?.landmark, 'iss');
+    assert.equal(choosing.radio, undefined);
+    orbit.go('stage:earth-station-junction-' + route);
+    const flyby = orbit.status();
+    const station = expectPresent(issStationAlongTrack(flyby.track));
+    assert.equal(flyby.track.junctions.at(-1)?.route, route);
+    assert.ok(withinIssFlyby(station - trackDistance(flyby.time, flyby.track)));
+    assert.deepEqual(flyby.radio, ISS_FLYBY);
+    assert.equal(flyby.dialogue, null);
+    orbit.step(0.55);
+    assert.ok(orbit.status().time > flyby.time);
+    assert.deepEqual(orbit.status().radio, ISS_FLYBY);
+    orbit.go('upgrade');
+    assert.equal(orbit.status().score?.current?.number, 8);
+    assert.equal(orbit.status().radio, undefined);
+    orbit.go('room:9');
+    assert.equal(orbit.status().radio, undefined);
+  }
 });
 
 void test('an orbit salvage sweep can bank a drifting tag once for the room', () => {

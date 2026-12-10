@@ -3,7 +3,10 @@ import { test } from 'node:test';
 import { EXCHANGES, getExchange, JOBS } from '../src/game/story.ts';
 import type { StoryBeat } from '../src/game/story.ts';
 import { CREW_DOSSIERS } from '../src/game/story/crew-dossiers.ts';
-import { CREW_LOSS_REACTIONS } from '../src/game/story/crew-loss.ts';
+import { CREW_LOSS_REACTIONS, EJECTION_REACTIONS } from '../src/game/story/crew-loss.ts';
+import { moonCargoCallback } from '../src/game/story/boss.ts';
+import { earthMidpoint } from '../src/game/story/earth.ts';
+import { bombReaction } from '../src/game/story/math-bomb.ts';
 import { EASTER_EGGS, getEasterEgg } from '../src/game/story/easter-eggs.ts';
 import { BOSS_ARRIVALS, BOSS_VENTS } from '../src/game/story/encounter-bosses.ts';
 import { PILOTS } from '../src/shared/model.ts';
@@ -80,8 +83,42 @@ void test('all job cards, dossiers, and standalone radio calls have complete bil
       assert.ok(dossier[field].trim() && dossier.fr[field].trim(), `${pilot} · ${field}`);
     }
   }
-  const calls = [...CREW_LOSS_REACTIONS, ...Object.values(BOSS_ARRIVALS).flat(), ...BOSS_VENTS];
+  const calls = [...CREW_LOSS_REACTIONS, ...EJECTION_REACTIONS, ...Object.values(BOSS_ARRIVALS).flat(), ...BOSS_VENTS];
   for (const { speaker, text, textFr } of calls) {
     assert.ok(text.trim() && textFr.trim(), `${speaker} · ${text}`);
   }
+});
+
+void test('the campaign variations preserve the cargo and the orbital command source in both languages', () => {
+  for (const job of JOBS) for (const draw of [0, 0.25, 0.5, 0.75]) {
+    const callback = moonCargoCallback(job, () => draw);
+    assert.ok(callback.text.includes(job.cargo));
+    assert.ok(callback.textFr.includes(job.fr.cargo));
+  }
+  for (const miniboss of ['number-nerd', 'array-marshal'] as const) {
+    for (const draw of [0, 0.75]) {
+      const [evidence, source, order] = earthMidpoint(miniboss, () => draw);
+      assert.match(evidence.text, miniboss === 'number-nerd' ? /quiz|buzzer/ : /panel/i);
+      assert.equal(source.speaker, 'general');
+      assert.match(source.text, /still taking orders.*Elon’s ship/);
+      assert.match(source.textFr, /toujours des ordres.*vaisseau d’Elon/);
+      assert.equal(order.speaker, 'vesper');
+    }
+  }
+});
+
+void test('bomb praise about wreckage requires a destroyed wave', () => {
+  const intact = new Set<string>();
+  const destroyed = new Set<string>();
+  for (let index = 0; index < 24; index++) {
+    const draw = () => index / 24;
+    const damaged = bombReaction('vesper', 'hit', draw);
+    const wrecked = bombReaction('vesper', 'destroyed', draw);
+    intact.add(damaged.text);
+    destroyed.add(wrecked.text);
+    assert.notEqual(wrecked.speaker, 'vesper');
+    assert.ok(damaged.textFr && wrecked.textFr);
+  }
+  assert.ok(![...intact].some(text => /aerosol|pieces|little parts/.test(text)));
+  assert.ok([...destroyed].some(text => text.includes('aerosol')));
 });

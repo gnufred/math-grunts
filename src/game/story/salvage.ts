@@ -7,8 +7,8 @@ export const salvage: readonly Exchange[] = [
   (job, route) => [
     line('molt', `I found paperwork for the ${job.cargo}. ${job.fraud}`,
       `J’ai trouvé la paperasse qui va avec ${job.fr.cargo}. ${job.fr.fraud}`),
-    line('vesper', route === 'pressure' ? 'We nearly died skipping a toll booth. I’m really starting to respect these people.' : 'Puts our little tax problems in perspective. Ours only come with one armed escort.',
-      route === 'pressure' ? 'On a failli crever pour griller un péage. Je commence sérieusement à respecter ces enfoirés.' : 'Ça relativise nos petits soucis avec le fisc. Nous, on n’a droit qu’à une seule escorte armée.'),
+    line('vesper', route === 'pressure' ? 'They put express delivery on the invoice. I’m really starting to respect these people.' : 'Puts our little tax problems in perspective. Ours only come with one armed escort.',
+      route === 'pressure' ? 'Ils ont mis « livraison express » sur la facture. Je commence sérieusement à respecter ces enfoirés.' : 'Ça relativise nos petits soucis avec le fisc. Nous, on n’a droit qu’à une seule escorte armée.'),
   ],
   job => [
     line('general', `Cargo irregularity detected. ${job.fraud}`,
@@ -53,8 +53,8 @@ export const salvage: readonly Exchange[] = [
       'Maintenant fais-en un vrai double. Garde une copie hors du serveur de la banque.'),
   ],
   (job, route) => [
-    line('tali', route === 'pressure' ? 'There was a goose in the express lane. I fucking hate priority boarding.' : 'The food court had one printer and a grease fire’s worth of optimism.',
-      route === 'pressure' ? 'Y avait une oie dans la voie express. Putain, je déteste l’embarquement prioritaire.' : 'L’aire de bouffe avait une imprimante et autant d’optimisme qu’une friteuse en flammes.'),
+    line('tali', route === 'pressure' ? 'They billed us for the express lane. I fucking hate priority boarding.' : 'They called it the scenic route. Next time I’ll overcharge for the view.',
+      route === 'pressure' ? 'Ils nous ont facturé la voie express. Putain, je déteste l’embarquement prioritaire.' : 'Ils appellent ça la route panoramique. La prochaine fois, c’est moi qui surfacture la vue.'),
     line('molt', job.fraud,
       job.fr.fraud),
     line('tali', 'Next time remind me to read the cargo file before I pitch a premium experience.',

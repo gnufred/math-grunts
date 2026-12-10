@@ -65,7 +65,7 @@ Commit dealt damage at the point enemy shields are reduced and taken damage at t
 
 ## Story and localization
 
-Author complete bilingual in-flight exchanges in the story catalogs. Ship losses carry one bilingual reaction in a shared event. Easter eggs draw English and French independently from sets with the same cast and timing. Crew dossier comments are local, with ten entries per speaker and subject pair. [Crew voices](../CREW.md) · [Story](../src/game/story/) · [Dossier comments](../src/game/story/crew-talk.ts)
+Author complete bilingual in-flight exchanges in the story catalogs. The session sends the current held card and its acknowledgement counts to every seat. It publishes the optional intake aside and the ISS call as live radio on the shared rail. The ISS renderer and radio use the same landmark position and visibility window. Ejections, losses, and bomb outcomes carry their own bilingual reaction in a shared event. Easter eggs draw English and French independently from sets with the same cast and timing. Crew dossier comments are local, with ten entries per speaker and subject pair. [Crew voices](../CREW.md) · [Story](../src/game/story/) · [Dossier comments](../src/game/story/crew-talk.ts)
 
 Use stable catalog keys and named placeholders for visible UI and accessibility strings. Preserve established wire text values when changing display copy. The launch bay owns the language selector. The translation suite checks key coverage, non-blank values, and placeholder parity. [English](../src/shared/i18n/en.ts) · [French](../src/shared/i18n/fr.ts) · [Wire text](../src/shared/i18n/wire-text.ts)
 

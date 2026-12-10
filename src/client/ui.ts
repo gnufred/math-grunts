@@ -691,7 +691,8 @@ export class CockpitUI {
         this.placeCrewReaction(true, false);
       }
     }
-    this.crewReactions.frame(now, state.result?.reason === 'wipe');
+    const radio = this.root.dataset.view === 'flight' && !this.mathReviewVisible ? state.radio : undefined;
+    this.crewReactions.frame(now, state.result?.reason === 'wipe', radio);
   }
 
   private renderFlight(state: Snapshot): void {

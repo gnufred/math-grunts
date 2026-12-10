@@ -3,7 +3,7 @@ import {
   Points, PointsMaterial, Quaternion, RingGeometry, ShaderMaterial, SphereGeometry, SRGBColorSpace, TextureLoader, Vector3,
 } from 'three';
 import type { PerspectiveCamera } from 'three';
-import { trackDistance } from '../../shared/flight-path.ts';
+import { issStationAlongTrack, withinIssFlyby } from '../../shared/earth-station.ts';
 import { MAGNETIC_LENGTH, MAGNETIC_RADIUS, magneticBendX, magneticPoint, magneticRoundness } from '../../shared/magnetic-track.ts';
 import type { MagneticLayout } from '../../shared/magnetic-track.ts';
 import type { Snapshot } from '../../shared/model.ts';
@@ -172,12 +172,8 @@ export class OrbitScene {
   }
 
   private drawStation(state: Snapshot, distance: number, marks: Landmarks, elapsed: number, reduced: boolean): void {
-    if (this.stationAt === undefined) {
-      const flyby = state.track.junctions.find(junction => junction.landmark === 'iss');
-      if (flyby) this.stationAt = trackDistance(flyby.splitAt, state.track) + 32;
-    }
-    const at = this.stationAt;
-    this.landmark.visible = at !== undefined && at > distance - 8 && at - distance < 108;
+    const at = this.stationAt ??= issStationAlongTrack(state.track);
+    this.landmark.visible = at !== undefined && withinIssFlyby(at - distance);
     if (at === undefined || !this.landmark.visible) return;
     this.landmark.position.set(railX(at, marks) - 13.9, 5.85, distance - at);
     this.landmark.rotation.set(0.13, 0.55 + (reduced ? 0 : Math.sin(elapsed * 0.17) * 0.12), -0.18);

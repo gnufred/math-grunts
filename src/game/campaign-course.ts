@@ -10,6 +10,7 @@ import { GALLERY_VARIANTS } from './gallery-layouts.ts';
 import { planIntake } from './navigation-rooms.ts';
 import { pick, randomFor } from './random.ts';
 import { SPRINT_VARIANTS } from './sprint-layouts.ts';
+import { flightAside } from './story/easter-eggs.ts';
 import { campaignUpgradeLimits } from './upgrade-gates.ts';
 
 export interface CampaignRooms {
@@ -43,7 +44,7 @@ function salvageCampaignRooms(seed: number): CampaignRooms {
       enemy: pick(randomFor(seed, 'campaign:patrol'), ['goose', 'printer'] as const), escort: { kind: 'cutlet', from: 2 } },
     final: { kind: 'combat', id: 'joint-property', label: wireText('stage.jointProperty'), enemy: 'moon' },
     briefing: { kind: 'dialogue', beat: 'launch' },
-    midpoint: { kind: 'dialogue', beat: 'salvage', includeAside: true },
+    midpoint: { kind: 'dialogue', beat: 'salvage' },
     closing: [{ kind: 'dialogue', beat: 'exit' }],
   };
 }
@@ -85,7 +86,8 @@ export function planCampaign(seed: number, level: CampaignLevelNumber): CourseSt
       if (kind === 'travel' || kind === 'fork') throw new Error('A campaign fork must lead into an encounter.');
       steps.push({ ...room, campaign, mergeUpgrade: limits, nextRoom: { kind, label } });
     } else if (room.kind === 'travel' && limits) {
-      steps.push({ ...room, campaign, upgradeGate: { ...limits, at: room.upgradeGate?.at ?? 2.45 } });
+      steps.push({ ...room, campaign, upgradeGate: { ...limits, at: room.upgradeGate?.at ?? 2.45 },
+        flightAside: flightAside(randomFor(seed, 'campaign:flight-aside')) });
     } else {
       steps.push({ ...room, campaign });
     }

@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Campaign chatter in 37.1.0
+
+Seed 28 played a food court joke after Compounding Error in arbitration. The midpoint now draws a cargo fraud exchange that works after either Level 1 miniboss. The Moon’s existing reveal names the cargo from the briefing. Earth’s two miniboss variants find different evidence of the same command source, Elon’s ship. His challenge works for both remainders and equations.
+
+The ISS portrait card used to hold flight before the room had surveyed the landmark. The live call now uses the same rail window as the station model, after the fork locks. It disappears when the squad passes the station. A short approach aside can play after the first gate, giving the midpoint its own space. Crew reactions distinguish ejections from losses and hits from a bomb that finishes all its targets.
+
+The seeded playtest cleared 32 runs across both campaigns, the four room orders, both minibosses, and the all-left and all-right routes. Two Chromium seats finished each campaign over loopback WebSockets with scripted piloting. The English and French portraits delivered the same cards, waited for both players to press Space, and reached the same debrief. Both seats saw Wrench’s call while the flight clock advanced. The French flyby card fit at 320 pixels. The standalone room check also passed its seat-resume check.
+
 ## Shared campaign rooms in 37.0.0
 
 Both full campaigns build twelve scored rooms from the same itinerary. The seed can swap the flight rooms and the late math rooms independently. Four shared gates sit in the intake and after merges B, C, and D. Right grades now expire after the next encounter, so a difficult passage cannot raise the rest of the run. The two campaign midpoints use the existing story cards before the next fork.
