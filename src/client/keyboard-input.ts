@@ -54,11 +54,15 @@ export function bindKeyboard(ui: CockpitUI, held: Set<KeyboardKey>, input: Keybo
       return;
     }
     const field = event.target instanceof HTMLInputElement ? event.target : null;
-    const rankKey = matchesBinding(key, 'rankDown') || matchesBinding(key, 'rankUp');
-    if (rankKey && ui.canChangeWeaponRank && !event.isComposing &&
-      (!field || field.form?.id === 'math-form' && typeof state?.question?.weapon === 'object')) {
-      consume(event, () => { input.action(matchesBinding(key, 'rankDown') ? 'rank-down' : 'rank-up'); });
-      return;
+    const rankControl = matchesBinding(key, 'rankDown') ? 'rank-down' :
+      matchesBinding(key, 'rankUp') ? 'rank-up' : undefined;
+    if (rankControl && !event.isComposing && (!field || field.form?.id === 'math-form')) {
+      const button = ui.get(rankControl, HTMLButtonElement);
+      // Route the shortcut through the visible button, including its disabled state at the rank limit.
+      if (button.getClientRects().length) {
+        consume(event, () => { button.click(); });
+        return;
+      }
     }
     if (matchesBinding(key, 'submitMath') && field?.form?.id === 'math-form' && !event.isComposing) {
       consume(event, () => { ui.submitAnswer(); });

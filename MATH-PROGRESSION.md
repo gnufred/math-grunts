@@ -20,7 +20,7 @@ Check one or more families in the Crew Bay. The default is Addition at Lv. 1. Su
 | 4 | `47 + 28` | 32 |
 | 5 | `276 + 158` | 36 |
 
-Use **−** or **+** to adjust the rank in flight. A shot's damage and deadline follow the rank shown when its question opens. Lowering the rank can spend an open shot and rearm with an easier problem from the same family. Repairs preserve your loadout and practice.
+Use **−** to lower the rank or **=** to raise it in flight. A shot's damage and deadline follow the rank shown when its question opens. Lowering the rank can spend an open shot and rearm with an easier problem from the same family. Repairs preserve your loadout and practice.
 
 The first two prompts in each family and rank use simpler examples. From Lv. 2, every fourth prompt after the introductory pair reviews the preceding rank while keeping the equipped damage. The worked example gives eight extra seconds until you land three correct shots on the new pattern.
 

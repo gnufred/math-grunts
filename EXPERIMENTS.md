@@ -2,6 +2,10 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Weapon rank shortcuts in 38.0.2
+
+Plain Equals now raises weapon rank. The shortcuts activate the cockpit buttons, so disabled ranks and hidden controls use the same rules as clicks. Chromium verified Minus and Equals with regular and bomb answer fields focused, both keypad aliases, the two rank limits, the Escape menu, and the French keycap at 320 pixels.
+
 ## Main-menu ship in 38.0.1
 
 The selected card used to shift the background ship sideways. The ship now uses the opening position for the current viewport and hovers independently of selection. Chromium confirmed a stable position while changing cards with the keyboard, mouse, and simulated controller. The English desktop and 320-pixel French menus could still launch their chosen campaigns, and the arrow keys steered during the briefing.

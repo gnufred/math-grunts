@@ -294,7 +294,7 @@ kbd {
 .weapon-list li[data-current="true"] { border-color: var(--rank); color: var(--rank); background: #e6ddd012; }
 .weapon-stats { margin-top: 3px; color: var(--muted); font-size: .8rem; }
 .weapon-rank-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px; margin-top: 6px; }
-.weapon-rank-controls button { display: grid; place-items: center; min-width: 28px; min-height: 30px; padding: 0 4px; pointer-events: auto; }
+.weapon-rank-controls button { min-width: 28px; min-height: 30px; padding: 0 4px; }
 #rank-setting { color: var(--paper); text-align: center; font: 700 .73rem/1.25 var(--mono); }
 .pickup-icon { width: 21px; height: 21px; flex: 0 0 auto; image-rendering: pixelated; }
 #math-weapon, .bomb-control { display: flex; align-items: center; gap: 5px; }

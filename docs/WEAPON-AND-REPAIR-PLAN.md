@@ -1,6 +1,6 @@
 # Weapon selection and repair gates
 
-Check the math types you want to practise in the Crew Bay and pick a starting weapon rank. During the run, use **−** and **+** to trade question difficulty for damage. At route forks, the squad can take on more hazards and enemy pressure for a higher score. Between stretches, fly through repair gates to refill shields and recover lost ships.
+Check the math types you want to practise in the Crew Bay and pick a starting weapon rank. During the run, use **−** and **=** to trade question difficulty for damage. At route forks, the squad can take on more hazards and enemy pressure for a higher score. Between stretches, fly through repair gates to refill shields and recover lost ships.
 
 The six question types use the number ranges, worked examples and answer clocks from the [five-rank arithmetic plan](WEAPON-SCALING.md#five-ranks-across-all-six-weapons).
 
@@ -28,9 +28,9 @@ These are nominal hit values before capping damage at the target's remaining shi
 
 The question HUD shows the current math type and damage beside clickable **−** and **+** buttons. The selected math types stay with the pilot for the run. Each cockpit changes its own rank independently. At Lv. 1 or Lv. 5, the control pointing past the end is disabled.
 
-- **+** queues the harder question at the higher damage. The current question finishes at its original damage and deadline.
+- The **=** key or **+** button queues the harder question at the higher damage. The current question finishes at its original damage and deadline.
 - **−** can trade an unanswered shot for an easier one. Spend the current shot, use the normal rearm delay, then offer a lower-rank question at its lower damage. The flight and combat clocks keep running. A subsequent increase waits until that lower-rank shot resolves. This gives a pilot a way out of a stuck question while making the easier shot carry the lower damage.
-- Between shots or during other flight modes, the selector sets the rank for the next regular Math Tunnel question. Show a short **Lv. 3 next** label when a change is queued. Use the same controls on the main keyboard and number pad. Give signed puzzle inputs and the bomb their normal typing behaviour, with the on-screen rank controls available for a pending change.
+- Between shots, the selector sets the rank for the next regular Math Tunnel question. A queued change shows a label such as **Lv. 3 next**. The shortcuts follow the availability of the cockpit buttons and work while an answer field has focus. The number-pad **+** and **−** also adjust the rank.
 - Treat the question, deadline and damage rank as one snapshot. Switching ranks preserves introduction and practice counts and the recent question history. Bosses need a valid question within the selected rank, including ordinary Addition or Subtraction at Lv. 1.
 
 ## The fork is the squad's risk

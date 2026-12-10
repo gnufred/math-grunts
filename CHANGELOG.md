@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 38.0.2
+
+- Press **−** to lower your weapon rank and **=** to raise it whenever the cockpit buttons are available.
+
 ## 38.0.1
 
 - Keep the background ship in place while browsing the main menu.

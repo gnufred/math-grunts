@@ -585,6 +585,7 @@ export const en = {
   'weapon.bombStats': '{damage} damage to all. A miss costs up to {backblast} shield each.',
   'controls.adjustRankDetail': 'Lower the rank for an easier, weaker shot or raise it for your next shot.',
   'key.minus': 'Minus',
+  'key.equal': 'Equals',
   'key.plus': 'Plus',
   'repair.ahead': 'Repair gate ahead',
   'repair.complete': 'Crew shields full',

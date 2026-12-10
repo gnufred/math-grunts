@@ -592,6 +592,7 @@ export const fr = {
   'weapon.bombStats': '{damage} dégâts à tous. Un échec coûte jusqu’à {backblast} points de bouclier chacun.',
   'controls.adjustRankDetail': 'Baissez le niveau pour un tir plus facile et moins puissant. Montez-le pour le prochain tir.',
   'key.minus': 'Moins',
+  'key.equal': 'Égal',
   'key.plus': 'Plus',
   'repair.ahead': 'Portique de réparation en approche',
   'repair.complete': 'Boucliers de l’équipage au maximum',

@@ -23,6 +23,7 @@ const numberTileKeys = {
 export const KEYBOARD_KEYS = {
   ...numberTileKeys,
   minus: { key: '-', symbol: '−', label: 'key.minus' },
+  equal: { key: '=', symbol: '=', label: 'key.equal' },
   plus: { key: '+', symbol: '+', label: 'key.plus' },
   left: { key: 'ArrowLeft', label: 'key.arrowLeft', symbol: '←' },
   right: { key: 'ArrowRight', label: 'key.arrowRight', symbol: '→' },
@@ -51,7 +52,7 @@ export const keyboardBindings = {
   submitMath: ['space', 'enter'],
   numberTile: Object.keys(numberTileKeys) as (keyof typeof numberTileKeys)[],
   rankDown: ['minus'],
-  rankUp: ['plus'],
+  rankUp: ['equal', 'plus'],
   continue: ['space', 'enter'],
   confirm: ['enter'],
   activate: ['enter', 'space'],

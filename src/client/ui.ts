@@ -181,7 +181,7 @@ function uiTemplate(): string {
                   aria-label="${t('weapon.lowerRank')}" aria-keyshortcuts="${keyShortcuts('rankDown')}">−</button>
                 <span id="rank-setting" role="status"></span>
                 <button id="rank-up" type="button" class="icon-button" data-action="rank-up"
-                  aria-label="${t('weapon.raiseRank')}" aria-keyshortcuts="${keyShortcuts('rankUp')}">+</button>
+                  aria-label="${t('weapon.raiseRank')}" aria-keyshortcuts="${keyShortcuts('rankUp')}">+ ${primaryKey('rankUp')}</button>
               </div>
               <button id="bomb-control" class="bomb-control" type="button" data-action="deploy-bomb" aria-describedby="bomb-risk"
                 aria-keyshortcuts="${keyShortcuts('bomb')}" hidden>${pickupIconMarkup('bomb')}<span>${t('weapon.deployBomb')}</span> ${primaryKey('bomb')}</button>

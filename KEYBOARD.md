@@ -11,7 +11,7 @@ To make Up dive and Down climb, enable **Invert vertical controls** on the **Mat
 - Submit and Continue are separate presses. If a submission opens a worked answer, read the steps and use Continue to return to the weapon. In co-op, each pilot dismisses their own worked answer and readies the shared crew portrait.
 - In **Level 2**, press **Space** or **Enter** to acknowledge each story card. The flight clock holds until all connected pilots are ready.
 - Check the math problem types you want in the **Crew Bay**. Use **Tab** to focus a checkbox and **Space** to change it. Select your starting weapon rank from 1 to 5.
-- In flight, use **−** and **+**, including the number pad, or click the controls by the weapon list. An increase applies to a later shot. A decrease can spend the current shot and rearm at the lower rank.
+- When the rank controls are visible, press **−** to lower the rank or **=** to raise it. **+** and the number-pad **+** and **−** also work. The shortcuts work while an answer field has focus. An increase applies to a later shot. A decrease can spend the current shot and rearm at the lower rank.
 - Press **B** or choose **Use Math Bomb** when carrying a charge in the Math Tunnel or Seizure Gallery. The leader starts with one charge in supported contracts. The current fight holds while the fuse runs, and the crew can still steer. Enter or Space moves to the next empty field. Once all three are filled, either key submits the bomb.
 - At a junction the squad leader steers toward the easier or harder opening. A centered leader picks the easier passage. The selection applies to the whole squad.
 - In the Seizure Gallery, tap fire for one pulse or hold for continuous fire. Focused buttons and links keep their native keyboard activation.

@@ -17,6 +17,11 @@ void test('main and keypad rank controls share the five-rank limits', () => {
   assert.equal(nextWeaponRank(1, -1), 1);
   assert.equal(nextWeaponRank(2, 1), 3);
   assert.equal(nextWeaponRank(5, 1), 5);
+  const minus = readKeyboardKey({ key: '-', code: 'Minus', shiftKey: false });
+  const equal = readKeyboardKey({ key: '=', code: 'Equal', shiftKey: false });
+  assert.ok(minus && matchesBinding(minus, 'rankDown'));
+  assert.ok(equal && matchesBinding(equal, 'rankUp'));
+  assert.ok(matchesBinding('plus', 'rankUp'));
   assert.equal(readKeyboardKey({ key: '+', code: 'Equal', shiftKey: true }), 'plus');
   assert.equal(readKeyboardKey({ key: 'Add', code: 'NumpadAdd', shiftKey: false }), 'plus');
   assert.equal(readKeyboardKey({ key: 'Subtract', code: 'NumpadSubtract', shiftKey: false }), 'minus');

@@ -131,7 +131,7 @@ The crew wipes when its last piloted ship is lost. With one ship, its breakup le
 
 ### Math, damage, and the finish
 
-Enemies keep attacking while you type, and their muzzles glow before a shot. The cockpit cycles through the math types you checked. Use **−** or **+** to adjust your rank from 1 to 5. A higher rank asks a harder question and deals more damage. Lowering the rank lets you give up a stuck shot and rearm for an easier one.
+Enemies keep attacking while you type, and their muzzles glow before a shot. The cockpit cycles through the math types you checked. Use **−** to lower your rank or **=** to raise it, from 1 to 5. A higher rank asks a harder question and deals more damage. Lowering the rank lets you give up a stuck shot and rearm for an easier one.
 
 A wrong answer or timeout spends the shot and opens a worked answer. Select **Continue** to return to the weapon. [Math progression](MATH-PROGRESSION.md)
 
