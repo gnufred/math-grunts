@@ -38,6 +38,8 @@ Fork previews show the resulting grade and multiplier for both lanes. The pressu
 
 The five grade multipliers are ×1.00, ×1.25, ×1.50, ×1.75, and ×2.00. Each room applies its own multiplier once. The historical comparison in the interactive view shows how the old left and right choices carried their grades forward. The future Level 3 curve shows a grade-3 launch and caps the planned finish at grade 5. Its theme, rooms and story are future design work.
 
+For the planned weapon rebalance, use the [five-rank weapon and encounter targets](WEAPON-SCALING.md#balance-adversaries-against-basic-firepower). They set a basic-firepower reference at each gate so every math encounter can be balanced for the same twelve-room course.
+
 ## Fast Math in a campaign
 
 Each active pilot has six targets and a twenty-second round. The room closes when the boards finish or the timer expires. Each cleared target contributes twelve base squad points before the room multiplier. Board mistakes use the board’s shield. Ship shields and gear carry into the next room. The crew can keep steering and the leader can pause the contract. The two-second recap reports the results over live flight.

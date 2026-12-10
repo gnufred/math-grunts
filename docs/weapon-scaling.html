@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="MATH GRUNTS weapon level proposal, with interactive examples and a four-gate firepower table.">
-  <title>MATH GRUNTS · Weapon scaling proposal</title>
+  <meta name="description" content="The five MATH GRUNTS weapon ranks, four-gate firepower progression and enemy tuning targets.">
+  <title>MATH GRUNTS · Weapon scaling plan</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -14,14 +14,13 @@
       --muted-foreground: light-dark(#545c6b, #b9c1d0);
       --border: light-dark(#d5d9e3, #455065);
       --blue: light-dark(#156182, #81ccec);
-      --proposal: light-dark(#eaf2f4, #1d2b37);
     }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--background); color: var(--foreground); font: 15px/1.55 system-ui, sans-serif; }
     main { max-width: 860px; margin: auto; padding: 28px clamp(12px, 4vw, 36px) 48px; }
     h1 { margin: 0; font-size: clamp(24px, 5vw, 34px); line-height: 1.2; }
     h2 { font-size: 22px; margin: 24px 0 8px; line-height: 1.26; }
-    h3 { margin: 0; font-size: 17px; }
+    h3 { margin: 20px 0 8px; font-size: 17px; }
     p { margin: 10px 0; }
     ul, ol { padding-inline-start: 1.5em; }
     li + li { margin-top: 6px; }
@@ -29,10 +28,11 @@
     article p, article li { max-width: 72ch; }
     #mg-weapon-scaling { margin-block: 22px; }
     #mg-weapon-scaling p { margin: 0; }
-    #mg-weapon-scaling td:last-child, #mg-weapon-scaling thead th:last-child { background: var(--proposal); }
+    #mg-weapon-title { margin: 0; }
     .text-small { font-size: 13px; }
     .text-muted { color: var(--muted-foreground); }
     .tabular-nums { font-variant-numeric: tabular-nums; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .viz-controls { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
     .form-label { display: grid; min-width: 0; gap: 4px; }
     .form-select { max-width: 100%; padding: 6px 8px; color: inherit; background: var(--background); border: 1px solid var(--border); border-radius: 5px; font: inherit; }
@@ -41,19 +41,20 @@
     th, td { padding: .5em .55em; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
     th { font-weight: 600; }
     .table-scroll { overflow-x: auto; margin: 10px 0 18px; }
+    .table-scroll:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
     .table-scroll table { min-width: 475px; }
   </style>
 </head>
 <body>
 <main>
   <h1>MATH GRUNTS weapon scaling</h1>
-  <p>Design proposal for the two current campaigns and a future third campaign.</p>
-  <section id="mg-weapon-scaling" aria-labelledby="mg-weapon-title">
-  <h3 id="mg-weapon-title">Weapon level comparison</h3>
+  <p>Five weapon ranks, four upgrade gates and a clear damage baseline for enemy tuning.</p>
+<section id="mg-weapon-scaling" aria-labelledby="mg-weapon-title">
+  <h2 id="mg-weapon-title">Weapon ranks 1–5</h2>
   <div class="viz-controls">
     <label class="form-label" for="mg-weapon-family">Weapon
       <select class="form-select" id="mg-weapon-family">
-        <option value="addition">Addition</option>
+        <option value="addition" selected>Addition</option>
         <option value="subtraction">Subtraction</option>
         <option value="multiplication">Multiplication</option>
         <option value="division">Division</option>
@@ -61,135 +62,253 @@
         <option value="priority">Priority</option>
       </select>
     </label>
-    <label class="form-label" for="mg-weapon-level">Weapon level
-      <select class="form-select" id="mg-weapon-level">
-        <option value="1">Lv. 1 · First skill</option>
-        <option value="2" selected>Lv. 2 · Small next step</option>
-        <option value="3">Lv. 3 · Future optional</option>
-        <option value="4">Lv. 4 · Later</option>
-        <option value="5">Lv. 5 · Later</option>
-      </select>
-    </label>
   </div>
-  <table class="table table-sm" aria-label="Current and proposed math questions and timers">
-    <colgroup><col class="mg-weapon-metric"><col><col></colgroup>
+  <table class="table table-sm" aria-label="Planned weapon questions, clocks and damage bonuses">
+    <colgroup><col class="mg-rank"><col class="mg-question"><col class="mg-clock"><col class="mg-bonus"></colgroup>
     <thead>
-      <tr><th scope="col">Measure</th><th scope="col">Current</th><th scope="col">Proposal</th></tr>
+      <tr><th scope="col">Lv.</th><th scope="col">Question</th><th scope="col">Clock</th><th scope="col" aria-label="Rank damage bonus">Bonus</th></tr>
     </thead>
-    <tbody aria-live="polite" aria-atomic="true">
-      <tr><th scope="row">Example</th><td id="mg-weapon-old-example" class="mg-weapon-example tabular-nums">58 + 67</td><td id="mg-weapon-new-example" class="mg-weapon-example tabular-nums">12 + 5</td></tr>
-      <tr><th scope="row">What changes</th><td id="mg-weapon-old-skill">Two double digits. Sums can reach 168.</td><td id="mg-weapon-new-skill">Add one digit to a teen or a number in the twenties. No carrying.</td></tr>
-      <tr><th scope="row">Regular timer</th><td id="mg-weapon-old-timer" class="tabular-nums">14 s</td><td id="mg-weapon-new-timer" class="tabular-nums">20 s</td></tr>
-      <tr><th scope="row">With example</th><td id="mg-weapon-old-learning" class="tabular-nums">19 s</td><td id="mg-weapon-new-learning" class="tabular-nums">28 s</td></tr>
+    <tbody data-weapon="addition">
+      <tr>
+        <th scope="row" class="tabular-nums">1</th>
+        <td><span class="mg-example">3 + 4</span><span>Two numbers from 1–9, totals through 18.</span></td>
+        <td class="tabular-nums">18 s<br><span class="text-small text-muted">26 s with example</span></td>
+        <td class="tabular-nums">+0</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">2</th>
+        <td><span class="mg-example">12 + 5</span><span>10–29 plus 1–9. Stay within the same ten.</span></td>
+        <td class="tabular-nums">20 s<br><span class="text-small text-muted">28 s with example</span></td>
+        <td class="tabular-nums">+4</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">3</th>
+        <td><span class="mg-example">18 + 7</span><span>10–29 plus 1–9. Cross one ten.</span></td>
+        <td class="tabular-nums">24 s<br><span class="text-small text-muted">32 s with example</span></td>
+        <td class="tabular-nums">+10</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">4</th>
+        <td><span class="mg-example">47 + 28</span><span>Two numbers from 12–59. Carry once. Keep the sum below 100.</span></td>
+        <td class="tabular-nums">28 s<br><span class="text-small text-muted">36 s with example</span></td>
+        <td class="tabular-nums">+18</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">5</th>
+        <td><span class="mg-example">276 + 158</span><span>Two numbers from 100–499. Carry from ones and tens.</span></td>
+        <td class="tabular-nums">34 s<br><span class="text-small text-muted">42 s with example</span></td>
+        <td class="tabular-nums">+28</td>
+      </tr>
+    </tbody>
+    <tbody data-weapon="subtraction" hidden>
+      <tr>
+        <th scope="row" class="tabular-nums">1</th>
+        <td><span class="mg-example">9 − 3</span><span>Start from 2–10 and take away 1–9 without going below zero.</span></td>
+        <td class="tabular-nums">18 s<br><span class="text-small text-muted">26 s with example</span></td>
+        <td class="tabular-nums">+0</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">2</th>
+        <td><span class="mg-example">17 − 4</span><span>10–29 minus 1–9. Stay within the same ten.</span></td>
+        <td class="tabular-nums">20 s<br><span class="text-small text-muted">28 s with example</span></td>
+        <td class="tabular-nums">+4</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">3</th>
+        <td><span class="mg-example">23 − 6</span><span>10–49 minus 1–9. Borrow once.</span></td>
+        <td class="tabular-nums">24 s<br><span class="text-small text-muted">32 s with example</span></td>
+        <td class="tabular-nums">+10</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">4</th>
+        <td><span class="mg-example">52 − 18</span><span>20–99 minus 11–59. Borrow once.</span></td>
+        <td class="tabular-nums">28 s<br><span class="text-small text-muted">36 s with example</span></td>
+        <td class="tabular-nums">+18</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">5</th>
+        <td><span class="mg-example">431 − 168</span><span>200–799 minus 110–499. Borrow from tens and hundreds.</span></td>
+        <td class="tabular-nums">34 s<br><span class="text-small text-muted">42 s with example</span></td>
+        <td class="tabular-nums">+28</td>
+      </tr>
+    </tbody>
+    <tbody data-weapon="multiplication" hidden>
+      <tr>
+        <th scope="row" class="tabular-nums">1</th>
+        <td><span class="mg-example">2 × 4</span><span>2, 5 or 10 times 2–9.</span></td>
+        <td class="tabular-nums">20 s<br><span class="text-small text-muted">28 s with example</span></td>
+        <td class="tabular-nums">+0</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">2</th>
+        <td><span class="mg-example">3 × 4</span><span>Add 3 and 4 times 2–6.</span></td>
+        <td class="tabular-nums">22 s<br><span class="text-small text-muted">30 s with example</span></td>
+        <td class="tabular-nums">+4</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">3</th>
+        <td><span class="mg-example">6 × 7</span><span>Add the remaining 6–9 times 2–9 facts.</span></td>
+        <td class="tabular-nums">24 s<br><span class="text-small text-muted">32 s with example</span></td>
+        <td class="tabular-nums">+10</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">4</th>
+        <td><span class="mg-example">14 × 3</span><span>11–24 times 2–6. Split the larger number into tens and ones.</span></td>
+        <td class="tabular-nums">28 s<br><span class="text-small text-muted">36 s with example</span></td>
+        <td class="tabular-nums">+18</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">5</th>
+        <td><span class="mg-example">23 × 14</span><span>11–25 times 11–15. Split a factor into tens and ones.</span></td>
+        <td class="tabular-nums">34 s<br><span class="text-small text-muted">42 s with example</span></td>
+        <td class="tabular-nums">+28</td>
+      </tr>
+    </tbody>
+    <tbody data-weapon="division" hidden>
+      <tr>
+        <th scope="row" class="tabular-nums">1</th>
+        <td><span class="mg-example">20 ÷ 5</span><span>Reverse those facts. The table number is the divisor.</span></td>
+        <td class="tabular-nums">20 s<br><span class="text-small text-muted">28 s with example</span></td>
+        <td class="tabular-nums">+0</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">2</th>
+        <td><span class="mg-example">24 ÷ 4</span><span>Reverse the new 3 and 4 facts.</span></td>
+        <td class="tabular-nums">22 s<br><span class="text-small text-muted">30 s with example</span></td>
+        <td class="tabular-nums">+4</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">3</th>
+        <td><span class="mg-example">42 ÷ 6</span><span>Reverse the new single-digit facts.</span></td>
+        <td class="tabular-nums">24 s<br><span class="text-small text-muted">32 s with example</span></td>
+        <td class="tabular-nums">+10</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">4</th>
+        <td><span class="mg-example">72 ÷ 6</span><span>Divide by 2–6, with a quotient of 11–24.</span></td>
+        <td class="tabular-nums">28 s<br><span class="text-small text-muted">36 s with example</span></td>
+        <td class="tabular-nums">+18</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">5</th>
+        <td><span class="mg-example">252 ÷ 12</span><span>Divide by 11–15, with a quotient of 11–25.</span></td>
+        <td class="tabular-nums">34 s<br><span class="text-small text-muted">42 s with example</span></td>
+        <td class="tabular-nums">+28</td>
+      </tr>
+    </tbody>
+    <tbody data-weapon="compound" hidden>
+      <tr>
+        <th scope="row" class="tabular-nums">1</th>
+        <td><span class="mg-example">3 + 4 + 2</span><span>Three positive single digits, all added. Total at most 15.</span></td>
+        <td class="tabular-nums">22 s<br><span class="text-small text-muted">30 s with example</span></td>
+        <td class="tabular-nums">+0</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">2</th>
+        <td><span class="mg-example">9 + 4 − 2</span><span>Three positive single digits in the shape a + b − c. Running totals stay within 0–20.</span></td>
+        <td class="tabular-nums">24 s<br><span class="text-small text-muted">32 s with example</span></td>
+        <td class="tabular-nums">+4</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">3</th>
+        <td><span class="mg-example">6 + 4 − 3 + 2</span><span>Four positive single digits in the shape a + b − c + d. Running totals stay within 0–20.</span></td>
+        <td class="tabular-nums">26 s<br><span class="text-small text-muted">34 s with example</span></td>
+        <td class="tabular-nums">+10</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">4</th>
+        <td><span class="mg-example">12 + 5 − 3 + 4</span><span>Same four-term shape. Start at 10–29 and use single digits for the rest. Running totals stay within 0–35.</span></td>
+        <td class="tabular-nums">30 s<br><span class="text-small text-muted">38 s with example</span></td>
+        <td class="tabular-nums">+18</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">5</th>
+        <td><span class="mg-example">14 + 5 − 3 + 8 − 2</span><span>Add a final subtraction to the Lv. 4 shape. Keep the same number ranges and limit on running totals.</span></td>
+        <td class="tabular-nums">34 s<br><span class="text-small text-muted">42 s with example</span></td>
+        <td class="tabular-nums">+28</td>
+      </tr>
+    </tbody>
+    <tbody data-weapon="priority" hidden>
+      <tr>
+        <th scope="row" class="tabular-nums">1</th>
+        <td><span class="mg-example">(2 + 3) × 2</span><span>(a + b) × 2 with single digits inside and a bracket total of at most 10.</span></td>
+        <td class="tabular-nums">22 s<br><span class="text-small text-muted">30 s with example</span></td>
+        <td class="tabular-nums">+0</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">2</th>
+        <td><span class="mg-example">(7 − 3) × 2</span><span>(a − b) × 2 with single digits inside and a nonnegative difference.</span></td>
+        <td class="tabular-nums">24 s<br><span class="text-small text-muted">32 s with example</span></td>
+        <td class="tabular-nums">+4</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">3</th>
+        <td><span class="mg-example">2 + 3 × 4</span><span>a + b × c with a from 1–9 and b and c from 2–5. Teach multiplying first.</span></td>
+        <td class="tabular-nums">26 s<br><span class="text-small text-muted">34 s with example</span></td>
+        <td class="tabular-nums">+10</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">4</th>
+        <td><span class="mg-example">(2 + 4) × (6 − 3)</span><span>(a + b) × (c − d) with single digits and both bracket results from 2–8.</span></td>
+        <td class="tabular-nums">30 s<br><span class="text-small text-muted">38 s with example</span></td>
+        <td class="tabular-nums">+18</td>
+      </tr>
+      <tr>
+        <th scope="row" class="tabular-nums">5</th>
+        <td><span class="mg-example">3 × (2 + (4 − 1))</span><span>a × (b + (c − d)) with a from 2–5 and positive single digits in the brackets. Keep the inner difference nonnegative and the outer group at most 10.</span></td>
+        <td class="tabular-nums">34 s<br><span class="text-small text-muted">42 s with example</span></td>
+        <td class="tabular-nums">+28</td>
+      </tr>
     </tbody>
   </table>
-  <p class="text-small text-muted" id="mg-weapon-availability">Optional from gate 2 in both campaigns</p>
+  <p class="text-small text-muted">Campaigns 1–2 reach Lv. 2. Future campaign 3 reaches Lv. 5.</p>
+  <span class="sr-only" aria-live="polite" id="mg-weapon-status"></span>
 </section>
 <style>
   #mg-weapon-scaling { display: grid; min-width: 0; gap: calc(var(--font-size-base) * .75); }
   #mg-weapon-scaling .table { table-layout: fixed; width: 100%; margin: 0; }
-  #mg-weapon-scaling .mg-weapon-metric { width: 26%; }
-  #mg-weapon-scaling th, #mg-weapon-scaling td { vertical-align: top; overflow-wrap: anywhere; }
-  #mg-weapon-scaling .mg-weapon-example { font-weight: 500; }
+  #mg-weapon-scaling .mg-rank { width: 12%; }
+  #mg-weapon-scaling .mg-question { width: 46%; }
+  #mg-weapon-scaling .mg-clock { width: 23%; }
+  #mg-weapon-scaling .mg-bonus { width: 19%; }
+  #mg-weapon-scaling tbody[hidden] { display: none; }
+  #mg-weapon-scaling th, #mg-weapon-scaling td { vertical-align: top; }
+  #mg-weapon-scaling td:nth-child(2) { overflow-wrap: anywhere; }
+  #mg-weapon-scaling .mg-example { display: block; font-weight: 500; }
+  #mg-weapon-scaling .mg-example + span { display: block; }
+  @media (max-width: 450px) {
+    #mg-weapon-scaling th, #mg-weapon-scaling td { padding-inline: calc(var(--font-size-base) * .28); }
+  }
 </style>
 <script>
 (() => {
   const root = document.getElementById('mg-weapon-scaling');
   const weapon = root.querySelector('#mg-weapon-family');
-  const level = root.querySelector('#mg-weapon-level');
-  const oldExample = root.querySelector('#mg-weapon-old-example');
-  const newExample = root.querySelector('#mg-weapon-new-example');
-  const oldSkill = root.querySelector('#mg-weapon-old-skill');
-  const newSkill = root.querySelector('#mg-weapon-new-skill');
-  const oldTimer = root.querySelector('#mg-weapon-old-timer');
-  const newTimer = root.querySelector('#mg-weapon-new-timer');
-  const oldLearning = root.querySelector('#mg-weapon-old-learning');
-  const newLearning = root.querySelector('#mg-weapon-new-learning');
-  const availability = root.querySelector('#mg-weapon-availability');
-  const levels = [
-    'First skill in both campaigns',
-    'Optional from gate 2 in both campaigns',
-    'Optional in the future third campaign',
-    'Later challenge',
-    'Later challenge',
-  ];
-  const comparison = {
-    addition: [
-      ['3 + 4', 'Two single digits. Sums up to 18.', 12, '3 + 4', 'Single-digit facts, including sums that reach ten.', 18],
-      ['58 + 67', 'Two double digits. Sums can reach 168.', 14, '12 + 5', 'Add one digit to a teen or a number in the twenties. No carrying.', 20],
-      ['473 + 189', 'Two three-digit numbers.', 16, '18 + 7', 'Cross one ten with a single digit.'],
-      ['4638 + 1581', 'Two four-digit numbers.', 20, '47 + 28', 'Two double digits with one carry, below 100.'],
-      ['23174 + 11307', 'Two five-digit numbers.', 23, '276 + 158', 'Three-digit addition with repeated carries.'],
-    ],
-    subtraction: [
-      ['15 − 2', 'Start as high as 20 and subtract one digit.', 12, '9 − 3', 'Use matching addition facts within 10.', 18],
-      ['52 − 18', 'Two double digits, including borrowing.', 15, '17 − 4', 'Subtract ones within the same ten.', 20],
-      ['663 − 257', 'Two three-digit numbers.', 17, '23 − 6', 'Borrow once when subtracting a single digit.'],
-      ['774 − 2388', 'Multi-digit subtraction can go negative.', 20, '52 − 18', 'Two double digits with one borrow.'],
-      ['2384 − 7875', 'Four-digit subtraction can go negative.', 24, '431 − 168', 'Three-digit subtraction with repeated borrows.'],
-    ],
-    multiplication: [
-      ['3 × 6', 'Factors up to 5 and 9.', 12, '2 × 4', 'Practise the 2, 5, and 10 tables.', 20],
-      ['21 × 3', 'A two-digit factor times a digit.', 16, '3 × 4', 'Add the 3 and 4 tables with small multipliers.', 22],
-      ['24 × 12', 'Two double-digit factors.', 20, '6 × 7', 'Extend the single-digit facts.'],
-      ['41 × 14', 'Larger double-digit factors.', 24, '14 × 3', 'Split one factor into tens and ones.'],
-      ['78 × 16', 'Factors can reach 96 and 32.', 27, '23 × 14', 'Use two double-digit factors.'],
-    ],
-    division: [
-      ['12 ÷ 3', 'Exact division with a quotient from 2–5.', 13, '20 ÷ 5', 'Reverse the 2, 5, and 10 multiplication facts.', 20],
-      ['84 ÷ 4', 'A two-digit quotient, with dividends up to 225.', 17, '24 ÷ 4', 'Reverse the new 3 and 4 table facts.', 22],
-      ['288 ÷ 12', 'Two-digit divisor and quotient.', 21, '42 ÷ 6', 'Reverse the extended single-digit facts.'],
-      ['574 ÷ 14', 'Higher two-digit divisors and quotients.', 25, '72 ÷ 6', 'Build a two-digit quotient.'],
-      ['1248 ÷ 16', 'Large dividends and two-digit divisors.', 28, '252 ÷ 12', 'Use a two-digit divisor.'],
-    ],
-    compound: [
-      ['14 + 2 − 5', 'Three terms. The starting number can reach 16.', 13, '3 + 4 + 2', 'Three small addends, total at most 15.', 22],
-      ['47 + 9 − 17 + 8', 'Four terms and larger numbers.', 17, '9 + 4 − 2', 'Three terms. Add one subtraction and stay within 20.', 24],
-      ['126 + 22 − 45 + 20 − 15', 'Five terms with a starting number up to 150.', 21, '6 + 4 − 3 + 2', 'Add a fourth term and keep the numbers small.'],
-      ['151 + 27 − 53 + 25 − 18 + 72', 'Six terms.', 25, '12 + 5 − 3 + 4', 'Keep four terms and add one double digit.'],
-      ['185 + 35 − 67 + 33 − 26 + 88 − 44', 'Seven terms.', 30, '14 + 5 − 3 + 8 − 2', 'Add a fifth term with the same small numbers.'],
-    ],
-    priority: [
-      ['4 × (6 + 1)', 'One bracket, multiplied by a number from 2–5.', 14, '(2 + 3) × 2', 'Work out one small bracket, then double it.', 22],
-      ['6 × (12 + 5)', 'Larger brackets and factors. The Moon can add another group.', 17, '(7 − 3) × 2', 'Subtract inside one small bracket, then double it.', 24],
-      ['9 × (24 + 12)', 'A larger bracket multiplied by a factor up to 12.', 21, '2 + 3 × 4', 'Multiply first when brackets are absent.'],
-      ['(31 + 15) × 8 + (5 + 3) × 2', 'Add two grouped products.', 25, '(2 + 4) × (6 − 3)', 'Work out two small groups.'],
-      ['(46 − 23) × 10 − (6 + 7) × 3', 'Add or subtract two grouped products.', 30, '3 × (2 + (4 − 1))', 'Work from the innermost bracket out.'],
-    ],
-  };
+  const status = root.querySelector('#mg-weapon-status');
+  const families = Array.from(root.querySelectorAll('tbody[data-weapon]'));
 
   function show() {
-    const index = Number(level.value) - 1;
-    const row = comparison[weapon.value][index];
-    oldExample.textContent = row[0];
-    oldSkill.textContent = row[1];
-    oldTimer.textContent = row[2] + ' s';
-    oldLearning.textContent = (row[2] + 5) + ' s';
-    newExample.textContent = row[3];
-    newSkill.textContent = row[4];
-    newTimer.textContent = row[5] ? row[5] + ' s' : 'To be tested';
-    newLearning.textContent = row[5] ? (row[5] + 8) + ' s' : 'To be tested';
-    availability.textContent = levels[index];
+    for (const family of families) family.hidden = family.dataset.weapon !== weapon.value;
+    status.textContent = weapon.selectedOptions[0].textContent + ' ranks 1 to 5';
   }
 
   show();
   weapon.addEventListener('change', show);
-  level.addEventListener('change', show);
 })();
 </script>
   <article>
-    <p><strong>Decision for review.</strong> Start both current campaigns on Addition Lv. 1. Offer a small, optional step to Lv. 2 and a <strong>Firepower +14 · Same questions</strong> choice at every gate. Reserve Lv. 3 as an opt-in challenge for a future third campaign. Use the campaign’s route grade to set combat pressure and the pilot’s weapon level to set the arithmetic.</p>
+<p>Set the five weapon ranks now so enemy tuning has a stable reference. Both current campaigns start with Addition Lv. 1 and offer Lv. 2 as a gentle next step. The future third campaign can offer the full ladder. Every gate offers <strong>Firepower +14 · Same questions</strong>, so a pilot can keep familiar arithmetic through the finale.</p>
 <p><a href="LEVEL-DESIGN.md">Twelve-room campaign plan</a></p>
 <h2 id="why-the-first-upgrade-feels-steep">Why the first upgrade feels steep</h2>
-<p>Addition currently goes from two single digits with a maximum answer of 18 to two double digits with answers from 22 to 168. At Lv. 2, <strong>2,513 of 5,460 operand pairs carry out of the ones column</strong>, and <strong>2,415 pairs reach 100 or more</strong>. The regular timer goes from 12 to 14 seconds, with a five-second example allowance until two correct shots. The starter gun goes from 18 to 37 damage when upgraded. Orbital Collection begins at Addition Lv. 3 before the first gate, and newly learned Earth weapons start at Lv. 2. Compound Lv. 2 simultaneously increases the numbers and the number of terms. Priority Lv. 2 can introduce a second group at the Moon. <a href="../src/game/weapon-curriculum.ts">Current generator</a> · <a href="../src/game/math.ts">Shot timer</a> · <a href="../src/shared/weapons.ts">Current damage</a> · <a href="../src/game/upgrade-gates.ts">Gate rules</a></p>
-<p>I ran six seeds in each campaign using one scripted human seat with three autopilots, all left turns, and the playtest’s default upgrades. The delayed runs attempted correct regular shots once the prompt had been open for the specified time. Steering, autopilots, and the Fast Math board used the same rules in both runs.</p>
-<div class="table-scroll"><table>
+<p>Addition currently goes from two single digits with a maximum answer of 18 to two double digits with answers from 22 to 168. At Lv. 2, <strong>2,513 of 5,460 operand pairs carry out of the ones column</strong>, and <strong>2,415 pairs reach 100 or more</strong>. The regular timer goes from 12 to 14 seconds, with a five-second example allowance until two correct shots. The starter gun goes from 18 to 37 damage when upgraded. Orbital Collection begins at Addition Lv. 3 before the first gate, and newly learned Earth weapons start at Lv. 2. Compound Lv. 2 increases the numbers and the number of terms together. Priority Lv. 2 can introduce a second group at the Moon. <a href="../src/game/weapon-curriculum.ts">Current generator</a> · <a href="../src/game/math.ts">Shot timer</a> · <a href="../src/shared/weapons.ts">Current damage</a> · <a href="../src/game/upgrade-gates.ts">Gate rules</a></p>
+<p>The current combat check used seeds 1, 3, 4, 5, 28 and 517 in each campaign, one scripted human seat with three autopilots, all left turns and the playtest’s default upgrades. Delayed runs attempted correct regular shots eight seconds after each prompt opened. Steering, autopilots and the Fast Math board used the same rules in both runs.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scroll table"><table>
 <thead>
 <tr>
 <th>Current campaign</th>
 <th style="text-align: right;">Immediate answers · crew cleared</th>
-<th style="text-align: right;">Eight seconds · crew cleared</th>
-<th style="text-align: right;">Eight seconds · human still had a ship at a clear</th>
+<th style="text-align: right;">Eight-second answers · crew cleared</th>
+<th style="text-align: right;">Eight-second answers · human ship intact at clear</th>
 </tr>
 </thead>
 <tbody>
@@ -207,101 +326,281 @@
 </tr>
 </tbody>
 </table></div>
-<p>The clock tells the player when a shot expires. Enemies fire underneath that clock. This makes combat pacing part of the accessibility target, especially on Earth. <a href="../src/game/encounter.ts">Encounter timing</a> · <a href="PLAYTEST.md">Seeded playtest</a></p>
-<h2 id="the-six-weapons-in-the-current-campaigns">The six weapons in the current campaigns</h2>
-<p>Each next level adds one operation rule, one set of related facts, or one place-value step. Both campaign levels use this same question bank. Each weapon card shows one example before the player chooses it.</p>
-<div class="table-scroll"><table>
+<p>Enemies fire while the shot clock runs. Reaching the proposed accessibility target takes changes to both the questions and the fights. <a href="../src/game/encounter.ts">Encounter timing</a> · <a href="PLAYTEST.md">Seeded playtest</a></p>
+<h2 id="five-ranks-across-all-six-weapons">Five ranks across all six weapons</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scroll table"><table>
 <thead>
 <tr>
 <th>Weapon</th>
-<th>Lv. 1 · First skill</th>
+<th>Lv. 1 · Basics</th>
 <th>Lv. 2 · Small next step</th>
-<th>Regular timer · Lv. 1 / Lv. 2</th>
+<th>Lv. 3 · New technique</th>
+<th>Lv. 4 · Apply it</th>
+<th>Lv. 5 · Expert practice</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Addition</td>
-<td><strong>3 + 4</strong>, also <strong>8 + 7</strong>. Two numbers from 1–9, totals through 18.</td>
-<td><strong>12 + 5</strong>. One number in the teens or twenties and one digit. The ones stay within the same ten.</td>
-<td>18 s / 20 s</td>
+<td><strong>3 + 4</strong></td>
+<td><strong>12 + 5</strong></td>
+<td><strong>18 + 7</strong></td>
+<td><strong>47 + 28</strong></td>
+<td><strong>276 + 158</strong></td>
 </tr>
 <tr>
 <td>Subtraction</td>
-<td><strong>9 − 3</strong>. Start within 10 and use the matching addition facts. Results stay at or above zero.</td>
-<td><strong>17 − 4</strong>. Start in the teens or twenties. Take away ones without borrowing.</td>
-<td>18 s / 20 s</td>
+<td><strong>9 − 3</strong></td>
+<td><strong>17 − 4</strong></td>
+<td><strong>23 − 6</strong></td>
+<td><strong>52 − 18</strong></td>
+<td><strong>431 − 168</strong></td>
 </tr>
 <tr>
 <td>Multiplication</td>
-<td><strong>2 × 4</strong>. Practise the 2, 5, and 10 tables with multipliers from 2–9.</td>
-<td><strong>3 × 4</strong>. Mix in the 3 and 4 tables with multipliers from 2–6. Keep familiar facts in rotation.</td>
-<td>20 s / 22 s</td>
+<td><strong>2 × 4</strong></td>
+<td><strong>3 × 4</strong></td>
+<td><strong>6 × 7</strong></td>
+<td><strong>14 × 3</strong></td>
+<td><strong>23 × 14</strong></td>
 </tr>
 <tr>
 <td>Division</td>
-<td><strong>20 ÷ 5</strong>. Ask the inverse of the Lv. 1 multiplication facts.</td>
-<td><strong>24 ÷ 4</strong>. Add the inverse of the new Lv. 2 facts. Answers are whole numbers.</td>
-<td>20 s / 22 s</td>
+<td><strong>20 ÷ 5</strong></td>
+<td><strong>24 ÷ 4</strong></td>
+<td><strong>42 ÷ 6</strong></td>
+<td><strong>72 ÷ 6</strong></td>
+<td><strong>252 ÷ 12</strong></td>
 </tr>
 <tr>
 <td>Compound</td>
-<td><strong>3 + 4 + 2</strong>. Three small addends, total at most 15.</td>
-<td><strong>9 + 4 − 2</strong>. Keep three terms and change the last operation to subtraction. Intermediate values stay within 0–20.</td>
-<td>22 s / 24 s</td>
+<td><strong>3 + 4 + 2</strong></td>
+<td><strong>9 + 4 − 2</strong></td>
+<td><strong>6 + 4 − 3 + 2</strong></td>
+<td><strong>12 + 5 − 3 + 4</strong></td>
+<td><strong>14 + 5 − 3 + 8 − 2</strong></td>
 </tr>
 <tr>
 <td>Priority</td>
-<td><strong>(2 + 3) × 2</strong>. Do one small bracket first, then double the result.</td>
-<td><strong>(7 − 3) × 2</strong>. Add subtraction inside the same bracket shape. Keep doubling at the end.</td>
-<td>22 s / 24 s</td>
+<td><strong>(2 + 3) × 2</strong></td>
+<td><strong>(7 − 3) × 2</strong></td>
+<td><strong>2 + 3 × 4</strong></td>
+<td><strong>(2 + 4) × (6 − 3)</strong></td>
+<td><strong>3 × (2 + (4 − 1))</strong></td>
 </tr>
 </tbody>
 </table></div>
-<p>For a new family or level, show one worked example and add eight seconds until the pilot lands three correct shots at that level. In Lv. 2, the first two practice shots use the simplest examples of the new pattern. Then mix in familiar questions that still earn the equipped weapon’s damage. Keep the existing visual review for wrong answers and timeouts.</p>
-<p>France’s mental-math guidance builds facts, place value, and strategies for managing intermediate results. England’s curriculum pairs multiplication tables with their division facts and introduces the 2, 5, and 10 tables early. The What Works Clearinghouse recommends systematic practice, clear language, and visual representations, with timed work as one way to build fluency. These inform the sequence and worked examples. The proposed deadlines are settings for a flight test. <a href="https://eduscol.education.gouv.fr/sites/default/files/document/calcul-mentalv2pdf-111834.pdf">Éduscol mental-math examples</a> · <a href="https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#key-stage-1---year-2">England mathematics curriculum</a> · <a href="https://ies.ed.gov/ncee/wwc/PracticeGuide/26">What Works Clearinghouse practice guide</a></p>
-<h2 id="one-gate-choice-per-pilot">One gate choice per pilot</h2>
-<div class="table-scroll"><table>
+<h3 id="generator-boundaries">Generator boundaries</h3>
+<p>These are the new patterns at each rank. All results are whole numbers at or above zero. Multiplication and Division share the same facts, so practising one builds a direct route into the other.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scroll table"><table>
+<thead>
+<tr>
+<th>Rank</th>
+<th>Addition</th>
+<th>Subtraction</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Two numbers from 1–9, totals through 18.</td>
+<td>Start from 2–10 and take away 1–9 without going below zero.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>10–29 plus 1–9. Stay within the same ten.</td>
+<td>10–29 minus 1–9. Stay within the same ten.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>10–29 plus 1–9. Cross one ten.</td>
+<td>10–49 minus 1–9. Borrow once.</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Two numbers from 12–59. Carry once. Keep the sum below 100.</td>
+<td>20–99 minus 11–59. Borrow once.</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Two numbers from 100–499. Carry from ones and tens.</td>
+<td>200–799 minus 110–499. Borrow from tens and hundreds.</td>
+</tr>
+</tbody>
+</table></div>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scroll table"><table>
+<thead>
+<tr>
+<th>Rank</th>
+<th>Multiplication</th>
+<th>Division</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>2, 5 or 10 times 2–9.</td>
+<td>Reverse those facts. The table number is the divisor.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Add 3 and 4 times 2–6.</td>
+<td>Reverse the new 3 and 4 facts.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Add the remaining 6–9 times 2–9 facts.</td>
+<td>Reverse the new single-digit facts.</td>
+</tr>
+<tr>
+<td>4</td>
+<td>11–24 times 2–6. Split the larger number into tens and ones.</td>
+<td>Divide by 2–6, with a quotient of 11–24.</td>
+</tr>
+<tr>
+<td>5</td>
+<td>11–25 times 11–15. Split a factor into tens and ones.</td>
+<td>Divide by 11–15, with a quotient of 11–25.</td>
+</tr>
+</tbody>
+</table></div>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scroll table"><table>
+<thead>
+<tr>
+<th>Rank</th>
+<th>Compound</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Three positive single digits, all added. Total at most 15.</td>
+<td><code>(a + b) × 2</code> with single digits inside and a bracket total of at most 10.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Three positive single digits in the shape <code>a + b − c</code>. Running totals stay within 0–20.</td>
+<td><code>(a − b) × 2</code> with single digits inside and a nonnegative difference.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Four positive single digits in the shape <code>a + b − c + d</code>. Running totals stay within 0–20.</td>
+<td><code>a + b × c</code> with <code>a</code> from 1–9 and <code>b</code> and <code>c</code> from 2–5. Teach multiplying first.</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Same four-term shape. Start at 10–29 and use single digits for the rest. Running totals stay within 0–35.</td>
+<td><code>(a + b) × (c − d)</code> with single digits and both bracket results from 2–8.</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Add a final subtraction to the Lv. 4 shape. Keep the same number ranges and limit on running totals.</td>
+<td><code>a × (b + (c − d))</code> with <code>a</code> from 2–5 and positive single digits in the brackets. Keep the inner difference nonnegative and the outer group at most 10.</td>
+</tr>
+</tbody>
+</table></div>
+<p>For a new family or rank, the first two prompts use the simplest examples from that rank. At Lv. 2 and up, start mixing in the preceding rank from the third prompt. Try three questions from the current pattern for every one from the preceding rank. Both fire for the equipped rank’s damage. A worked example adds eight seconds until the pilot lands three correct shots on the new pattern. Wrong answers and timeouts show how to solve the missed problem. Each gate card previews the next pattern with one question and the resulting damage.</p>
+<p>France’s mental-math guidance builds facts, place value and strategies for managing intermediate results. England’s curriculum pairs multiplication tables with their division facts and introduces the 2, 5 and 10 tables early. The What Works Clearinghouse recommends systematic practice, clear language and visual representations, with timed work as one way to build fluency. These inform the sequence and worked examples. <a href="https://eduscol.education.gouv.fr/sites/default/files/document/calcul-mentalv2pdf-111834.pdf">Éduscol mental-math examples</a> · <a href="https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study#key-stage-1---year-2">England mathematics curriculum</a> · <a href="https://ies.ed.gov/ncee/wwc/PracticeGuide/26">What Works Clearinghouse practice guide</a></p>
+<h3 id="trial-shot-clocks-and-damage-bonuses">Trial shot clocks and damage bonuses</h3>
+<p>The shot clock starts at the regular value below. Add eight seconds when the worked example is showing. The deadline gives the pilot time to attempt the question while the fight and five-minute course clock continue. Bonuses are cumulative totals for the equipped rank and apply equally across families.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scroll table"><table>
+<thead>
+<tr>
+<th>Weapon</th>
+<th style="text-align: right;">Lv. 1</th>
+<th style="text-align: right;">Lv. 2</th>
+<th style="text-align: right;">Lv. 3</th>
+<th style="text-align: right;">Lv. 4</th>
+<th style="text-align: right;">Lv. 5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Addition or Subtraction</td>
+<td style="text-align: right;">18 s</td>
+<td style="text-align: right;">20 s</td>
+<td style="text-align: right;">24 s</td>
+<td style="text-align: right;">28 s</td>
+<td style="text-align: right;">34 s</td>
+</tr>
+<tr>
+<td>Multiplication or Division</td>
+<td style="text-align: right;">20 s</td>
+<td style="text-align: right;">22 s</td>
+<td style="text-align: right;">24 s</td>
+<td style="text-align: right;">28 s</td>
+<td style="text-align: right;">34 s</td>
+</tr>
+<tr>
+<td>Compound or Priority</td>
+<td style="text-align: right;">22 s</td>
+<td style="text-align: right;">24 s</td>
+<td style="text-align: right;">26 s</td>
+<td style="text-align: right;">30 s</td>
+<td style="text-align: right;">34 s</td>
+</tr>
+<tr>
+<td>Damage per correct shot from rank</td>
+<td style="text-align: right;">+0</td>
+<td style="text-align: right;">+4</td>
+<td style="text-align: right;">+10</td>
+<td style="text-align: right;">+18</td>
+<td style="text-align: right;">+28</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="four-gates-and-a-choice-at-each-one">Four gates and a choice at each one</h2>
+<p>Each pilot has one confirmed choice per gate on the shared five-second selection clock. <strong>Firepower</strong>, <strong>unlock a family at Lv. 1</strong>, and <strong>advance a family by one rank</strong> each add 14 damage to the pilot’s loadout for the rest of the run. Taking the Math Bomb, skipping or timing out leaves firepower at its current value.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scroll table"><table>
 <thead>
 <tr>
 <th>Gate</th>
 <th>Where</th>
-<th>Recommended offer</th>
+<th>Campaign Levels 1–2</th>
+<th>Future Campaign Level 3</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>1</td>
 <td>Room 1 · intake</td>
-<td>Highlight <strong>Firepower +14 · Same questions</strong>. Any new family opens at Lv. 1.</td>
+<td>Cap at Lv. 1. Start a new family or take Firepower.</td>
+<td>Cap at Lv. 2. Advance the starting family or take another choice.</td>
 </tr>
 <tr>
 <td>2</td>
 <td>After room 5’s merge</td>
-<td>Add the optional Lv. 2 choice for any family the pilot already owns. Show a sample beside the damage preview.</td>
+<td>Cap at Lv. 2.</td>
+<td>Cap at Lv. 3.</td>
 </tr>
 <tr>
 <td>3</td>
 <td>After room 8’s merge</td>
-<td>Repeat the same choice. A pilot can stay with familiar arithmetic and still gain power.</td>
+<td>Cap at Lv. 2.</td>
+<td>Cap at Lv. 4.</td>
 </tr>
 <tr>
 <td>4</td>
 <td>After room 11’s merge</td>
-<td>Offer the same options before the finale, including a pure firepower pick when the equipped weapon is at its math cap.</td>
+<td>Cap at Lv. 2.</td>
+<td>Cap at Lv. 5 for the finale.</td>
 </tr>
 </tbody>
 </table></div>
-<p>A confirmed firepower, unlock, or weapon-level choice adds <strong>14 damage per correct shot to the pilot’s loadout</strong>. A shot with a Lv. 2 weapon adds a small <strong>4-damage bonus</strong>. Use a common base across families. The pilot can choose a math pattern they enjoy and the game can tune upgrade power separately. Skip, timeout, and choosing a Math Bomb spend the opportunity without adding firepower. Keep a single shared gate clock and private player choices.</p>
-<div class="table-scroll"><table>
+<p>Level 3 adds an optional preflight choice of one Lv. 1 starting family. Basic Addition stays available. A pilot who advances the same starting family at all four gates can reach Lv. 5 in any of the six families. Picking up another family during the run starts it at Lv. 1, so changing specialties trades a higher rank for variety. Keep the four gates as the initial plan. If Level 3 needs more firepower after testing, try an extra firepower opportunity during an existing recovery stretch.</p>
+<p><strong>Use basic Addition</strong> substitutes the Lv. 1 prompt and its damage for that pilot until the next gate, including at a boss. It keeps purchased ranks and earned firepower. Retire the existing prompt once, use the normal basic prompt deadline, and let the course clock and everyone else’s fight continue. At the next gate, the pilot can continue with basic Addition or return to their loadout.</p>
+<h3 id="base-firepower-for-balancing">Base firepower for balancing</h3>
+<p>Use the campaign’s base damage plus 14 per qualifying gate choice plus the equipped rank’s bonus. For planning enemy shields, use <strong>Lv. 1 damage with every gate so far spent on firepower</strong> as the reference. These are full-ship shot values before overkill caps and the spacesuit’s damage reduction.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scroll table"><table>
 <thead>
 <tr>
-<th>Addition Lv. 1 throughout</th>
+<th>Campaign</th>
 <th style="text-align: right;">Launch</th>
-<th style="text-align: right;">After 1 power pick</th>
-<th style="text-align: right;">After 2</th>
-<th style="text-align: right;">After 3</th>
-<th style="text-align: right;">After 4</th>
+<th style="text-align: right;">After gate 1 · opening patrol</th>
+<th style="text-align: right;">After gate 2 · miniboss</th>
+<th style="text-align: right;">After gate 3 · late patrol</th>
+<th style="text-align: right;">After gate 4 · final boss</th>
 </tr>
 </thead>
 <tbody>
@@ -321,76 +620,63 @@
 <td style="text-align: right;">98</td>
 <td style="text-align: right;">112</td>
 </tr>
+<tr>
+<td>Level 3 · future</td>
+<td style="text-align: right;">64</td>
+<td style="text-align: right;">78</td>
+<td style="text-align: right;">92</td>
+<td style="text-align: right;">106</td>
+<td style="text-align: right;">120</td>
+</tr>
 </tbody>
 </table></div>
-<p>These are damage values before suit scaling and enemy shield caps. The Earth chassis gets enough starting power to match today’s 56-damage starter shot with the new Lv. 1 question bank. In Salvage Run, after two picks, the gate can show <strong>Addition Lv. 1 · 3 + 4 · 46 damage</strong> next to <strong>Addition Lv. 2 · 12 + 5 · 50 damage</strong>. The extra benefit of harder math is small enough to test against the loss of answer speed.</p>
-<p>Give each cockpit a <strong>Use basic Addition</strong> action. It changes that pilot’s practice choice from the current prompt onward until the next gate, keeps earned firepower, and releases only the optional math bonus. Retire the old prompt once and give the replacement a normal deadline. Combat and the course clock continue. In multiplayer, each pilot may change their own questions independently.</p>
-<h2 id="combat-bosses-and-the-third-campaign">Combat, bosses, and the third campaign</h2>
-<p>Test an eight-second opening before the first patrol can hit a new pilot in room 2. As a second tuning knob, begin trials with <strong>35% more time between enemy attacks</strong> in regular Math Tunnel fights and retest minibosses and finales with the same paced script. Apply each route’s existing grade effect to that tuned baseline. Timers, hit timing, and answer accuracy should be tested together. A right fork still earns its room multiplier and raises flight or combat pressure. Weapon arithmetic follows the pilot’s choice. <a href="LEVEL-DESIGN.md">Route grade plan</a></p>
-<ul>
-<li><strong>Divorced Moon and Compounding Error</strong> can demonstrate their special techniques in examples and reviews. Default Priority shots use the bracket shapes in the table. Introduce harder identities as optional challenges once the pilot has seen the prerequisite.</li>
-<li><strong>Number Nerd</strong> can provide enough information in the prompt to reason out a choice. For example, “Which divides evenly by 2? 11, 13, 14.” The trivia can still flavour the delivery.</li>
-<li><strong>Elon</strong> can alternate plain-language remainders and missing-number sums on the default route. Examples are “Split 14 into groups of 4. How many are left?” and <strong>? + 3 = 8</strong>. An opted-in Lv. 3 pilot can work toward symbols such as <em>mod</em> and short equations. Keep the crew’s combat progression viable with basic arithmetic.</li>
-<li><strong>Math Bomb</strong> uses three familiar short facts under its separate fuse. In the <strong>campaign Fast Math</strong> room, choose small facts from the same default pool and keep the mode’s own scoring and short clock. <strong>Sprint boosts</strong> stay simple enough to remember while steering. <strong>Side Shooter</strong> keeps its own blaster. The standalone Fast Math tiers can keep their existing progression.</li>
-</ul>
-<p>Future <strong>Campaign Level 3</strong> still starts at route grade 3 and ends at grade 5. Offer <strong>weapon Lv. 3</strong> late enough for pilots to choose it deliberately, with a preview and the same route through basic Addition. Try the four existing gate positions first. If the third campaign needs extra damage, add a firepower opportunity during an existing recovery stretch and measure its effect on combat. Levels 4 and 5 are possible later questions for an extra challenge.</p>
-<div class="table-scroll"><table>
+<p>Orbital Collection’s base of 56 preserves today’s starting damage while moving its questions to Lv. 1. The future campaign’s starting value of 64 is a trial baseline for its grade 3–5 route. After four qualifying choices in Level 3, a Lv. 5 hit deals <strong>148</strong> damage and a Lv. 1 hit deals <strong>120</strong>. A harder question gives a stronger hit when answered. Time and accuracy still determine whether it clears the fight faster.</p>
+<h2 id="balance-adversaries-against-basic-firepower">Balance adversaries against basic firepower</h2>
+<p>Use the reference shot for the room even if every pilot chose advanced math. Planned campaign grade continues to set enemy shields, hit damage and escort budget. A right fork applies the existing two-room pressure and score rule. In Math Tunnel combat its pressure changes attack timing. Keep the shield budget independent of what each pilot equipped. <a href="LEVEL-DESIGN.md">Route grade plan</a> · <a href="../src/game/encounter.ts">Encounter tuning</a></p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scroll table"><table>
 <thead>
 <tr>
-<th>Weapon</th>
-<th>Lv. 3 · Future optional</th>
-<th>Lv. 4 · Later</th>
-<th>Lv. 5 · Later</th>
+<th>Math Tunnel encounter</th>
+<th>Initial target with a basic full-ship loadout</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Addition</td>
-<td><strong>18 + 7</strong> · cross one ten</td>
-<td><strong>47 + 28</strong> · two double digits, one carry, below 100</td>
-<td><strong>276 + 158</strong> · three digits, more than one carry</td>
+<td>Opening patrol · room 2</td>
+<td>One correct hit for light craft, two for heavy craft. Give the pilot at least eight seconds from the first prompt before enemy damage can land.</td>
 </tr>
 <tr>
-<td>Subtraction</td>
-<td><strong>23 − 6</strong> · borrow once with a single digit</td>
-<td><strong>52 − 18</strong> · two double digits, one borrow</td>
-<td><strong>431 − 168</strong> · more than one borrow</td>
+<td>Miniboss · room 7</td>
+<td>Three to four hits per intact pilot against the shared boss. Count reinforcements separately.</td>
 </tr>
 <tr>
-<td>Multiplication</td>
-<td><strong>6 × 7</strong> · extend the tables</td>
-<td><strong>14 × 3</strong> · split into tens and ones</td>
-<td><strong>23 × 14</strong> · two double digits</td>
+<td>Late patrol · room 9 or 10</td>
+<td>Two to three hits in total for the targets assigned to one pilot, including reinforcements.</td>
 </tr>
 <tr>
-<td>Division</td>
-<td><strong>42 ÷ 6</strong> · inverse of the extended tables</td>
-<td><strong>72 ÷ 6</strong> · build a two-digit quotient</td>
-<td><strong>252 ÷ 12</strong> · use a two-digit divisor</td>
-</tr>
-<tr>
-<td>Compound</td>
-<td><strong>6 + 4 − 3 + 2</strong> · four terms</td>
-<td><strong>12 + 5 − 3 + 4</strong> · introduce one double digit</td>
-<td><strong>14 + 5 − 3 + 8 − 2</strong> · five terms</td>
-</tr>
-<tr>
-<td>Priority</td>
-<td><strong>2 + 3 × 4</strong> · multiply first when brackets are absent</td>
-<td><strong>(2 + 4) × (6 − 3)</strong> · two small groups</td>
-<td><strong>3 × (2 + (4 − 1))</strong> · one nested group</td>
+<td>Finale · room 12</td>
+<td>Four to five hits per intact pilot against the shared boss. Give each phase a readable attack warning.</td>
 </tr>
 </tbody>
 </table></div>
-<h2 id="what-to-validate-before-adopting-it">What to validate before adopting it</h2>
+<p>For individual enemies, count the hits for each target separately by rounding up <strong>effective shield ÷ reference damage</strong>. For a shared boss, round up once on its full shield, then divide the hit count by the intact crew size used at spawn. Use shield values after the existing grade and squad scaling. For example, a future Grade 5 boss with <strong>1,920 effective shield</strong> takes 16 hits at the basic 120 damage, or 13 at Lv. 5’s 148. With four intact ships that gives a four-hit-per-pilot baseline. This is a worked target for shield tuning.</p>
+<p>Tune survival separately from shield size. Start by trying <strong>35% more time between enemy attacks</strong> in regular Math Tunnel fights. Apply the route’s existing timing modifier to that baseline. Include attack warning, simultaneous threats and recovery pickups in the test. Boss phase cadence gets its own pass using paced answers and occasional misses. Use the same settings for one human with autopilots and four human pilots, then compare how well each crew holds up.</p>
+<h3 id="boss-questions-and-other-modes">Boss questions and other modes</h3>
+<ul>
+<li><strong>Divorced Moon and Compounding Error</strong> can demonstrate special techniques in worked examples. Keep default Priority prompts within the chosen rank. Offer identities after their prerequisite on the advanced route.</li>
+<li><strong>Number Nerd</strong> can give the pilot enough information to reason out a choice. For example, “Which divides evenly by 2? 11, 13, 14.” The trivia can still flavour the delivery.</li>
+<li><strong>Elon</strong> can alternate plain-language remainders and missing-number sums on the default route. Examples are “Split 14 into groups of 4. How many are left?” and <strong>? + 3 = 8</strong>. An opted-in Lv. 3 or higher pilot in a future boss can work toward symbols such as <em>mod</em> and short equations. Basic Addition remains a valid way to fire in any phase.</li>
+<li><strong>Math Bomb</strong> uses three familiar short facts under its separate fuse. <strong>Campaign Fast Math</strong> uses small facts and its own scoring and short clock. <strong>Sprint boosts</strong> stay simple enough to remember while steering. <strong>Side Shooter</strong> keeps its own blaster. The standalone Fast Math tiers can keep their existing progression.</li>
+</ul>
+<h2 id="tuning-checks-before-adoption">Tuning checks before adoption</h2>
 <ol type="1">
-<li><strong>Check the generators.</strong> Sample every family and level. Verify the carry and borrow rules, exact quotients, safe intermediate totals, and that menu examples, answers, and review graphics agree.</li>
-<li><strong>Check the flight.</strong> Use the same six seeds and fixed answer delays of eight and twelve seconds. At eight seconds, a first target is to clear at least five of six all-left runs in each campaign with the human ship intact, before the five-minute limit. Repeat with a couple of scripted misses and inspect where the shield and time budgets fail. Check the right forks with faster pilots.</li>
-<li><strong>Check actual players.</strong> Use a math-only sample for late-primary learners and adults who find mental arithmetic difficult. See whether they can answer most Lv. 2 prompts after a short example, then observe whether slower adult pilots can finish the campaign using regular play. Compare errors, timeouts, ship survival, and whether the gate preview made the choice predictable.</li>
-<li><strong>Check independent loadouts.</strong> Take different gate choices in a two-client room. Verify that a pilot using basic Addition can still contribute real damage while teammates opt into harder questions and keep private prompts.</li>
+<li><strong>Check the generators.</strong> Sample every family and rank. Verify carry and borrow rules, exact quotients, safe intermediate totals, and that menu examples, answers and review graphics agree. Check the first examples and previous-rank mix separately.</li>
+<li><strong>Check gate paths.</strong> Walk the cap and four-gate path for all six starting families in the future campaign. Verify that unlocking, advancing and choosing Firepower give the same permanent +14, and that two clients can choose different ranks and keep private prompts. Check basic Addition at the final boss after the pilot has advanced its owned Addition to Lv. 5.</li>
+<li><strong>Check the flight.</strong> Use the same six seeds and fixed answer delays of eight and twelve seconds. At eight seconds, a first target is to clear at least five of six all-left runs in each current campaign with the human ship intact before the five-minute limit. Repeat with one skipped gate and a couple of scripted misses. Record time to first hit, hits landed, shield lost and the time budget for each fight. Check the pressure forks and pace of advanced math separately.</li>
+<li><strong>Check actual players.</strong> Use a math-only sample for late-primary learners and adults who find mental arithmetic difficult. See how often they can answer Lv. 2 prompts after a short example. Observe whether slower adult pilots can finish using regular play. Compare errors, timeouts, ship survival and whether the gate preview made the choice predictable.</li>
 </ol>
   </article>
-  <p><a href="WEAPON-SCALING.md">Markdown design proposal</a></p>
+  <p><a href="WEAPON-SCALING.md">Markdown design plan</a></p>
 </main>
 </body>
 </html>

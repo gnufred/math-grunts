@@ -1,6 +1,6 @@
 # Math progression
 
-The proposed revision for gentler questions and separate firepower is in the [weapon scaling proposal](docs/WEAPON-SCALING.md).
+The [five-rank weapon plan](docs/WEAPON-SCALING.md) sets the proposed question bounds, gate caps and damage targets for future combat tuning. The rules below describe the current game.
 
 ## What we took from school math
 
