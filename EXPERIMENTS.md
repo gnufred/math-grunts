@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Level 1 portrait launch in 31.1.1
+
+The gantry change first added the runner meshes, gait, renderer, and a special dialogue clock. It also introduced the campaign picker. Earth later reused the geometry module for its orbital models. The launch now uses the original portrait exchange and its regular flight hold.
+
+Chromium reached the Sprint in solo and opened the intake from shared English and French portraits in a local WebSocket room. Eight seeded run pairs matched the route plans and outcomes. The largest timed difference was 0.40 seconds in solo. The Pages bundle has no gantry assets or selectors.
+
 ## In-flight overlays in 31.1.0
 
 ### Escape menu

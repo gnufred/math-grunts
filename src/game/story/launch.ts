@@ -1,9 +1,6 @@
 import { line } from './exchange.ts';
 import type { Exchange } from './exchange.ts';
 
-export const LEVEL_ONE_BRIEFING = line('vesper', 'Recover the bank’s cargo. Get the crew out.',
-  'Récupérez le fret de la banque. Ramenez l’équipage.');
-
 export const launch: readonly Exchange[] = [
   job => [
     line('vesper', `We're here for the ${job.cargo}. The listing says the wreck is unoccupied.`,

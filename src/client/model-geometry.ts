@@ -44,8 +44,7 @@ const OCTAGON = [
   [0.31, -0.5], [-0.31, -0.5], [-0.5, -0.28], [-0.5, 0.28],
 ] as const;
 
-// A ring per height gives jackets and heads a fitted silhouette while leaving
-// the bevels as individual facets. The same geometry can be stretched for limbs.
+// Each height ring sets the width and depth while keeping individual bevel facets.
 export function shell(sections: readonly Section[]): BufferGeometry {
   const vertices = sections.flatMap(([height, width, depth]) =>
     OCTAGON.flatMap(([x, z]) => [x * width, height, z * depth]));

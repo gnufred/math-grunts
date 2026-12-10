@@ -3,7 +3,7 @@ import { CAMPAIGN_LEVELS } from '../shared/campaign.ts';
 import { primaryKey } from './control-guide.ts';
 import { t } from './locale.ts';
 
-export function levelLabel(level: number): string {
+function levelLabel(level: number): string {
   return t('campaign.level', { level });
 }
 

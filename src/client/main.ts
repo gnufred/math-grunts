@@ -320,7 +320,7 @@ function controlRoll(mode: SteeringMode): RollDirection {
 }
 
 function steeringActive(): boolean {
-  if (!document.hasFocus() || !state || state.paused || state.earthVictory || state.dialogue?.opening || !ui.canOpenGameMenu || ui.localModalOpen) return false;
+  if (!document.hasFocus() || !state || state.paused || state.earthVictory || !ui.canOpenGameMenu || ui.localModalOpen) return false;
   const { selfId, players } = state;
   return players.some(pilot => pilot.id === selfId && pilot.connected && pilotCanFly(pilot));
 }

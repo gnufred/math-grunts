@@ -9,13 +9,12 @@ import type {
 import type { GameInput } from '../shared/protocol.ts';
 import { includesMathTunnel } from '../shared/contract-format.ts';
 import type { ContractSelection } from '../shared/contract-format.ts';
-import { isEarthContract, LEVEL_ONE, LEVEL_ONE_OPENING_SECONDS } from '../shared/campaign.ts';
+import { isEarthContract } from '../shared/campaign.ts';
 import { EARTH_DEPARTURE_SECONDS } from '../shared/earth-victory.ts';
 import type { EarthVictoryView } from '../shared/earth-victory.ts';
 import { EARTH_BRIEFING, EARTH_STATION, EARTH_VICTORY, ELON_CHALLENGE } from './story/earth.ts';
 import { OrbitalField } from './earth/debris.ts';
 import { SALVAGE_POINTS } from '../shared/orbit-salvage.ts';
-import { LEVEL_ONE_BRIEFING } from './story/launch.ts';
 import { BOSS_INTRO_SECONDS, bossIntroHoldsRail, isMathBoss } from '../shared/boss-encounters.ts';
 import type { BossId, BossIntro } from '../shared/boss-encounters.ts';
 import { MAGNETIC_LENGTH, MAGNETIC_RESULTS_SECONDS, MAGNETIC_SHIP_RADIUS, magneticPoint } from '../shared/magnetic-track.ts';
@@ -82,7 +81,6 @@ interface Dialogue {
   index: number;
   waited: number;
   ready: Set<string>;
-  opening: boolean;
   autoAdvanceAfter?: number;
 }
 
@@ -209,7 +207,7 @@ export class GameSession {
     this.revision++;
     switch (input.type) {
       case 'drive': {
-        if (this.magneticRace || this.dialogue?.opening || this.earthVictory) break;
+        if (this.magneticRace || this.earthVictory) break;
         const x = clamp(input.x, -1, 1);
         const y = clamp(input.y, -1, 1);
         const length = Math.max(1, Math.hypot(x, y));
@@ -331,9 +329,8 @@ export class GameSession {
     const dialogue = this.dialogue;
     if (this.phase === 'dialogue' && dialogue) {
       this.revision++;
-      // Radio leaves steering live on the held rail. The crew boards their
-      // ships at the end of the opening, with launch formation intact.
-      if (!dialogue.opening && !victory) this.movePilots(delta);
+      // Radio holds the rail while pilots steer. The victory scene owns its formation.
+      if (!victory) this.movePilots(delta);
       dialogue.waited += delta;
       const autoAdvance = dialogue.autoAdvanceAfter !== undefined && dialogue.waited + 1e-8 >= dialogue.autoAdvanceAfter;
       if (this.dialogueReady() || autoAdvance) this.advanceDialogue();
@@ -732,11 +729,7 @@ export class GameSession {
       }
       const lines = next.beat === 'easter-egg' ? getEasterEgg(randomFor(this.course.seed, `easter-egg:${next.id}`)) :
         getExchange(next.beat, this.job, this.course.lastChoice, this.storyRandom);
-      // Draw the launch exchange so the same seed still picks the later story cards.
-      const opening = next.beat === 'launch' && this.contract.format === LEVEL_ONE.format;
-      this.beginDialogue(opening ? [LEVEL_ONE_BRIEFING] : lines, {
-        opening, autoAdvanceAfter: opening ? LEVEL_ONE_OPENING_SECONDS : TUNNEL_DIALOGUE_SECONDS,
-      });
+      this.beginDialogue(lines, TUNNEL_DIALOGUE_SECONDS);
       return;
     }
     if (next.kind === 'departure') {
@@ -895,13 +888,12 @@ export class GameSession {
     if (contacts && this.bombDrop && this.time > previousTime) this.collectBombPod(this.bombDrop, previousTime, contacts);
   }
 
-  private beginDialogue(lines: readonly StoryLine[],
-    { opening = false, autoAdvanceAfter }: { opening?: boolean; autoAdvanceAfter?: number } = {}): void {
+  private beginDialogue(lines: readonly StoryLine[], autoAdvanceAfter?: number): void {
     this.phase = 'dialogue';
     this.retireUnfiredShots();
     this.dialogue = {
       id: ++this.serial, lines,
-      index: 0, waited: 0, ready: new Set(), opening, autoAdvanceAfter,
+      index: 0, waited: 0, ready: new Set(), autoAdvanceAfter,
     };
   }
 
@@ -927,12 +919,11 @@ export class GameSession {
 
   private dialogueFor(id: string): DialogueView | null {
     if (!this.dialogue) return null;
-    const { lines, index, ready, opening, waited } = this.dialogue;
+    const { lines, index, ready } = this.dialogue;
     const readers = this.crew.connected();
     return {
       ...lines[index], id: this.dialogue.id, index, length: lines.length,
       ready: readers.filter(player => ready.has(player.id)).length, total: readers.length, advanced: ready.has(id),
-      ...(opening ? { opening: { level: LEVEL_ONE.number, age: waited, duration: LEVEL_ONE_OPENING_SECONDS } } : {}),
     };
   }
 

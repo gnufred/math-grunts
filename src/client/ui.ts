@@ -42,7 +42,7 @@ import {
 } from './locale.ts';
 import { escapeHtml } from './dom.ts';
 import { renderRunDebrief, runDebriefMarkup } from './run-debrief.ts';
-import { campaignMarkup, levelLabel } from './campaign.ts';
+import { campaignMarkup } from './campaign.ts';
 
 export interface UiActions {
   action: (name: string, value?: string) => void;
@@ -519,10 +519,9 @@ export class CockpitUI {
     if (state && bomb?.pilotId === state.selfId && !previous?.bombChallenge) this.clearPickup();
     this.state = state;
     const phase = state?.phase ?? 'bay';
-    const opening = state?.dialogue?.opening;
     const victory = Boolean(state?.earthVictory);
     let view = phase === 'lobby' ? 'lobby' : 'bay';
-    if (phase === 'flying' || phase === 'dialogue') view = opening ? 'opening' : victory ? 'victory' : 'flight';
+    if (phase === 'flying' || phase === 'dialogue') view = victory ? 'victory' : 'flight';
     if (phase === 'won' || phase === 'lost') view = 'result';
     if (showingBreakup && !victory) view = 'wreck';
     this.root.dataset.view = view;
@@ -564,7 +563,7 @@ export class CockpitUI {
     this.math.render(question, self?.inSpacesuit ?? false, self?.weapons, state?.fastMath ? state.fastMathTier : undefined, Boolean(bomber));
     this.get('bomb-hold').hidden = !bomber;
     if (bomber) this.setText('bomb-hold-speaker', t('bomb.heldBy', { name: PILOTS[bomber.pilot].name }));
-    this.renderDialogue(view === 'flight' || view === 'opening' || victory ? state : null);
+    this.renderDialogue(view === 'flight' || victory ? state : null);
     this.renderMathReview(showingBreakup || state?.bossIntro || bomb ? null : state);
     this.renderBossIntro(view === 'flight' ? state : null);
     const resultPanel = this.get('result');
@@ -578,9 +577,6 @@ export class CockpitUI {
     this.modeRecapHud.render(view === 'flight' ? state : null);
     if (revealResult) resultPanel.focus({ preventScroll: true });
     if (wasPaused && !state?.paused && view === 'flight') this.restoreFlightFocus();
-    if (previous?.dialogue?.opening && view === 'flight' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      this.get('world').animate([{ opacity: 0.42 }, { opacity: 1 }], { duration: 230, easing: 'ease-out' });
-    }
   }
 
   private placeCrewReaction(inFlight: boolean, inWipeDebrief: boolean): void {
@@ -841,29 +837,25 @@ export class CockpitUI {
       this.dialogueId = null;
       return;
     }
-    const opening = dialogue.opening;
     const victory = Boolean(state.earthVictory);
     const newCard = this.dialogueId !== dialogue.id;
     if (newCard) {
       this.dialogueId = dialogue.id;
       const pilot = PILOTS[dialogue.speaker];
-      box.dataset.opening = String(Boolean(opening));
       box.dataset.victory = String(victory);
-      box.setAttribute('aria-label', t(opening ? 'campaign.briefing' : 'comms.ariaLabel'));
       box.style.setProperty('--speaker', dialogue.voice ? '#ff9988' : pilot.color);
       const portrait = this.get('talk-portrait', HTMLImageElement);
-      portrait.hidden = Boolean(opening) || victory || Boolean(dialogue.voice);
+      portrait.hidden = victory || Boolean(dialogue.voice);
       if (!portrait.hidden) portrait.src = portraitUrl(dialogue.speaker);
-      this.get('talk-speaker').textContent = opening ? `${levelLabel(opening.level)} · ${t('campaign.salvage')}` :
-        dialogue.voice ? t(BOSS_NAME_KEYS[dialogue.voice]) : pilot.name;
+      this.get('talk-speaker').textContent = dialogue.voice ? t(BOSS_NAME_KEYS[dialogue.voice]) : pilot.name;
       this.get('talk-line').textContent = storyText(dialogue);
     }
     const button = this.get('talk-advance', HTMLButtonElement);
     button.disabled = dialogue.advanced;
     const text = dialogue.advanced ? t('comms.readyCount', { ready: dialogue.ready, total: dialogue.total }) :
-      `${t(opening ? 'campaign.skip' : 'common.continue')} ${primaryKey('continue')}`;
+      `${t('common.continue')} ${primaryKey('continue')}`;
     if (button.innerHTML !== text) button.innerHTML = text;
-    if (newCard && (opening || state.track.orbit) && !dialogue.advanced && !this.flightFocusBlocked()) {
+    if (newCard && state.track.orbit && !dialogue.advanced && !this.flightFocusBlocked()) {
       button.focus({ preventScroll: true });
     }
   }

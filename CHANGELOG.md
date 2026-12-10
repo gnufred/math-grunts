@@ -2,6 +2,10 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 31.1.1
+
+- Restore the crew portrait briefing at the start of Level 1. Remove the animated gantry opening and its character models.
+
 ## 31.1.0
 
 - Navigate the in-flight Escape menu with Up and Down or Tab and Shift+Tab. Use Enter or Space to activate the focused option.

@@ -12,7 +12,7 @@ A sentient toilet is shooting at your salvage ship. Your cannon needs the answer
 
 ## Your first run
 
-1. Choose **Level 1 · Salvage Run**, pick a pilot, and select **Start run**. Watch the crew cross the gantry or press **Space** to skip. The level starts at the intake, then sends you into Magnetic Sprint and Seizure Gallery.
+1. Choose **Level 1 · Salvage Run**, pick a pilot, and select **Start run**. Press **Space** to advance the crew briefing. Fly through the intake into Magnetic Sprint and Seizure Gallery.
 2. Steer with the arrow keys. In the Sprint, hold **W** to boost or **S** to brake. In the Gallery, hold **Space** to fire.
 3. In the Math Tunnel, type your answer and press **Space** to fire. **Space** also advances crew dialogue. Steer left at a junction for an easier passage or right for a tougher one.
 4. Fly left or right at an upgrade stop to add a weapon or raise its level. Stay centered to skip. Collect cyan orbs to repair your shield.
@@ -76,7 +76,7 @@ Each pilot can choose **English** or **Français** from **Language** in the laun
 
 Autopilots steer, answer, shoot, and race alongside you. Each draws a competency rating from 1 to 5 per run, affecting reaction time, accuracy, and handling. Look for the rating by the pilot’s name. The human squad leader controls routes and shared pause. Level 1 tracks one best time per browser across solo and room runs.
 
-In Level 1 and Math Challenges, defeat the Divorced Moon and reach the salvage exit with at least one intact ship. The stopwatch runs during active flight, with a five-minute cutoff for the contract. The Level 1 briefing finishes automatically or once every connected pilot selects **Skip intro**. Story conversations hold the clock, enemies, and pickups while you can still steer. The shared line advances when each connected human selects **Continue** or after 18 seconds. If you reconnect, you see the current line, and the room remembers any **Continue** it accepted for that line. When a ship is lost, a crewmate reacts over the radio.
+In Level 1 and Math Challenges, defeat the Divorced Moon and reach the salvage exit with at least one intact ship. The stopwatch runs during active flight, with a five-minute cutoff for the contract. Story conversations hold the clock, enemies, and pickups while you can still steer. The shared line advances when each connected human selects **Continue** or after 18 seconds. If you reconnect, you see the current line, and the room remembers any **Continue** it accepted for that line. When a ship is lost, a crewmate reacts over the radio.
 
 | Flight mode | How to play |
 |---|---|

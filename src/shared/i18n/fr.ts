@@ -117,8 +117,6 @@ export const fr = {
   'campaign.level': 'Niveau {level}',
   'campaign.salvage': 'Récupération',
   'campaign.upcoming': 'À venir',
-  'campaign.briefing': 'Objectif de mission',
-  'campaign.skip': 'Passer l’intro',
   'contract.race': 'Course',
   'contract.sideShooter': 'Tir latéral',
   'debrief.details': 'Détails de la partie',

@@ -16,42 +16,40 @@
 }
 .campaign-upcoming .campaign-number { color: var(--paper); }
 
-.cockpit:is([data-view="opening"], [data-view="victory"]) .screen-tone {
+.cockpit[data-view="victory"] .screen-tone {
   background: linear-gradient(0deg, #130f19dc, transparent 33%, transparent 76%, #15111a9c);
 }
-.dialogue:is([data-opening="true"], [data-victory="true"]) {
+.dialogue[data-victory="true"] {
   grid-template-columns: minmax(0, 1fr); bottom: max(20px, 5%); inset-inline: var(--edge);
   transform: none; width: auto; max-width: 720px; margin-inline: auto;
-  border: 0; border-top: 2px solid #d3ef8370;
+  border: 0; border-top: 2px solid var(--speaker);
   background: #16121ce8;
 }
-.dialogue:is([data-opening="true"], [data-victory="true"]) .talk-content {
+.dialogue[data-victory="true"] .talk-content {
   display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: end;
   gap: 6px 16px; padding: 14px 16px;
 }
-.dialogue:is([data-opening="true"], [data-victory="true"]) .talk-header { grid-column: 1 / -1; }
-.dialogue:is([data-opening="true"], [data-victory="true"]) .talk-header strong {
-  color: var(--lime); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase;
+.dialogue[data-victory="true"] .talk-header { grid-column: 1 / -1; }
+.dialogue[data-victory="true"] .talk-header strong {
+  color: var(--speaker); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase;
 }
-.dialogue:is([data-opening="true"], [data-victory="true"]) .talk-content p {
+.dialogue[data-victory="true"] .talk-content p {
   color: var(--paper); font-size: clamp(1.06rem, 3vw, 1.48rem); font-weight: 720; line-height: 1.2;
   text-wrap: pretty; align-self: center;
 }
-.dialogue:is([data-opening="true"], [data-victory="true"]) .talk-content button { margin: 0; white-space: nowrap; }
+.dialogue[data-victory="true"] .talk-content button { margin: 0; white-space: nowrap; }
 
 @media (max-width: 530px) {
   .campaign-upcoming { padding: 8px 9px; }
   .campaign-play { font-size: .79rem; }
-  .dialogue:is([data-opening="true"], [data-victory="true"]) .talk-content { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 12px; }
-  .dialogue:is([data-opening="true"], [data-victory="true"]) .talk-content button { justify-self: end; }
+  .dialogue[data-victory="true"] .talk-content { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 12px; }
+  .dialogue[data-victory="true"] .talk-content button { justify-self: end; }
 }
 
 @media (pointer: coarse) {
-  .dialogue:is([data-opening="true"], [data-victory="true"]) .talk-content button kbd { display: none; }
+  .dialogue[data-victory="true"] .talk-content button kbd { display: none; }
 }
 
-.dialogue[data-victory="true"] { border-top-color: var(--speaker); }
-.dialogue[data-victory="true"] .talk-header strong { color: var(--speaker); }
 .mode-card[data-value="earth-orbit"] { background: #b2e8ef; border-color: #b2e8ef; color: #172a33; }
 .mode-card[data-value="earth-orbit"]:hover { background: #dcf7fa; }
 .score-salvage { color: #ffce75; }

@@ -6,7 +6,7 @@ To make Up dive and Down climb, enable **Invert vertical controls** on the **Mat
 
 ## Keyboard behavior
 
-- Press **Space** or choose **Skip intro** to skip the on-foot Level 1 briefing. Co-op moves into the intake when everyone skips or the brief animation ends.
+- Use **Space** or **Enter** to advance the Level 1 portrait briefing into the intake.
 - In the Math Tunnel, steering and roll stay available while a portrait, answer field, or worked answer is open. Enter an integer in each answer field. The forward and backward focus shortcuts stay within the fields while a problem is open.
 - Submit and Continue are separate presses. If a submission opens a worked answer, read the steps and use Continue to return to the weapon. In co-op, each pilot dismisses their own worked answer and readies the shared crew portrait.
 - In **Level 2**, press **Space** or **Enter** to acknowledge each story card. The flight clock holds until all connected pilots are ready.

@@ -10,7 +10,6 @@ import type { NumberTarget } from './number-target.ts';
 import type { ContractSelection } from './contract-format.ts';
 import type { OrbitSalvage } from './orbit-salvage.ts';
 import type { EarthVictoryView } from './earth-victory.ts';
-import type { OpeningView } from './campaign.ts';
 import type { EquippedWeapon, WeaponKind, WeaponLevel, WeaponLoadout } from './weapons.ts';
 import type { BombBlast, BombChallengeView, BombDrop, BombPickup } from './math-bomb.ts';
 
@@ -147,7 +146,6 @@ export interface DialogueView extends Omit<StoryLine, 'textFr'> {
   ready: number;
   total: number;
   advanced: boolean;
-  opening?: OpeningView;
 }
 
 export interface PickupView {
