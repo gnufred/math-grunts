@@ -2,6 +2,12 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 36.0.0
+
+- Fly through the Customs Serpent’s rotating opening in Level 2’s Air Sprint. Clipping the coil costs speed, and a shield orb follows the opening on the far side.
+- Preview the Serpent and its gate in the Level 2 Junk Yard.
+- Use room protocol 41 for the shared Sprint boss layout.
+
 ## 35.0.0
 
 - Fight the Recall Relay in Level 2’s Orbital Crossfire. Amber lane warnings show the gaps in its slow missile spreads. Its salvos tighten below half shield.

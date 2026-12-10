@@ -214,7 +214,8 @@ void test('defeating Elon on the pressure route holds course time through the ex
   assert.equal(result.time, defeat.time);
   assert.equal(report.score.rooms.at(-2)?.grade, 5);
   const bosses = report.waypoints.filter(entry => entry.kind === 'boss');
-  assert.deepEqual(bosses.map(entry => entry.boss), ['spider', 'recall-relay', 'number-nerd', 'array-marshal', 'elon']);
+  assert.deepEqual(bosses.map(entry => entry.boss), ['gate-snake', 'recall-relay', 'number-nerd', 'array-marshal', 'elon']);
+  assert.equal(bosses[0].resolution?.outcome, 'passed');
   assert.ok(bosses[1].resolution);
   for (const boss of bosses.slice(-3)) assert.equal(boss.resolution?.outcome, 'defeated');
 });

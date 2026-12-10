@@ -3,8 +3,8 @@ import type { Difficulty } from './model.ts';
 import type { RoomConnections } from './flight-path.ts';
 import { hullRadius, pilotHull, ROLL_GATE_HULL } from './ship-roll.ts';
 import type { RollDirection } from './ship-roll.ts';
+import type { SprintBoss } from './sprint-boss.ts';
 import type { SprintMathCue, SprintMathGate } from './sprint-math.ts';
-import type { SprintSpider } from './sprint-spider.ts';
 
 export const MAGNETIC_CENTER_Y = 1.55;
 export const MAGNETIC_RADIUS = 7.25;
@@ -27,7 +27,7 @@ export interface MagneticLayout {
   readonly bends: readonly MagneticBend[];
   readonly obstacles: readonly MagneticObstacle[];
   readonly mathGates: readonly SprintMathGate[];
-  readonly spider?: SprintSpider;
+  readonly boss?: SprintBoss;
 }
 
 export interface MagneticSection extends MagneticLayout {
@@ -102,6 +102,10 @@ export function magneticSlotHullArc(roll: number, inSpacesuit = false): number {
 
 export function magneticProgress(distance: number): number {
   return clamp((distance - MAGNETIC_START) / (MAGNETIC_FINISH - MAGNETIC_START), 0, 1);
+}
+
+export function magneticTurnRate(speed: number): number {
+  return 3.03 - 0.025 * speed;
 }
 
 function smooth(value: number): number {

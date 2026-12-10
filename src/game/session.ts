@@ -18,7 +18,7 @@ import { SALVAGE_POINTS } from '../shared/orbit-salvage.ts';
 import { BOSS_INTRO_SECONDS, bossIntroHoldsRail, isGalleryBoss, isMathBoss } from '../shared/boss-encounters.ts';
 import type { BossId, BossIntro } from '../shared/boss-encounters.ts';
 import { MAGNETIC_LENGTH, MAGNETIC_RESULTS_SECONDS, MAGNETIC_SHIP_RADIUS, magneticPoint } from '../shared/magnetic-track.ts';
-import { SPIDER_CELL_ID } from '../shared/sprint-spider.ts';
+import { SPRINT_BOSS_CELL_ID } from '../shared/sprint-boss.ts';
 import { targetRoll } from '../shared/ship-roll.ts';
 import { JUNCTION_SECONDS, trackDistance } from '../shared/flight-path.ts';
 import type { RoomConnections } from '../shared/flight-path.ts';
@@ -472,12 +472,12 @@ export class GameSession {
         this.damagePilot(pilot, MAX_SHIELD, 'mine', {}, section.startAt + age);
         return pilot.inSpacesuit;
       },
-      (id, age) => {
+      (id, age, distance, angle) => {
         const pilot = this.crew.get(id);
-        const cell = section.spider?.cell;
-        if (!pilot?.shield || !cell) return;
-        const { x, y } = magneticPoint(cell.angle, MAGNETIC_SHIP_RADIUS);
-        this.restoreShield(pilot, SPIDER_CELL_ID, section.startAt + age, { x, y: y - FLIGHT_CENTER_Y, station: section.station + cell.distance });
+        if (!pilot?.shield) return;
+        const { x, y } = magneticPoint(angle, MAGNETIC_SHIP_RADIUS);
+        this.restoreShield(pilot, SPRINT_BOSS_CELL_ID, section.startAt + age,
+          { x, y: y - FLIGHT_CENTER_Y, station: section.station + distance });
       });
     this.time = Math.min(end, this.time + spent);
     const reachedFinish = phase !== 'regroup' && race.phase === 'regroup';
@@ -801,17 +801,19 @@ export class GameSession {
     this.retireUnfiredShots();
     this.debris = [];
     const pilots = this.crew.flight;
-    this.magneticRace = new MagneticRace(pilots, section.obstacles, section.spider, (progress, age) => {
+    const boss = section.boss?.kind;
+    this.magneticRace = new MagneticRace(pilots, section.obstacles, section.boss, (progress, age) => {
+      if (!boss) return;
       const time = section.startAt + age;
-      if (progress === 'reached') this.journal.reachBoss('spider', time, this.course.grade);
-      else this.journal.resolveBoss('spider', 'passed', time);
+      if (progress === 'reached') this.journal.reachBoss(boss, time, this.course.grade);
+      else this.journal.resolveBoss(boss, 'passed', time);
     }, math, section.connections?.toNext);
     for (const pilot of pilots) {
       releasePilotInput(pilot);
       pilot.controller?.resetIntent();
       pilot.collectedOrbs.clear();
     }
-    if (section.spider) this.announceBoss('spider', this.time);
+    if (boss) this.announceBoss(boss, this.time);
   }
 
   private beginMathCombat(next: CombatStep): void {

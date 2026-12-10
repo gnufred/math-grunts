@@ -1,5 +1,6 @@
 import { Group } from 'three';
 import { BossHull } from '../client/boss-meshes.ts';
+import { GateSnakeMesh } from '../client/earth/gate-snake-mesh.ts';
 import { RecallMissile } from '../client/earth/missile.ts';
 import { OrbitalPatrol, stationModel } from '../client/earth/orbit-models.ts';
 import { enemyMesh } from '../client/meshes.ts';
@@ -8,7 +9,7 @@ import { shipMesh } from '../client/ships/models.ts';
 import { SprintPropulsion } from '../client/sprint-propulsion.ts';
 import { SprintSpiderMesh } from '../client/sprint-spider-mesh.ts';
 import { EnemyCharge } from '../client/weapon-effects.ts';
-import { planSprintSpider } from '../game/sprint-layouts.ts';
+import { planGateSnake, planSprintSpider } from '../game/sprint-layouts.ts';
 import { seededRandom } from '../game/random.ts';
 import { enemyFlightOffset } from '../shared/enemy-flight.ts';
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
@@ -142,6 +143,18 @@ function spiderPreview(): Preview {
   };
 }
 
+function gateSnakePreview(): Preview {
+  const plan = planGateSnake(2, seededRandom(42));
+  const hull = new GateSnakeMesh({ ...plan, initialAngle: -0.31 });
+  const rig = new Group().add(hull);
+  rig.rotation.y = Math.PI;
+  return {
+    rig,
+    body: hull.body,
+    draw(clip, time) { hull.draw(plan.distance, time, false, { guidance: false, showCell: clip === 'gateOrb' }); },
+  };
+}
+
 function repoClampPreview(): Preview {
   const hull = new RepoClampMesh('ginger');
   const rig = new Group().add(hull);
@@ -166,6 +179,7 @@ export function previewExhibit({ subject }: Exhibit): Preview {
     case 'patrol':
     case 'boss': return enemyPreview(subject.enemy);
     case 'spider': return spiderPreview();
+    case 'gate-snake': return gateSnakePreview();
     case 'repo-clamp': return repoClampPreview();
     case 'iss': {
       const body = stationModel();

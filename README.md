@@ -40,7 +40,7 @@ Standalone Race and Side Shooter start at grade 1 and raise the difficulty by on
 
 First & Final wants a cut of a runaway satellite fleet. Start at grade 2 with Addition at level 3. Choose **Clear Orbit** or the **Junk Belt** at three junctions. The upper grade adds denser wreckage and mines. Fly close to gold tags for 24 base points per piece. The first ship there claims the piece for the squad. Blue orbs still repair shields.
 
-Steer past the Spider in the air corridor. In Orbital Crossfire, slip through the Recall Relay’s slow missile spreads while firing your blaster. After the ISS flyby, choose the correct number fact to shoot Number Nerd. The Array Marshal fights with rotating solar panels and missiles, then Elon and his Grok drones bring remainders and one-variable equations into the last fight. The last hit stops the timer and starts a short crew flyout before the debrief.
+Watch for the Customs Serpent’s lit opening in the Air Sprint and steer with it as the coil rotates. In Orbital Crossfire, slip through the Recall Relay’s slow missile spreads while firing your blaster. After the ISS flyby, choose the correct number fact to shoot Number Nerd. The Array Marshal fights with rotating solar panels and missiles, then Elon and his Grok drones bring remainders and one-variable equations into the last fight. The last hit stops the timer and starts a short crew flyout before the debrief.
 
 The runaway fleet and the boss fight are fictional satire. The premise draws on the plan for up to a million orbital data centers and ESA's tracking of real debris. [Starmind plan](https://spaceflightnow.com/2026/11/26/fcc-green-lights-spacexs-plan-to-launch-1-million-starmind-data-center-satellites/) · [ESA space environment report](https://www.esa.int/articles/esa-space-environment-report-2026)
 
@@ -99,6 +99,7 @@ If you lose your connection, your autopilot takes over while the others keep fly
 | **Foreclosure Tug** | Aim the regular blaster at the tug in the Seizure Gallery. It fires volleys across several heights, vents a shield cell at half health, and can be destroyed before the 18-second pass ends. |
 | **Recall Relay** | This disposal station in Level 2 marks its firing lanes in amber before launching slow missiles. Fly through the open gap. Its next barrages get tighter and more frequent below half shield, and its casing vents a shield orb. |
 | **Lien Spider** | Orbit past eight moving claws in the Magnetic Sprint. A claw strike costs speed. A blue cell lands on the wall past the spider, and the first finisher still sets the standings. |
+| **Customs Serpent** | A stationary coil blocks the wall in Level 2’s Air Sprint. Find the lit opening from a distance and stay with it through the gate. Hitting the coil slows your ship. A shield orb follows the opening on the far side. |
 | **The Divorced Moon** | Break the last boss's split hull in the Math Tunnel. Priority level 2 or 3 introduces the difference of squares here. |
 
 Keep flying while the Write-Off Warden and Compounding Error enter. Their guns and math prompts go live after the reveal. The Divorced Moon gets a held reveal, and the Gallery and Sprint calls play over live flight. The crew draws a bilingual line for each encounter.
@@ -109,7 +110,7 @@ A destroyed ship ejects its pilot while a human or automated teammate still has 
 
 - **Math Tunnel.** Your suit is invincible. Correct answers, Math Bombs, and bomb backblast deal 25% of normal damage. Enemies fire at the crew's remaining ships.
 - **Seizure Gallery.** The suit's laser deals 25% damage. A brief grace period lets you clear the wreck, then a single damaging hit disables the suit.
-- **Magnetic Sprint.** Orbit, roll, and take math boosts in the suit. Plates and Spider claws cost speed, and mines can disable the suit.
+- **Magnetic Sprint.** Orbit, roll, and take math boosts in the suit. Plates and boss collisions cost speed, and mines can disable the suit.
 
 The crew wipes when its last piloted ship is lost. With one ship, its breakup leads straight to the debrief.
 

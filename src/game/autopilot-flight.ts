@@ -1,5 +1,6 @@
 import { FORWARD_SPEED, trackDistance, trackSpeed } from '../shared/flight-path.ts';
-import { angleBetween } from '../shared/magnetic-track.ts';
+import { GATE_SNAKE_NOTICE_DISTANCE, gateSnakeIntercept } from '../shared/gate-snake.ts';
+import { angleBetween, magneticTurnRate } from '../shared/magnetic-track.ts';
 import type { MagneticControls, MagneticObstacle } from '../shared/magnetic-track.ts';
 import { clamp, MAX_SHIELD, REPO_CLAMP_KIND } from '../shared/model.ts';
 import type { DebrisView, PilotId, PlayerView, Snapshot, Steering } from '../shared/model.ts';
@@ -8,6 +9,7 @@ import type { FlightControls } from '../shared/protocol.ts';
 import { RECALL_LANES, RECALL_MISSILE_REACH, RECALL_MISSILE_SPEED, recallMissileAltitude } from '../shared/recall-relay.ts';
 import { shieldOrbPosition } from '../shared/shield-orbs.ts';
 import type { SideBoltView } from '../shared/side-shooter.ts';
+import { sprintBossCellDistance } from '../shared/sprint-boss.ts';
 import { spiderLegAngle } from '../shared/sprint-spider.ts';
 import { trackLandmarks } from '../shared/track-layout.ts';
 import { constrainToOrbit, constrainToTunnel } from './collision.ts';
@@ -126,11 +128,18 @@ export function sprintAutopilot(state: Snapshot, pilot: PlayerView, profile: Fli
   if (!race || !racer || !track || race.phase !== 'racing') return { turn: 0 };
   const nativeAngle = FORMATION[pilot.pilot].angle;
   const look = racer.speed * profile.lookAhead;
+  const boss = track.boss;
+  if (boss?.kind === 'gate-snake' && equationAngle === undefined && racer.distance < sprintBossCellDistance(boss) &&
+      boss.distance - racer.distance < Math.min(GATE_SNAKE_NOTICE_DISTANCE, Math.max(72, look))) {
+    const opening = gateSnakeIntercept(boss, race.elapsed, racer.distance, racer.speed);
+    const followRotation = boss.radiansPerSecond / magneticTurnRate(racer.speed);
+    return { turn: clamp(angleBetween(racer.angle, opening) * (2 + profile.steeringGain) + followRotation, -1, 1) };
+  }
   const approaching = ({ distance }: MagneticObstacle) => distance >= racer.distance - 2 && distance - racer.distance < look;
-  const legs: MagneticObstacle[] = track.spider?.legs.filter(approaching).map(leg => ({
+  const legs: MagneticObstacle[] = (boss?.kind === 'spider' ? boss.legs : []).filter(approaching).map(leg => ({
     distance: leg.distance, halfArc: leg.halfArc,
     angle: spiderLegAngle(leg, race.elapsed + (leg.distance - racer.distance) / Math.max(20, racer.speed)),
-  })) ?? [];
+  }));
   const hazards = [...track.obstacles.filter(approaching), ...legs].sort((a, b) => a.distance - b.distance);
   const next = hazards.at(0);
   const slot = next?.slotHalfArc !== undefined && profile.lookAhead >= 1.7 && equationAngle === undefined &&

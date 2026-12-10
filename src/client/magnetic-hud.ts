@@ -1,8 +1,11 @@
+import { GATE_SNAKE_HALF_DEPTH, GATE_SNAKE_NOTICE_DISTANCE, gateSnakeIntercept } from '../shared/gate-snake.ts';
+import type { GateSnake } from '../shared/gate-snake.ts';
 import {
   angleBetween, MAGNETIC_CRUISE_SPEED, MAGNETIC_ENTRY_SECONDS, MAGNETIC_PLATE_HALF_DEPTH,
   magneticProgress, magneticSlotHullArc,
 } from '../shared/magnetic-track.ts';
 import type { MagneticRacerView } from '../shared/magnetic-track.ts';
+import { sprintBossCellDistance } from '../shared/sprint-boss.ts';
 import { SPRINT_MATH_ACCENT, sprintMathLane } from '../shared/sprint-math.ts';
 import type { SprintMathCue } from '../shared/sprint-math.ts';
 import { pilotHull, ROLL_GATE_HULL } from '../shared/ship-roll.ts';
@@ -26,7 +29,7 @@ export const magneticHudMarkup = `
     <p class="magnetic-math" id="magnetic-math" role="status" hidden><span id="magnetic-math-label"></span><b id="magnetic-math-detail"></b></p>
     <ul class="magnetic-math-lanes" id="magnetic-math-lanes" aria-label="${t('sprintMath.lanes')}" hidden></ul>
     <p class="magnetic-slot" id="magnetic-slot" hidden></p>
-    <p class="magnetic-slot" id="magnetic-spider" hidden></p>
+    <p class="magnetic-slot" id="magnetic-boss" hidden></p>
   </section>`;
 
 export class MagneticHud {
@@ -62,7 +65,7 @@ export class MagneticHud {
     const inSpacesuit = state.players.some(player => player.id === state.selfId && player.inSpacesuit);
     this.showMath(state, me, race.mathCue);
     this.showSlot(state, entry ? undefined : me, inSpacesuit);
-    this.showSpider(state, entry ? undefined : me?.distance, inSpacesuit);
+    this.showBoss(state, entry ? undefined : me, race.elapsed, inSpacesuit);
     const meter = this.get('magnetic-progress');
     meter.style.setProperty('--magnetic-progress', String(progress));
     meter.setAttribute('aria-valuenow', String(Math.floor(progress * 100)));
@@ -111,23 +114,47 @@ export class MagneticHud {
 
   private impactLabel(state: Snapshot): string {
     const hit = state.events.findLast(event => event.type === 'race-impact' && event.targetId === state.selfId);
-    return t(hit?.boss === 'spider' ? 'boss.spiderStrike' : 'sprint.impact');
+    if (hit?.boss === 'spider') return t('boss.spiderStrike');
+    if (hit?.boss === 'gate-snake') return t('boss.gateSnakeStrike');
+    return t('sprint.impact');
   }
 
-  private showSpider(state: Snapshot, distance: number | undefined, inSpacesuit: boolean): void {
-    const spider = state.track.magneticSections?.at(-1)?.spider;
-    const start = spider?.legs.at(0);
-    const end = spider?.legs.at(-1);
-    const label = this.get('magnetic-spider');
+  private showBoss(state: Snapshot, racer: MagneticRacerView | undefined, elapsed: number, inSpacesuit: boolean): void {
+    const boss = state.track.magneticSections?.at(-1)?.boss;
+    const label = this.get('magnetic-boss');
     label.hidden = true;
-    if (!spider || !start || !end || distance === undefined) return;
+    if (!boss || !racer) return;
+    if (boss.kind === 'gate-snake') {
+      this.showGateSnake(label, boss, racer, elapsed, inSpacesuit);
+      return;
+    }
+    const { distance } = racer;
+    const start = boss.legs.at(0);
+    const end = boss.legs.at(-1);
+    if (!start || !end) return;
     if (distance > start.distance - 50 && distance < end.distance + 1.5) {
       label.hidden = false;
-      this.text('magnetic-spider', t('boss.spiderClaws'));
-    } else if (!inSpacesuit && distance >= end.distance + 1.5 && distance < spider.cell.distance + 1.1) {
+      this.text('magnetic-boss', t('boss.spiderClaws'));
+    } else if (!inSpacesuit && distance >= end.distance + 1.5 && distance < boss.cell.distance + 1.1) {
       label.hidden = false;
-      this.text('magnetic-spider', t('boss.spiderCell'));
+      this.text('magnetic-boss', t('boss.spiderCell'));
     }
+  }
+
+  private showGateSnake(label: HTMLElement, snake: GateSnake, racer: MagneticRacerView, elapsed: number, inSpacesuit: boolean): void {
+    const ahead = snake.distance - racer.distance;
+    const clearDepth = GATE_SNAKE_HALF_DEPTH + pilotHull(inSpacesuit, ROLL_GATE_HULL).z;
+    if (ahead > GATE_SNAKE_NOTICE_DISTANCE || (ahead < -clearDepth && (inSpacesuit || racer.distance > sprintBossCellDistance(snake)))) return;
+    label.hidden = false;
+    if (ahead < -clearDepth) {
+      this.text('magnetic-boss', t('boss.gateSnakeCell'));
+      return;
+    }
+    const offset = angleBetween(racer.angle, gateSnakeIntercept(snake, elapsed, racer.distance, racer.speed));
+    const fits = Math.abs(offset) + magneticSlotHullArc(racer.roll, inSpacesuit) < snake.gapHalfArc;
+    const hint = ahead > 64 ? 'boss.gateSnakeAhead' : fits ? 'boss.gateSnakeAligned' :
+      offset < 0 ? 'boss.gateSnakeLeft' : 'boss.gateSnakeRight';
+    this.text('magnetic-boss', t(hint));
   }
 
   private showSlot(state: Snapshot, racer: { angle: number; distance: number; roll: number } | undefined, inSpacesuit: boolean): void {

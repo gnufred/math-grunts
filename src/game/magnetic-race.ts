@@ -1,7 +1,10 @@
+import type { SprintBossKind } from '../shared/boss-encounters.ts';
 import { FORWARD_SPEED } from '../shared/flight-path.ts';
+import { GATE_SNAKE_HALF_DEPTH, gateSnakeAngle } from '../shared/gate-snake.ts';
+import type { GateSnake } from '../shared/gate-snake.ts';
 import {
   angleBetween, MAGNETIC_CRUISE_SPEED, MAGNETIC_ENTRY_SECONDS, MAGNETIC_FINISH, MAGNETIC_LENGTH, MAGNETIC_PLATE_HALF_DEPTH,
-  MAGNETIC_RESULTS_SECONDS, MAGNETIC_SHIP_RADIUS, MAGNETIC_START, magneticPlateArcs, magneticSlotHullArc,
+  MAGNETIC_RESULTS_SECONDS, MAGNETIC_SHIP_RADIUS, MAGNETIC_START, magneticPlateArcs, magneticSlotHullArc, magneticTurnRate,
 } from '../shared/magnetic-track.ts';
 import type {
   MagneticControls, MagneticObstacle, MagneticRacerView, MagneticRaceView, MagneticStanding,
@@ -11,10 +14,12 @@ import type { PlayerView } from '../shared/model.ts';
 import { MINE_RADIUS } from '../shared/obstacles.ts';
 import { advanceRoll, FLIGHT_HULL, hullRadius, pilotHull, ROLL_GATE_HULL, sweptHull } from '../shared/ship-roll.ts';
 import type { RollDirection } from '../shared/ship-roll.ts';
+import { sprintBossCellAngle, sprintBossCellDistance, sprintBossSpan } from '../shared/sprint-boss.ts';
+import type { SprintBoss } from '../shared/sprint-boss.ts';
 import { SPRINT_MATH_SECONDS, SPRINT_MATH_SPEED, sprintMathLane } from '../shared/sprint-math.ts';
 import type { SprintMathCue } from '../shared/sprint-math.ts';
-import { SPIDER_CELL_READY_AT, SPIDER_LEG_HALF_DEPTH, spiderLegAngle } from '../shared/sprint-spider.ts';
-import type { SpiderLeg, SprintSpider } from '../shared/sprint-spider.ts';
+import { SPIDER_LEG_HALF_DEPTH, spiderLegAngle } from '../shared/sprint-spider.ts';
+import type { SpiderLeg } from '../shared/sprint-spider.ts';
 import type { SprintMathPlan } from './sprint-math.ts';
 
 const GRID_ANGLES = [0, -0.51, 0.51, 1.02];
@@ -23,16 +28,17 @@ const MAX_STEP = 1 / 60;
 const HULL_HALF_ARC = 0.16;
 const IMPACT_SPEED = 23;
 const IMPACT_SECONDS = 0.67;
+const SNAKE_IMPACT_SECONDS = 1.05;
 const FINISH_EPSILON = 1e-6;
 const CONTACT_EPSILON = 1e-8;
 const WRONG_LANE_CUE_SECONDS = 0.9;
 
-type ReportImpact = (pilot: string, boss?: 'spider') => void;
+type ReportImpact = (pilot: string, boss?: SprintBossKind) => void;
 // Returning true keeps the racer on the cylinder in their jetpack suit.
 type ReportMine = (pilot: string, raceAge: number) => boolean;
-type ReportSpiderCell = (pilot: string, raceAge: number) => void;
-type SpiderProgress = 'reached' | 'passed';
-type ReportSpider = (progress: SpiderProgress, raceAge: number) => void;
+type ReportBossCell = (pilot: string, raceAge: number, distance: number, angle: number) => void;
+type BossProgress = 'reached' | 'passed';
+type ReportBoss = (progress: BossProgress, raceAge: number) => void;
 
 interface Pace {
   distance: number;
@@ -120,6 +126,24 @@ function clipsSpiderLeg(leg: SpiderLeg, sweep: RaceSweep, elapsed: number): bool
   return Math.min(near, mid, far) <= reach && Math.max(near, mid, far) >= -reach;
 }
 
+function clipsGateSnake(snake: GateSnake, sweep: RaceSweep, elapsed: number): boolean {
+  const depth = GATE_SNAKE_HALF_DEPTH + pilotHull(sweep.inSpacesuit, ROLL_GATE_HULL).z;
+  const from = Math.max(0, (snake.distance - depth - sweep.distance) / sweep.forward);
+  const to = Math.min(sweep.fraction, (snake.distance + depth - sweep.distance) / sweep.forward);
+  if (from > to) return false;
+
+  // Follow the moving gap for the entire nose-to-tail crossing. Unwrap the
+  // second sample against the first via the actual ship and gate velocities.
+  const gap = gateSnakeAngle(snake, elapsed + sweep.delta * from);
+  const near = angleBetween(gap, sweep.angle + sweep.turn * from);
+  const far = near + (sweep.turn - snake.radiansPerSecond * sweep.delta) * (to - from);
+  const nearRoll = advanceRoll(sweep.roll, sweep.rollDirection, sweep.delta * from);
+  const farRoll = advanceRoll(sweep.roll, sweep.rollDirection, sweep.delta * to);
+  const widestRoll = nearRoll * farRoll <= 0 ? 0 : Math.min(Math.abs(nearRoll), Math.abs(farRoll));
+  const reach = magneticSlotHullArc(widestRoll, sweep.inSpacesuit);
+  return Math.max(Math.abs(near), Math.abs(far)) + reach >= snake.gapHalfArc;
+}
+
 // Match the speed at both ends of a guided stretch so the tunnel keeps
 // scrolling through the launch and the pack can merge without a cut.
 function glide(start: Pace, end: Pace, age: number, duration: number): Pace {
@@ -136,9 +160,9 @@ export class MagneticRace {
   private readonly plates: readonly MagneticObstacle[];
   private readonly mines: readonly MagneticObstacle[];
   private readonly racers: Racer[];
-  private readonly spider?: SprintSpider;
-  private readonly reportSpider?: ReportSpider;
-  private readonly spiderGates: { distance: number; progress: SpiderProgress }[];
+  private readonly boss?: SprintBoss;
+  private readonly reportBoss?: ReportBoss;
+  private readonly bossGates: { distance: number; progress: BossProgress }[] = [];
   private readonly mathGates: readonly SprintMathPlan[];
   private readonly connectsToNextRoom: boolean;
   private readonly mineLosses = new Set<string>();
@@ -149,18 +173,17 @@ export class MagneticRace {
   phase: MagneticRaceView['phase'] = 'entry';
 
   constructor(pilots: readonly Pick<PlayerView, 'id' | 'roll' | 'inSpacesuit'>[], obstacles: readonly MagneticObstacle[],
-    spider?: SprintSpider, reportSpider?: ReportSpider, mathGates: readonly SprintMathPlan[] = [], connectsToNextRoom = false) {
+    boss?: SprintBoss, reportBoss?: ReportBoss, mathGates: readonly SprintMathPlan[] = [], connectsToNextRoom = false) {
     this.plates = obstacles.filter(obstacle => obstacle.kind !== 'mine');
     this.mines = obstacles.filter(obstacle => obstacle.kind === 'mine');
-    this.spider = spider;
-    this.reportSpider = reportSpider;
+    this.boss = boss;
+    this.reportBoss = reportBoss;
     this.mathGates = mathGates;
     this.connectsToNextRoom = connectsToNextRoom;
-    const legs = spider?.legs.map(leg => leg.distance) ?? [];
-    this.spiderGates = reportSpider && legs.length ? [
-      { distance: Math.min(...legs) - SPIDER_LEG_HALF_DEPTH, progress: 'reached' },
-      { distance: Math.max(...legs) + SPIDER_LEG_HALF_DEPTH, progress: 'passed' },
-    ] : [];
+    if (boss && reportBoss && (boss.kind === 'gate-snake' || boss.legs.length > 0)) {
+      const [start, end] = sprintBossSpan(boss);
+      this.bossGates.push({ distance: start, progress: 'reached' }, { distance: end, progress: 'passed' });
+    }
     this.racers = pilots.map(({ id, roll, inSpacesuit }, slot) => ({
       id, slot, roll, inSpacesuit, angle: GRID_ANGLES[slot], distance: 0, speed: FORWARD_SPEED,
       penaltyUntil: 0, mathBoostUntil: 0, mathBoosts: 0, impacts: new Set(),
@@ -201,7 +224,7 @@ export class MagneticRace {
   }
 
   advance(delta: number, drivers: ReadonlyMap<string, MagneticControls>, hit: ReportImpact, hitMine?: ReportMine,
-    catchSpiderCell?: ReportSpiderCell): number {
+    catchBossCell?: ReportBossCell): number {
     const active = new Map([...drivers].filter(([id]) => !this.mineLosses.has(id)));
     let remaining = delta;
     while (remaining > 0 && !this.done) {
@@ -213,7 +236,7 @@ export class MagneticRace {
       const hadDrivers = active.size > 0;
       const hadShips = this.racers.some(racer => !racer.inSpacesuit && active.has(racer.id));
       if (phase === 'racing') {
-        ({ advanced, finished } = this.flyTogether(step, active, hit, hitMine, catchSpiderCell));
+        ({ advanced, finished } = this.flyTogether(step, active, hit, hitMine, catchBossCell));
         this.elapsed += advanced;
       }
       this.age += advanced;
@@ -240,7 +263,7 @@ export class MagneticRace {
   }
 
   private flyTogether(delta: number, drivers: Map<string, MagneticControls>, hit: ReportImpact, hitMine?: ReportMine,
-    catchSpiderCell?: ReportSpiderCell) {
+    catchBossCell?: ReportBossCell) {
     const moves: RaceMove[] = this.racers.flatMap(racer => {
       const controls = drivers.get(racer.id);
       if (!controls) return [];
@@ -248,7 +271,7 @@ export class MagneticRace {
         this.elapsed < racer.mathBoostUntil ? SPRINT_MATH_SPEED : MAGNETIC_CRUISE_SPEED;
       const speed = racer.speed + clamp(targetSpeed - racer.speed, -62 * delta, 48 * delta);
       const average = (racer.speed + speed) / 2;
-      const turn = controls.turn * (3.03 - 0.025 * average) * delta;
+      const turn = controls.turn * magneticTurnRate(average) * delta;
       return [{ racer, speed, distance: average * delta, turn, rollDirection: controls.roll }];
     });
 
@@ -260,7 +283,7 @@ export class MagneticRace {
     }
     const { fraction, strikes } = this.sweepMines(moves, delta, Math.min(1, finish));
     const advanced = delta * fraction;
-    this.recordSpiderCrossings(moves, delta, fraction);
+    this.recordBossCrossings(moves, delta, fraction);
     for (const { racer, speed, distance, turn, rollDirection } of moves) {
       const before = racer.distance;
       racer.distance = Math.min(MAGNETIC_FINISH, before + distance * fraction);
@@ -269,24 +292,19 @@ export class MagneticRace {
         distance: before, forward: distance, angle: racer.angle, turn, roll: racer.roll, inSpacesuit: racer.inSpacesuit, rollDirection, delta, fraction,
       };
       const plate = this.plates.find(candidate => !racer.impacts.has(candidate.distance) && clipsPlate(candidate, sweep));
-      const leg = plate ? undefined :
-        this.spider?.legs.find(leg => !racer.impacts.has(leg.distance) && clipsSpiderLeg(leg, sweep, this.elapsed));
-      const obstacle = plate ?? leg;
-      if (obstacle) {
-        racer.impacts.add(obstacle.distance);
+      const bossContact = plate ? undefined : this.bossContact(racer.impacts, sweep);
+      const contactDistance = plate?.distance ?? bossContact;
+      if (contactDistance !== undefined) {
+        const boss = bossContact === undefined ? undefined : this.boss?.kind;
+        racer.impacts.add(contactDistance);
         racer.speed = Math.min(racer.speed * 0.60, IMPACT_SPEED);
-        racer.penaltyUntil = this.elapsed + advanced + IMPACT_SECONDS;
-        hit(racer.id, leg ? 'spider' : undefined);
+        racer.penaltyUntil = this.elapsed + advanced + (boss === 'gate-snake' ? SNAKE_IMPACT_SECONDS : IMPACT_SECONDS);
+        hit(racer.id, boss);
       }
-      const cell = this.spider?.cell;
-      if (cell && !racer.inSpacesuit && !strikes.has(racer) && before < cell.distance && racer.distance >= cell.distance) {
-        const crossing = (cell.distance - before) / distance;
-        const angle = racer.angle + turn * crossing;
-        if (this.elapsed + delta * crossing >= SPIDER_CELL_READY_AT && Math.abs(angleBetween(cell.angle, angle)) < 0.31) {
-          catchSpiderCell?.(racer.id, this.age + delta * crossing);
-        }
+      if (!strikes.has(racer)) {
+        if (catchBossCell && !racer.inSpacesuit) this.crossBossCell(racer, sweep, catchBossCell);
+        this.crossMathGate(racer, sweep);
       }
-      if (!strikes.has(racer)) this.crossMathGate(racer, sweep);
       racer.angle += turn * fraction;
       racer.roll = advanceRoll(racer.roll, rollDirection, advanced);
     }
@@ -305,6 +323,27 @@ export class MagneticRace {
     return { advanced, finished };
   }
 
+  private bossContact(impacts: ReadonlySet<number>, sweep: RaceSweep): number | undefined {
+    const boss = this.boss;
+    if (!boss) return undefined;
+    if (boss.kind === 'spider') {
+      return boss.legs.find(leg => !impacts.has(leg.distance) && clipsSpiderLeg(leg, sweep, this.elapsed))?.distance;
+    }
+    return !impacts.has(boss.distance) && clipsGateSnake(boss, sweep, this.elapsed) ? boss.distance : undefined;
+  }
+
+  private crossBossCell(racer: Racer, sweep: RaceSweep, collect: ReportBossCell): void {
+    if (!this.boss) return;
+    const cell = sprintBossCellDistance(this.boss);
+    if (cell <= sweep.distance || cell > racer.distance) return;
+    const crossing = (cell - sweep.distance) / sweep.forward;
+    const offset = sweep.delta * crossing;
+    const angle = sprintBossCellAngle(this.boss, this.elapsed + offset);
+    if (angle !== undefined && Math.abs(angleBetween(angle, sweep.angle + sweep.turn * crossing)) < 0.31) {
+      collect(racer.id, this.age + offset, cell, angle);
+    }
+  }
+
   private crossMathGate(racer: Racer, sweep: RaceSweep): void {
     const plan = this.mathGates.find(({ gate }) => sweep.distance < gate.distance && racer.distance >= gate.distance);
     if (!plan) return;
@@ -321,14 +360,14 @@ export class MagneticRace {
     } else racer.mathMiss = { answer: plan.answer, until: at + WRONG_LANE_CUE_SECONDS };
   }
 
-  private recordSpiderCrossings(moves: readonly RaceMove[], delta: number, fraction: number): void {
-    // Sample the active sweep, so a wipe before the legs never records an encounter.
-    while (this.spiderGates.length) {
-      const gate = this.spiderGates[0];
+  private recordBossCrossings(moves: readonly RaceMove[], delta: number, fraction: number): void {
+    // Sample the active sweep so a wipe before the encounter doesn't record it.
+    while (this.bossGates.length) {
+      const gate = this.bossGates[0];
       const crossing = Math.min(...moves.map(({ racer, distance }) => (gate.distance - racer.distance) / distance));
       if (crossing > fraction) return;
-      this.spiderGates.shift();
-      this.reportSpider?.(gate.progress, this.age + delta * Math.max(0, crossing));
+      this.bossGates.shift();
+      this.reportBoss?.(gate.progress, this.age + delta * Math.max(0, crossing));
     }
   }
 

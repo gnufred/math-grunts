@@ -29,6 +29,14 @@ export const ELON_CHALLENGE: StoryLine = {
 };
 
 export const EARTH_BOSS_ARRIVALS = {
+  'gate-snake': [
+    line('tali', 'Earth customs. I used to bribe a guy here. I don’t think this one has pockets.',
+      'La douane terrestre. Avant, je graissais la patte à un type ici. Celui-là n’a même pas de poches.'),
+    line('vesper', 'Follow the lit opening. I’m not paying a fucking toll to a snake.',
+      'Suivez l’ouverture lumineuse. Je vais pas payer un putain de péage à un serpent.'),
+    line('molt', 'They made a turnstile out of a snake. Fucking finally, customs has a spine.',
+      'Ils ont fait un tourniquet avec un serpent. Putain, la douane a enfin une colonne vertébrale.'),
+  ],
   'recall-relay': [
     line('general', 'The Recall Relay has classified us as defective stock. The return labels are missiles.',
       'Le Relais de rappel nous a classés comme marchandise défectueuse. Les étiquettes de retour sont des missiles.'),

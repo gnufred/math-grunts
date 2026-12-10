@@ -2,6 +2,14 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Customs Serpent in 36.0.0
+
+The Serpent stays at one station and rotates its opening on the shared race clock. Its starting angle leaves enough steering time after the first math boost. The long approach stays clear of plates, and the next math cue starts after the repair orb. The collision sweep checks both ends of the hull's passage, including a wing that fits on entry and clips the edge on exit.
+
+The first close-up showed flicker where two armor faces met on the same plane. Replacing the two outer edge plates with the shoulder castings gave each part its own surface. The gate outline marks the actual opening and stays visible against Earth.
+
+Scripted keyboard input took the boost and cleared the gate in 576 seeded attempts across the six layouts, both route grades, and all three answer lanes. In a Chromium room over loopback WebSockets, one pilot used the arrow keys to take the math boost, clear the gate, and pick up the shield orb. The other hit the coil once and continued at reduced speed. Both clients shared the rotation and standings and continued to Orbital Crossfire. English and French Junk Yard previews rendered with the shield orb and rotating gate clips.
+
 ## Orbital Crossfire in 35.0.0
 
 The Recall Relay replaced the Foreclosure Tug in Level 2. Its missiles close on a cruising ship at about 40% of a patrol bolt's speed. Four missiles leave two adjacent lanes open. Below half shield, the next warning promises a five-missile spread with one open lane. The simulation saves the firing lanes when the warning begins so a shield break cannot change a spread the crew has already lined up to dodge.

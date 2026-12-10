@@ -43,7 +43,7 @@ import { mathBoostThrust } from './sprint-propulsion.ts';
 import type { SprintPropulsion } from './sprint-propulsion.ts';
 import { BOSS_INTRO_SECONDS, bossIntroHoldsRail, isGalleryBoss, isMathBoss } from '../shared/boss-encounters.ts';
 import { BossHull } from './boss-meshes.ts';
-import { SPIDER_CELL_ID } from '../shared/sprint-spider.ts';
+import { SPRINT_BOSS_CELL_ID } from '../shared/sprint-boss.ts';
 import { shipBreakupSeconds } from './ship-loss.ts';
 import type { ShipLoss } from './ship-loss.ts';
 import {
@@ -962,7 +962,7 @@ export class TunnelScene {
     const state = this.state;
     if (state?.phase !== 'flying' || state.time - pickup.at > PICKUP_CUE_MAX_AGE) return;
     const distance = trackDistance(this.renderedTime, state.track);
-    const racePickup = pickup.orbId === SPIDER_CELL_ID;
+    const racePickup = pickup.orbId === SPRINT_BOSS_CELL_ID;
     if (racePickup && !ship) return;
     const origin = racePickup && ship ? ship.clone().add(new Vector3(0, 0.1, 0)) :
       placeShieldOrb(new Vector3(), pickup.position, distance, this.marks);

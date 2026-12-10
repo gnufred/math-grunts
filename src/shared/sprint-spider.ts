@@ -3,7 +3,6 @@ import { clamp } from './model.ts';
 export const SPIDER_LEG_HALF_DEPTH = 0.88;
 export const SPIDER_LEG_INNER_RADIUS = 4.85;
 export const SPIDER_CELL_READY_AT = 1.48;
-export const SPIDER_CELL_ID = -1;
 
 export interface SpiderLeg {
   readonly distance: number;
@@ -14,6 +13,7 @@ export interface SpiderLeg {
 }
 
 export interface SprintSpider {
+  readonly kind: 'spider';
   readonly distance: number;
   readonly angle: number;
   readonly legs: readonly SpiderLeg[];

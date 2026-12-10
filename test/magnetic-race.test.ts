@@ -29,8 +29,9 @@ void test('all three boost rows stay clear of plates, mines and spider legs acro
       assert.ok(gate.lanes.every(lane => Math.abs(lane.angle) > SPRINT_MATH_LANE_HALF_ARC));
       for (const grade of grades) {
         for (const variant of SPRINT_VARIANTS) {
-          const { obstacles, spider } = planSprintLayout(0, grade, variant, seed, 0);
-          const hazards = [...obstacles, ...spider.legs];
+          const { obstacles, boss } = planSprintLayout(0, grade, variant, seed, 0);
+          assert.equal(boss.kind, 'spider');
+          const hazards = [...obstacles, ...boss.legs];
           assert.ok(hazards.every(hazard => Math.abs(hazard.distance - gate.distance) > 3.5), variant);
         }
       }
@@ -85,9 +86,10 @@ void test('the route grades keep earlier magnetic plates and make later layouts 
     assert.deepEqual(layouts.map(layout => layout.filter(obstacle => obstacle.kind === 'mine').length), [0, 0, 0, 0, 4]);
     assert.deepEqual(layouts.map(layout => layout.filter(plate => plate.slotHalfArc !== undefined).length), [0, 0, 0, 2, 3]);
     assert.ok(layouts[0].every(plate => Math.abs(plate.angle) > plate.halfArc + 0.85));
-    const { bends, obstacles, spider } = planSprintLayout(0, 1, variant, 517, 0);
+    const { bends, obstacles, boss } = planSprintLayout(0, 1, variant, 517, 0);
     assert.equal(obstacles.filter(plate => plate.distance > MAGNETIC_START + 320).length, 3);
-    assert.ok(bends.length >= 2 && bends[0][0] > spider.cell.distance + 4);
+    assert.equal(boss.kind, 'spider');
+    assert.ok(bends.length >= 2 && bends[0][0] > boss.cell.distance + 4);
     assert.equal(magneticBendX(bends, MAGNETIC_START), 0);
     assert.equal(magneticBendX(bends, MAGNETIC_FINISH), 0);
     for (const [start, apex, end, offset] of bends) {
@@ -149,7 +151,7 @@ void test('a swept magnetic impact catches the wrapped angle once and slows only
 
 void test('a moving spider claw slows one racer while the clear lane can collect its cell in the same sprint', () => {
   const spider: SprintSpider = {
-    distance: 134, angle: Math.PI, cell: { distance: 180, angle: -0.51 },
+    kind: 'spider', distance: 134, angle: Math.PI, cell: { distance: 180, angle: -0.51 },
     legs: [{ distance: 132, angle: 0.08, swing: 0.11, halfArc: 0.17, offset: 0 }],
   };
   const race = new MagneticRace(lineUp('clipped', 'clear'), [], spider);

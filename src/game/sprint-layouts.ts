@@ -1,6 +1,8 @@
+import type { GateSnake } from '../shared/gate-snake.ts';
 import { MAGNETIC_SHIP_RADIUS, MAGNETIC_START } from '../shared/magnetic-track.ts';
 import type { MagneticBend, MagneticObstacle } from '../shared/magnetic-track.ts';
 import { MINE_RADIUS } from '../shared/obstacles.ts';
+import { sprintBossCellDistance } from '../shared/sprint-boss.ts';
 import type { SpiderLeg, SprintSpider } from '../shared/sprint-spider.ts';
 import type { Difficulty } from './difficulty.ts';
 import { randomFor } from './random.ts';
@@ -15,7 +17,7 @@ interface SprintLayout {
 }
 
 // Bend stations start at the cylinder entrance. Plate and mine stations
-// start at the timed line. Keep the Spider and its cell before the first bend.
+// start at the timed line. Keep each boss and its cell before the first bend.
 const SPRINT_LAYOUTS = {
   'stage.sprintDrain': {
     bends: [[196, 244, 302, -6.8], [319, 407, 506, 7.8]],
@@ -66,6 +68,13 @@ const PLATE_ROWS: readonly { grade: Difficulty; halfArc: number; slotHalfArc?: n
   { grade: 4, halfArc: 1.06, slotHalfArc: 0.35 },
 ];
 const MINE_ROWS = [65, 146, 264, 377] as const;
+const SNAKE_TUNING = [
+  { gapHalfArc: 0.70, rate: 0.31 },
+  { gapHalfArc: 0.65, rate: 0.40 },
+  { gapHalfArc: 0.57, rate: 0.49 },
+  { gapHalfArc: 0.52, rate: 0.56 },
+  { gapHalfArc: 0.49, rate: 0.63 },
+] as const;
 
 export function magneticObstacles(grade: Difficulty, random: Random, variant: SprintVariant): MagneticObstacle[] {
   const layout = SPRINT_LAYOUTS[variant];
@@ -98,15 +107,33 @@ export function planSprintSpider(difficulty: Difficulty, random: Random): Sprint
       swing: side * (0.18 + difficulty * 0.041), halfArc: 0.17 + difficulty * 0.038,
       offset: index * 1.22 + (side < 0 ? 2.14 : 0) };
   }));
-  return { distance: 141 + offset, angle: Math.PI + mirror * 0.16, legs,
+  return { kind: 'spider', distance: 141 + offset, angle: Math.PI + mirror * 0.16, legs,
     cell: { distance: 175 + offset, angle: mirror * 0.46 } };
 }
 
-export function planSprintLayout(station: number, grade: Difficulty, variant: SprintVariant, seed: number, index: number) {
-  const spider = planSprintSpider(grade, randomFor(seed, `sprint-spider:${index}`));
-  // The Spider's legs replace ordinary plates on its stretch of track.
+export function planGateSnake(difficulty: Difficulty, random: Random): GateSnake {
+  const { gapHalfArc, rate } = SNAKE_TUNING[difficulty - 1];
+  const radiansPerSecond = random() < 0.5 ? -rate : rate;
+  // A racer who took the first math boost arrives near 2.5 seconds. Seed
+  // the opening where they can still reach it from every answer lane.
+  const boostedPassingAngle = (random() - 0.5) * 2.34;
+  return { kind: 'gate-snake', distance: 170, initialAngle: boostedPassingAngle - radiansPerSecond * 2.5,
+    radiansPerSecond, gapHalfArc };
+}
+
+export function planSprintLayout(station: number, grade: Difficulty, variant: SprintVariant, seed: number, index: number, orbit = false) {
+  const boss = orbit ? planGateSnake(grade, randomFor(seed, `gate-snake:${index}`)) :
+    planSprintSpider(grade, randomFor(seed, `sprint-spider:${index}`));
+  const cell = sprintBossCellDistance(boss);
   const obstacles = magneticObstacles(grade, randomFor(seed, `magnetic-sprint:${index}`), variant)
-    .filter(obstacle => obstacle.kind === 'mine' || obstacle.slotHalfArc !== undefined ||
-      obstacle.distance < spider.distance - 26 || obstacle.distance > spider.cell.distance + 4);
-  return { station, grade, bends: SPRINT_LAYOUTS[variant].bends, obstacles, spider };
+    .filter(obstacle => {
+      if (boss.kind === 'gate-snake') {
+        // Clear the steering approach after the first math gate and the
+        // short stretch between the moving opening and its repair cell.
+        return obstacle.distance < boss.distance - 71 || obstacle.distance > cell + 9;
+      }
+      return obstacle.kind === 'mine' || obstacle.slotHalfArc !== undefined ||
+        obstacle.distance < boss.distance - 26 || obstacle.distance > cell + 4;
+    });
+  return { station, grade, bends: SPRINT_LAYOUTS[variant].bends, obstacles, boss };
 }

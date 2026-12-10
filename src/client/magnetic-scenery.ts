@@ -9,6 +9,7 @@ import type { MagneticLayout, MagneticObstacle } from '../shared/magnetic-track.
 import { MINE_RADIUS } from '../shared/obstacles.ts';
 import { profileX, TUNNEL_POINTS } from '../shared/track-layout.ts';
 import type { ChannelProfile } from '../shared/track-layout.ts';
+import { GateSnakeMesh } from './earth/gate-snake-mesh.ts';
 import { isMesh, releaseModel } from './release-model.ts';
 import { MineMesh } from './mine-mesh.ts';
 import { magneticSector } from './magnetic-sector.ts';
@@ -99,7 +100,7 @@ export class MagneticScenery {
   private readonly math = new SprintMathScenery();
   private station: number | undefined;
   private fixtures: { group: Group; distance: number }[] = [];
-  private spider?: SprintSpiderMesh;
+  private boss?: SprintSpiderMesh | GateSnakeMesh;
 
   sync(section: MagneticLayout | undefined): void {
     if (section?.station === this.station) return;
@@ -108,7 +109,7 @@ export class MagneticScenery {
       if (fixture.group instanceof MineMesh) releaseModel(fixture.group);
       else fixture.group.traverse(model => { if (isMesh(model)) model.geometry.dispose(); });
     }
-    if (this.spider) releaseModel(this.spider);
+    if (this.boss) releaseModel(this.boss);
     this.group.clear();
     this.fixtures = section ? [
       { group: gate(false), distance: MAGNETIC_START },
@@ -121,8 +122,13 @@ export class MagneticScenery {
         this.group.add(fixture.group);
       }
     }
-    this.spider = section?.spider && new SprintSpiderMesh(section.spider);
-    if (this.spider) this.group.add(this.spider);
+    this.boss = undefined;
+    if (section?.boss) {
+      const { boss } = section;
+      this.boss = boss.kind === 'spider' ? new SprintSpiderMesh(boss) : new GateSnakeMesh(boss);
+      this.boss.position.x = magneticBendX(section.bends, boss.distance);
+      this.group.add(this.boss);
+    }
     this.math.sync(section?.mathGates ?? [], section?.bends ?? []);
     if (section) this.group.add(this.math.group);
   }
@@ -131,7 +137,7 @@ export class MagneticScenery {
     flight?: { elapsed: number; mathCue: SprintMathCue | null; angle?: number }): void {
     if (this.station === undefined) return;
     const local = distance - this.station;
-    this.spider?.draw(local, flight?.elapsed ?? 0, reducedMotion);
+    this.boss?.draw(local, flight?.elapsed ?? 0, reducedMotion);
     this.math.draw(local, flight?.mathCue ?? null, flight?.angle);
     for (const fixture of this.fixtures) {
       const z = local - fixture.distance;

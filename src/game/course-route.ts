@@ -108,8 +108,8 @@ export class CourseRoute {
   }
 
   private planSprint(station: number, grade: Difficulty, variant: SprintVariant, index: number, connections?: RoomConnections): SprintPlan {
-    const race = planSprintLayout(station, grade, variant, this.seed, index);
-    const math = planSprintMath(randomFor(this.seed, `sprint-math:${index}`), this.survey.orbit);
+    const race = planSprintLayout(station, grade, variant, this.seed, index, this.survey.orbit);
+    const math = planSprintMath(randomFor(this.seed, `sprint-math:${index}`), this.survey.orbit, race.boss);
     return { layout: { ...race, connections, mathGates: math.map(plan => plan.gate) }, math };
   }
 

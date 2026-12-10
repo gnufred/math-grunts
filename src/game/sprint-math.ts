@@ -1,3 +1,5 @@
+import { sprintBossCellDistance } from '../shared/sprint-boss.ts';
+import type { SprintBoss } from '../shared/sprint-boss.ts';
 import type { SprintMathGate } from '../shared/sprint-math.ts';
 import { integer, pick } from './random.ts';
 import type { Random } from './random.ts';
@@ -18,7 +20,7 @@ const ROWS = [
 // Include decoys on the same side so the median number can't give away the answer.
 const NEIGHBORS = [[-2, -1], [-2, 1], [-1, 2], [1, 2]] as const;
 
-export function planSprintMath(random: Random, orbit = false): SprintMathPlan[] {
+export function planSprintMath(random: Random, orbit = false, boss?: SprintBoss): SprintMathPlan[] {
   const startWithAddition = random() < 0.5;
   return ROWS.map(({ lanes, ...row }, index) => {
     const addition = index % 2 === 0 ? startWithAddition : !startWithAddition;
@@ -29,8 +31,10 @@ export function planSprintMath(random: Random, orbit = false): SprintMathPlan[] 
     const values = decoys.map(offset => answer + offset);
     values.splice(integer(random, 0, values.length), 0, answer);
     if (random() < 0.5) values.reverse();
+    const previewFrom = index === 1 && boss?.kind === 'gate-snake' ?
+      Math.max(row.previewFrom, sprintBossCellDistance(boss) + 5) : row.previewFrom;
     return {
-      gate: { ...row, lanes: lanes.map((angle, lane) => ({ angle, value: values[lane] })) },
+      gate: { ...row, previewFrom, lanes: lanes.map((angle, lane) => ({ angle, value: values[lane] })) },
       expression: `${left} ${addition ? '+' : '−'} ${right}`,
       answer,
     };

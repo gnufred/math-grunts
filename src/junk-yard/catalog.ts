@@ -1,7 +1,7 @@
 import { SHIP_DESIGNS } from '../client/ships/designs.ts';
 import { ENEMIES } from '../game/encounter.ts';
 import { BOSS_NAME_KEYS } from '../shared/boss-encounters.ts';
-import type { BossId } from '../shared/boss-encounters.ts';
+import type { GalleryBossKind, MathBossKind, SprintBossKind } from '../shared/boss-encounters.ts';
 import { LEVEL_ONE, LEVEL_TWO } from '../shared/campaign.ts';
 import type { CampaignLevelNumber } from '../shared/campaign.ts';
 import type { PlainMessageKey } from '../shared/i18n/translate.ts';
@@ -28,7 +28,9 @@ export const ANIMATIONS = {
   brace: 'junkYard.animation.brace',
   barrage: 'junkYard.animation.barrage',
   sweep: 'junkYard.animation.sweep',
+  rotateGate: 'junkYard.animation.rotateGate',
   cell: 'junkYard.animation.cell',
+  gateOrb: 'junkYard.animation.gateOrb',
   clamp: 'junkYard.animation.clamp',
   deploy: 'junkYard.animation.deploy',
   exam: 'junkYard.animation.exam',
@@ -36,14 +38,14 @@ export const ANIMATIONS = {
 
 export type ExhibitGroup = keyof typeof GROUPS;
 export type Animation = keyof typeof ANIMATIONS;
-type ArmedBoss = Exclude<BossId, 'spider'>;
+type ArmedBoss = MathBossKind | GalleryBossKind;
 type Patrol = Exclude<EnemyKind, ArmedBoss>;
 type ExhibitLevels = 'shared' | readonly CampaignLevelNumber[];
 type Subject =
   | { kind: 'ship'; pilot: PilotId }
   | { kind: 'patrol'; enemy: Patrol }
   | { kind: 'boss'; enemy: ArmedBoss }
-  | { kind: 'spider' | 'repo-clamp' | 'iss' };
+  | { kind: SprintBossKind | 'repo-clamp' | 'iss' };
 
 export interface Exhibit {
   id: string;
@@ -59,7 +61,6 @@ export interface Exhibit {
 
 const SALVAGE_RUN = [LEVEL_ONE.number] as const;
 const ORBITAL_COLLECTION = [LEVEL_TWO.number] as const;
-const BOTH_LEVELS = [LEVEL_ONE.number, LEVEL_TWO.number] as const;
 
 const pilots = Object.keys(PILOTS) as PilotId[];
 const ships: Exhibit[] = pilots.map(pilot => ({
@@ -142,12 +143,22 @@ export const EXHIBITS: readonly Exhibit[] = [
   {
     id: 'spider',
     group: 'bosses',
-    levels: BOTH_LEVELS,
+    levels: SALVAGE_RUN,
     subject: { kind: 'spider' },
     name: { key: BOSS_NAME_KEYS.spider },
     description: 'junkYard.description.spider',
     color: '#ffa17f',
     clips: ['sweep', 'cell'],
+  },
+  {
+    id: 'gate-snake',
+    group: 'bosses',
+    levels: ORBITAL_COLLECTION,
+    subject: { kind: 'gate-snake' },
+    name: { key: BOSS_NAME_KEYS['gate-snake'] },
+    description: 'junkYard.description.gateSnake',
+    color: '#a4ffcf',
+    clips: ['rotateGate', 'gateOrb'],
   },
 ];
 
