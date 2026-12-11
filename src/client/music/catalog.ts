@@ -1,38 +1,30 @@
-import { LEVEL_ONE, LEVEL_TWO } from '../../shared/campaign.ts';
-import type { CampaignLevelNumber } from '../../shared/campaign.ts';
 import type { PlainMessageKey } from '../../shared/i18n/translate.ts';
 
-type MusicCollection = CampaignLevelNumber | 'shared';
-interface MusicTrack { title: PlainMessageKey; mode: PlainMessageKey; collection: MusicCollection; url: string }
+export const MUSIC_CUE_LABELS = {
+  flight: 'music.flightMode',
+  shooter: 'music.shooterMode',
+  race: 'mode.magneticSprint',
+  boss: 'music.bossMode',
+  victory: 'music.victoryMode',
+  debrief: 'music.debriefMode',
+} as const satisfies Record<string, PlainMessageKey>;
 
-export const MUSIC = {
-  bay: { title: 'music.bay', mode: 'launch.title', collection: 'shared',
-    url: new URL('../../../music/tracks/bay.mid', import.meta.url).href },
-  tunnel: { title: 'music.tunnel', mode: 'mode.mathTunnel', collection: LEVEL_ONE.number,
-    url: new URL('../../../music/tracks/tunnel.mid', import.meta.url).href },
-  gallery: { title: 'music.gallery', mode: 'mode.sideShooter', collection: LEVEL_ONE.number,
-    url: new URL('../../../music/tracks/gallery.mid', import.meta.url).href },
-  sprint: { title: 'music.sprint', mode: 'mode.magneticSprint', collection: LEVEL_ONE.number,
-    url: new URL('../../../music/tracks/sprint.mid', import.meta.url).href },
-  boss: { title: 'music.boss', mode: 'music.bossMode', collection: LEVEL_ONE.number,
-    url: new URL('../../../music/tracks/boss.mid', import.meta.url).href },
-  debrief: { title: 'music.debrief', mode: 'music.debriefMode', collection: LEVEL_ONE.number,
-    url: new URL('../../../music/tracks/debrief.mid', import.meta.url).href },
-  'orbit-tunnel': { title: 'music.orbitTunnel', mode: 'mode.mathTunnel', collection: LEVEL_TWO.number,
-    url: new URL('../../../music/tracks/orbit-tunnel.mid', import.meta.url).href },
-  'orbit-gallery': { title: 'music.orbitGallery', mode: 'orbit.stage.crossfire', collection: LEVEL_TWO.number,
-    url: new URL('../../../music/tracks/orbit-gallery.mid', import.meta.url).href },
-  'orbit-sprint': { title: 'music.orbitSprint', mode: 'orbit.stage.air', collection: LEVEL_TWO.number,
-    url: new URL('../../../music/tracks/orbit-sprint.mid', import.meta.url).href },
-  'orbit-boss': { title: 'music.orbitBoss', mode: 'music.bossMode', collection: LEVEL_TWO.number,
-    url: new URL('../../../music/tracks/orbit-boss.mid', import.meta.url).href },
-  victory: { title: 'music.victory', mode: 'music.victoryMode', collection: LEVEL_TWO.number,
-    url: new URL('../../../music/tracks/victory.mid', import.meta.url).href },
-  'orbit-debrief': { title: 'music.orbitDebrief', mode: 'music.debriefMode', collection: LEVEL_TWO.number,
-    url: new URL('../../../music/tracks/orbit-debrief.mid', import.meta.url).href },
-  fast: { title: 'music.fast', mode: 'mode.fastMath', collection: 'shared',
-    url: new URL('../../../music/tracks/fast.mid', import.meta.url).href },
-} as const satisfies Record<string, MusicTrack>;
+export type MusicCue = keyof typeof MUSIC_CUE_LABELS;
+export const MUSIC_CUES = Object.keys(MUSIC_CUE_LABELS) as MusicCue[];
 
-export type MusicId = keyof typeof MUSIC;
-export const MUSIC_IDS = Object.keys(MUSIC) as MusicId[];
+export interface Soundtrack {
+  readonly id: string;
+  readonly title: PlainMessageKey;
+}
+
+export const SOUNDTRACKS = [
+  { id: 'black-box-funk', title: 'music.blackBoxFunk' },
+  { id: 'horizon-driver', title: 'music.horizonDriver' },
+  { id: 'cold-boot-duplex', title: 'music.coldBootDuplex' },
+  { id: 'blue-hour-debris', title: 'music.blueHourDebris' },
+  { id: 'orbital-collection', title: 'music.orbitalCollection' },
+] as const satisfies readonly Soundtrack[];
+
+export function soundtrackUrl(soundtrack: Soundtrack, cue: MusicCue): string {
+  return new URL(`../../../music/soundtracks/${soundtrack.id}/${cue}.mid`, import.meta.url).href;
+}

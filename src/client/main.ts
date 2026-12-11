@@ -10,7 +10,10 @@ import { isFastMathTier } from '../shared/fast-math.ts';
 import { crewModeInputs } from './crew-mode.ts';
 import type { RollDirection } from '../shared/ship-roll.ts';
 import { CueAudio } from './audio.ts';
+import { soundtrackUrl } from './music/catalog.ts';
+import type { MusicCue, Soundtrack } from './music/catalog.ts';
 import { MusicPlayer } from './music/player.ts';
+import { drawSoundtrack } from './music/rotation.ts';
 import { scoreCue } from './music/score-cues.ts';
 import { DamageFeedback } from './damage-feedback.ts';
 import { FlightClock } from './flight-clock.ts';
@@ -40,7 +43,8 @@ let lastCueEvent = 0;
 let breakupUntil = 0;
 const audio = new CueAudio();
 const music = new MusicPlayer();
-let currentCue: ReturnType<typeof scoreCue> | undefined;
+let soundtrack = drawSoundtrack();
+let currentMusic: { cue: MusicCue; soundtrack: Soundtrack } | undefined;
 const damage = new DamageFeedback();
 const flightClock = new FlightClock();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -74,19 +78,28 @@ const ui = new CockpitUI(root, {
   },
 }, verticalControls);
 const damageTint = ui.get('damage-tint');
+const soundtrackTitle = ui.get('bay-soundtrack');
+soundtrackTitle.textContent = t(soundtrack.title);
 let lastTint = 0;
 reduceMotion.addEventListener('change', () => { damage.clear(); });
 
+function rotateSoundtrack(): void {
+  soundtrack = drawSoundtrack(soundtrack.id);
+  soundtrackTitle.textContent = t(soundtrack.title);
+}
+
 function score(snapshot: Snapshot | null): void {
   const cue = scoreCue(snapshot);
-  if (cue !== currentCue) {
+  if (cue !== currentMusic?.cue || soundtrack !== currentMusic.soundtrack) {
     const victory = snapshot?.earthVictory;
     const departureAt = victory?.departureAt;
     const offset = victory && departureAt !== undefined ? victory.age - departureAt : undefined;
-    if (cue === 'orbit-boss') music.preload('victory');
-    if (cue === 'victory') music.preload('orbit-debrief');
-    void music.select(cue, currentCue !== 'victory' && cue !== 'victory', offset);
-    currentCue = cue;
+    if (cue === 'boss') music.preload(soundtrackUrl(soundtrack, 'victory'));
+    if (cue === 'victory') music.preload(soundtrackUrl(soundtrack, 'debrief'));
+    // Menu returns can switch tempo. Inside a run, cue changes share its bar grid.
+    const onBar = snapshot !== null && snapshot.phase !== 'lobby' && currentMusic?.cue !== 'victory' && cue !== 'victory';
+    void music.select(soundtrackUrl(soundtrack, cue), onBar, offset);
+    currentMusic = { cue, soundtrack };
   }
   // Lower the bed under the dialogue and leave the departure cue room to land.
   const focus = snapshot?.paused ? .28 : snapshot?.dialogue ? .43 : snapshot?.question || snapshot?.mathReview ? .71 : 1;
@@ -150,6 +163,8 @@ function update(snapshot: Snapshot): void {
   const racer = snapshot.magneticRace?.racers.find(racer => racer.id === snapshot.selfId);
   const previousRacer = state?.magneticRace?.racers.find(racer => racer.id === snapshot.selfId);
   if (samePilot && racer && previousRacer && racer.mathBoosts > previousRacer.mathBoosts) audio.mathBoost();
+  // Rematches draw when the crew returns to the lobby, including joined players.
+  if (state && state.phase !== 'lobby' && snapshot.phase === 'lobby') rotateSoundtrack();
   state = snapshot;
   score(snapshot);
   scene?.update(snapshot, losses, focus?.id, now);
@@ -189,6 +204,7 @@ function openOnline(request: RoomRequest): void {
 function leave(): void {
   connection?.close();
   connection = null;
+  if (state) rotateSoundtrack();
   state = null;
   score(null);
   clearFlightInput();

@@ -176,7 +176,7 @@ Open **Junk Yard** from the launch bay and choose a campaign level to browse its
 
 Open **Sound** in the top bar to adjust **Music** and **Sound effects**. Set either to 0% to mute it. Both levels are saved in your browser.
 
-Open **Music Garage** beside **Junk Yard** to browse the soundtrack by level, play a track, or download its editable MIDI. Level 2 has its own techno score, from resonant bass in the orbital Gallery to piano over a driving beat in boss fights. The action cues switch on a downbeat. [MIDI files and score notes](music/README.md)
+The launch menu draws one of five remastered MIDI soundtracks. Your suite follows you through the entire run in either campaign. Return to the launch menu or rematch for a different pick. Open **Music Garage** beside **Junk Yard** to audition any suite, play its individual cues, or download the editable MIDI. [MIDI files and score notes](music/README.md)
 
 ## Develop and verify
 

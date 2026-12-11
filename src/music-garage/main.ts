@@ -1,11 +1,12 @@
 import './music-garage.css';
 import { CueAudio } from '../client/audio.ts';
-import { campaignLevelOptions } from '../client/campaign-picker.ts';
+import '../client/campaign-picker.css';
 import { requireElement } from '../client/dom.ts';
 import { language, languageQuery, t } from '../client/locale.ts';
-import { MUSIC, MUSIC_IDS } from '../client/music/catalog.ts';
-import type { MusicId } from '../client/music/catalog.ts';
+import { MUSIC_CUE_LABELS, MUSIC_CUES, SOUNDTRACKS, soundtrackUrl } from '../client/music/catalog.ts';
+import type { MusicCue } from '../client/music/catalog.ts';
 import { MusicPlayer } from '../client/music/player.ts';
+import { savedSoundtrack } from '../client/music/rotation.ts';
 import { bindSoundVolume } from '../client/sound-preferences.ts';
 import { SITE_BASE } from '../client/site.ts';
 import { GarageScene } from './garage-scene.ts';
@@ -15,7 +16,7 @@ document.documentElement.lang = language;
 document.title = `${t('music.garage')} · MATH GRUNTS`;
 document.querySelector('meta[name="description"]')?.setAttribute('content', t('music.description'));
 
-const levelOptions = campaignLevelOptions(level => MUSIC_IDS.some(id => MUSIC[id].collection === level));
+let soundtrack = savedSoundtrack() ?? SOUNDTRACKS[0];
 
 root.innerHTML = `
   <header class="garage-header">
@@ -47,16 +48,13 @@ root.innerHTML = `
         <div class="collection-heading">
           <h2 id="garage-tracks-label">${t('music.tracklist')}</h2>
           <select id="garage-collection" class="campaign-picker" aria-label="${t('music.collection')}">
-            <option value="all">${t('music.allTracks')}</option>
-            ${levelOptions}
-            <option value="shared">${t('music.sharedTracks')}</option>
+            ${SOUNDTRACKS.map(set => `<option value="${set.id}"${set.id === soundtrack.id ? ' selected' : ''}>${t(set.title)}</option>`).join('')}
           </select>
         </div>
         <div class="track-buttons">
-          ${MUSIC_IDS.map(id => `<button type="button" class="track" data-track="${id}" aria-pressed="false">
+          ${MUSIC_CUES.map(cue => `<button type="button" class="track" data-track="${cue}" aria-pressed="false">
             <span class="track-marker" aria-hidden="true"></span>
-            <span class="track-title">${t(MUSIC[id].title)}</span>
-            <span class="track-mode">${t(MUSIC[id].mode)}</span>
+            <span class="track-title">${t(MUSIC_CUE_LABELS[cue])}</span>
           </button>`).join('')}
         </div>
         <label class="volume-row" for="garage-volume">
@@ -76,13 +74,13 @@ const download = requireElement(root, '#garage-download', HTMLAnchorElement);
 const volume = requireElement(root, '#garage-volume', HTMLInputElement);
 const collection = requireElement(root, '#garage-collection', HTMLSelectElement);
 const status = requireElement(root, '#garage-status');
-const tracks = MUSIC_IDS.map(id => ({ id, button: requireElement(root, `[data-track="${id}"]`, HTMLButtonElement) }));
+const tracks = MUSIC_CUES.map(cue => ({ cue, button: requireElement(root, `[data-track="${cue}"]`, HTMLButtonElement) }));
 const audio = new CueAudio();
 const music = new MusicPlayer();
 let studio: GarageScene | undefined;
 let analyser: AnalyserNode | undefined;
 let bins: Uint8Array<ArrayBuffer> | undefined;
-let selected: MusicId = 'bay';
+let selected: MusicCue = 'flight';
 let playing = false;
 let request = 0;
 
@@ -95,11 +93,11 @@ try {
 bindSoundVolume('music', volume, level => { music.setVolume(level); });
 
 function renderSelection(): void {
-  title.textContent = t(MUSIC[selected].title);
-  download.href = MUSIC[selected].url;
-  download.download = `math-grunts-${selected}.mid`;
+  title.textContent = t(MUSIC_CUE_LABELS[selected]);
+  download.href = soundtrackUrl(soundtrack, selected);
+  download.download = `math-grunts-${soundtrack.id}-${selected}.mid`;
   play.textContent = t(playing ? 'music.stop' : 'music.play');
-  for (const { id, button } of tracks) button.setAttribute('aria-pressed', String(id === selected));
+  for (const { cue, button } of tracks) button.setAttribute('aria-pressed', String(cue === selected));
 }
 
 function message(text: string): void {
@@ -107,20 +105,9 @@ function message(text: string): void {
   status.textContent = text;
 }
 
-function renderCollection(): void {
-  const filter = collection.value;
-  const listed = (id: MusicId): boolean => filter === 'all' || filter === String(MUSIC[id].collection);
-  for (const { id, button } of tracks) button.hidden = !listed(id);
-  if (!playing && !listed(selected)) {
-    selected = MUSIC_IDS.find(listed) ?? selected;
-    message('');
-  }
-  renderSelection();
-}
-
-async function listen(id: MusicId): Promise<void> {
+async function listen(cue: MusicCue): Promise<void> {
   const ticket = ++request;
-  selected = id;
+  selected = cue;
   const context = audio.unlock();
   playing = Boolean(context);
   renderSelection();
@@ -136,7 +123,7 @@ async function listen(id: MusicId): Promise<void> {
     music.monitor(analyser);
   }
   message(t('music.loading'));
-  const ready = await music.select(id, false);
+  const ready = await music.select(soundtrackUrl(soundtrack, cue), false);
   if (ticket !== request) return;
   playing = ready;
   renderSelection();
@@ -147,25 +134,35 @@ function stop(): void {
   request++;
   playing = false;
   void music.select(null, false);
-  renderCollection();
+  renderSelection();
   message('');
 }
 
-for (const { id, button } of tracks) button.addEventListener('click', () => { void listen(id); });
-collection.addEventListener('change', renderCollection);
+for (const { cue, button } of tracks) button.addEventListener('click', () => { void listen(cue); });
+collection.addEventListener('change', () => {
+  const next = SOUNDTRACKS.find(set => set.id === collection.value);
+  if (!next) return;
+  soundtrack = next;
+  if (playing) void listen(selected);
+  else {
+    message('');
+    renderSelection();
+  }
+});
 play.addEventListener('click', () => {
   if (playing) stop();
   else void listen(selected);
 });
-renderCollection();
+renderSelection();
 
 function frame(now: number): void {
   const position = music.position();
-  const elapsed = position?.id === selected ? position.elapsed : 0;
+  const current = position?.url === download.href ? position : undefined;
+  const elapsed = current?.elapsed ?? 0;
   const seconds = Math.floor(elapsed);
   const label = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   if (clock.textContent !== label) clock.textContent = label;
-  progress.value = position?.id === selected ? elapsed / position.duration : 0;
+  progress.value = current ? elapsed / current.duration : 0;
   let bass = 0;
   if (studio && position && analyser && bins) {
     analyser.getByteFrequencyData(bins);

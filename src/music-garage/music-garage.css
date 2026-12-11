@@ -119,7 +119,6 @@ a { color: inherit; }
 .track-marker { width: 6px; height: 6px; align-self: center; border: 1px solid var(--muted); border-radius: 50%; }
 .track[aria-pressed="true"] .track-marker { border-color: var(--lime); background: var(--lime); box-shadow: 0 0 7px #cce87078; }
 .track-title { font-size: .9rem; font-weight: 740; line-height: 1.19; }
-.track-mode { grid-column: 2; color: var(--muted); font: 400 .72rem/1.28 var(--mono); }
 .volume-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 8px 15px; border-top: 1px solid var(--line); font-size: .84rem; }
 .volume-row input { width: 100%; min-height: 38px; min-width: 0; margin: 0; accent-color: var(--lime); }
 

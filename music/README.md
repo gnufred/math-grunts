@@ -1,52 +1,33 @@
 # MATH GRUNTS MIDI score
 
-Open **Music Garage** beside **Junk Yard** and choose a level from **Soundtrack** to audition its flight mix. The shared tracks cover the launch bay and Fast Math. Download the MIDI in the Garage or import the files in [tracks/](tracks/) into a DAW. Each Standard MIDI Format 1 file has separate lead, chords, bass, answer, and percussion tracks.
+The game draws a soundtrack on page load, when you return to the launch menu, and when the crew goes back to the lobby for a rematch. The browser skips the previous draw and keeps the selected suite through the run. Both campaign levels use the same five suites. Multiplayer listeners have their own draws.
 
-## Cue map
+Open **Music Garage** beside **Junk Yard** to audition a suite. The dropdown lets you compare the same cue in any of the five and download its editable MIDI.
 
-| File | Cue | Bars | Arrangement |
-| --- | --- | ---: | --- |
-| `bay.mid` | After Hours | 16 | Electric piano plays the crew theme over a half-time kit and a rounded bass. A brighter bridge returns to D minor. |
-| `tunnel.mid` | Ledger in Motion | 16 | A low pulse and a vibraphone line with space between phrases for the math console and comms. |
-| `gallery.mid` | Seizure Shift | 16 | A short synth riff over a breakbeat, with brass answers and a higher bridge before the riff returns. |
-| `sprint.mid` | Magnet Run | 12 | Quarter-note kick, offbeat octave bass, and a square lead that states the theme in the first bar. |
-| `fast.mid` | Carry the One | 12 | Mallet calls and replies over a light arcade beat. |
-| `boss.mid` | Final Notice | 16 | Low brass and floor toms, with a higher brass reply before the return to D minor. |
-| `victory.mid` | Clear of Orbit | 2 | Brass restates the crew figure over bass and drums, then lands on F major as the ships peel away. |
-| `debrief.mid` | Off the Clock | 8 | Electric piano over a steady half-time bass and rim pulse, with short vibraphone replies and a quiet D-minor landing. |
+## Soundtracks
 
-## Level 2 · Orbital Collection
+| Suite | Tempo | Notes |
+| --- | ---: | --- |
+| [Black Box Funk](soundtracks/black-box-funk/) | 132 BPM | Clavinet and an electro-funk breakbeat. |
+| [Horizon Driver](soundtracks/horizon-driver/) | 168 BPM | A liquid drum-and-bass pulse under longer synth and piano lines. |
+| [Cold Boot Duplex](soundtracks/cold-boot-duplex/) | 138 BPM | Square leads, stepped arpeggios, and arcade percussion. |
+| [Blue Hour Debris](soundtracks/blue-hour-debris/) | 122 BPM | Trip-hop keys and half-time flight with a faster-feeling race groove. |
+| [Orbital Collection](soundtracks/orbital-collection/) | 144 BPM | The remastered orbital score built around the D–F–E–A crew theme. |
 
-Kenichiro Fukui's *Einhänder* score moves from the running techno pulse of “Street” to layered breaks in “Factory” and piano over electronics in “Thermosphere.” The orbital score follows that range with original phrases and a common D-minor center. The kick leads the short Gallery and Sprint cues from beat one. The orbital flight and debrief use a wider spacing between notes. [Square Enix soundtrack notes](https://www.jp.square-enix.com/music/en/lineup/item/SQEX-10099.html) · [Soundtrack analysis](https://squareenixmusic.com/reviews/chris/einhander.shtml)
+Each suite contains `flight.mid`, `shooter.mid`, `race.mid`, `boss.mid`, `victory.mid`, and `debrief.mid`. The launch menu and crew lobby preview the debrief cue. Fast Math uses the suite’s race cue. The victory fanfare plays once during the Earth flyout.
 
-| File | Cue | Bars | Arrangement |
-| --- | --- | ---: | --- |
-| `orbit-tunnel.mid` | Blackout Relay | 16 | Half-time break, low bass pulses, suspended pads, and the crew theme on electric piano. |
-| `orbit-gallery.mid` | Junk Belt Static | 16 | Hard kicks and metallic percussion with a clipped synth hook. The beat switches to broken kicks in the second phrase. |
-| `orbit-sprint.mid` | Slipstream Burn | 12 | Four-on-the-floor kick, syncopated resonant bass, and a rising trance hook for the air corridor. |
-| `orbit-boss.mid` | Kessler Lock | 16 | Piano leads above driving electronics and a D pedal. The bridge opens to F major before the darker riff returns. |
-| `orbit-debrief.mid` | Downlink at Dawn | 8 | Warm electric piano, rim click, and vibraphone share a half-time return to the opening theme. |
+## Editing and testing
 
-**Clear of Orbit** belongs to this soundtrack and marks the victory departure. Its brass phrase resolves into **Downlink at Dawn**.
+- Make edits from the MIDI exports in [soundtracks/](soundtracks/). Save the approved MIDI in its suite’s folder. Keep one tempo and meter within the suite so the flight cues hand off on matching downbeats.
+- The MIDI reader uses notes, tempo, time signatures, programs, channel volume (CC7), and pan (CC10). Keep parts on separate channels and percussion on General MIDI channel 10. Place `LOOP_START` on bar one and `LOOP_END` on the downbeat after the final bar. The victory arrangement must finish during the 3.75-second flyout.
+- The remaster kept the original themes and grooves, shortened bass tails at kick attacks, and separated lead and backing timbres. When revising, check the drum-and-bass part first, then compare the same passage with the full arrangement at a matched volume. [Composition workflow](../.agents/skills/compose-game-midi/SKILL.md)
+- Use Music Garage to audition the actual game synth, including openings and loop seams. Check the in-game transition from flight to other modes and back. The player eases off the outgoing cue just before the bar line, then starts the new cue on the downbeat.
 
-## Editing the score
+## Earlier score
 
-- The cues share **144 BPM, 4/4** and open on D minor. The recurring figure is **D–F–E–A**. Quiet cues feel half as fast because the main backbeat lands on beat 3. Busier cues use beats 2 and 4.
-- The [Salvage Run arrangements](arrangements.mjs) and [orbital arrangements](orbit-score.mjs) give each bar its harmony, melody, and any reply or fill. A cue can supply its own chord voicings. The [grooves](grooves.mjs) hold the bass, chord, and drum patterns. Position and length are in sixteenths, with step 0 at the downbeat.
-- Keep the bass and kick clear first. Set the snare or clap accents, then write a short melody over that groove. Repeat the idea before changing its ending. Give an answer part the space left by the main phrase. [Ableton’s backbeat lesson](https://learningmusic.ableton.com/make-beats/backbeats.html) · [Open Music Theory on phrase forms](https://viva.pressbooks.pub/openmusictheory/chapter/hybrid-phrase-level-forms/)
-- Export with separate instrument channels and General MIDI channel 10 for percussion. Mark the start at bar 1 and place `LOOP_END` on the next downbeat after the final complete bar. Without that marker, the player uses the last MIDI event. The browser reads note lengths, velocities, tempo, time signatures, programs, channel volume (CC7), and pan (CC10). Print sustain-pedal or other DAW-specific automation into the notes for the browser.
-- Run `npm run music:compose -- orbit-gallery` to recreate one cue or `npm run music:compose` to recreate the whole score. This overwrites the selected files. If you replace a cue by hand, keep the DAW session and use its exported MIDI as that cue’s source.
-- The orbital bass uses General MIDI program 88 (Bass + Lead), with a resonant low-pass patch in the game. Junk Belt Static uses program 85 (Charang) for the gritty lead and GM note 56 for a short metallic hit. Use a resonant bass and short decay when choosing DAW patches for these parts.
+The earlier Salvage Run and orbital arrangements remain in [tracks/](tracks/). `npm run music:compose -- orbit-gallery` regenerates a legacy cue from [arrangements.mjs](arrangements.mjs), [orbit-score.mjs](orbit-score.mjs), and [grooves.mjs](grooves.mjs). `npm run music:compose -- --rhythm orbit-gallery` exports the drums and bass to `music/rhythm-drafts/`. These tools use sixteenth-note positions and retain the original sources for future arrangements.
 
-## Auditioning
-
-Use two passes when writing or revising a groove. Run `npm run music:compose -- --rhythm orbit-gallery` first and open `music/rhythm-drafts/orbit-gallery.mid` in the DAW. The draft keeps the cue's tempo, loop markers, bass, and drums. Check the first two bars, the change to broken kicks, and the return to bar one. In the Sprint, check the eighth-note bass between quarter-note kicks.
-
-Once the pulse is clear, run `npm run music:compose -- orbit-gallery` to export the full cue. Compare the same bars with the lead and chords restored. The Garage plays the complete mix. The draft directory is ignored by Git.
-
-Play the first four bars in the Music Garage, then check the loop at your cockpit level. Test both campaign handoffs into their Gallery, Sprint, and math encounters. The player fades the outgoing cue just before the bar line and brings in the next cue on the downbeat. Garage track selections crossfade as soon as the cue is ready. **Clear of Orbit** starts on the departure beat and plays once in flight. The Garage repeats the two-bar phrase for auditioning. The built-in synth can sound different from a DAW.
-
-A preview rendered by the game can separate a writing issue from a playback issue. If the beat feels muddy, compare the drum and bass parts alone. Check that the melody and reply leave each other space. A full mix should leave room for shield, hit, and math feedback.
+The original Orbital Collection drew on the range of Kenichiro Fukui’s *Einhänder* score, from driving techno and layered breaks to piano over electronics. Its revised cues retain the original compositions. [Square Enix soundtrack notes](https://www.jp.square-enix.com/music/en/lineup/item/SQEX-10099.html)
 
 ## Free MIDI candidates
 

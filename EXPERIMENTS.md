@@ -2,6 +2,12 @@
 
 Each entry records the build and behavior at the time of the experiment. Use the player guide for the current rules and the control map for current bindings. [Player guide](README.md) · [Controls](KEYBOARD.md)
 
+## Soundtrack rotation in 41.2.0
+
+The cockpit now draws one of five remastered suites when the page loads, when a player leaves for the launch menu, or when the crew returns to its lobby for a rematch. Each client remembers its last pick in the browser tab and skips it on the next draw. The scene selects a cue within that suite. The launch menu previews its debrief, and Fast Math uses its race cue. Changing the suite in Music Garage previews that score and leaves the queued run selection in place.
+
+Chromium played the Pages build at its project subpath, launched both campaigns, and checked a Fast Math rematch after advancing the local simulation clock. The French Music Garage fit at 320 pixels and loaded and downloaded a cue from every suite. The Pages build contains all 30 edited MIDI files. Strict lint, 153 tests, and the two-client loopback room check passed. [Score notes](music/README.md)
+
 ## Multiplayer hosting guide in 41.1.0
 
 The static launch bay uses the existing build setting for room availability. Its hosting guide links to the latest release so the instructions still work when Pages builds and tagged archives publish on different schedules. The dialog focuses the launch button before opening so the browser restores focus immediately on close.

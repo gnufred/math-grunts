@@ -133,7 +133,8 @@ function uiTemplate(): string {
             </select>
           </label>
         </div>
-        <div class="dock-best"><span id="bay-record" hidden><span>${t('launch.bestTime')}</span>
+        <div class="dock-best"><span>${t('music.collection')} <strong id="bay-soundtrack"></strong></span>
+          <span id="bay-record" hidden><span>${t('launch.bestTime')}</span>
           <strong id="bay-best"></strong></span>${version}</div>
       </footer>
     </section>

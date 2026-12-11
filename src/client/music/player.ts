@@ -1,7 +1,5 @@
 import { clamp } from '../../shared/model.ts';
 import { soundVolume } from '../sound-preferences.ts';
-import { MUSIC } from './catalog.ts';
-import type { MusicId } from './catalog.ts';
 import type { RenderedCue } from './render-score.ts';
 import { nextMusicBar } from './score-cues.ts';
 
@@ -11,7 +9,7 @@ const DOWNBEAT_RELEASE = .055;
 const DOWNBEAT_ATTACK = .010;
 
 interface Voice {
-  readonly id: MusicId;
+  readonly url: string;
   readonly cue: RenderedCue;
   readonly at: number;
   readonly offset: number;
@@ -21,12 +19,12 @@ interface Voice {
 }
 
 export class MusicPlayer {
-  private readonly cache = new Map<MusicId, Promise<RenderedCue>>();
+  private readonly cache = new Map<string, Promise<RenderedCue>>();
   private context?: AudioContext;
   private output?: GainNode;
   private active?: Voice;
   private queued?: Voice;
-  private requested: MusicId | null = null;
+  private requested: string | null = null;
   private generation = 0;
   private oneShotOffset?: number;
   private exchange: Promise<boolean> = Promise.resolve(true);
@@ -44,16 +42,16 @@ export class MusicPlayer {
 
   monitor(analyser: AnalyserNode): void { this.output?.connect(analyser); }
 
-  select(id: MusicId | null, onBar = true, oneShotOffset?: number): Promise<boolean> {
-    if (this.requested === id) return this.exchange;
-    this.requested = id;
+  select(url: string | null, onBar = true, oneShotOffset?: number): Promise<boolean> {
+    if (this.requested === url) return this.exchange;
+    this.requested = url;
     this.oneShotOffset = oneShotOffset;
     this.exchange = this.change(onBar);
     return this.exchange;
   }
 
-  preload(id: MusicId): void {
-    void this.load(id).catch(() => undefined);
+  preload(url: string): void {
+    void this.load(url).catch(() => undefined);
   }
 
   setVolume(volume: number): void {
@@ -67,14 +65,14 @@ export class MusicPlayer {
     this.updateLevel();
   }
 
-  position(): { id: MusicId; elapsed: number; duration: number } | null {
+  position(): { url: string; elapsed: number; duration: number } | null {
     if (this.context?.state !== 'running') return null;
     const now = this.context.currentTime;
     const voice = this.playingAt(now);
     if (!voice || now < voice.at) return null;
     const elapsed = now - voice.at + voice.offset;
     if (!voice.source.loop && elapsed >= voice.cue.buffer.duration) return null;
-    return { id: voice.id, elapsed: voice.source.loop ? elapsed % voice.cue.loopSeconds : elapsed,
+    return { url: voice.url, elapsed: voice.source.loop ? elapsed % voice.cue.loopSeconds : elapsed,
       duration: voice.source.loop ? voice.cue.loopSeconds : voice.cue.buffer.duration };
   }
 
@@ -83,15 +81,15 @@ export class MusicPlayer {
     this.output.gain.setTargetAtTime(this.volume * this.duck, this.context.currentTime, .036);
   }
 
-  private load(id: MusicId): Promise<RenderedCue> {
-    const cached = this.cache.get(id);
-    const wanted = cached ?? this.fetchCue(id);
-    this.cache.delete(id);
-    this.cache.set(id, wanted);
+  private load(url: string): Promise<RenderedCue> {
+    const cached = this.cache.get(url);
+    const wanted = cached ?? this.fetchCue(url);
+    this.cache.delete(url);
+    this.cache.set(url, wanted);
     if (!cached) {
       // A load can fail after another track took over. Evict only the request that failed.
       void wanted.catch(() => {
-        if (this.cache.get(id) === wanted) this.cache.delete(id);
+        if (this.cache.get(url) === wanted) this.cache.delete(url);
       });
     }
     const oldest = this.cache.keys().next().value;
@@ -99,8 +97,8 @@ export class MusicPlayer {
     return wanted;
   }
 
-  private async fetchCue(id: MusicId): Promise<RenderedCue> {
-    const response = await fetch(MUSIC[id].url);
+  private async fetchCue(url: string): Promise<RenderedCue> {
+    const response = await fetch(url);
     if (!response.ok) throw new Error(`MIDI fetch returned ${response.status}.`);
     const { renderMidi } = await import('./render-score.ts');
     return renderMidi(new Uint8Array(await response.arrayBuffer()));
@@ -142,20 +140,20 @@ export class MusicPlayer {
   }
 
   private async change(onBar: boolean): Promise<boolean> {
-    const id = this.requested;
+    const url = this.requested;
     const generation = ++this.generation;
     const oneShot = this.oneShotOffset;
     const { context, output } = this;
     if (!context || !output) return true;
     this.cancelQueued(context.currentTime);
-    if (!id) {
+    if (!url) {
       if (this.active) this.retire(this.active, context.currentTime, .12);
       this.active = undefined;
       return true;
     }
-    if (this.active?.id === id) return true;
+    if (this.active?.url === url) return true;
     try {
-      const cue = await this.load(id);
+      const cue = await this.load(url);
       if (generation !== this.generation) return false;
       const now = context.currentTime;
       const outgoing = this.playingAt(now);
@@ -175,7 +173,7 @@ export class MusicPlayer {
       source.onended = () => { source.disconnect(); gain.disconnect(); };
       const offset = clamp(oneShot ?? 0, 0, cue.loopSeconds);
       source.start(at, offset);
-      this.queued = { id, cue, at, offset, gain, source };
+      this.queued = { url, cue, at, offset, gain, source };
       if (outgoing) {
         // Fade into the outgoing bar line so only the incoming kick lands on it.
         const fadeFrom = grid ? Math.max(now, at - DOWNBEAT_RELEASE) : at;
@@ -185,7 +183,7 @@ export class MusicPlayer {
     } catch (error) {
       if (generation === this.generation) {
         this.requested = null;
-        console.warn('Could not play MIDI cue', id, error);
+        console.warn('Could not play MIDI cue', url, error);
       }
       return false;
     }

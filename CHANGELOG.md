@@ -2,6 +2,11 @@
 
 The package version uses [Semantic Versioning](https://semver.org/). The multiplayer protocol has a separate whole-number revision for changes that require both browser and room server to update.
 
+## 41.2.0
+
+- Play one of five remastered MIDI soundtracks in either campaign. The game draws a different suite on return to the launch menu or for a rematch.
+- Browse the five suites in Music Garage, play their individual cues, and download editable MIDI files.
+
 ## 41.1.0
 
 - Add **How to play in multiplayer** to the static launch bay, with English and French steps for running the game server, opening a Cloudflare Quick Tunnel, and inviting friends.
